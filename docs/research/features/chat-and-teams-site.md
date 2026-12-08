@@ -400,6 +400,64 @@ Files read for this section: `server/workspace-people.ts` `:20-44`,
 `server/index.ts` `:863-866` and `:12530-12547`, and the diff of each cited
 file from `26a102f16` to `68e42e6e61`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (upstream main,
+2026-12-07, after the tag v0.1.198). Batch 24 read the range
+`68e42e6e61..741b0e8684` for this file. The one commit of this group,
+`c39e2af3fd` (a bot on an own server opens in place), changes no file that
+this file cites. Other commits of the range change some cited files. This
+section checks the lines of the section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23", and applies two old notes.
+
+1. **No change of behaviour in this feature from `c39e2af3fd`.** The
+   commit changes `server/places/place-proxy.ts`, `server/user-errors.ts`
+   (three new texts at `:128-130`) and `docs/feature-flags.md:63`. This
+   file cites none of them.
+2. **Lines that moved** (from `68e42e6e61`; each line checked by its
+   text). Other commits of the range move `server/index.ts` lines 453 to
+   about 8077 by -1:
+   - `workspaceTeam`, `reactorFor`, `speakerFor`: `:863-866` is now
+     `:862-865` (`reactorFor` `:865` → `:864`, the team test `:864` →
+     `:863`).
+   - `:2763` is now `:2762`.
+   - `:10663-10665`, `:11897`, `:12532` and `:12546` do not move. A note
+     of batch 23 (security) put `own: true` and `speaker` of
+     `GET /api/auth/session` at `:12544`. At `68e42e6e61` and at
+     `741b0e8684`, `speaker` and `reactor` are both at `:12546` and the
+     loopback answer at `:12532`, so the cite of item 1 stays.
+   - `server/drivers/claude.ts` and `server/drivers/agents-catalog.ts`
+     change single lines only (`claude.ts:180`, `:185`, `:190`;
+     `agents-catalog.ts:185`, `:270`, `:330`), so `claude.ts:1328-1339`
+     does not move. `server/drivers/openai-chat.ts` gets three lines at
+     `:133-135`. `server/workspace-people.ts`, `server/routes/channels.ts`,
+     `server/drivers/agents-call.ts`,
+     `packages/phone-protocol/src/responses.ts`,
+     `server/host/team-messages.ts`, `server/usage-ledger.ts`,
+     `server/model-prices.ts`, `server/reactions.ts`,
+     `server/routes/groups.ts` and `server/bot-cwd.ts` have no change in
+     the range.
+3. **A folder named `..x` inside the data folder is shared (old note, not
+   new in the range).** `sharedProjectFolder` takes a folder as outside
+   the data folder when its path relative to the data folder does not
+   start with `..` and is not absolute (`server/bot-cwd.ts:49-52`). The
+   test is on the text, not on the first path segment. So a folder
+   `<data folder>/..x` gives the relative path `..x`, which starts with
+   `..`, and passes as a project folder. `in_my_folder` then shares it
+   with a teammate (`bot-cwd.ts:59-62`). The comment of the function says
+   that the boundary is checked "against the data root as it really
+   resolves" (`:36-37`). This corrects item 7 of the folders part of
+   section 3 and the security list of section 8. The problem of
+   `changelog.md` section 5: "A secret or an access right in the wrong
+   place". It is not verified who can give a bot such a folder: the
+   folder must exist, and `validateBotCwd` must accept it (`:9-25` at
+   `96ff84455`).
+
+Files read for this section: `server/bot-cwd.ts` `:36-62`,
+`server/index.ts` `:862-865`, `:2762`, `:10663`, `:11897`, `:12532`,
+`:12546`, and `git diff -U0` of each file that the batch 23 section cites,
+from `68e42e6e61` to `741b0e8684`.
+
 
 ## 1. In short
 
@@ -1262,7 +1320,9 @@ Here are only the checks against changelog problems.
    by default) only when the folder is outside the data folder, also after
    links resolve. A link is shared as its target at check time
    (`bot-cwd.ts:38-62`, `server/index.ts:13505`). Security invariant: a
-   bot's private workspace never reaches a teammate.
+   bot's private workspace never reaches a teammate. (Corrected in batch 24: a
+   folder inside the data folder whose name starts with `..` passes as
+   outside. See "Changes up to `741b0e8684` (after v0.1.198)".)
 8. The UI: "New thread in a working folder…" in the bot row menu, for an
    admin in Advanced mode only (`src/components/Sidebar.working-folder.test.ts:57-92`).
 
@@ -1598,7 +1658,9 @@ proposals.
     untrusted (`server/replies.ts:164-168`). The answer carries information
     authority (`relayed-turn.ts:23-24`). The assistant has gates before and
     after the model (`representative.ts:44-74`). A hand-off never shares the
-    data folder, also through links (`bot-cwd.ts:38-54`). No fall back to
+    data folder, also through links (`bot-cwd.ts:38-54`), except a folder
+    whose name starts with `..` (corrected in batch 24, see "Changes up to
+    `741b0e8684` (after v0.1.198)"). No fall back to
     another model (`own-threads.ts:44-49`).
 
 ### 8.1 The page and the code disagree
@@ -1646,6 +1708,20 @@ and the teammate, and its window of 6 hours counts from the last rework
 [`remote-bots.md`](remote-bots.md).
 
 ## 9. Not verified
+
+- Batch 24 (`741b0e8684`): who can give a bot a working folder whose name
+  starts with `..` inside the data folder, and whether `validateBotCwd`
+  accepts it. `server/bot-cwd.test.ts` (141 lines) has no path with `..`
+  in it (a search, not a full read).
+- Batch 24: the cites of this file at `96ff84455`, `54a74441f`,
+  `eb9059671` and `26a102f16` in files that other commits of the range
+  change (`server/store.ts`, `server/steer-queue.ts`,
+  `server/room-turn-timeout.ts`, `server/routes/event-feed.ts`,
+  `server/routes/bot-messages.ts`, `server/host/person-waits.ts`,
+  `server/message-db.ts`, `server/config.ts`, `server/computer-frames.ts`,
+  `packages/phone-protocol/src/wire.ts`) were not mapped to
+  `741b0e8684`. They are at their own commits. Those commits belong to
+  other research files of batch 24.
 
 - The update of 2026-12-05 (`26a102f16`): the page
   `chat-and-teams.mdx` and the Team map links (`src/`) were not read. The

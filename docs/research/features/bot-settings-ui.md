@@ -605,6 +605,119 @@ Files read for this section: `server/registry-save.ts` (complete at
 `server/workspace.ts` `:136-149`, and the commit list of the range for each
 cited file.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24). It is
+backend only. Each line number in this section is at `741b0e8684`. No
+release has these commits yet. In this range, only `8da3d5f4e1` and
+`93a473ee5d` change a fact of this feature. Other commits change
+`server/request-auth.ts`, `server/store.ts` and `server/index.ts`, which
+this file cites, but they only move lines or change other code (item 3).
+Checked with `git log 68e42e6e61..741b0e8684` on each cited server file.
+`server/routes/bots-create.ts`, `server/workspace.ts`, `server/bot-api.ts`,
+`server/routes/tasks.ts`, `server/routes/thread-models.ts`,
+`server/registry-save.ts` and `packages/phone-protocol/src/approval-mode.ts`
+have no change.
+
+1. **The settings tool of a bot can change its mascot look**
+   (`8da3d5f4e1`, #8802). Before, only the look editor of the panel wrote
+   the look fields (section 3.11, item 3, and section 4).
+   - The entry `bots.settings` of the settings tool takes four more fields:
+     `mascotBody`, `mascotFaceColor`, `mascotBodyColor` and
+     `mascotMaterial` (`server/app-settings/registry-bots.ts:60-63`). The
+     values are the same schemas as the wire types: the body ids, the face
+     colours, `#rrggbb` and the finishes, each also `null` except the body
+     (`packages/phone-protocol/src/bot-avatar.ts:3`, `:7-9`, `:13-16`).
+   - The tool tells the model the allowed values
+     (`registry-bots.ts:288`). The words "look", "avatar", "mascot", "body",
+     "shape" and "material" find the entry (`:285`).
+   - One call can name one bot (`botId`), a list of up to 200 bots, or
+     `"all"` (`botIds`, `:15-19`). So one sentence to the bot can restyle
+     the whole team.
+   - Undo writes back the look that each bot had. A bot with no body gets
+     `cursor`, the default body (`:292`, `:60`;
+     `packages/phone-protocol/src/bot-body.ts:20-22`). The restore is at
+     `registry-bots.ts:181-194`.
+   - The write goes through `PATCH /api/bots/:id` on loopback, with the
+     scopes `admin` and `client` (`server/app-settings/registry.ts:384`,
+     `:398`). So the checks of the route apply, and a bad value gets 400
+     (`server/bot-profile.ts:76-79`, `:133-144`).
+   - The tool writes only in a turn of the owner (`server/app-settings/host.ts:100-102`),
+     and it shows a card with Undo (`:148-154`). The data for Undo is in
+     a map in memory (`host.ts:92`, `:153`). A restart loses the Undo of a
+     group restyle. The look stays changed.
+   - The look editor of the panel and its "Give this body to the other
+     bots" are in `src/`, and they were not read for this range. The tool
+     is a second path to the same fields, with Undo. At the last read, the
+     editor had no Undo for the group change (section 3.11, item 3).
+2. **A change of engine or level can clear "This computer"**
+   (`93a473ee5d`, #8792). The full facts are in
+   [`bot-profile.md`](bot-profile.md), "Changes up to `741b0e8684`",
+   item 1. For this feature:
+   - A dialog save of a new model, `approvalMode` or `autoApprove`, with no
+     `computer` field, clears the place when the bot is on This computer
+     and the new engine may not control it at the requested level
+     (`server/routes/bot-patch.ts:655-669`). The check is
+     `localComputerAllowed` (`server/local-routing.ts:17-20`).
+   - A save of `computer: "local"` for such an engine below Full access
+     gets 400 `serverError.computer.aiUnsupported`
+     (`bot-patch.ts:670-675`).
+   - So section 3.11, item 7 ("A saved place that becomes unusable stays
+     saved and checked. The code never changes it.") is now true only of
+     the client. The server can clear the place in the same save as the
+     model or the level. What the panel shows after this was not read.
+   - Section 5 problem: none of the list. The field of one setting now
+     changes with no request for it, but the commit fixes a turn that
+     failed each time (issue #8702 of the reference, named in the commit).
+3. **Lines that moved** (cites of the section "Changes up to
+   `68e42e6e61`" and of section 3):
+
+   | Cite | At `741b0e8684` | Why |
+   |---|---|---|
+   | `server/routes/bot-patch.ts:247-269` (image route) | `:248-270` | one import line added (`93a473ee5d`) |
+   | `bot-patch.ts:424-425` (MCP limit) | `:425-426` | the same |
+   | `bot-patch.ts:691-718` (loosened list), `:719-727` (guard) | `:713-740` (`fallback` at `:723-724`), `:741-749` | the same, and 21 new lines at `:655-675` |
+   | `server/request-auth.ts:653-657` (`memberBotCreateViolation`) | `:662-666` | `482be8c488` and `258bb4dfda` add lines above. The body did not change |
+   | `server/request-auth.ts:605-609` (section 3.6, the fields a member may send) | `:606-609` (`CLIENT_BOT_PATCH_FIELDS`) | the same |
+   | `server/app-settings/registry-bots.ts:48` (`memoryLearnAboutMe`) | `:50` | `8da3d5f4e1` |
+   | `server/routes/bots-create.ts:135-141`, `:146`, `:181`, `:285-288` | no move | no commit in the range |
+   | `server/workspace.ts:136-149` | no move | no commit in the range |
+   | `server/store.ts` (each cite valid at `68e42e6e61`) | no move | `6d20303b69` and `5fba4afc6a` change lines only in place (each hunk of `git diff -U0` replaces lines one for one) |
+   | `server/index.ts:2614` (`checkedTaskModelSwitch`) | `:2613` | one import line removed at `:452` |
+   | `server/index.ts:3384-3385` (`switchTaskModel` of the desktop channel) | `:3383-3384`; the error text is `:3389` | the same |
+   | `server/index.ts:4035` (task `cwd`) | `:4034` | the same |
+   | `server/index.ts:8215`, `:9985` ("File locations") | no move | a line added at `:8078` makes the shift zero after it |
+
+   The cites of `server/store.ts` and `server/index.ts` that the section
+   "Changes up to `68e42e6e61`" did not map stay at their older commits
+   (section 9).
+
+Problems of `changelog.md` section 5 in this range:
+
+- **State lost at a restart or a crash:** yes, in a small way. The Undo of
+  a look change by the settings tool is in memory (`host.ts:92`). A
+  restart between the change and the click on Undo leaves no way back for
+  a group restyle of up to 200 bots, or of all bots. A group change is
+  also a loop of separate saves, and the card with Undo comes after the
+  loop (`registry-bots.ts:131-147`; `host.ts:148-153`). A crash inside
+  the loop leaves some bots changed, with no card and no Undo. Read from
+  the code, not run.
+- No other problem of the list was found in the range for this feature.
+
+Files read for this section: `server/app-settings/registry-bots.ts`
+(complete, 314 lines), `server/routes/bot-patch.ts` `:640-680` and
+`:705-750`, `server/local-routing.ts` `:1-30`, `server/request-auth.ts`
+`:600-670`, `packages/phone-protocol/src/bot-avatar.ts` (complete, 97
+lines), and the diffs of `8da3d5f4e1` and `93a473ee5d` outside `src/`.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- The server refuses an effort that `offeredEffortLevels` does not list:
+  400 `effort "<level>" is not offered by this bot's engine`
+  (`server/index.ts:2599-2602`). The model's own levels come first, then
+  the levels of the engine, then the levels of the adapter
+  (`packages/phone-protocol/src/effort-levels.ts:9-16`).
+
 ## 2. Files read completely
 
 All paths are in the reference project. The files that bot-profile.md read
@@ -832,7 +945,9 @@ Error paths and limits:
   - a turn runs during a memory or browser change (`:349`, `:427`, `:708`)
   - the VPS is busy during a server move (`:465-505`)
   - the bots of a department are busy (`:655-656`)
-  - "a bot is working right now" (`:715-730`).
+  - "a bot is working right now" (`:715-730`). (At `741b0e8684` these two
+    are `:730` and `:744`, `:790`, `:796`, `:805`; see "Changes up to
+    `741b0e8684`", item 3.)
 - When the page closes (`pagehide` or `beforeunload`), the queue sends the
   waiting edits with `keepalive`. It does this only for a body under
   60,000 bytes (`src/state/bot-patch-queue.ts:315-333`). A crash or a
@@ -1048,7 +1163,7 @@ gets these from the New-bot template, because its POST has no
 A team User's copy is less restricted than its source. The server forces
 `useDefaults: false` (`server/routes/bots-create.ts:140`). The client sends
 no `toolScope`, and a member cannot send one
-(`server/request-auth.ts:605-609`). An absent scope allows every tool
+(`server/request-auth.ts:605-609`; `:606-609` at `741b0e8684`). An absent scope allows every tool
 (`packages/phone-protocol/src/tool-scope.ts:72-75`). This answers an open
 point of bot-profile.md. P445 of [`tool-selection.md`](../../plan/tool-selection.md)
 already names this risk.
@@ -1242,7 +1357,8 @@ What the command does is in bot-profile.md 3.8 (`server/setup-mode.ts`).
 
 When the engine works in a folder, the system prompt gets a section "File
 locations" (`server/index.ts:8236`, `:10020`). Its text comes from
-`workspaceLocationsPrompt` (`server/workspace.ts:138-151`). The JSON keys:
+`workspaceLocationsPrompt` (`server/workspace.ts:138-151`; `:136-149` at `68e42e6e61`
+and at `741b0e8684`, see "Changes up to `741b0e8684`", item 3). The JSON keys:
 
 | Key | Value |
 |---|---|
@@ -1285,7 +1401,8 @@ code that enforces them.
      (`:71`).
    - "Give this body to the other bots" writes `mascotBody` to each other
      bot that the person may rename. It has no confirm and no undo
-     (`:75-76`, `:148-160`).
+     (`:75-76`, `:148-160`). (After v0.1.198 the settings tool of a bot
+     can also change the look of many bots, with Undo, (see "Changes up to `741b0e8684`"", item 1.)
    - Reset writes `color: "green"`, `mascotBody: "cursor"` and clears the
      other look fields. It keeps `avatarUrl` (`:131-139`;
      `src/components/avatar-editing.tsx:24`).
@@ -1330,7 +1447,8 @@ code that enforces them.
    - A place that the policy or a block makes unusable is disabled, with its
      reason as a hint (`:65-68`; `src/components/PlaceChip.tsx:32-35`). A
      saved place that becomes unusable stays saved and checked. The code
-     never changes it (`:72-76`, `:91`). "Off" shows only when it is the
+     never changes it (`:72-76`, `:91`). (After v0.1.198 the server can
+     clear This computer in a save of the model or the level (see "Changes up to `741b0e8684`"", item 2.) "Off" shows only when it is the
      saved value, and it is disabled.
 8. The Apps page switch (`src/components/bot-panel/pages.tsx:64-67`) calls
    `appSwitchPatch` (`src/lib/bot-app-access.ts:46-61`):
@@ -1391,7 +1509,7 @@ The bot record fields that this feature writes (all through
 | Field | Values | Written by |
 |---|---|---|
 | `name`, `title`, `description`, `soul` | Text with the limits of `BOT_PROFILE_LIMITS` | Hero, identity, soul |
-| `color`, `mascotBody`, `mascotExpression`, `mascotBodyColor`, `mascotFaceColor`, `mascotMaterial` | Look values, or `null` | Look editor |
+| `color`, `mascotBody`, `mascotExpression`, `mascotBodyColor`, `mascotFaceColor`, `mascotMaterial` | Look values, or `null` | Look editor. After v0.1.198 also the settings tool of a bot (see "Changes up to `741b0e8684`"", item 1) |
 | `avatarUrl`, `avatarCrop`, `avatarZoom`, `avatarFocusX`, `avatarFocusY` | Attachment address, `mascot`/`circle`/`rounded`/`square`, numbers | Look editor |
 | `replyStyle` | `default`, `conversational` | Soul |
 | `newThreadModel` (new in v0.1.190) | A model selection, or absent | Not by the PATCH. A pick in a thread by an owner or an admin, in the same write as the thread (`server/store.ts:2057-2059` at `54a74441f`). A change of the bot model clears it |
@@ -1400,7 +1518,7 @@ The bot record fields that this feature writes (all through
 | `visibility` | `everyone`, `admins`, or a list of people | Visibility |
 | `checkWork` | `{}`, `{ checker }` or `null` | Model |
 | `memoryModel` | `{ instanceId, model }` or `null` | Memory |
-| `computer` | `null` (auto), `local`, `browser`, `cloud`, `vm`, `off` | Where page |
+| `computer` | `null` (auto), `local`, `browser`, `cloud`, `vm`, `off` | Where page. After v0.1.198 a save of the model or the level can clear `local` (see "Changes up to `741b0e8684`"", item 2) |
 | `acknowledgeLocalAuto` | `true`, a consent flag | Where page |
 | `vpsAlias`, `cloudBackend`, `autoStartVps` | SSH alias or `null`, `box`/`vps`, boolean | Access, Where page |
 | `phoneApps` | Off, Read, or Read and write, for each capability | Phone apps |
@@ -1515,7 +1633,7 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 | Signed-out engine in the picker | `src/components/ModelPicker.tsx:510-895`, `src/lib/engine-rail.ts` | P499 to P502 of [`engines-and-accounts.md`](../../plan/engines-and-accounts.md). The `SignedOut` refusal of `bot-engine` (P500) |
 | App scope switch | `src/lib/bot-app-access.ts` | P258 and P259 of [`connected-apps.md`](../../plan/connected-apps.md), step 16 |
 | `/setup` | `src/components/Composer.tsx:324-344`, `server/setup-mode.ts` | P418 of `bot-profile.md`, after steps 15 and 16 |
-| File locations text | `server/workspace.ts:138-151` | Step 11. Text from stored data (`AGENTS.md`) |
+| File locations text | `server/workspace.ts:138-151` (`:136-149` at `741b0e8684`) | Step 11. Text from stored data (`AGENTS.md`) |
 
 ## 8. Where we can be better
 
@@ -1634,6 +1752,15 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 - The update to `26a102f16`: the picker side of the engine change of
   v0.1.194 (bots of the removed engines ask for an engine) and of the
   Claude sign-in of v0.1.195. Both are in `src/`.
+- The update to `741b0e8684`: the cites of `server/store.ts` and
+  `server/index.ts` that no earlier update mapped to `68e42e6e61` (for
+  example section 3.7 at `42f86aefd`). Only the lines in the table of item
+  3 were mapped.
+- The update to `741b0e8684`: what the panel and the dialog show after the
+  server clears This computer, and what the store does with
+  `patch.computer = undefined` (`server/routes/bot-patch.ts:667`).
+- The update to `741b0e8684`: the client side of `8da3d5f4e1` (the card of
+  the settings tool and the look editor in `src/`).
 - The update to `26a102f16`: the callers of `commitBotChange` that name
   one thread. This update did not check that each change touches only
   that thread (`server/registry-save.ts:16-17`).

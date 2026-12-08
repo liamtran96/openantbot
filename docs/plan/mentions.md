@@ -24,6 +24,10 @@ the reference project.
   v0.1.198, for the other commits of `26a102f16..68e42e6e61` that change
   a cited file, backend only. The new proposal is P1663, at the
   end of this file.
+- **Update of 2026-12-08 (batch 24):** at commit `741b0e8684` (upstream
+  `main` of 2026-12-07, after v0.1.198), backend only. No new proposal.
+  New facts for P326 and P330, and the lines that moved, are at the end
+  of this file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -722,4 +726,29 @@ These files of that section did not change: `server/host/team-messages.ts`,
 `server/board/wiring.ts`, `server/default-groups.ts` and
 `server/department-access.ts`. `packages/phone-protocol/src/wire.ts`
 changed only near line 303, so `:588` holds.
+
+## Notes from batch 24 (at `741b0e8684`, after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`.
+
+- **P326 (a message keeps its resolved tags) and P330 (picks in the
+  queue).** `3f823c0fb7` gives the one-to-one queue item a field
+  `pointedRefs`, kept in the durable follow-up row, and the drain writes
+  it on each transcript row as `pointed` (`server/steer-queue.ts:41-42`,
+  `:153`, `:248`; `server/message-db.ts:221`). The picks still do not go
+  on the row. The drain joins the picks of the group and gives them to
+  the turn only (`server/steer-queue.ts:258`, `:269`). So the reference
+  now keeps the chips of a page or a file comment with each queued line,
+  but not the bot that a tag meant. This supports P326: the row can keep
+  its resolved tags in the same way.
+- **The lines of P1137 and P1663** moved one line up:
+  `server/index.ts:3905-3925` → `:3904-3924`, `:3911-3914` →
+  `:3910-3913`, `:3912` → `:3911`, `:3922` → `:3921`, `:3845` → `:3844`.
+  The cites of P1663 at `server/index.ts:9477` and `:10333-10352` did not
+  move. P336: `noteHeldSkip` is `server/index.ts:4220`.
+- **P1282:** the people-only check of a shared chat is
+  `server/routes/bot-messages.ts:371-383` (it was `:345-357` at
+  `68e42e6e61`). Its rules did not change.
 

@@ -8,6 +8,11 @@ The cited lines of the proposals moved, P1375 is overtaken, and P1486 and P1487 
 Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
 The range does not change the bot API. Only the cited lines of the
 proposals moved. No proposal is new or overtaken.
+Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, upstream main
+after v0.1.198. The range `68e42e6e61..741b0e8684` does not change the
+bot API files. No proposal is new or overtaken. The section "Changes up to
+`741b0e8684` (after v0.1.198)" at the end of this file lists the new facts
+and the lines that moved.
 The sections "Where the proposals of both features go" and "Facts for other
 research files" stay at `eb9059671`.
 The steps, the pull requests and the order are in [`README.md`](README.md).
@@ -292,6 +297,36 @@ If P1371 plans the feature, these parts of v0.1.194 follow the reference:
   uploads folder (`:143-148`, `:290-299`).
 - A download gives only a listed file of the newest reply. The server checks
   the real path (`:358-369`, `server/message-file.ts:443-480`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The research of this update is the section "Changes up to `741b0e8684`
+(after v0.1.198)" of [`bot-api.md`](../research/features/bot-api.md). Line
+numbers on the right are at `741b0e8684`.
+
+- **P1383 and "The rest of the image and file change follows the
+  reference":** two new facts, no change to the proposals.
+  - A full attachment store during the image save gives the caller 507
+    with "The bot could not answer. Open this thread in the app to see
+    why.", because the store error has no `forCaller` mark
+    (`server/bot-api-host.ts:225`, `:415-419`, `:101-105`;
+    `server/attachments.ts:648-649`, `:337-339`). The new place
+    text of the store error goes only to the call log (`:112-115`).
+  - A reply can now carry a code file that the store keeps as plain text.
+    The GET of a reply file sends it as `application/octet-stream` with no
+    name (`server/bot-api-host.ts:371`). The rule of the app that a script
+    downloads as `.txt` (`server/message-file.ts:690`) is not used here.
+- **Lines that moved** in the proposals of this file:
+  - `server/index.ts:2749` is `:2748`, and `:7103-7131` is `:7102-7130`.
+  - The list of the fence in P1373 is at `26a102f16`: `:7497-7499`,
+    `:7695`, `:7752`, `:7766` are now `:7495-7497`, `:7693`, `:7750`,
+    `:7764`. `:9318` (P1376) is now `:9317`. The research file maps the
+    other cites of that list.
+  - `server/routes/bot-messages.ts:591-598` is `:636-643`, and `:615-617`
+    is `:660-662`.
+  - `server/message-file.ts:19` is `:20`, and `:443-480` is `:444-481`.
+  - The cites of `server/request-auth.ts` in the two sections that stay at
+    `eb9059671` were not mapped.
 
 ## Where the proposals of both features go when the author decides
 

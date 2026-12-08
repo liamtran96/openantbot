@@ -580,6 +580,50 @@ Files read for this section: `server/default-groups.ts` `:109-143`,
 `:70-76`, `server/bot-visibility.ts` `:286-291`, and `server/index.ts`
 `:11897`, `:12020`, all at `68e42e6e61`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (upstream main,
+2026-12-07, after the tag v0.1.198). Batch 24 read the range
+`68e42e6e61..741b0e8684` for this file, backend only.
+
+1. **The places in one list (UI, behind a flag).** Three commits of the
+   range change the sidebar for the flag `allPlaces` (Off): `2f31579d17`
+   ("Sidebar: every place that's yours in one list"), `e67019b0e6` (a
+   Settings switch for each own place) and the sidebar part of
+   `c39e2af3fd`. Their backend part is one row of `docs/feature-flags.md`
+   (`:63`): with two or more own places, the sidebar groups the bots
+   under a header for each place, with a pill that narrows the list to
+   one place, and the rail of places steps aside. The app asks each own
+   server for its bots once a minute while its window is in use, and
+   keeps their names in `places-seen.json`. The code is in `src/` and
+   `electron/` and was not read (backend only). The server part of
+   `c39e2af3fd` is the place proxy, recorded in
+   [`remote-bots.md`](remote-bots.md) "Changes up to `741b0e8684`".
+2. **No change of the department rules.** `server/default-groups.ts`,
+   `server/department-access.ts`, `server/routes/groups.ts`,
+   `server/bot-visibility.ts`, `server/routes/sidebar-sections.ts`,
+   `server/department-grants.ts`, `server/host/team-messages.ts` and the
+   order routes have no change in the range. `server/index.ts:11897` and
+   `:12020` do not move.
+3. **Lines that moved** (each checked by its text; the lines at
+   `26a102f16` in the section "Changes up to `26a102f16`" were the same at
+   `68e42e6e61`):
+   - `server/section-context.ts` gets 8 lines at `:172-179`
+     (`departmentKeys`, from `2d13d4193d`, a skill for a department: see
+     the skills research file). It now has 480 lines. Lines after 171 move
+     by +8: the shared order `:195-202` → `:203-210` (`:199` → `:207`,
+     `:200` → `:208`), rename and delete `:204-250` → `:212-258`, and
+     `ruleFloor` of the meta `:390-391` → `:398-399`. Lines up to 171 do
+     not move.
+   - `server/request-auth.ts` gets 5 lines at `:338-342` and 1 line at
+     `:419` (other features). So `CLIENT_ALLOW` of the sidebar
+     `:535-539` → `:541-545` (`:538` → `:544`), and `requiredScope`
+     `:587-594` → `:596-603`.
+
+Files read for this section: the diff of `server/section-context.ts` and
+`server/request-auth.ts` from `68e42e6e61` to `741b0e8684`, and the moved
+lines by their text; `git diff --stat` of the other cited server files.
+
 
 ## 2. Files read completely
 
@@ -1532,6 +1576,14 @@ confirmations.** These parts follow the reference:
 | "Busy" and races between bots | Yes. The bot order has no queue and an unsafe rollback. No order has a version. The local lists have no listener for other windows. A drag uses the lists of the last render. A rename and a delete are refused while a member is busy | `src/components/bot-sections.ts:36-45`; `src/lib/sidebar-preferences.ts:423-458`; `server/store.ts:666-671`, `:727-729` (lines at v0.1.190) |
 
 ## 9. Not verified
+
+- Batch 24 (`741b0e8684`): the sidebar code of the places in one list
+  (`2f31579d17`, `e67019b0e6`, `c39e2af3fd`, behind `allPlaces`) was not
+  read. Only `docs/feature-flags.md:63` was read.
+- Batch 24: the cites of this file at older commits in
+  `server/store.ts`, `server/harness/registry.ts` and
+  `packages/phone-protocol/src/wire.ts`, which other commits of the range
+  change, were not mapped to `741b0e8684`.
 
 - The update of 2026-12-05 (`26a102f16`): the window of the Coordination
   dialog and the department headings (`src/`) was not read. No test was

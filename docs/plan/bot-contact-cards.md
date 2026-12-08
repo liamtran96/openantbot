@@ -9,6 +9,11 @@ The SDK coding engine may now control this computer on a Full access turn
 (`b1eed9b1cb`, v0.1.196). P1454 is corrected and still stands. The lines
 that moved are corrected in place. No new proposal.
 
+Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, after v0.1.198.
+The contact cards and the approval rules did not change. P1454 stands; the
+new facts and the moved lines are in the section "Notes from batch 24". No
+new proposal.
+
 The proposals from the research file
 [`../research/features/bot-contact-cards.md`](../research/features/bot-contact-cards.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -257,3 +262,29 @@ file. Each line of the reference here is at `26a102f16`.
   `token_endpoint_auth_method` are at `server/mcp-oauth.ts:589`, `:591`.
 - **P343 (test a key before the save).** No change. The probe now removes
   each provider key in all letter cases (`server/mcp-probe.ts:65`).
+
+## Notes from batch 24 (`741b0e8684`)
+
+From the section "Changes up to `741b0e8684` (after v0.1.198)" of the
+research file. Each line of the reference here is at `741b0e8684`.
+
+- **P1454.** Not overtaken. The cited lines moved:
+  `server/drivers/grok-build/driver.ts:62-66` → `:72-76`, `:170-171` →
+  `:194-195`, `:197-198` → `:225-226`; `server/index.ts:7765-7767` →
+  `:7764-7766`; `server/contracts.ts:302-304` → `:303-305`;
+  `server/local-routing.ts:16-19` → `:17-20`. New facts:
+  - The comment above the mount of the person's servers says "every call
+    rides the normal permission flow" (`server/index.ts:7763`). The SDK
+    coding engine has no such flow, so the comment is not true for it
+    (inferred, no test). Ours: a test, not a comment, holds this rule.
+  - `93a473ee5d` adds the Full-access check of This computer in two more
+    places: the settings route refuses This computer on such an engine
+    below Full access (`server/routes/bot-patch.ts:670-675`), and a turn
+    skips a sticky This computer (`server/local-routing.ts:22-29`,
+    `server/index.ts:8013-8016`). The person's MCP servers still get no
+    such check. Option (a) of P1454 can use the same capability value.
+- **P341.** No change. `server/auto-approve.ts` and
+  `server/outbound-hold.ts` have no diff in the range. The Claude lines
+  `claude.ts:676-680`, `:858-859` and `:1014` did not move.
+- **P344.** No change. `server/routes/bot-patch.ts:424-426` at
+  `68e42e6e61` is now `:425-427` (one import line).

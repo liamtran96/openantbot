@@ -23,6 +23,9 @@ the reference project.
 - **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
   tag v0.1.198. No new proposal. The new facts are at the end of this
   file.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
+  v0.1.198. One commit changes the checkpoint (`066e487773`). No new
+  proposal. The new facts are at the end of this file.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -254,3 +257,35 @@ file has the section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
   `:852` and `:856`.
 - **P523 (the person's own hooks).** `server/drivers/claude-hooks.ts` did
   not change after `26a102f16`. The cite `:35-54` holds.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+Batch 24 read `68e42e6e61..741b0e8684`. The research file has the section
+"Changes up to `741b0e8684` (after v0.1.198)". No new proposal.
+
+- **P517 (a time limit on the snapshot before dispatch).** Commit
+  `066e487773` makes the queue of a folder shared by all the bots of that
+  folder (`server/checkpoints-worktree.ts:39-68`). The snapshot runs inside
+  it (`server/checkpoints.ts:842-851`). On Windows a collection that has
+  started is not stopped, and the turn waits for it (`:774-778`). So the
+  turn of one bot can now wait for the `git gc` of another bot. Each git
+  call still has 120 s (`:131`), and the wait in the queue has no limit of
+  its own. The problem of P517 is now larger, and P517 stands. The cite
+  `server/checkpoints.ts:113` of P517 is `:131` at `741b0e8684`, and the
+  queue `:263-276` is `:285-291` plus the folder queue.
+- **P925 (delete the temp pack files).** The sweep and its constant moved
+  to `server/checkpoints-worktree.ts:5-24`, with no change of behaviour.
+  The calls are at `server/checkpoints.ts:147`, `:387`, `:782` and `:843`.
+  The test is `server/checkpoints.test.ts:528-550`.
+- **P519 (full results as a capability).** The tool rows of
+  `server/drivers/openai-chat.ts` get the `itemId` at `:855` and `:859`.
+- **P521 and P524.** `EXCLUDES` is `server/checkpoints.ts:30-126`. The
+  diff from the commit before the turn is `:964`.
+- **P1476 (one list of access fields).** A note of batch 23, checked at
+  `741b0e8684`: the reference has a test for the risk that P1476 names.
+  Its case "names every listed field" sets each field of
+  `THREAD_SAFETY_FIELDS` on a thread with no other safety field and expects
+  the digest to move (`server/bot-safety-digest.test.ts:129-141`, from
+  `e61074dabe`, v0.1.194). So a field added only to the list fails that
+  test. P1476 asks for the same guard, so it follows the reference now. The
+  author can close it, or keep it as the rule for a check that we add.

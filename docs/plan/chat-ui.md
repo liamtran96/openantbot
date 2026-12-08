@@ -14,6 +14,10 @@ this file.
   P125 have new facts. P1114 and P1115 go to step 14, P1116 and P1118 to step 7,
   and P1119 to step 11. P1117, P1120, P1121, P1122 and P1123 go to later window
   steps.
+- **Updated on 2026-12-08 (batch 24) to reference commit `741b0e8684`**
+  (upstream main, after v0.1.198). Only the range `68e42e6e61..741b0e8684`
+  was read. No new proposal. P34 and P1609 get new facts, in the section at
+  the end of this file.
 - **The main finding:** the reference sends each `content.delta` to the
   window with no masking. The window masks the text only when it draws it
   (`server/harness/public-reply.ts:1-3`, `src/state/live-reply.ts:183-185`).
@@ -541,3 +545,34 @@ gives the P-numbers.
     picks it up within a day" (`burger.ts:72`). A judgment call: the
     closest release problem is "A turn or a wait that does not end"
     (v0.1.153, work "closes after three, instead of waiting forever").
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. This
+update gives no new proposal.
+
+- **P34 (the edit of a queued message):** a new fact. A queued item now
+  also keeps `pointedRefs`, the chips of page picks and file comments
+  (`server/steer-queue.ts:41-42`). The rows that the window gets still
+  have only `{queueId, text, reason?, why?, sender?}` (`:107-115`). So the
+  list of what an edit loses gets one more item on the server side. Our
+  `edit_queued` changes only the text of the stored row, so the chips stay
+  with the row. P34 stays as it is.
+- **P1609 (a program waits for the card, and the run checks its hash):** a
+  new fact. The resume of a paused run now looks up the skill again. A
+  skill that is gone ends the run, and a skill that cannot be read keeps
+  it (`server/skill-burger/runs.ts:144-158`). The lookup gives the
+  current sha256, but the resume still runs `run.source`, the program as
+  it ran, and compares no hash (`:149`, `:159`). So the "Problem in the
+  reference" of P1609 stays: a changed program is not checked at resume
+  either.
+- **File comments and the Tab suggestion:** they follow the reference,
+  and no step of [`README.md`](README.md) has them yet. Facts for the
+  later window step: a comment is a typed item of `pointed` with its own
+  conversation id, and the server refuses it in another conversation
+  (`server/pointed.ts:51`, `:95`). The model gets the file, the place and
+  the quote inside a records block, and the note outside it
+  (`server/pointed.ts:60-70`). The Tab suggestion drops a line that ends
+  with a colon (`shared/suggested-reply.ts:76-77`).
+

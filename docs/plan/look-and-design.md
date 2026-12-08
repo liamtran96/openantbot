@@ -516,3 +516,32 @@ Line numbers are at `26a102f16`.
 
 - None in the backend of this feature. P1530 is a judgment call. P1529 and
   P1531 are choices.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research of this update is the section "Changes up to `741b0e8684`
+(after v0.1.198)" of [`look-and-design.md`](../research/features/look-and-design.md).
+Line numbers are at `741b0e8684`. No proposal is overtaken, and there is
+no new proposal.
+
+New facts for open proposals:
+
+- **P689** (theme CSS cannot reach the cards that ask the person): still
+  needed. The theme tier is still "safe" and the card applies at once
+  (`server/app-settings/host.ts:148-154`, was `:144-150`). The guard is
+  still the owner test (`:222-223`, was `:206-207`). Only the words of the
+  refusal changed: they now name the reason, except on a shared server
+  (`themeRefusal`, `:207-214`, `73f80c29d0`).
+- **P692** (the Undo of a look change): the stale check is now at
+  `host.ts:299-300` (was `:268-269`), and the 409 at `:298`. The logic did
+  not change.
+- **P291** (the Undo record is stored with its card): the memory map is
+  now `host.ts:92` and `:153` (was `:88`, `:149`). Since `8da3d5f4e1` the
+  mascot look of a bot, or of many bots in one call, also keeps its Undo in
+  this map (`server/app-settings/registry-bots.ts:60-63`, `:292`). A
+  restart loses the Undo of a group restyle too.
+- **P700** (the banner): the banner GET is now client-allowed at
+  `server/request-auth.ts:546-547`.
+- The UI rule of motion in `DESIGN.md` changed (the 300 ms ceiling and the
+  side panel slide). The window code was not read.
+

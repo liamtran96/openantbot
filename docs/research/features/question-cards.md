@@ -23,6 +23,12 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
   marked "(changed in v0.1.194)" or "(changed in v0.1.195)" have lines at
   `26a102f16`. The update read only the commits from `eb9059671` to
   `26a102f16`.
+- **Updated on 2026-12-08 to commit `741b0e8684`** (upstream `main` of
+  2026-12-07, after v0.1.198), batch 24, backend only. The section
+  "Changes up to `741b0e8684` (after v0.1.198)" has the result: a line
+  with pointed chips is not a parked answer, a cancelled Claude ask opens
+  no card, routine questions leave Needs you in two new ways, and a
+  routine run keeps several open asks.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -534,6 +540,140 @@ changed in place, and no cited line moved. Full access still runs with
 
 `server/drivers/pi-mcp-extension.ts:562-610` keeps its numbers.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24), backend
+only. `741b0e8684` is upstream `main` of 2026-12-07. No release has these
+commits yet. Each line number in this section is at `741b0e8684`. The
+update read the backend part of `3f823c0fb7` in full, and the diffs of
+the other commits that change a file that this file cites.
+
+1. **A line with pointed chips is never the answer to a parked
+   question** (`3f823c0fb7`). "Pointed chips" are the page picks and the
+   new comments on files that a person adds to a message.
+   - The check before `coordinator.answer` and `signInSettle.answerInChat`
+     now also needs `!opts?.app?.pointed?.length`
+     (`server/index.ts:7553`). `coordinator.answer` takes a person's line
+     as the answer of a handed-on node in `needs_input` that has a
+     question and no cards (`server/runtime-coordinator.ts:658-662`). The
+     commit text says: "a send that carries chips is never taken as a
+     parked answer". So such a line starts an ordinary turn.
+   - A line with only file comments and no typed words does not count as
+     empty for `continuingAfterFold` (`server/index.ts:7711`).
+   - **A gap, inferred from the code.** The check reads only
+     `opts.app.pointed`. The direct send passes `app`
+     (`server/index.ts:7062`). A line that waited in the queue does not:
+     the drain calls `startTurn` with the stored row as `userMessage` and
+     no `app` (`server/index.ts:7016-7019`). That row carries the chips
+     as `pointed` (`server/steer-queue.ts:248`). So a queued line with
+     chips, sent while the bot was busy, can still be taken as the answer
+     of a parked question when it drains. No test covers it. A search of
+     the server tests finds no test of the parked answer with chips.
+   - Problem of `changelog.md` section 5: "The same work done or
+     delivered two times, or lost" (the person's comment can become an
+     answer instead of a request). See P1737 in
+     [`../../plan/question-cards.md`](../../plan/question-cards.md).
+2. **Claude: an ask whose call is already cancelled opens no card**
+   (`b31aa2c54f`). `ask` now returns the system reply at once when the
+   abort signal of the tool call has already fired
+   (`server/drivers/claude-asks.ts:51`). It makes no entry, no card and no
+   `request.resolved`. For a question, the SDK gets `allow` with
+   `answers: {}`, so no answer is made up. Tests
+   `server/drivers/claude-asks.test.ts:61` (a permission) and `:83` (a
+   question). Before, such an ask got a card for a call that Claude had
+   already cancelled. Its listener for `abort` was added after the abort
+   (`:64`), so only the turn end settled it (inferred). Item 1 of the
+   section "Changes up to `26a102f16`" lists the abort path: it is still
+   `:57`, `:61` and `:64`.
+3. **A routine question leaves Needs you in two new ways**
+   (`7b94f66a10`). Item 2 of the section "Changes up to `eb9059671`" said
+   that a later plain report of the same routine ends an older question.
+   A quiet run posts no line, so it did not end one. The commit text
+   says: "A routine's NEEDS INPUT line kept its chat under Needs you
+   after the person reconnected the apps it asked for, and after later
+   runs ended with nothing new".
+   - A quiet run removes `needsYou` from each older question line of the
+     same routine in its chat (`settleAsks`,
+     `server/automation-reports.ts:247-259`, called at `:295` and `:435`).
+     "Older" is an earlier `scheduledFor`, or the same time and an earlier
+     start (`ranBefore`, `:130-131`).
+   - A question that waits for a busy chat and that a later quiet run
+     answered is written with no `needsYou`, no unread mark and a "done"
+     notice (`settled`, `:143`; `asks`, `:299`; `:306`, `:313-314`). At
+     start, the flush finds these again from the quiet runs (`:331-334`).
+   - When the person connects an app, each routine question of the last 7
+     days that names it loses `needsYou`, once every app that it names is
+     connected (`settleRoutineAppAsks`,
+     `server/host/connect-card-settle.ts:52-82`). The question text is
+     matched to the app label and slug as whole words (`:55-56`).
+   - `person-waits` now also refreshes a watched thread when a routine
+     report line is patched, not only when it is written
+     (`server/host/person-waits.ts:134`). So the removal of `needsYou`
+     ends the wait.
+   - The old cite `server/automation-reports.ts:276` (the write of
+     `needsYou: true`) is now `:306`.
+   - Problem of section 5: "A turn or a wait that does not end". This is
+     the third fix of the routine question (after `19fe17442e` and
+     `3e1006ec6d`, v0.1.193).
+4. **A routine run keeps several open asks** (`ee16de6edc`). The run
+   record had one `asked` entry, set only when none was open
+   (`run.asked ??= askOf(…)`). An answer to that ask ended the wait, so a
+   second open question counted as work time toward the run limit
+   (inferred from the old code). Now:
+   - `RoutineRunAsk` has the first ask and a list `pending` of the others.
+     Their shared wait counts once (`server/routine-waits.ts:17-21`).
+   - `openAsk` adds a new request to `pending`, and ignores a repeat of a
+     known `requestId` (`:39-49`).
+   - `settleAsk` removes the answered request, and keeps the start of the
+     shared wait when the oldest request is answered first (`:57-77`). A
+     permission ask that timed out still stops the run with "Stopped:
+     nobody answered the approval …" (`:66`).
+   - The run stays in its wait while another ask is open
+     (`server/routines.ts:1277-1279`).
+   - Tests `server/routine-concurrent-asks.test.ts:84-139`. One test says
+     that a restart of the manager clears the shared wait (`:139`).
+   - Problem of section 5: "A turn or a wait that does not end" (the
+     wait of the person counted as work).
+5. **The widget prompt still says "one thing at a time".**
+   `442707e6ad` changed the line `server/system-prompt.ts:324`, but only
+   its end: "options to choose from: call show_widget unasked". The ask
+   rule ("ask only what you cannot find or sensibly default, one thing at
+   a time") did not change. The fact of P1406 still holds.
+
+**No change in the range.** These cited files have no diff in
+`68e42e6e61..741b0e8684`: `server/host/ask-cards.ts`,
+`server/host/question-routing.ts`, `server/runtime-coordinator.ts`,
+`server/runtime/runtime.ts`, `server/runtime/envelope.ts`,
+`server/person-replies.ts`, `server/card-dismissal.ts`,
+`server/request-card.ts`, `server/today.ts`, `server/reply-habits.ts`,
+`server/host/archived-waits.ts`, `server/routes/internal-threads.ts`,
+`server/chat-notices.ts`, `server/drivers/acp/grok.ts`,
+`server/drivers/acp/capabilities.ts`, `server/drivers/pi-mcp-extension.ts`,
+`server/drivers/claude-sdk.ts`, `server/drivers/claude-elicitation.ts`,
+`server/drivers/mcp-elicitation-form.ts` and
+`packages/phone-protocol/src/ask-question.ts`. In
+`server/drivers/acp/core.ts` the `interaction_` test (`:580`) and the
+15-minute timer (`:662`) did not move. Full access in the Claude driver
+is still `bypassPermissions` (`server/drivers/claude.ts:678`).
+
+One fact of v0.1.198 that batch 23 left out: `openPersonWait(path,
+skip?)` gained an optional `skip` set (`shared/person-wait.ts:48-55`,
+`f8beda2f39`). Only the window passes it. The server's `open` passes
+none (`server/host/person-waits.ts:176`), so the server waits did not
+change.
+
+**Lines that moved.** Each new line was checked by its text.
+
+| File | At `68e42e6e61` | At `741b0e8684` |
+|---|---|---|
+| `server/index.ts` | `:4901` (the `person-waits` wiring), `:5546` (the Today caller) | `:4900`, `:5545` |
+| `server/index.ts` | `:9373`, `:11998` | no change |
+| `server/routines.ts` | `:834-838` (the unfinished runs of a webhook) | `:835-839` |
+| `server/contracts.ts` | `:321-322` (`askTool`), `:326`, `:327` (`respondToRequest`) | `:322-323`, `:327`, `:328` |
+| `server/drivers/grok-build/driver.ts` | `:63` ("The SDK raises no approval requests") | `:73`, and the security comment `:194` |
+| `server/routes/bot-messages.ts` | the late answer of the respond route: 400 "a question answer is required" and 200 `late: true` | `:878`, `:882` (a second copy at `:752`, `:755`) |
+| `server/drivers/openai-chat.ts`, `openai-chat-protocol.ts` | `redactAskQuestions` (section "Changes up to `54a74441f`") | the call `openai-chat.ts:801`, the function `openai-chat-protocol.ts:232` |
+
 ## 2. Files read completely
 
 Paths are relative to the reference clone. The number is the line count.
@@ -817,6 +957,9 @@ Details that matter for the port:
    later report of the same routine asks nothing
    (`server/host/person-waits.ts:31-49` at `eb9059671`). Items 1 and 2 of
    the section "Changes up to `eb9059671`" (changed in v0.1.193).
+   (Changed after v0.1.198.) A later quiet run of the same routine, or
+   the connection of the apps that the question names, also ends it. See
+   item 3 of the section "Changes up to `741b0e8684`".
 
 ### 3.4 The person answers in the window
 
@@ -879,7 +1022,10 @@ Details that matter for the port:
   chat the line is steered or queued as usual (`ask-cards.test.ts:349-355`).
   It dedupes on `sendId` (`:316-317`). Codex: a typed message while its
   question is open is steered into the turn, not taken as the answer
-  (`steer-e2e.test.ts:717-721`).
+  (`steer-e2e.test.ts:717-721`). (Changed after v0.1.198.) A line that
+  carries pointed chips (page picks or file comments) is never taken as
+  the answer of a parked question, but only on the direct send. See item
+  1 of the section "Changes up to `741b0e8684`".
 - **A reaction.** 👍 or 👎 on a live card maps to the matching option, or
   "Yes"/"No". Not in rooms (`reactions.ts:34-48`, `:97-102`).
 - **A parked answer.** For a `needs-input-` card, `answerParked` finds the
@@ -1440,9 +1586,27 @@ Where the reference breaks our rules in `AGENTS.md`:
 | A turn or a wait that does not end (v0.1.153, "closes after three, instead of waiting forever") | Fixed for handed-on work only (commit `7dd032b8d`, `runtime.ts:859-878`). A root question has no limit. The close can come later than 72 hours after a late reminder. Points 4 and 8. At `26a102f16`: a parked question also ends when its thread is archived or closed (`server/host/archived-waits.ts:5`, `:15-41`, `6315200f50`) (changed in v0.1.194) |
 | The approval model (section 6, v0.1.126, "Question and approval cards no longer expire") | Commit `b82764109` removed the question timers in five drivers and missed `acp/core.ts:673-676`. Point 4. At `26a102f16` the ACP timer is still there (`acp/core.ts:661`). The Claude asks are in process, a question still has no timer, and a permission ask has 15 min (`claude-asks.ts:46`, `:62`). Claude's questions reach the person at Full too (`claude.ts:814-815`) (changed in v0.1.195) |
 | The same work done or delivered two times, or lost | Guards: each driver deletes the ask before it replies, the server settles only an unanswered card (`index.ts:6593`), a fixed `sendId` for a late answer (`person-replies.ts:123`), a store patch before memory (`store.ts:1236-1250`). Gaps: Pi and Codex async report a wrong outcome (point 3). Muse deletes the ask before the command (`muse-code.ts:691`). If the command fails after the engine got it, the late path can send the answer two times (plausible, not traced). A late answer to an expired card goes through (point 7) |
+| The same work done or delivered two times, or lost (after v0.1.198) | A line with pointed chips is no longer taken as a parked answer on the direct send (`server/index.ts:7553`). A queued line with chips can still be taken, inferred (`server/index.ts:7016-7019`, `server/steer-queue.ts:248`). P1737 |
+| A turn or a wait that does not end (after v0.1.198) | A routine question now also ends at a later quiet run or an app connect (`server/automation-reports.ts:247-259`, `server/host/connect-card-settle.ts:52-82`). A routine run keeps several open asks, and their wait does not count as work (`server/routine-waits.ts:17-21`, `:57-77`) |
 | State lost at a restart or a crash | The card and the assignment are stored. The request map, the driver maps and the waiting chips are in memory (section 3.9). A live ask cannot be answered after a restart. Its answer becomes a new message. A "Waiting on your answer" chip can stay unsettled (plausible, not tested). Point 5 |
 
 ## 9. Not verified
+
+Not verified in batch 24 (at `741b0e8684`):
+
+- That a queued line with pointed chips is taken as a parked answer when
+  it drains (item 1 of the section "Changes up to `741b0e8684`"). It is
+  read from `server/index.ts:7016-7019`, `:7553` and
+  `server/steer-queue.ts:248`. Nothing was run.
+- That an `abort` listener added after the abort never runs, so that a
+  cancelled Claude ask waited until the turn end before `b31aa2c54f`.
+  This is the usual rule of `EventTarget`. It was not run.
+- How a routine question that names no app, and that no later run
+  settles, leaves Needs you: only the 7-day window and a line of the
+  person were read (`server/host/person-waits.ts:38-49`).
+- Whether `asked` with `pending` is saved with the run record. The test
+  at `server/routine-concurrent-asks.test.ts:139` says that a restart of
+  the manager clears the shared wait. The save path was not read.
 
 - `server/permission-proxy.test.ts` and `server/teammate-follow-ups.e2e.test.ts`
   were not read.
@@ -1454,9 +1618,11 @@ Where the reference breaks our rules in `AGENTS.md`:
   (`server/card-dismissal.ts:13-14`), and that file did not change in the
   range. The drivers `server/drivers/claude-elicitation.ts` and
   `server/drivers/mcp-elicitation-form.ts` and the UI were not read.
-- (v0.1.193) Who sends the notification of a routine question.
-  `person-waits` sends none for it (`server/host/person-waits.ts:128-132`).
-  `server/automation-reports.ts` was not read.
+- (Closed at `741b0e8684`.) Who sends the notification of a routine
+  question. `person-waits` sends none for it
+  (`server/host/person-waits.ts:128-132`). The routine reports send it:
+  `deps.notify("question", …)` when the report asks and no later quiet run
+  settled it (`server/automation-reports.ts:299`, `:314`).
 - (v0.1.193) Whether a card that passes the 7-day window with no later
   event keeps its thread as `waiting-on-you`. No timer refreshes the map
   (`server/host/person-waits.ts:126-156`).

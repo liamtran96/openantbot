@@ -32,6 +32,12 @@ numbers are at `68e42e6e61`. The Skill Burger changes from `54a74441f` to
 `2bd09a761d` (21 files) are not read for this file. The other line
 numbers keep their commit.
 
+**Updated on 2026-12-08 to commit `741b0e8684`** (upstream main of
+2026-12-07, after the tag v0.1.198). Only the range
+`68e42e6e61..741b0e8684` was read, in the section "Changes up to
+`741b0e8684` (after v0.1.198)": comments on files, the Tab suggestion and
+the resume of a paused script run. Its line numbers are at `741b0e8684`.
+
 This file adds to three earlier files, which read the reference at `3aec210`:
 
 - [`event-bus-fold.md`](event-bus-fold.md), sections 3.13 to 3.16 and 5. This
@@ -626,6 +632,10 @@ run opens (`state.ts:44-51`).
 3. A refusal returns null, with no reason. The route answers 404: "it
    finished, was resumed already, or is more than a day old"
    (`runs.ts:143`).
+4. After v0.1.198 the route also looks up the skill after the take. A
+   skill that is gone ends the run with 404, and a skill that cannot be
+   read gives 422 and saves the run back (see the section "Changes up to
+   `741b0e8684`", item 6).
 
 Each save removes the `.run` files that are older than 24 h, by the file
 time (`state.ts:61-71`). Nothing tells the bot or the person.
@@ -809,6 +819,159 @@ counts. `server/index.ts:11885` wires `ran`. The count itself is in
   restarts and the keep-awake list is empty.
 - Whether the vendor can answer "lost" for a process that still runs. Then
   a program that catches the failure can start a second copy.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24).
+`741b0e8684` is upstream main of 2026-12-07, after the tag v0.1.198. Each
+line number in this section is at `741b0e8684`. Only the backend part of
+each commit was read (`MEMORY.md`, 2026-12-02). The panes, the viewers and
+the composer chips in `src/` were not read. `server/index.ts` was read in
+ranges.
+
+| Commit | What it changes for this file |
+|---|---|
+| `3f823c0fb7` | A message can carry comments on files: the wire type, the prompt block, an empty text, the queue and the parked answer (items 1 to 4) |
+| `741b0e8684` | The Tab suggestion of the composer drops a line that ends with a colon (item 5) |
+| `2d13d4193d` | Not a commit of this group. It changes the resume of a paused script Skill Burger, which section 5 of the batch 22 section describes (item 6) |
+
+1. **A comment on a file is a new kind of `pointed` item** (`3f823c0fb7`).
+   In the pane beside the chat, the person selects text in a Word file, a
+   spreadsheet, a PDF, a code file or a Markdown or text file, and writes
+   a note. The comment goes with the next message.
+   - The wire type `FileComment` (`shared/file-comment.ts:27-39`) has
+     `kind: "file"`, `threadId`, `path`, `quote`, `before`, `after`,
+     `anchor` and `note`. `before` and `after` hold up to 32 characters of
+     the file on each side of the quote, to find it again after an edit
+     (`:7-8`).
+   - The anchor (`:15-19`) is one of: `lines` (start and end line, and
+     UTF-16 offsets), `page` (a PDF page), `cells` (a sheet and "B4" or
+     "B2:C5", checked by `CELLS`, `:22`) or `passage` (a Word file, placed
+     only by its quote).
+   - The limits (`:3-11`): path 1,024, quote 1,000, sheet 200, note 1,000
+     characters, offset 50,000,000.
+   - `pointed` of `POST /api/bots/:id/messages` now takes page picks and
+     file comments in one list. The list has 1 to 100 items
+     (`server/pointed.ts:47`; `POINT_LIMITS.perMessage`,
+     `shared/app-frame/point.ts:30`). The Zod schema is strict. It refuses
+     lines that run backwards, an empty range and a bad cell name
+     (`server/pointed.ts:28-45`).
+   - A comment made in another conversation gives 400 "a comment on a file
+     can only be sent in the conversation it was made in."
+     (`server/pointed.ts:51`, `:95`; test `server/pointed.test.ts`).
+2. **What the model gets.** `preparePointed` numbers the items across the
+   whole message (`server/pointed.ts:96-102`).
+   - The file comments give one block: the fixed note "While writing this
+     message the person left comments on files. Each quote is the file's
+     text where they commented; act on their comments." (`:52`), then a
+     records block with one line for each comment, "`<n>. file <path>,
+     <place>; quote: <quote>`", then "The person's comments, by number:"
+     and the notes (`:60-70`). The place is "line 3", "lines 3–4",
+     "page 2", `sheet "Visits", cell C4` or nothing for a Word passage
+     (`shared/file-comment.ts:174-179`).
+   - A note is the person's own words, so it is outside the records block.
+     The path, the quote and the sheet name are inside it, cleaned with
+     `clean` (`server/pointed.ts:61-63`). A forged end marker in a quote or
+     a note is defused (test `server/pointed.test.ts`, "defuses a forged
+     records marker").
+   - The server does not open the file. It does not check that the path is
+     a file of this conversation or that the quote is in the file. The
+     only link check is the `threadId` (`server/pointed.ts:95`).
+   - The transcript row gets one chip for each file, with `appId: ""` and
+     the label "1 comment on lake-survey.md: Say which hour was busiest.",
+     cut to 200 characters (`fileRefs`, `server/pointed.ts:72-82`; test
+     `server/routes/bot-messages-apps.test.ts:401`). The label words come
+     from the server lines `server.fileComments.one` and `.many` in the
+     language of the conversation (`:72`, `:78`).
+3. **A message with only file comments needs no text.** The route accepts
+   an empty text when `pointed` holds a file comment
+   (`carriesFileComment`, `server/pointed.ts:84-86`;
+   `server/routes/bot-messages.ts:268`). Page picks alone still need text:
+   "text required" (test `server/routes/bot-messages-apps.test.ts:396`).
+   - After a context fold, a message with no text and with comments is not
+     taken as "continue": `continuingAfterFold` is true only when the text
+     and the comments are both empty (`server/index.ts:7711`).
+4. **The queued message keeps its chips** (section 3.14 and 4.5).
+   - `QueueEntry` items have a new field `pointedRefs`, "What the person
+     pointed at or commented on, as the transcript row shows it"
+     (`server/steer-queue.ts:41-42`). The stored follow-up payload has it
+     too (`server/message-db.ts:221`).
+   - A queued or steered send passes `app?.pointed` to the queue
+     (`server/index.ts:7051`, `:7146`, `:7207`) and to the steered row
+     (`:7190`). A drain writes it to the transcript row as `pointed`
+     (`server/steer-queue.ts:248`; `server/routes/bot-messages.ts:520`).
+   - The payload is saved in `chat_followups` before the item goes into
+     the memory queue (`server/steer-queue.ts:164-165`). A restart reads
+     it back with the rest of the payload (`restoreSteeredMessages`,
+     `:76-96`). So the chips survive a restart.
+   - The prompt of a queued item already holds the comment block, because
+     the route puts `pointed.block` into the app context
+     (`server/routes/bot-messages.ts:343`), and the queued prompt starts
+     with that context (`server/index.ts:7146`).
+   - The rows that the window gets for the queue still have only
+     `{queueId, text, reason?, why?, sender?}`
+     (`server/steer-queue.ts:107-115`). So an edit of a queued message
+     (section 3.14) gets no comments from the server. Whether the window
+     keeps them is UI, and was not read.
+   - A send that carries `pointed` is never taken as the answer to a
+     parked question (`server/index.ts:7553`).
+5. **The Tab suggestion drops a lead-in** (`741b0e8684`).
+   `cleanSuggestion` gives null when its line ends with ":" or "："
+   (`shared/suggested-reply.ts:76-77`). The comment says: "A line ending in
+   a colon is the model introducing an answer (its own reasoning), not the
+   person's message."
+   - Only the first line that is not empty counts (`:68`). So "Here is the
+     next message:\nSend it to Priya too" gives no suggestion, not the
+     second line (test `shared/suggested-reply.test.ts:59-63`).
+   - The only caller is `POST` of the suggested reply route, which answers
+     `{ text: null }` (`server/routes/suggested-reply.ts:66`, `:77`).
+     Nothing is stored. [`helper-bot.md`](helper-bot.md) and
+     [`goals.md`](goals.md) own this route.
+6. **The resume of a paused script run checks the skill again**
+   (`2d13d4193d`, read only at the lines that section 5 of the batch 22
+   section cites).
+   - After `take`, the route looks up the skill by the same lookup as a
+     new run (`server/skill-burger/runs.ts:144-153`). The skill gone
+     (removed, turned off or no longer given to the department) gives 404
+     "No Skill Burger named "<name>" here any more, so this run has ended."
+     (`:154`). The run is not saved again.
+   - A skill that cannot be read just now gives 422 "... The run still
+     waits: resume it again once that is fixed." The route saves the run
+     back first (`:155-158`).
+   - `readScriptSkill` now gives an error, not null, for a read failure
+     other than `ENOENT` or `ENOTDIR` (`server/skill-burger/script/skill.ts:28-34`).
+   - The resume still runs `run.source`, the program as it ran, not the
+     program of the skill now (`runs.ts:159`). The lookup only checks that
+     the skill is there.
+   - `runs.ts:141-143` keep their numbers. [`skills.md`](skills.md) owns
+     the commit.
+7. **Lines that move.** `server/steer-queue.ts`: +2 after line 40, +3
+   after line 150, +4 after line 244 (at `68e42e6e61` numbers).
+   `server/routes/bot-messages.ts`: +2 after line 46, +4 after line 68,
+   +7 after line 191, +26 after line 344, +27 after line 493 and +45 after
+   line 555. The cites of sections 3.14 and 4.5 are at older commits, as
+   those sections say, and were not mapped.
+
+### Not verified (batch 24)
+
+- The window side of file comments: the chips, the highlights, the
+  composer, and what an edit of a queued message does with its comments.
+- How a model uses the block of file comments. No turn was run.
+- `server/index.ts` was read only at the lines that this section names.
+- The rest of `2d13d4193d` (the department skills). Only the resume route
+  and `readScriptSkill` were read.
+
+Problems of `changelog.md` sections 5, 6 and 7 in this range:
+
+- State lost at a restart or a crash: handled for the chips of a queued
+  message (item 4). Item 6 adds a check at resume. Before it, the resume
+  did not look up the skill at all. Now a skill that cannot be read for a
+  moment keeps the run, and the route saves it back after the take.
+- The same work done two times: not found. A message with comments is
+  never taken as a parked answer, so it is never consumed two times as an
+  answer and a turn (item 4).
+- A turn or a wait that does not end, and a feature added then removed:
+  not found.
 
 ## 2. Files read completely
 
@@ -1416,7 +1579,10 @@ Error paths and edge cases:
   `store.tsx:2292-2298`, not run).
 - **What an edit loses**: the place in the queue, `replyToId`, `dataContext`,
   `mentions` and `peerAsk`. The window row has only `{queueId, text, reason,
-  sender}` (`store.tsx:568`, `steer-queue.ts:20-48`).
+  sender}` (`store.tsx:568`, `steer-queue.ts:20-48`). After v0.1.198 a queued item
+  also has `pointedRefs`, the chips of page picks and file comments, and
+  the window row still does not have them (see the section "Changes up to
+  `741b0e8684`", item 4).
 - **Pictures**: an `<attached-image … />` tag goes back into the draft as raw
   text (`citations.ts:124-140`).
 - **A send again with the old `sendId`** gets 409 (`index.ts:7130-7131`).
@@ -1608,7 +1774,9 @@ interface TurnProgressFields {   // :24-42
 
 - In memory: `Map<threadId, QueueEntry>` (`steer-queue.ts:53`). An item has
   21 fields: `messageId`, `text`, `replyToId`, `sendId`, `dataContext`,
-  `mentions`, `peerAsk` and more (`:20-49`).
+  `mentions`, `peerAsk` and more (`:20-49`). After v0.1.198 an item also has
+  `pointedRefs` (`server/steer-queue.ts:41-42` at `741b0e8684`; see the
+  section "Changes up to `741b0e8684`", item 4).
 - On disk: the `chat_followups` table (`message-db.ts:328-332`). The status
   is `pending`, `dispatching`, `cancelled` or `interrupted`.
 - Sent to the window: `{queueId, text, reason?, why?, sender?}`

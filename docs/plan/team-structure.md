@@ -18,6 +18,9 @@ the reference project.
   applied. The sections "Corrections at `68e42e6e61` (batch 23)" and "New
   facts at `68e42e6e61` for proposals that exist (batch 23)" are at the
   end. No new proposal.
+- **Batch 24 (2026-12-08):** updated to `741b0e8684` (after v0.1.198).
+  One new proposal, P1728, in the section "New proposals from the update
+  to `741b0e8684`" at the end.
 - **The main finding:** reach is wide and authority is narrow. Any bot
   reaches any visible bot with the same audience, but a Chief changes only
   the bots of its department, of its managed departments or of its person
@@ -1111,3 +1114,53 @@ line below is at `68e42e6e61` (the tag v0.1.198), checked by its text.
   pair too. Its source lines move:
   `packages/phone-protocol/src/departments.ts:181-193` is `:193-207`, and
   `server/host/personal-reach.ts:56` is `:66`.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684` (upstream main, 2026-12-07). One commit of the range changes
+this file: `900da38195` (a refusal of a bad plan names the path and the
+keys of its level). It changes no team rule.
+
+- **P1728 (plan, step 14, `bot-core`, follows the reference with one
+  change). A refusal of a bad plan lists each problem with its path and
+  the keys that its level takes.**
+  - **Problem in the reference:** when the tool lists of a Chief's
+    session pass their byte budget, the server can collapse the nested
+    fields of `propose_team_setup` into typed placeholders
+    (`server/tool-list-budget.ts:1-11`, `:19`;
+    `server/tool-schema-profile.ts:428`). The commit message of
+    `900da38195` names this case for a Chief on Antigravity. The golden
+    list of that engine, with no extra servers, still shows the full
+    shape (`server/drivers/agents-catalog-goldens/antigravity-cli.tools-list.json:695-770`).
+    In the collapsed case, the refusal is the only place where the Chief
+    learns the shape. Before `900da38195` a wrong
+    `action` gave "Invalid discriminator value" with no path. At
+    `741b0e8684` the refusal names only the first problem
+    (`server/team-setup-requests.ts:58`), so a plan with three mistakes
+    costs three calls of the Chief. The release problem: "The size of the
+    tool list of one turn" (`changelog.md` section 5: v0.1.182, v0.1.184,
+    v0.1.195). The extra calls are a judgment call: no release names them,
+    so the author can keep the reference.
+  - What: follow the reference. Each refusal of the plan parser has the
+    path (`operations.0.fields`) and, for a wrong key, a wrong `action` or
+    a missing object, the keys of that level, as `takenKeys` gives them
+    (`server/team-setup-requests.ts:46-53`). The one change: the parser
+    gives every problem, not only the first, in one typed refusal
+    (`AGENTS.md`: "The runtime returns typed refusals").
+  - Why: one call of the Chief can correct all mistakes. The keys of each
+    level come from the plan type itself, so the list cannot drift from
+    the type, as the reference does with `Object.keys(fieldsSchema.shape)`
+    (`:49`).
+  - Options: (a) follow the reference: the first problem only. (b) every
+    problem, with a limit on the count, for example 10.
+  - Source: `server/team-setup-requests.ts:46-64`, `:243-245`;
+    `server/team-setup-requests.test.ts:243-257`.
+
+### Notes from `741b0e8684` for proposals that exist
+
+- No proposal of this file changes. The model check of a Chief's plan
+  already refuses an effort that the engine does not offer
+  (`server/index.ts:3832-3833`, `:2599-2602`), so the partial apply that
+  `8ca8c84cb8` fixed in `team apply` does not reach a team set-up.

@@ -93,6 +93,122 @@ generator checks all 25 expressions for all ten bodies, but on the desktop
 its face data draws only the `cursor` body. Whether the phone apps still use
 it for the other nine is not verified (section 9). The nine other
 mascot bodies were drawn again by hand for the engine in v0.1.178 (3.2).
+Since v0.1.198, the engine can also draw the `cursor` body, but only with
+a finish (see the section after this one).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section checks this file against the reference project at
+`741b0e8684` (2026-12-07). The rest of this file is at `e1cc6a290`.
+
+What was checked:
+
+- A log of the core mascot files from `e1cc6a290` to `741b0e8684`:
+  `packages/phone-protocol/src/bot-avatar.ts`, `bot-body.ts`,
+  `mascot-bodies.ts`, `object-bodies.ts`, `carved-bodies.ts`,
+  `cursor-face-data.ts`, `open-bot-avatar/`, `server/bot-look.ts`,
+  `server/bot-profile.ts` and `NOTICE`. Only `f8d9a1a2b8` and `c05a8e7ee7`
+  change a mascot fact. Four other commits change other lines of `NOTICE`
+  or the voice speed of `bot-profile.ts`.
+- A log of all 160 paths that this file cites, from `2bd09a761d` to
+  `741b0e8684`. It gave 39 commits. Only the two commits above and
+  `8da3d5f4e1` change mascot behaviour. The others match broad paths such
+  as `server/index.ts`, `server/store.ts` and `src/`.
+- The cites of the broad files (`server/store.ts`, `server/routes/bot-patch.ts`,
+  `server/registry-store.ts`, `src/...`) were not mapped again from
+  `e1cc6a290`. They can be a few lines off (section 9).
+
+### The cursor can wear a finish (`f8d9a1a2b8`, v0.1.198)
+
+1. `SHAPE_BODIES` now has all ten mascot bodies. The `cursor` is in it
+   (`packages/phone-protocol/src/object-bodies.ts:145-156`).
+2. The engine outline of the `cursor` is the shipped cursor outline, fitted
+   into the box 9..91. Its eyes are at x 40, y 47, with spacing 16 and scale
+   1.1 (`object-bodies.ts:146`).
+3. `engineBody("cursor")` now gives a definition. It gives `undefined` only
+   for the festival bodies (`object-bodies.ts:158-163`). A test checks this
+   (`shared/object-bodies.test.ts`, in the diff of the commit).
+4. The window part (UI, not read, from the commit message): a flat
+   `cursor` keeps its gradient renderer and the 25 expressions. A `cursor`
+   with a finish (fluffy, matte or metallic) moves to the engine. The
+   Finish row of the avatar editor now shows for the `cursor`.
+5. So the `cursor` now has two renderers, and the finish chooses between
+   them. A flat `cursor` shows 25 expressions and a mouth. A `cursor` with a
+   finish shows the engine eyes (6 states, 2 moods).
+
+### New bots start in Matte (`f8d9a1a2b8`, v0.1.198)
+
+1. `NEW_BOT_FINISH` is `"matte"` (`server/bot-look.ts:21-22`).
+2. `POST /api/bots` gives a new bot `mascotMaterial: "matte"` when the
+   request and the New bot defaults name no finish
+   (`server/routes/bots-create.ts:241-245`).
+3. A finish that the request or the defaults name is kept. `null` (Flat)
+   is kept too (`bots-create.ts:245`, and the test "keeps the finish a
+   request or the New bot defaults name, Flat included" in
+   `server/routes/bots-create.test.ts`).
+4. A bot with a kept id (a bot that moves in from another computer) keeps
+   its own look (`bots-create.ts:241-245`).
+5. Existing bots do not change.
+6. Other paths that make a bot do not use `NEW_BOT_FINISH`:
+   - The package import builds the bot from the persona fields only
+     (`server/package-import.ts:299-307`). The package format has no
+     `mascotMaterial` (`shared/package-format.ts:234-238`, `:321-326`). So
+     a new Matte bot that is exported and imported again as a package
+     comes back Flat.
+   - The team backup restore copies the stored material
+     (`server/team-backup.ts:186-190`).
+   - The default bot gets its colour only (`server/default-bot.ts:101-105`).
+     The commit message says that the default chrome bot looks the same as
+     before.
+
+### A bot can set a look through the settings tool (`8da3d5f4e1`, after v0.1.198)
+
+1. The `bots.settings` entry of the `app_settings` tool takes four new
+   fields (`server/app-settings/registry-bots.ts:60-63`):
+   - `mascotBody`: a body id, not `null`.
+   - `mascotFaceColor`: `white`, `black` or `null`.
+   - `mascotBodyColor`: `#rrggbb` or `null`.
+   - `mascotMaterial`: `fluffy`, `matte`, `metallic` or `null` (Flat).
+2. The value schemas are the same as those of `PATCH /api/bots/:id`
+   (`server/bot-profile.ts:76-79`). Each write goes through that route
+   (`server/app-settings/registry.ts:398`).
+3. One call can change one bot, a list of up to 200 bots, or all bots
+   (`registry-bots.ts:15-19`).
+4. Undo writes back the look of each bot from before the change. For a bot
+   with no stored body, Undo writes `cursor`
+   (`registry-bots.ts:60`, `:292`, `packages/phone-protocol/src/bot-body.ts:20-22`).
+5. The full facts of the tool are in [`bot-settings-ui.md`](bot-settings-ui.md),
+   in its section "Changes up to `741b0e8684`".
+
+### The engine keeps painted stills (`c05a8e7ee7`, v0.1.198)
+
+This is window code of the vendored engine (UI side). One fact only:
+a still with a finish is kept in a memory cache of at most 96 entries, and
+a still wider than 128 CSS px is not kept
+(`packages/phone-protocol/src/open-bot-avatar/dom/still-cache.ts:18-21`).
+The vendored README lists this as a local change of the reference
+(`open-bot-avatar/README.md:30-33`). `dom/mount.ts` was not read.
+
+### Lines that moved or stay
+
+- The NOTICE line for the engine is now `NOTICE:139-143`. It still says
+  "Open Bot Avatar 0.3.0" (`NOTICE:140`). The vendored README still says
+  0.4.0 (`open-bot-avatar/README.md:3-5`).
+- `freshLook` is now at `server/bot-look.ts:12-19` (one import line was
+  added at the top).
+- `server/bot-profile.ts`: the look fields are at `:76-79`, not `:74-77`.
+  The errors are at `:133-144`.
+
+### Problems of `changelog.md` section 5 in this range
+
+- A feature added, then removed or reversed: partly. In v0.1.178 the
+  engine took over nine bodies, and the `cursor` kept its own renderer
+  (3.2). Now the engine also draws the `cursor`, but only with a finish.
+  The default of a new bot changed from Flat to Matte.
+- State lost at a restart or a crash: the package path. A Matte bot that
+  goes through a package export and import comes back Flat (item 6 above).
+- The same work two times or lost, a wait that does not end: not found in
+  these commits.
 
 ## 2. Files read completely
 
@@ -138,7 +254,7 @@ Two long data lines were read cut at 200 characters: the path strings of
   agree. That reader did not read `NOTICE`, so the claim is wrong.
 - `Avatar.tsx:99-135` tries a festival body first, then `engineBody()`,
   then `GradientAvatar`. `engineBody` finds all nine non-cursor mascot
-  bodies in `SHAPE_BODIES` (`object-bodies.ts:144-162`).
+  bodies in `SHAPE_BODIES` (`object-bodies.ts:144-162`). (At `741b0e8684` the `cursor` is in `SHAPE_BODIES` too, see "Changes up to `741b0e8684`".)
 - The face data has 25 expressions (a count of the `ENCODED` lines of
   `cursor-face-data.ts`). The four mouth numbers are the half-width, the
   depth, the drop below the eyes and the tilt in degrees (`mouthFrame`,
@@ -228,7 +344,11 @@ the nine non-cursor bodies (`object-bodies.ts:144-156`). So the desktop uses
 the generator output for the `cursor` body only. The two definitions of one
 shape differ (`builders.ts:249-259` against `object-bodies.ts:146-154`).
 The header of the generated file still says that each body wears the
-largest face it holds (`mascot-bodies.ts:8-9`).
+largest face it holds (`mascot-bodies.ts:8-9`). Correction at `741b0e8684`:
+`SHAPE_BODIES` now has an engine outline for the `cursor` too
+(`object-bodies.ts:145-156`). A flat `cursor` still uses the generator
+output. A `cursor` with a finish uses the engine. See "Changes up to
+`741b0e8684`".
 
 ### 3.3 The festival bodies
 
@@ -409,11 +529,15 @@ largest face it holds (`mascot-bodies.ts:8-9`).
    - `mascotExpression`: a string of at most 80 characters
      (`bot-patch.ts:140-142`). The value is not checked against the states.
 3. The server does not tie a material to a body. A material on the `cursor`
-   body is accepted and has no effect.
+   body is accepted and has no effect. Correction at `741b0e8684`: a
+   material on the `cursor` now has an effect. The engine draws the
+   `cursor` with that finish (see "Changes up to `741b0e8684`").
 4. `store.patchBot` changes memory, then saves `bots.json`
    (`server/store.ts:1483-1484`, `:1499`).
 5. A new bot gets a random starter colour that no bot wears yet, and the
-   default body (`server/bot-look.ts:11-18`).
+   default body (`server/bot-look.ts:11-18`; at `741b0e8684` `:12-19`).
+   Since v0.1.198 a new bot from `POST /api/bots` also gets the Matte
+   finish when nothing names one (see "Changes up to `741b0e8684`").
 
 ### 3.10 What survives a restart, and what is lost
 
@@ -422,10 +546,13 @@ largest face it holds (`mascot-bodies.ts:8-9`).
    `<dataDir>/bots.json` (`server/store.ts:646-649`, `:1265-1289`). The e2e
    test reads them from the file (`server/mascot-face-color.e2e.test.ts:27-28`).
 2. Kept by team backups (`server/team-backup.ts:118`, `:188`) and bot links
-   (`server/bot-link/link.ts:217-218`).
+   (`server/bot-link/link.ts:217-218`; at `741b0e8684` `:183-184`).
 3. Lost by package export and import: face colour, body colour and material
    (`shared/package-format.ts:234-238`, `:321-326`). Share and team manifest
    carry only `mascotBody` (`server/share.ts:93`, `server/team-manifest.ts:44`).
+   At `741b0e8684` this also changes a new bot: it starts Matte, and after
+   a package export and import it comes back Flat (see "Changes up to
+   `741b0e8684`").
 4. At risk: `patchBot` changes memory before the save. If the save fails, the
    window shows the new look, and the old look comes back at a restart
    (`server/store.ts:1484`, `:1499`).
@@ -527,7 +654,9 @@ The card itself is in [`bot-settings-ui.md`](bot-settings-ui.md) 3.3.
    (`src/components/avatar-editing.tsx:24`).
 2. **Material** (`MascotMaterialPicker.tsx`): "off", "matte", "metallic",
    "fluffy" (`:8`). "off" sends null (`:24`). The row hides when the body is
-   not an engine body (`:16`), but a stored material stays.
+   not an engine body (`:16`), but a stored material stays. Since v0.1.198
+   the `cursor` is an engine body, so the row shows for it (from the commit
+   message of `f8d9a1a2b8`, UI not read).
 3. **Custom body colour** (`MascotBodyColorSwatch.tsx`): a button that opens
    a hidden colour input (`:25-29`, `:45-50`). Each change of the input sends
    a patch (`:52`). A named colour swatch clears the custom colour
@@ -596,7 +725,8 @@ string and no look fields. `bot-protocol` has no look types.
   (`open-bot-avatar/LICENSE:3`). MIT requires the notice in all copies or
   substantial portions (`LICENSE:12-13`).
 - The NOTICE of the reference credits it, but with the wrong version:
-  "Open Bot Avatar 0.3.0" (`NOTICE:133-137`). The vendored code is 0.4.0 at
+  "Open Bot Avatar 0.3.0" (`NOTICE:133-137`; at `741b0e8684` it is
+  `NOTICE:139-143` and still says 0.3.0). The vendored code is 0.4.0 at
   commit `323ce6ab8bc6b0bc9603a418ee3d91442e4996fc` (`README.md:3-5`).
 - A port to our repository needs, in our `NOTICE`:
   1. the name "Open Bot Avatar" and its URL.
@@ -765,7 +895,8 @@ different way.
 copy.**
 
 - Problem in the reference: the NOTICE names version 0.3.0, but the code is
-  0.4.0 (`NOTICE:133-137`, `open-bot-avatar/README.md:3-5`). The local
+  0.4.0 (`NOTICE:133-137`, at `741b0e8684` `NOTICE:139-143`,
+  `open-bot-avatar/README.md:3-5`). The local
   changes must be applied again by hand at each update (`README.md:37-38`).
   The release problem: "A feature added, then removed or reversed" (the
   engine changed in v0.1.178, v0.1.180 and v0.1.182).
@@ -883,7 +1014,7 @@ keywords.**
 
 | Problem | Here | Lines |
 |---|---|---|
-| A feature added, then removed or reversed | Yes. The "Living" body was built and removed on 2026-09-01. The shared face size of the spec was replaced by a size for each body in v0.1.178. The nine generator bodies were drawn again for the engine in v0.1.178, and the generator output now draws only the `cursor` on the desktop. Shield and Star moved from the object list to the shapes. 10 old face names stay as aliases. A 20 fps tier for small mascots became 30 fps. The NOTICE still says 0.3.0 after the move to 0.4.0 | spec `:13-22`, `:78-93`; `gen-mascot-bodies.ts:58-66`; `Avatar.tsx:118-135`; `object-bodies.ts:135-156`; `mascot.ts:103-114`; `mascot-motion.ts:5`; `NOTICE:134` |
+| A feature added, then removed or reversed | Yes. The "Living" body was built and removed on 2026-09-01. The shared face size of the spec was replaced by a size for each body in v0.1.178. The nine generator bodies were drawn again for the engine in v0.1.178, and the generator output now draws only the `cursor` on the desktop. Shield and Star moved from the object list to the shapes. 10 old face names stay as aliases. A 20 fps tier for small mascots became 30 fps. The NOTICE still says 0.3.0 after the move to 0.4.0, and at `741b0e8684` too. In v0.1.198 the engine also draws the `cursor` with a finish, so the `cursor` has two renderers, and new bots start Matte, not Flat ("Changes up to `741b0e8684`") | spec `:13-22`, `:78-93`; `gen-mascot-bodies.ts:58-66`; `Avatar.tsx:118-135`; `object-bodies.ts:135-156`; `mascot.ts:103-114`; `mascot-motion.ts:5`; `NOTICE:134` (`NOTICE:140` at `741b0e8684`) |
 | Tests that fail by chance, and a red main branch | Partly. Most mascot tests use fake timers or an injected clock. Two engine tests wait in real time. The generator tests run a child process with a 120 s limit and rewrite a tracked file. The e2e test runs a real server with a 60 s limit. The random cadence is not seeded | `ObjectAvatar.dom.test.ts:38`, `:52`; `generated.test.mjs:52-63`, `:86`, `:107`; `mascot-face-color.e2e.test.ts:36`; `CursorAvatar.tsx:705` |
 | State lost at a restart or a crash | Partly. The chosen body, colours and material are saved in `bots.json`. `patchBot` changes memory before the save. Package export, share and team manifest drop some look fields. A bad stored value is dropped when drawn, with no log | `server/store.ts:1484`, `:1499`; `shared/package-format.ts:234-238`; `server/share.ts:93`; `server/registry-store.ts:111` |
 
@@ -913,3 +1044,13 @@ keywords.**
   an ant definition with the engine.
 - How a fur coat looks on thin legs and antennae.
 - The 20 fps to 30 fps change rests on commit titles only.
+- At `741b0e8684`: the window part of `f8d9a1a2b8` (`src/components/Avatar.tsx`,
+  `MascotMaterialPicker.tsx`, `BotProfileAvatarCard.tsx`). The facts about
+  the flat `cursor` and the Finish row come from the commit message only.
+- At `741b0e8684`: the cites of `server/store.ts`, `server/routes/bot-patch.ts`,
+  `server/registry-store.ts` and `src/` were not mapped again from
+  `e1cc6a290`. `shared/package-format.ts:234-238`, `:321-326` and
+  `server/team-backup.ts:118`, `:186-190`, `server/bot-link/link.ts:183-184`,
+  `server/share.ts:93` and `server/team-manifest.ts:44` were checked.
+- At `741b0e8684`: `open-bot-avatar/dom/mount.ts` (the `sameOptions` check of
+  `c05a8e7ee7`) was not read.

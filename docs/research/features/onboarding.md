@@ -14,6 +14,10 @@ these parts:
   includes the release v0.1.184. Each path below is relative to its clone.
   The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
   commits from `238f2c67e` to `fa1a92378`.
+- Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, upstream
+  `main` after the tag v0.1.198. The section "Changes up to `741b0e8684`
+  (after v0.1.198)" reads `2bd09a761d..741b0e8684`, which no worktree read
+  for this file before.
 - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
   section "Changes up to `2bd09a761d` (v0.1.197)" reads only the commits of
   the range `26a102f16..2bd09a761d` that worktree `update-link-server-197`
@@ -376,7 +380,9 @@ section 3.16 says. The range replaces the tunnel and adds four tools.
    - An address with no row answers 404 and makes no object (`:33`).
    - `GET /v1/grok-link` with the header `x-omb-link-secret` attaches the
      socket. A new link counts against the registration limit, and the
-     service refuses it while registration is closed (`:44-71`).
+     service refuses it while registration is closed (`:44-71`). (Changed
+     after v0.1.198: the limit counts by the caller's address only. See
+     item 1 of "Changes up to `741b0e8684`".)
    - The service answers `initialize`, `ping` and `tools/list` from a
      manifest that the desktop sends at each attach. The manifest has no
      personal data (`server/grok-link.ts:210`,
@@ -580,6 +586,100 @@ backend of onboarding.
    from 7669 move by +1. `server/config.ts` changes only line 214 in
    place. `server/store.ts` and `server/workspace-backup-policy.ts` (lines
    from 48: +6) change in commits of other worktrees.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers two ranges. Batch 22 and batch 23 had no owner for
+this file, so it reads `2bd09a761d..68e42e6e61` (the tag v0.1.198) and
+`68e42e6e61..741b0e8684` (upstream `main`, 2026-12-07). Each line in this
+section is at `741b0e8684`. The welcome, the import and the first hour
+did not change, and the wizard changed only in the guided start of
+`server/cli.ts` (items 4 to 6). These files have no diff:
+`server/setup-import.ts`,
+`server/setup-mode.ts`, `server/cli-setup.ts`, `server/cli-prompts.ts`,
+`server/cli-pairing.ts`, `server/cli-phone-setup.ts`,
+`server/cli-api-setup.ts`, `server/host/first-hour*.ts`, `server/grok-*.ts`
+and `shared/grok-*.ts`. Other worktrees own
+the commits below. This file records only what they change for a first
+run.
+
+1. **The registration limit of the hosted link counts by address only.**
+   Commit `f3d952b8d1` keys the limit of a new link on the caller's
+   address, not on the address and the User-Agent
+   (`cloudflare/composio-broker/src/grok-link.ts:60-62`). The comment
+   says why: "a caller writes its own User-Agent, so a rotating one would
+   mint a fresh bucket per request" (`:60`). The registration of a new
+   installation of the broker uses the same key
+   (`cloudflare/composio-broker/src/index.ts:441-443`). The limit is 30 in
+   60 s (`cloudflare/composio-broker/wrangler.jsonc:23`). A test refuses a
+   second registration from one address with a new User-Agent
+   (`cloudflare/composio-broker/src/index.test.ts:18-34`). Not tested:
+   people behind one shared address now share one bucket.
+2. **An invalid value of `config.json` no longer resets the whole file.**
+   Commit `ae6bcd3537` reads `config.json` through `readStoredConfig`
+   (`server/config.ts:662`). When the JSON is good but a value fails the
+   schema, the server drops that value, keeps the rest, and logs the
+   field names, never the values (`server/stored-config.ts:130-144`,
+   `:68-111`, test `server/config.test.ts:2456`). A file that is not JSON
+   still loads as the defaults (`server/config.ts:668-680`). A save still
+   refuses a file that it cannot read or parse (`:847-848`). For the
+   onboarding record this means, from the code only:
+   - A bad value of the record, for example more than 100 hints
+     (`server/config.ts:220`), drops only that value. Before, the server
+     read the whole file as the defaults, so the welcome was due again.
+   - The dropped value stays in the file on disk until a save of that
+     section replaces it. A save merges each section into the raw JSON
+     (`server/config.ts:849`, `:855-864`, `onboarding` is one of the
+     sections) and writes it with no check of the whole file against the
+     schema (`:953-954`).
+3. **The import keeps scan warnings as codes.** Commit `3541e318b8`
+   (`shared/skill-md.ts:125-156`) makes the skill scan give the codes
+   `base64-blob`, `curl-pipe-sh` and `invisible-unicode`. A warning of a
+   file is `<path>:<code>` (`server/skill-folder.ts:53-60`). So the field
+   `warnings` of `imported-skills.json` holds codes for a new import. An
+   English sentence of an older build still reads as `legacy`, and a known
+   sentence maps back to its code (`shared/skill-md.ts:167-176`,
+   `:184-193`). The import test now expects the codes
+   (`server/setup-import.test.ts:498-499`).
+4. **The guided start passes a reload to the server.** Commit
+   `4632e41b01`: on each system that is not Windows, `runServe` sends
+   SIGHUP to its server child, but only after the child is ready and
+   before it stops (`server/cli.ts:803-805`, `:822`, `:891`). The server
+   then reads `config.json` again (`server/config-reload.ts:183-204`). The
+   rules of the reload are in [`headless-server.md`](headless-server.md)
+   and [`app-settings.md`](app-settings.md).
+5. **The guided start on the tailnet names its address.** Commit
+   `e504dafb80` (v0.1.198): when `serve --tailscale` lands on a port other
+   than 443, the server child gets `OMB_TAILNET_NAME` and
+   `OMB_TAILNET_SERVED` (`server/cli.ts:751`, test
+   `server/cli-lifecycle.test.ts:161-182`). The details are in
+   [`headless-server.md`](headless-server.md).
+6. **The browser hint on Linux keeps the PATH.** Commit `0d72f9bb76`:
+   the hint is now `sudo env "PATH=$PATH" ... browser install --with-deps`
+   (`server/cli.ts:596`).
+7. **No change for a first run, only line moves.**
+   - `server/routes/config.ts` (`4dd22cbbb6`, the Composio sign-in): the
+     route `PUT|PATCH /api/config` is `:164`, and the hint rule of a team
+     person is `:197-202` (both +3 from `2bd09a761d`).
+   - `server/workspace-backup-policy.ts` (`37ad3184ba`): the rule that
+     keeps the key file of the hosted link out of a backup is `:73`
+     (`:58` at `26a102f16`, `:64` at `2bd09a761d`).
+   - `server/sessions.ts` (`b560c267e2`): lines after 461 move by +7.
+     `:25` and `:26` do not move.
+   - `shared/redact.ts` (`6a5d8a1370`): lines after 140 move by +11.
+     `:96-98` do not move.
+   - `server/index.ts`: the display name of a pairing label is `:813`
+     (`:814` at `2bd09a761d`).
+   - `server/config.ts`: lines 33 to 510 move by +1, lines 512 to 669 by
+     -1 (from `2bd09a761d`). The schema of the onboarding record is
+     `:216-222` (`reelSeen` `:219`, the hint list `:220`).
+
+Problems of `changelog.md` section 5: no theme names item 1 exactly.
+Before, a caller could pass the registration limit with a new User-Agent
+for each call. Item 2 touches "A file written over after a
+failed read" only at its border: the read now keeps the good values, and
+the save rule did not change. No item is work done two times, a wait
+that does not end, state lost at a restart, or a reversal.
 
 ## 2. Files read completely
 
@@ -1008,7 +1108,9 @@ Error paths of the end:
   screen and cannot end (`WelcomeFlow.tsx:90-96`). Inferred from code, not
   tested: the tests mock analytics (`WelcomeFlow.test.ts:17`).
 - **A corrupt `config.json`.** The server reads it as the defaults, so the
-  welcome is due again. A save is refused for a file it cannot read
+  welcome is due again. (Changed after v0.1.198: this holds for a file
+  that is not JSON. A file with one value that fails the schema now loses
+  only that value. See item 2 of "Changes up to `741b0e8684`".) A save is refused for a file it cannot read
   (`server/config.ts:665-681`, `:847-848`). So the end of that welcome fails
   with no message.
 

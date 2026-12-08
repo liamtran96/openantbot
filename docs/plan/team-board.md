@@ -19,6 +19,10 @@ the reference project.
 - **Batch 23 (2026-12-07):** the notes of batches 20, 21 and 22 were
   applied. The section "Corrections at `68e42e6e61` (batch 23)" is at the
   end. No new proposal.
+- **Batch 24 (2026-12-08):** checked against `741b0e8684` (upstream
+  `main` after the tag v0.1.198). The board files have no diff from
+  `68e42e6e61`. The section "Facts at `741b0e8684` (batch 24)"
+  is at the end. No new proposal. One new case for P484 c.
 - **The main finding:** the board is a second record of work beside the
   runtime. `board.json` holds the claim, and the runtime holds the turn. The
   lease is the turn: a thread that is idle 20 s after the take counts as a
@@ -438,7 +442,9 @@ session gives the P-numbers.
 
 - **The golden sizes.** Each profile is 42 bytes larger at `54a74441f`
   (`publish_page`). A proposal that cites 74,993 or 59,478 bytes now reads
-  75,035 and 59,520. The board part is still 2,040 bytes.
+  75,035 and 59,520. The board part is still 2,040 bytes. (Changed in
+  v0.1.194: 2,089 bytes from `f14e7def1e` on. See the section "Facts at
+  `741b0e8684` (batch 24)".)
 - **The switch.** Settings → Features has five rows at `54a74441f`, and
   still no Board row (`src/components/settings/pages/FeaturesPage.tsx:54-58`).
   A proposal about the removed `features.teamBoard` switch does not change.
@@ -565,3 +571,36 @@ changes, and there is no new proposal.
   and the test with the band of 2% is `:407-415`. At `54a74441f` the
   plan cited the table as `:84-125`, and the test was `:399`. The problem holds: the test keeps one total
   for each profile.
+
+## Facts at `741b0e8684` (batch 24)
+
+Batch 24 read `68e42e6e61..741b0e8684`. Each line below is at
+`741b0e8684`. The board files have no diff in this range.
+
+- **P493 and P817.** The board part of a tool list is 2,089 bytes, the
+  same as at `68e42e6e61` (2,040 at `eb9059671`, 2,089 from `f14e7def1e`,
+  v0.1.194): the board profiles have 77,088 and 60,388
+  bytes, and the same profiles with no board have 74,999 and 58,299
+  (`server/drivers/agents-catalog-goldens/profiles.json:2098`, `:2175`,
+  `:1226`, `:1641`). Commit `442707e6ad` makes 35 of the 36 profiles 32
+  bytes shorter (`default+tools-off`: 225 bytes). The board tools did not
+  change.
+- **P817.** `server/drivers/agents-catalog-wire.test.ts:309-316` holds.
+- **Cites that moved.** The board entries of the client list are
+  `server/request-auth.ts:573-577` (`:567-571` at `68e42e6e61`).
+- **P484 c and decision D17: a new case.** `board_add` has no key that
+  spans calls. The `key` of each entry is local to one call
+  (`server/routes/board-tools.ts:140-145`). The route opens each thread
+  and saves each item before it answers 201 (`:171-188`). Since commit
+  `cc7ee66a61`, a reply with a 2xx status and a body that is not a JSON
+  object is an error result for the bot
+  (`server/drivers/agents-client.ts:44-49`,
+  `server/drivers/agents-board-tools.ts:11-12`). Then the bot can call
+  `board_add` again and make the same items two times. Only the thread
+  check stops a repeat, and only from a thread that is already an item
+  (`server/routes/board-tools.ts:131`). A connection error after the save
+  had the same effect before this commit. If P484 c makes the items rows
+  of the runtime, D17 already covers this case: the call that adds items
+  carries an identifier that the turn makes, and a second write with it is
+  a no-op. So this is not a new proposal. No test or release note of the
+  reference shows a repeated `board_add`.

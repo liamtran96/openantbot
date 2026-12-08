@@ -28,6 +28,11 @@ this file.
   steering CLI engine came back in v0.1.196 (`9364a21d41`), so the P137
   fact of v0.1.195 is corrected. The lines that moved are corrected in
   place. No new proposal, and no proposal is overtaken.
+- **Update of 2026-12-08 (batch 24):** the research file has the section
+  "Changes up to `741b0e8684` (after v0.1.198)". The new proposal is
+  P1737 (the lead gives the P-number). New facts for P45, P136, P137,
+  P1246, P1247, P1406 and P1408 are at the end. No proposal is
+  overtaken.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -361,3 +366,83 @@ order of its table.
   (`server/drivers/grok-build/driver.ts:63`) and has no `askTool`.
 - **P1246.** The cites `server/index.ts:5549`, `:12001` are now `:5546`,
   `:11998` at `68e42e6e61`.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The update read `68e42e6e61..741b0e8684` (upstream `main` of
+2026-12-07), backend only. The research file has the facts in its
+section "Changes up to `741b0e8684` (after v0.1.198)". Each line of the
+reference here is at `741b0e8684`. The lead gives the P-number.
+
+- **P1737 (step 13, with P326 of [`mentions.md`](mentions.md) and P118).
+  One rule decides if a line answers a parked question, and it reads the
+  stored line.**
+  - Kind: better than the reference. What the person sees follows the
+    reference: a plain typed line can answer a teammate's parked
+    question, and a line that carries pointed chips (page picks or
+    comments on files) never does. It starts an ordinary turn.
+  - **Problem in the reference:** the check of `3f823c0fb7` reads only
+    the option `app.pointed` of the call (`server/index.ts:7553`). The
+    direct send passes it (`:7062`). A line that waited in the queue
+    because the bot was busy drains with no `app`
+    (`server/index.ts:7016-7019`), and its stored row carries the chips
+    as `pointed` (`server/steer-queue.ts:248`). So a queued line with a
+    file comment can still become the answer of a parked question. The
+    person's comment then goes to the teammate as its answer, and no turn
+    acts on it. This is inferred from the code. No test covers the
+    parked answer with chips. The release problem: "The same work done or
+    delivered two times, or lost", in its form "a message that goes to
+    the wrong place" (v0.1.182, "a steered message is no longer sent
+    twice"; v0.1.190, "a steer that may already have landed isn't sent
+    twice"). The link to those releases is a judgment call.
+  - What:
+    1. One pure function in `bot-core` takes the stored message and the
+       open parked questions of its thread. It gives `ParkedAnswer(node)`
+       or `NewRequest`.
+    2. The direct path and the queue path call it with the same stored
+       message, after the write.
+    3. A message with chips, attachments of a page or file comments is
+       always `NewRequest`.
+  - Done when: a test parks a teammate question, makes the bot busy,
+    queues a line with a file comment, and ends the turn. The line starts
+    a turn, and the question stays parked. A second test sends the same
+    line when the bot is idle, with the same result.
+  - Source: `server/index.ts:7016-7019`, `:7062`, `:7553`;
+    `server/runtime-coordinator.ts:658-662`; `server/steer-queue.ts:248`;
+    commit `3f823c0fb7`.
+
+## New facts for proposals that exist (after v0.1.198)
+
+- **P1247 (a routine question is a typed wait).** The reference fixed
+  the routine question a third time (`7b94f66a10`). A later quiet run of
+  the same routine now removes `needsYou` from the older question lines
+  in its chat (`server/automation-reports.ts:247-259`). A question that
+  names apps loses `needsYou` when every app that it names is connected
+  (`server/host/connect-card-settle.ts:52-82`). The app is found by a
+  whole-word match of its label or slug in the question text (`:55-56`).
+  `person-waits` refreshes when the line is patched
+  (`server/host/person-waits.ts:134`). This supports P1247: the wait
+  record can keep the app slugs that the question needs, and two new
+  typed end events: "a later run had nothing new" and "the apps are
+  connected".
+- **P1247 and the routines step.** A routine run now keeps several open
+  asks. Their shared wait counts once and is not work time
+  (`server/routine-waits.ts:17-21`, `:39-49`, `:57-77`;
+  `server/routines.ts:1277-1279`; `ee16de6edc`). Before, the run kept only
+  the first ask, and an answer to it ended the wait while a second
+  question was still open. Our wait record is one row for each request,
+  so this case has no special code.
+- **P136 and P1408.** A Claude ask whose call is already cancelled gets
+  the system reply at once and opens no card
+  (`server/drivers/claude-asks.ts:51`; tests
+  `server/drivers/claude-asks.test.ts:61`, `:83`; `b31aa2c54f`). Our
+  driver must check the cancel before it emits `request.opened`.
+- **P1406.** `server/system-prompt.ts:324` still says "one thing at a
+  time". `442707e6ad` changed only the end of that line: "options to
+  choose from: call show_widget unasked".
+- **P137.** "The SDK raises no approval requests" is now
+  `server/drivers/grok-build/driver.ts:73`.
+- **P45.** The late answer of the respond route is
+  `server/routes/bot-messages.ts:878` (400) and `:882` (200 `late: true`).
+- **P1246.** `server/index.ts:5546` is now `:5545`. `:11998` did not move.
+

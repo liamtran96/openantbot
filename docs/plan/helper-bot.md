@@ -673,3 +673,40 @@ The other files of the section "New facts from the update to
 `26a102f16`" did not change: `server/side-jobs.ts`,
 `server/warm-summary.ts`, `server/host/warm-summary-host.ts`,
 `server/host/personal-reach.ts` and `server/bot-box/box.ts`.
+
+## Notes from batch 24 (up to `741b0e8684`)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line here is at `741b0e8684`
+(upstream `main` of 2026-12-07, after the tag v0.1.198). No new proposal.
+
+- **P902 (the prompt paragraph and the places of the app).** The
+  reference now has a fourth form. Every bot, not only the helper bot,
+  has `app_settings about` (`server/drivers/agents-app-settings-tool.ts:10`,
+  `:15`; a core tool, `server/drivers/agents-tool-groups.ts:36`). It
+  answers from the table "Where a question goes" of the docs skill and
+  from the docs pages of the same version, with up to 4 Settings entries
+  and 3 places of the app (`server/self-help.ts:43-53`, `:119-137`;
+  `server/app-settings/host.ts:22-23`, `:254-257`). The persona paragraph
+  did not change. So a new option for P902:
+  - d. Follow the new reference: an `about` action of our settings tool
+    for every bot, which reads the shipped docs of this version and never
+    the data folder (`server/self-help.ts:9-10`). The prompt paragraph of
+    the helper bot then needs no map.
+- **P637 (a background call is a typed request with a deadline).** The
+  skill review now makes up to 5 calls of the side job `skill-review`
+  inside one 3-minute signal that starts before the first slot wait
+  (`server/skill-review.ts:25`, `:46`, `:708-727`;
+  `server/index.ts:5280`). So the problem "the timer starts before the
+  slot wait" of P637 now covers up to 5 slot waits in one review.
+- **P639 (a background call checks the caps).** One skill review can now
+  book up to 5 calls (derived from the loop, not run). A person can also
+  start a review at once with `/refine` (`server/skill-review.ts:861-882`,
+  `server/routes/bot-messages.ts:352-353`).
+- **Lines that moved** since the table "Lines at `68e42e6e61` (batch 23)":
+  `server/drivers/openai-chat.ts:968-984` is now `:971-987`, `:220-235`
+  is `:223-238`, `:281-296` is `:284-299`, `:977` is `:980`. The
+  representative is `server/index.ts:2762`. The `claude.ts`,
+  `codex.ts`, `agents-catalog-profile.ts` and `claude-background.ts` lines
+  of that table did not move.
+

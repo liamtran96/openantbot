@@ -9,6 +9,12 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, upstream main
+after the tag v0.1.198. The range `68e42e6e61..741b0e8684` does not change
+the Bot API files. See the section "Changes up to `741b0e8684` (after
+v0.1.198)" for the store-full answer, code files in a reply and the lines
+that moved.
+
 Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
 The range `26a102f16..68e42e6e61` does not change the bot API. See the
 section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
@@ -163,6 +169,91 @@ not mapped.
 a new thread now passes `threadAdded(task)` to `commitBotChange`. Nobody
 read what this changes for the three writes of a new API thread (section
 9).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24).
+`741b0e8684` is upstream main of 2026-12-07, after the tag v0.1.198. Each
+line number in this section is at `741b0e8684`.
+
+The range does not change the Bot API itself. These files have no diff in
+the range: `server/bot-api.ts`, `server/bot-api-host.ts`,
+`server/bot-api-fence.ts`, `shared/bot-api.ts`,
+`server/webhook-ingress.ts`, `server/provenance-label.ts`,
+`server/records-block.ts`, `server/registry-save.ts` and
+`docs/bot-api.md`. Three commits of this group change what a Bot API call
+can meet:
+
+1. **A full store during an image upload** (`758b92a859`). The 507 text of
+   the attachment store now names "Settings → Data → Storage"
+   (`server/attachments.ts:338`). A Bot API caller does not see this text.
+   `saveImageUpload` (`server/bot-api-host.ts:225`) calls `saveImage`,
+   which reserves room in the store (`server/attachments.ts:740-749`,
+   `:648-649`). A full store throws an error with status 507 and no
+   `forCaller` mark (`:337-339`). The catch of the call answers with
+   that status and `callerWords`, which gives "The bot could not answer.
+   Open this thread in the app to see why." (`:415-419`, `:101-105`). The
+   call log keeps the full text, with secrets redacted (`detailOf`,
+   `:112-115`).
+2. **A reply can carry a code file** (`ed6b3c9b14`). A bot can now attach
+   code and config files ([`bot-attachments.md`](bot-attachments.md),
+   section "Changes up to `741b0e8684`", item 3). Such a file is a reply
+   attachment with `kind: "file"`, `mime: "text/plain; charset=utf-8"` and
+   the shown name, for example `route.py` (`server/bot-api-host.ts:134-139`;
+   `server/bot-attachment.ts:33`, `:218`).
+   - The GET of a reply file sends `application/octet-stream` with no file
+     name (`server/bot-api-host.ts:371`). So the rule of the app that a
+     script downloads as `.txt` (`server/message-file.ts:690`) does not
+     apply here. The caller gets the name, with its code extension, from
+     the `attachments` list.
+3. **The message route of the app takes file comments** (`3f823c0fb7`).
+   This is `POST /api/bots/:id/messages` of the app, not the Bot API door.
+   The Bot API body has only `message`, `image`, `thread`
+   and `wait` (`server/bot-api-host.ts:38-47`), so it has no `pointed`
+   field. [`chat-ui.md`](chat-ui.md) has
+   the facts.
+4. **Lines that moved.** `server/message-file.ts` adds one import at
+   `:13`. So `:19` (the 500 MB limit) is now `:20`, and `:440-480`,
+   `:443-480` and `:464-479` move down by 1. From other commits of the
+   range:
+
+| File | At `68e42e6e61` | At `741b0e8684` |
+|---|---|---|
+| `server/index.ts` | `:1005-1008`, `:1137-1139`, `:1148-1151` | `:1004-1007`, `:1136-1138`, `:1147-1150` |
+| `server/index.ts` | `:3016-3019`, `:3049`, `:3695`, `:5926` | `:3015-3018`, `:3048`, `:3694`, `:5925` |
+| `server/index.ts` | `:6421-6431`, `:6855-6856`, `:6941`, `:7379-7381` | `:6420-6430`, `:6854-6855`, `:6940`, `:7378-7380` |
+| `server/index.ts` | `:7496-7498`, `:7694`, `:7751`, `:7765` | `:7495-7497`, `:7693`, `:7750`, `:7764` |
+| `server/index.ts` | `:7781-7784`, `:7789` | `:7780-7783`, `:7788` |
+| `server/request-auth.ts` | `:794-796`, `:817-822` | `:803-805`, `:826-831` |
+
+The other cites of the tables of the batch 23 section keep their numbers
+at `741b0e8684`: `server/index.ts:8205-8207`, `:8240`, `:8256`, `:8259`,
+`:8262-8265`, `:8277`, `:8287`, `:8291`, `:9317`, `:9324`, `:9338-9341`,
+`:9352`, `:10950`, `:12353`, `:12696`, `:12989`, and
+`server/store.ts:2129`. Each moved line was checked by its text.
+`server/index.ts:2749` (section 8, point 1) is the same line at
+`26a102f16` and `68e42e6e61`, and it is `:2748` at `741b0e8684`.
+
+Problems of `changelog.md` sections 5, 6 and 7: none in this range for
+the Bot API.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- Routes of `server/routes/bot-messages.ts` next to the Bot API door, at
+  `741b0e8684`:
+  - A message that carries only a file comment passes the "text required"
+    check (`:268`, `3f823c0fb7`).
+  - The goal branch is `:279-290`. It refuses a widget press, an app send
+    and a message with pointed items (`:281`), and it returns before the
+    `/refine` check (`:352`).
+  - New route `POST /api/bots/<id>/skill-review` (`:583`). Its client-list
+    entry is `server/request-auth.ts:419` (`482be8c488`).
+  - A widget press always goes with `followUp: "queue"` (`:426`,
+    `81a5674fea`).
+- `server/bot-cwd.ts` (cited in the table of section 9) still tests
+  "inside the data folder" as text (`:49-53`). A folder
+  `<data folder>/..x` passes as a project folder. See
+  `chat-and-teams-site.md` and its proposal P1736.
 
 ## 2. Files read completely
 
@@ -1064,3 +1155,10 @@ Problems of changelog section 5 that the reference has here:
 - (batch 23) What `threadAdded(task)` in the save of a new thread
   (`server/store.ts:2129` at `68e42e6e61`) changes for the three writes of
   a new API thread (section 4.2, `server/bot-api-host.ts:235-241`).
+- (batch 24) Whether a Bot API call waits or is refused during an update
+  hold. The app's direct send refuses with 409 `restarting`
+  (`directSendRefusal`, `server/index.ts:7076`), but the wiring of the Bot
+  API `startTurn` in `server/index.ts` was not read.
+- (batch 24) The cites of `server/index.ts` outside section 3.4 and outside
+  the tables of the batch 23 and batch 24 sections were not mapped to
+  `741b0e8684`.

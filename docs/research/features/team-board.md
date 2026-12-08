@@ -39,6 +39,10 @@ automations), not plan steps. The board has no step of
     tag v0.1.198). It is the section "Changes up to `68e42e6e61`
     (v0.1.198), batch 23". A line that it corrected in an older section
     has the mark "(corrected in batch 23)".
+  - `741b0e8684` (2026-12-07, upstream `main` after the tag v0.1.198):
+    batch 24 read `68e42e6e61..741b0e8684`. It is the section "Changes up
+    to `741b0e8684` (after v0.1.198)". A line that it corrected in an
+    older section has the mark "(changed after v0.1.198)".
 - **Method:** six readers read six groups of files completely or in recorded
   ranges. Two verifiers tried to refute the key claims against the code. The
   server verifier confirmed 43 of 46 claims. The tools and UI verifier
@@ -677,6 +681,81 @@ for these files hold.
 4. **Rooms refuse `burst`.** `ROOM_REFUSED_TOOL_NAMES` is
    `server/drivers/agents-catalog.ts:855` (`:846` at `238f2c67e` and at
    `eb9059671`). The map of `26a102f16` gave this line correctly.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers `68e42e6e61` (the tag v0.1.198) to `741b0e8684`
+(upstream `main`, 2026-12-07). The range has no release. Each line in this
+section is at `741b0e8684`. The board files (`server/board/`,
+`server/routes/board.ts`, `server/routes/board-tools.ts`,
+`server/drivers/agents-board-tools.ts`, `shared/board.ts` and
+`packages/phone-protocol/src/board.ts`) have no diff in this range. So the
+board itself did not change. Other worktrees own the commits below. This
+file records only what they change at the border of the board.
+
+1. **A malformed success reply of the harness is now an error.** Commit
+   `cc7ee66a61` changes the client of the agents tools. A reply with a 2xx
+   status and a body that is not a JSON object (empty, cut, `null` or an
+   array) now throws "Harness returned an invalid JSON object (HTTP
+   <status>)." (`server/drivers/agents-client.ts:44-49`). A refusal with
+   such a body still gives `{}` (`:49`). The three board tools call
+   `apiResponse` (`server/drivers/agents-board-tools.ts:11-12`). Before
+   this commit, such a reply gave `ok` and an empty text to the bot. Now
+   the throw reaches the catch of the tool call, and the bot gets an error
+   result (`server/drivers/agents-mcp.ts:67-75`). The new test uses
+   `attach_file` only (`server/drivers/agents-client-response.test.ts:32-38`).
+   No test sends a malformed reply to a board tool.
+2. **The tool lists are shorter, and the board part does not change.** Commit `442707e6ad` changes three tool descriptions
+   (`ask_teammates`, the job tool and `attach_file`,
+   `server/drivers/agents-catalog.ts:185`, `:270`, `:330`) and one line of
+   `WIDGET_PROMPT` (`server/system-prompt.ts:323-324`). `ROOM_SPLIT_PROMPT`
+   (`:321-322`) did not change. In
+   `profiles.json`, the board profiles have 77,088 and 60,388 bytes
+   (`server/drivers/agents-catalog-goldens/profiles.json:2098`, `:2175`),
+   and the same profiles with no board have 74,999 and 58,299 bytes
+   (`:1226`, `:1641`). 35 of the 36 profiles of `profiles.json` are 32
+   bytes shorter, and `default+tools-off` is 225 bytes shorter. Each
+   profile of `bridged.profiles.json` is 20 bytes shorter. So the board
+   part is 2,089 bytes, the same as at
+   `68e42e6e61`. It is 2,089 bytes from `f14e7def1e` (v0.1.194, the text
+   of `for`) on: 2,040 at `eb9059671`, 2,089 at `26a102f16`. Some older
+   lines of this file still give 2,040 bytes. Each one now points here. In the bridged lists the board part is 37 bytes
+   (`bridged.profiles.json:803` against `:481`).
+3. **No board cite of `server/drivers/agents-catalog.ts` moves.** The
+   three changed descriptions keep their line counts. The filter of
+   `profile.board` stays at `:894`, and `ROOM_REFUSED_TOOL_NAMES` stays at
+   `:855`. `server/drivers/agents-catalog-wire.test.ts` changes only
+   numbers of the voice profiles, so `:309-316` holds.
+4. **Line moves.**
+   - `server/request-auth.ts`: the board entries of the client list
+     `:567-571` (at `26a102f16` and `68e42e6e61`) are `:573-577`. Commits
+     `258bb4dfda` and `482be8c488` add lines above them. The check that
+     refuses a local request with no session outside `SERVICE_ALLOW` is
+     `:818-821` (`:747-750` at `140172d88`). The map of `26a102f16` gives
+     `:515-519` → `:538-542`. At `68e42e6e61`, `:538-542` are rules of
+     the sidebar sections, not of the board. That row is wrong. The board
+     entries are the rows above.
+   - `server/index.ts`, for the lines that the section "Changes up to
+     `26a102f16`" gives at `26a102f16`: `:11343` (the board wiring,
+     `createTeamBoard`) is `:11342`, `:4496` is `:4495`, `:10665` is
+     `:10664`, `:4146` is `:4145`, `:4417` is `:4416`, and `:4165` is
+     `:4164`. No board line of `server/index.ts` changed in this range.
+   - `server/config.ts`: lines 33 to 510 move by +1, and lines 511 to 669
+     move by -1. Commit `ae6bcd3537` changes only the read of
+     `config.json`. The board switch is gone since v0.1.187.
+5. **Not about the board.** Commit `5fba4afc6a` archives a teammate's
+   standing work thread when its handed work is done. Its commit message
+   keeps a room's lane out of this. `server/host/finished-work.ts` has no
+   board code (`git grep -i board`).
+
+Problems of `changelog.md` section 5: item 1 is at the border of "The same
+work done or delivered two times, or lost". Before, a board call with a
+malformed 2xx reply looked like a success with no text. Now it is an error,
+and the bot can call `board_add` again although the route made the items:
+the route opens each thread and saves each item before it answers 201
+(`server/routes/board-tools.ts:171-188`), and the `key` of an entry is
+local to one call (`:140-145`). This is a reading of the code. No test
+shows it. Plan: a new case for P484 c (decision D17).
 
 ## 2. Files read completely
 
@@ -1401,6 +1480,9 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
    (`routes/board.ts:69`). The routes are in the client list
    (`server/request-auth.ts:515-519`, at `:544-548` at `eb9059671`). A local request with no session gets
    403 on a Team Cloud (`server/request-auth.ts:42-60`, `:747-750`).
+   (Lines changed after v0.1.198: at `741b0e8684` the board entries are
+   `:573-577`, the list `SERVICE_ALLOW` is `:43-68` with its comment, and the
+   check is `:818-821`. See item 4 of "Changes up to `741b0e8684`".)
 2. A person sees an item only when they see its room and its thread
    (`routes/board.ts:70-71`). A hidden item gives the same 404 as a missing
    one. Since v0.1.193 the people list of a department gives its people
@@ -1471,7 +1553,9 @@ release." (`:61`, `:67`) (changed after v0.1.187).
    (`server/tool-count-limit.ts:21-23`).
 8. A board call has no client time limit (`agents-client.ts:17-29`). A
    connection error comes back as an error result
-   (`server/drivers/agents-mcp.ts:72-75`).
+   (`server/drivers/agents-mcp.ts:72-75`). (Changed after v0.1.198: a
+   reply with a 2xx status and a body that is not a JSON object is now an
+   error result too. See item 1 of "Changes up to `741b0e8684`".)
 
 The cost on the tool list:
 
@@ -1498,7 +1582,9 @@ other rows do not change (changed after v0.1.187). At `54a74441f` each
 profile is 42 bytes larger, because of the description of `publish_page`:
 75,035 and 59,520 with the board, 72,995 and 57,480 without it, 19,242
 and 19,279 in the bridged lists. The board part is still 2,040 bytes and
-37 bytes (changed in v0.1.190).
+37 bytes (changed in v0.1.190). (Changed in v0.1.194: the board part is
+2,089 bytes from `f14e7def1e` on, and still at `741b0e8684`. See item 2 of
+"Changes up to `741b0e8684`".)
 
 ### 3.18 History
 
@@ -1993,7 +2079,9 @@ point names are the releases of its theme in section 5 of
     Reason: "The size of the tool list of one turn" (v0.1.101, v0.1.111,
     v0.1.120, v0.1.141). At `238f2c67e` they add 1,992 bytes, on each turn of
     a Team Cloud (`profiles.json:1908-1909`, `:1983-1984`). At `fa1a92378`
-    they add 2,040 bytes (changed after v0.1.187). With no switch,
+    they add 2,040 bytes (changed after v0.1.187). From `f14e7def1e`
+    (v0.1.194) to `741b0e8684` they add 2,089 bytes (changed after
+    v0.1.198, item 2 of "Changes up to `741b0e8684`"). With no switch,
     the board no longer changes the list in a conversation, so the reason of
     the cache is gone. The reason of the size stays, and a person on a Team
     Cloud cannot remove the tools at all (changed in v0.1.187).
@@ -2043,7 +2131,7 @@ point names are the releases of its theme in section 5 of
 | The same work done two times, or lost | Present: a retake after a crash or a lost lease redoes work. No idempotency for `board_add`. A thread with no item after a failed save. A question sent before the move. A result thrown away by `done`, `cancel` or DELETE during a turn. Guarded: two bots cannot take one item in one process. |
 | A feature added, then removed | Present in part: the promise of a Board page was dropped. No board code was reverted. The plan of 2026-08-31 was never built. At `238f2c67e`: the switch came in v0.1.181 and `c01144826` removed it (in v0.1.186), with its Settings row and the name "Board" for people (changed in v0.1.187). |
 | "Busy" and races between bots | Present: "free" is a set of flags in memory. A person's reply makes a bot hold two active items. The lease guesses the end of a turn. Three lease fixes came inside #7411. |
-| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. At `238f2c67e`: +1,992 bytes on each turn of a Team Cloud, with no switch. At `fa1a92378`: +2,040 bytes (changed after v0.1.187). Also guarded by a test of the list budget of Gemini (`server/drivers/agents-catalog-wire.test.ts:299-306`) (changed in v0.1.187). |
+| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. At `238f2c67e`: +1,992 bytes on each turn of a Team Cloud, with no switch. At `fa1a92378`: +2,040 bytes (changed after v0.1.187). From v0.1.194 to `741b0e8684`: +2,089 bytes (changed after v0.1.198, see "Changes up to `741b0e8684`"). Also guarded by a test of the list budget of Gemini (`server/drivers/agents-catalog-wire.test.ts:299-306`) (changed in v0.1.187). |
 | State lost at a restart | Present: the dispatcher's memory is lost, the thread maps are lost, and a cut take spends a try. Guarded: the items, tries and `later` times are in the file. |
 | A file written over after a failed read | Present: an unreadable or newer `board.json` becomes an empty board, then the next change erases it. |
 | Sign-in to an engine, engine CLIs that change | Present in part: a fix inside #7411 skips bots whose engine is refused or signed out (`modelReady`, `server/index.ts:11371`). Before it, the dispatcher could give an item to a bot that could not run it. |

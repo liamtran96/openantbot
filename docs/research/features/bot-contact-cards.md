@@ -14,6 +14,11 @@ last updated at `54a74441f`. This update read only the range
 (section "Changes up to `26a102f16` (v0.1.195)"). The commits from
 `54a74441f` to `eb9059671` are not read for this file.
 
+Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, after v0.1.198.
+This update read only `68e42e6e61..741b0e8684` (section "Changes up to
+`741b0e8684` (after v0.1.198)"). The four contact cards and the approval
+rules did not change.
+
 Read on 2026-11-26 at commit `96ff84455` of the reference project. The HEAD
 of the local clone was `96ff84455`, so the readers read the files directly.
 All paths are in the reference project unless a line says "ours". The
@@ -241,6 +246,8 @@ correct for that commit.
 
 The text of these cited lines changed in this range. Nobody checked
 them again at `26a102f16` (see "Not verified"): `server/drivers/claude.ts:953-957`.
+Checked in batch 24: `bypassPermissions` is at `claude.ts:678` (see "Changes
+up to `741b0e8684`").
 
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
@@ -296,6 +303,81 @@ the control of this computer:
 In `server/drivers/claude.ts`, two lines changed in place, and no cited
 line moved. Full access still runs with `bypassPermissions`
 (`claude.ts:676-680`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24). Each line
+number in this section is at `741b0e8684`. Only the backend was read.
+
+**What did not change.** These files have no diff in the range:
+`server/auto-approve.ts`, `server/outbound-hold.ts`,
+`server/outbound-requests.ts`, `server/provider-tool-allow.ts`,
+`shared/outbound.ts`, `packages/phone-protocol/src/outbound.ts`,
+`server/drivers/turn-mcp.ts`, `server/drivers/acp/capabilities.ts`,
+`server/mcp-registry.ts`, `server/host/mcp-config.ts`,
+`server/mcp-oauth.ts`, `server/mcp-probe.ts`,
+`server/host/team-connections-host.ts`, `server/key-hint.ts`,
+`server/config-backup.ts`, `server/vault/mcp-keys.ts`,
+`server/routes/mcp-servers.ts` and `shared/today-outcomes.ts`. So the
+contact-card path, the outbound rule and the gap of section 3.6 are the
+same.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| A sticky "Works on: This computer" on an engine that may control this computer only at Full access is now skipped below Full access. Before, each such turn failed (the commit message says so). A change of the model or of the approval level clears the sticky place only when the new engine and level may not control this computer (`bot-patch.ts:661-667`), and an explicit pick of This computer on such an engine below Full access gets 400 `serverError.computer.aiUnsupported` | `93a473ee5d` | `server/local-routing.ts:22-29`; `server/index.ts:8013-8016`, `:9831`; `server/routes/bot-patch.ts:655-675` | batch 23 item 3 (this computer only) |
+| The SDK coding engine reads the plan of the account and says when a free account cannot run it. The approval behaviour of the engine does not change | `c432fe4df9` | `server/drivers/grok-build/driver.ts:27-34`, `:200-212`; `server/contracts.ts:409-415` | none |
+
+**What this means for a contact-card call.**
+
+1. The SDK coding engine still sends no approval request. The doc of
+   `grokBuildPolicy` still says "The SDK raises no approval requests"
+   (`server/drivers/grok-build/driver.ts:73`). The flag and its security
+   comment are now at `:194-195`.
+2. The server still mounts the person's own MCP servers for each engine
+   with `customMcp`, with no condition on the level
+   (`server/index.ts:7764-7766`). The comment above that line says "User
+   MCP servers' tools are never pre-allowed: every call rides the normal
+   permission flow" (`:7763`). The SDK coding engine mounts them
+   (`server/drivers/acp/capabilities.ts:8`) and raises no approval
+   requests (`server/drivers/grok-build/driver.ts:73`). So the comment
+   is not true for that engine, and a contact-card call below Full access
+   still goes out with no card. This is inferred from the code. No test
+   covers it.
+3. `93a473ee5d` applies a level check in a second place: the settings
+   route now refuses This computer on such an engine below Full access
+   (`server/routes/bot-patch.ts:670-675`), and the turn skips a sticky
+   This computer (`server/local-routing.ts:22-29`). There is still no such
+   check for the person's MCP servers.
+4. The comment at `server/index.ts:8009` says "An explicit place that
+   cannot be attached fails the turn; it never quietly moves the work
+   elsewhere". A sticky This computer below Full access now sets
+   `wants = undefined` (`:8016`), so the turn takes the automatic place.
+   The commit message says that the sticky place becomes Auto. This is
+   only about this computer, not about the cards.
+
+**Lines that moved.** Use the new line only where the citation was at
+`68e42e6e61`.
+
+| File | At `68e42e6e61` | At `741b0e8684` |
+|---|---|---|
+| `server/drivers/grok-build/driver.ts` | `:62-66` | `:72-76` |
+| `server/drivers/grok-build/driver.ts` | `:63` | `:73` |
+| `server/drivers/grok-build/driver.ts` | `:170-171` | `:194-195` |
+| `server/drivers/grok-build/driver.ts` | `:197-198` | `:225-226` |
+| `server/index.ts` | `:7765-7767` | `:7764-7766` |
+| `server/index.ts` | `:7792` | `:7791` |
+| `server/index.ts` | `:9833` | `:9833` (no change) |
+| `server/contracts.ts` | `:302-304` | `:303-305` |
+| `server/routes/bot-patch.ts` | `:424-426` | `:425-427` |
+| `server/local-routing.ts` | `:16-19` | `:17-20` |
+| `server/drivers/acp/core.ts` | `:99`, `:862-864` | `:99`, `:862-864` (no change) |
+
+`server/drivers/claude.ts` changed only at `:180-190` (the 1M window of
+the auto-compact). The cited lines `:676-680`, `:789-797`, `:858-859`,
+`:971-990` and `:1014` did not move. This also closes the open item of the
+section "Changes up to `26a102f16`": at `26a102f16` and at `741b0e8684`
+the code sets `bypassPermissions` at `claude.ts:678` (the old
+`claude.ts:953-957` at `96ff84455`).
 
 ## 2. Files read completely
 
@@ -680,7 +762,8 @@ engine like any custom server, `server/drivers/claude.ts:1070-1074`):
    call goes out with no card. See the section "Changes up to
    `26a102f16` (v0.1.195)". Since v0.1.196 the engine may also control
    this computer on a Full access turn. See the section "Changes up to
-   `68e42e6e61` (v0.1.198), batch 23".
+   `68e42e6e61` (v0.1.198), batch 23". At `741b0e8684` the cited lines are
+   `driver.ts:72-73` and `:194-195`; see "Changes up to `741b0e8684`".
 
 **The gap: the bot's rule is not applied.** The rule "Sending on your
 behalf" is `ask` or `allow`. With no rule, it is `allow` at Full access and
@@ -1031,7 +1114,8 @@ author decides.
     person's MCP servers. Reason: the SDK coding engine of the reference
     mounts them (`server/drivers/turn-mcp.ts:43-55`) but sends no approval
     request (`server/drivers/grok-build/driver.ts:62-63`, `:203`; the flag
-    is at `:170-171` at `68e42e6e61`). So a contact-card call or purchase
+    is at `:170-171` at `68e42e6e61`, and at `:194-195` at `741b0e8684`).
+    So a contact-card call or purchase
     at Ask goes out with no card. This is
     "the approval model changed" (v0.1.194). See P1454 of the plan file.
 
@@ -1082,3 +1166,10 @@ author decides.
   the MCP routes on a Team Cloud was not read for this update.
 - v0.1.195: the commits from `54a74441f` to `eb9059671` were not read for
   this file.
+- Batch 24: the UI side of `93a473ee5d` (the place picker hides This
+  computer below Full access) was not read (backend only).
+- Batch 24: that no turn path of the SDK coding engine reaches
+  `autoVerdict` for a contact-card call (section "Changes up to
+  `741b0e8684`" item 2) is inferred from the code. No test was run.
+- Batch 24: where a turn goes when a sticky This computer is skipped
+  (`server/index.ts:8016`) was read only to `:8030`.

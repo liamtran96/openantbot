@@ -41,6 +41,11 @@ a cited file, backend only. The section "Changes up to `68e42e6e61`
 (v0.1.198), batch 23" has the result. It also corrects one row of the
 table of moved lines in the section "Changes up to `26a102f16`".
 
+**Updated on 2026-12-08 to commit `741b0e8684`** (upstream `main` of
+2026-12-07, after v0.1.198), batch 24, backend only. The section "Changes
+up to `741b0e8684` (after v0.1.198)" has the result. It closes two items
+of section 9.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -962,6 +967,109 @@ this file cites. Only these commits touched those ranges:
    - `server/transcript-mentions.ts:35-52`: the right lines are `:33-50`
      (the function `ask`). This file already has `:33-50`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers `68e42e6e61..741b0e8684` (upstream `main` on
+2026-12-07, after the tag v0.1.198), backend only (`MEMORY.md`,
+2026-12-02). Each line number in this section is at `741b0e8684`. No
+release has these commits yet. The update read the backend part of
+`3f823c0fb7` ("Select part of a file beside the chat and leave the bot a
+comment") in full. For each other file that this file cites, it read the
+diff of the range.
+
+1. **A queued line keeps its pointed chips, and its picks still go only
+   to the turn** (`3f823c0fb7`).
+   - The one-to-one queue item has a new field `pointedRefs`, next to
+     `mentions`: "What the person pointed at or commented on, as the
+     transcript row shows it" (`server/steer-queue.ts:41-42`). The option
+     is at `:131`. It is kept only when it is not empty (`:153`).
+   - The durable follow-up payload has the field too
+     (`server/message-db.ts:221`). The item is saved with
+     `saveChatFollowup` (`server/steer-queue.ts:164`) and comes back after
+     a restart with its whole payload (`:82-85`). So a restart keeps the
+     chips, as it keeps the picks.
+   - The three calls that queue a person's line pass `pointedRefs` next
+     to `mentions` (`server/index.ts:7051`, `:7146`, `:7207`).
+   - The drain writes `pointed` on each transcript row (`:248`). It still
+     writes no picks on a row. It joins the picks of the group and gives
+     them to the turn only (`server/steer-queue.ts:258`, `:269`). The
+     steered row (`server/index.ts:7190`) and the restore of a held steer
+     (`server/routes/bot-messages.ts:520`) also write `pointed` and no
+     picks. Item 6 of section 3.11 still holds for the picks.
+   - The merge identity did not change (`server/steer-queue.ts:280-286`).
+     It has no picks and no chips.
+2. **A line with only file comments needs no words** (`3f823c0fb7`). The
+   send route accepts an empty text when `pointed` has a comment on a file
+   (`server/routes/bot-messages.ts:268`; `carriesFileComment`,
+   `server/pointed.ts:84-86`). Page picks alone still need words (test
+   `server/routes/bot-messages-apps.test.ts:390-403`). A comment on a file
+   is refused in each conversation but its own (`server/pointed.ts:95`).
+   The file comments are for [`chat-ui.md`](chat-ui.md) and
+   [`bot-attachments.md`](bot-attachments.md). They do not change a
+   mention rule.
+3. **The people-only check of a shared chat comes after a new check.**
+   `482be8c488` adds `/refine` (a skill review). A `/refine` line that is
+   not guarded, not a press, not from an app and not pointed is stored
+   and starts a skill review, not a turn
+   (`server/routes/bot-messages.ts:352-370`). The people-only check is now
+   `:371-383`. Its rules did not change. The picks are parsed at
+   `:250-251` and passed to the turn at `:427`.
+4. **Two items of section 9 are now verified** (read at `741b0e8684`; the
+   files did not change in the range).
+   - A shared name gets a line in the local hop. `unreachedMentionLines`
+     gives one line `server.rooms.mentionMissed` for each tagged bot
+     outside the room, and one line `server.rooms.sameNameMissed` for each
+     ambiguous name in the room (`server/same-name-mentions.ts:59-71`).
+     The local hop writes each line as an activity row
+     (`server/index.ts:10333-10346`). The follower of a far answer does
+     not call it (`server/host/bot-link-rooms.ts:371-388`). So a far
+     answer writes no line for either case.
+   - `roomResponders` reads `@everyone` before the kind of the default
+     responder (`server/store.ts:224`). So with `{ kind: "mentions" }`
+     a far answer with `@everyone` or `@all` starts a turn for every other
+     member that is not hidden (`server/index.ts:3844`, `mentioned`;
+     `server/host/bot-link-rooms.ts:373`). The `spoken` set of the follower
+     has only the speaker (`:377`), so a member that spoke earlier also
+     runs.
+5. **No change for this file.** These cited files did not change in the
+   range: `shared/room-mentions.ts`, `shared/everyone-mention.ts`,
+   `shared/department-mention.ts`, `shared/person-mention.ts`,
+   `server/team-mentions.ts`, `server/host/team-messages.ts`,
+   `server/room-holds.ts`, `server/same-name-mentions.ts`,
+   `server/channel-queue.ts`, `server/routes/channels.ts`,
+   `server/room-routing-members.ts`, `server/host/bot-link-rooms.ts` and
+   `server/tagged-answer.ts`. `roomResponders` is still
+   `server/store.ts:217`. `mentionPrompt` is still
+   `server/system-prompt.ts:357`. `shared/skill-command.ts` only adds
+   `refine` to the built-in commands (`:12`). Its code mask did not
+   change. `packages/phone-protocol/src/wire.ts` moved no line that this
+   file cites.
+6. **Lines that moved** from `68e42e6e61`. `server/index.ts` lost one
+   line near line 452 and got it back near line 8078. So the lines from
+   453 to 8077 are one line up, and the other lines did not move.
+   `server/contracts.ts` got one import line at line 11. Each new line below
+   was checked by its text.
+
+   | Cite at `68e42e6e61` | Line at `741b0e8684` |
+   |---|---|
+   | `server/index.ts:3845` (the follower wiring and `farSide`) | `:3844` |
+   | `server/index.ts:3905-3925`, `:3908`, `:3911-3914`, `:3912`, `:3922` (the tagged answer and the teammate row) | `:3904-3924`, `:3907`, `:3910-3913`, `:3911`, `:3921` |
+   | `server/index.ts:4221` (`noteHeldSkip`) | `:4220` |
+   | `server/index.ts:4539-4555`, `:7390-7392` | `:4538-4554`, `:7389-7391` |
+   | `server/index.ts:8114`, `:8258`, `:8302`, `:9375`, `:9477`, `:10333-10352`, `:10557`, `:10577`, `:10645`, `:10665` | no change |
+   | `server/contracts.ts:185` (`mentionTurn`) | `:186` |
+   | `server/routes/bot-messages.ts:243-244`, `:345-357`, `:401` (picks, people-only, pass-on) | `:250-251`, `:371-383`, `:427` |
+
+   The cites of `server/steer-queue.ts` in sections 3.11 and 4.1 are at
+   `96ff84455`. At `741b0e8684` the field `mentions` of the queue item is
+   `:49`, and the group's picks are joined at `:258`.
+
+Problems of `changelog.md` sections 5 and 6 in this range: none new for
+mentions. "State lost at a restart or a crash": the queue keeps the chips
+in the durable row (item 1). See
+[`question-cards.md`](question-cards.md) for a line with chips that is
+taken as the answer to a parked question.
+
 
 ## 2. Files read completely
 
@@ -1487,6 +1595,9 @@ make `@all`, and the decision model does not answer it. The @ list has no
 6. **Not on the row.** A steered or drained line is written to the
    transcript with no picks (`server/routes/channels.ts:619-630`;
    `server/steer-queue.ts:217-231`; `server/index.ts:10626-10665`).
+   (Changed after v0.1.198.) A one-to-one row now carries the pointed
+   chips (`pointed`), but still no picks (section "Changes up to
+   `741b0e8684`", item 1).
 
 ### 3.12 A mention in a one-to-one chat
 
@@ -2046,17 +2157,26 @@ same `dir` and `unicode-bidi: plaintext`.
 
 ## 9. Not verified
 
+Not verified in batch 24 (at `741b0e8684`):
+
+- That a far answer with `@everyone` runs a member that spoke earlier.
+  It is read from `server/host/bot-link-rooms.ts:373-384`. Nothing was
+  run.
+- The window side of the pointed chips on a queued row. No file of
+  `src/` was read.
+
 Not verified in batch 23 (at `68e42e6e61`, v0.1.198):
 
 - That the follower of a far answer runs a bot that spoke earlier in the
   thread, and writes no line for a tag of a bot outside the room. This
   is read from `server/host/bot-link-rooms.ts:371-388`. No test was read
   and nothing was run.
-- Whether a shared name gets a line in the local hop or in the follower.
-  `unreachedMentionLines` (`server/index.ts:10333`) was not read.
-- Whether `roomResponders` with `{ kind: "mentions" }` takes
-  `@everyone` in a far answer. `server/store.ts:217-248` was not read
-  again for this case.
+- (Closed at `741b0e8684`.) Whether a shared name gets a line in the
+  local hop or in the follower: the local hop writes it, the follower
+  does not. See item 4 of the section "Changes up to `741b0e8684`".
+- (Closed at `741b0e8684`.) Whether `roomResponders` with
+  `{ kind: "mentions" }` takes `@everyone` in a far answer: it does. See
+  item 4 of the section "Changes up to `741b0e8684`".
 - The window side of the line `server.rooms.linkedNotSent`. No file of
   `src/` was read.
 - The commits that only `git log -L` and a keyword search cleared. Their

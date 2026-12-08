@@ -37,6 +37,10 @@ reads the owned commit of batch 21 in `26a102f16..2bd09a761d`, with lines at
 `2bd09a761d`. A statement that this update corrected has the note
 "(changed in v0.1.196)".
 
+**Update of 2026-12-08 (batch 24).** Checked against `741b0e8684` (after
+v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" has
+its lines at that commit. The runtime does not change in the range.
+
 **Update of 2026-12-05.** Updated on 2026-12-05 to commit `26a102f16`,
 the tag v0.1.195. This file is correct for the changes in the section
 "Changes up to `26a102f16` (v0.1.195)" at that commit. The update covers
@@ -356,7 +360,8 @@ host code of `server/index.ts` in that window was not read for this file.
    `stopTree` (`:711-716`). A failure (`cancel` with `failed`) keeps
    `cancelTree`, children first (`:787-795`). The reason: `settle` reports
    to the host in the same call, and the host reads the cause of the parent
-   to find whose stop it was (`server/host/finished-work.ts:69-89`). With
+   to find whose stop it was (`server/host/finished-work.ts:69-89`; `:80-100` at
+   `741b0e8684`, see "Changes up to `741b0e8684`"). With
    the children first, the parent had no cause yet. The test now expects
    the report of the lead before the report of its helper
    (`server/runtime/runtime.test.ts:562-563`). Commits `33753589d` and
@@ -380,7 +385,8 @@ host code of `server/index.ts` in that window was not read for this file.
    `STOPPED_BY_USER`, and the coordinator remembered the stop for 24 h. In
    that time `coordinate_bots` refused the same request to those bots with
    `STOPPED_AGAIN` (`server/runtime-coordinator.ts:313`). Now each caller
-   passes its own cause (`SYSTEM_STOP`, `server/host/finished-work.ts:91-101`;
+   passes its own cause (`SYSTEM_STOP`, `server/host/finished-work.ts:91-101`,
+   `:102-112` at `741b0e8684`;
    `server/index.ts:2267`, `:3798`, `:3992`, `:7928`, `:8585`, `:11706`).
    `stopAwaitingDirect` reads no cause or `TURN_CUT` as "inner": inside a
    stop under way it is that stop. With no stop under way, `TURN_CUT`
@@ -621,8 +627,9 @@ v0.1.194, except item 5, which is in v0.1.195.
    turn. The table has 21 rows with `resume: true`
    (`server/runtime/capabilities.ts:18-38`; commits `b9f47c2692`,
    `08555d2757`). The rule of the restart does not change. (At
-   `68e42e6e61` the table is `:18-39`: v0.1.197 adds one more row, see
-   "Changes up to `68e42e6e61`".)
+   `68e42e6e61` the table is `:18-39`: v0.1.196 adds one more row, see
+   "Changes up to `68e42e6e61`". At `741b0e8684` it is `:18-40`, with one
+   more row, see "Changes up to `741b0e8684`".)
 
 4. **A refused hand-off shows in the conversation** (`f14e7def1e`, Team
    Cloud). When `coordinate_bots` refuses a teammate, the host writes a row
@@ -770,12 +777,14 @@ cite of those files at `26a102f16` still holds.
 3. **One more engine row that can resume** (`9364a21d41`, v0.1.196). The
    table of engines that can resume a cut turn gets one more CLI engine row
    with `resume: true` (`server/runtime/capabilities.ts:25`). The table is
-   now `:18-39`. The restart rule does not change.
+   now `:18-39`. The restart rule does not change. (At `741b0e8684` the
+   table is `:18-40`, see "Changes up to `741b0e8684`".)
 4. **The design of threads in SQLite plans more tables.** The reference
    moves threads from JSON into SQLite (`37ad3184ba`, stage b). Its design
    lists two follow-ups: "Routine runs as a table" and "Webhook attempts as
    a table" (`docs/design/threads-in-sqlite.md:980-981`). The routine run
-   id gets a partial index (`:194`, `:197`, `:220`). These are plans only.
+   id gets a partial index (`:194`, `:197`, `:220`). (At `741b0e8684` these
+   are `:1284-1285` and `:241`, `:251`, `:253`, see "Changes up to `741b0e8684`".) These are plans only.
    The runtime store keeps its own table `assignments`
    (`server/runtime/store.ts:250-253`).
 5. **The park of a thread's question ends with the thread.** This was
@@ -792,6 +801,72 @@ Lines of this file that moved (from `2bd09a761d`):
 
 The lines of `server/index.ts` at `2bd09a761d` move by -2 from `:857` to
 `:2668` and from `:7483` on. Lines `:2669` to `:7482` do not move.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read the range `68e42e6e61..741b0e8684` (the main branch of the
+reference on 2026-12-07, after the tag v0.1.198, with no tag and no
+release). Each line in this section is at `741b0e8684`.
+
+`git diff --stat 68e42e6e61 741b0e8684 -- server/runtime
+server/runtime-coordinator.ts server/coordinator.ts docs/runtime-contract.md
+server/routes/jobs.ts server/job-view.ts server/handoff-ticks.ts
+server/waits.ts server/host/continue-after-limit.ts` lists only
+`server/runtime/capabilities.ts` and its test (one line each). The
+runtime, its store and the coordinator do not change.
+
+1. **One more engine row that can resume** (`38138f8d0e`, #8638, "Add
+   MiniMax Code as a built-in ACP engine"). The table of engines that can
+   resume a cut turn gets `minimaxCodeAgent: { resume: true }`
+   (`server/runtime/capabilities.ts:37`). The table has 23 rows with
+   `resume: true`, at `:18-40`. The restart rule does not change. The
+   test file gets the same row (`server/runtime/capabilities.test.ts`,
+   one line).
+2. **The host file of finished hand-offs grows** (`5fba4afc6a`, #8835).
+   The standing work thread of a teammate now closes into the archive
+   when its handed work is done, and comes back out for the next work of
+   the same conversation (`server/host/finished-work.ts:1-3`, `:29-49`,
+   `:185-203`). This is product state of threads, not runtime state. The
+   runtime still reports the end of a child, and the host reacts in
+   `HandedClose.ended` (`:264-279`). The details are in
+   [`bot-coordination.md`](bot-coordination.md), "Changes up to
+   `741b0e8684`". The stop causes do not change. Only their lines move:
+   `stoppedByPerson` is `:83-100` and `SYSTEM_STOP` is `:102-112`.
+   - Each archive write ends the questions that are parked in that thread
+     (`releaseArchivedWaits`, `server/host/archived-waits.ts:22-34`,
+     `coordinator.releaseParkedIn`). Now the host also archives a standing
+     work thread by itself. It does that only when the thread does not
+     wait on the person (`activity` is not `waiting-on-you`) and no wait
+     of the bot is armed there (`finished-work.ts:29-36`, `:188-192`).
+     Whether a runtime node can be `waiting` in such a thread while its
+     `activity` is not `waiting-on-you` is not verified. If it can, the
+     automatic archive ends that question.
+3. **The text of a delegated turn.** No change in the range builds the
+   text that opens a delegated turn.
+4. **Problems of section 5 of `changelog.md`.** None is new for the
+   runtime. Item 2 is a reversal of the product layer: before, the standing
+   work thread was never archived (`archivesOnResult` at `68e42e6e61`).
+
+Lines of this file that moved (from `68e42e6e61`). Each row is checked by
+its content.
+
+| Cite at `68e42e6e61` | Line at `741b0e8684` |
+|---|---|
+| `server/host/finished-work.ts:69-89` (`stoppedByPerson` and the causes that go with a request) | `:80-100` |
+| `server/host/finished-work.ts:91-101` (`SYSTEM_STOP`) | `:102-112` |
+| `server/runtime/capabilities.ts:18-39` (engines that can resume) | `:18-40` |
+| `server/index.ts:3922` (the result row of a child) | `:3921` |
+| `server/index.ts:13594` (`assignment_status` returns the stored row) | `:13594` (did not move) |
+| `server/config.ts:214` (`features.continueAfterLimit`) | `:215` |
+| `docs/design/threads-in-sqlite.md:980-981` (routine runs and webhook attempts as tables) | `:1284-1285` (the design is at version 5, `2987e6967c`) |
+| `docs/design/threads-in-sqlite.md:194`, `:197`, `:220` (`routine_run_id`) | `:241`, `:251`, `:253` |
+
+The lines of `server/index.ts` move by -1 from `:453` to `:5300`, by -2
+from `:5301` to `:5310`, by -1 from `:5311` to `:8078`, and do not move
+from `:8079` on (from the `-U0` hunks of the range).
+`server/runtime/runtime.ts`, `server/runtime/store.ts` and
+`server/runtime-coordinator.ts` do not change, so their cites at
+`68e42e6e61` hold.
 
 ## 2. Files read completely
 
@@ -1253,7 +1328,7 @@ Some traffic from a requester to a child does not go through the runtime
    a goal run and the abort of a coordinated turn passed no cause, so with
    no stop under way they were remembered as the person's stop. Now each
    passes its own cause, and only `STOPPED_BY_USER` is remembered
-   (`server/host/finished-work.ts:91-101`;
+   (`server/host/finished-work.ts:91-101`, `:102-112` at `741b0e8684`;
    `server/runtime-coordinator.ts:495-505`, `:535-543` at `54a74441f`)
    (changed in v0.1.190).
 

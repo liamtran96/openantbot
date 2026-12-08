@@ -38,6 +38,9 @@ the reference project.
 - **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
   tag v0.1.198. The new proposals are P1666 and P1667. The
   main session gives them their P-numbers.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
+  v0.1.198. The new proposals are P1730 and P1731. The main session gives
+  them their P-numbers.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -866,3 +869,79 @@ proposals with the prefix ZH-runtime. The main session gives the P-numbers.
   its batch 23 section, and a note in place at the claim "do not move".
 - `server/host/outside-lineage.ts`: `:118` → `:119`, `:19-154` →
   `:20-166`, `:23-24` → `:24-25`, `:75` → `:76`, `:150` → `:157`.
+
+## New proposals from batch 24 (`741b0e8684`, after v0.1.198)
+
+Batch 24 read `68e42e6e61..741b0e8684`. The research file has the section
+"Changes up to `741b0e8684` (after v0.1.198)". Each line of the reference
+here is at `741b0e8684`. The main session gives the P-numbers.
+
+- **P1730 (the step of rooms, with P224). The room clock reads a
+  monotonic time.** The deadline of a room turn reads `monotonic` from the
+  `Clock` trait of section 7 of `../research/changelog.md` ("Tests that
+  fail by chance"), never the wall clock. Follow the reference in the
+  rules: progress resets the clock, a running tool gives up to 60 minutes,
+  a wait holds the clock, and a gap of more than 3 looks of 5 s is a sleep
+  (`server/room-turn-timeout.ts:51-59`, `:149-183`). A test moves the wall
+  time of a fake clock back one hour and checks that the turn still stops
+  on time, as the two new tests of the reference do
+  (`server/room-turn-timeout.test.ts:117-151`).
+  - **Problem in the reference:** the deadline reads `Date.now()`
+    (`server/room-turn-timeout.ts:69-70`). When the wall clock moved back,
+    the quiet time was negative, and a quiet room turn could run one hour
+    past its limit. Commit `7be20aa86f` (2026-12-07) fixes it with one more
+    branch for a negative gap (`:178-181`). This is the fourth fix of the
+    room clock. The release problem: "A turn or a wait that does not end"
+    (v0.1.135, v0.1.136, v0.1.178, and `7be20aa86f` after v0.1.198).
+  - Not verified: whether the monotonic clock that our engine host reads
+    counts the sleep of the computer. The comment of the reference says
+    that on macOS the monotonic clock of Node counts it
+    (`server/room-turn-timeout.ts:55-58`). The rule of the gap between
+    looks stays, so a sleep never counts as silence on either kind of
+    clock.
+  - Options:
+    - a. Follow the reference: the wall clock, and the branch for a
+      negative gap.
+    - b. The monotonic clock of the `Clock` trait, with the same rules.
+- **P1731 (step 14, with P1448 of [`threads.md`](threads.md)). Why a
+  thread is archived is a stored field, written with the close.** When the
+  work of a hand-off thread ends, the store writes the close and the
+  archive in one transaction, with `archived: ByResult` or `ByPerson`.
+  Follow the reference in the rules (`5fba4afc6a`): the standing work
+  thread goes to the archive when its work is done, unless the person
+  pinned it, filed it in a folder or it is a room lane, and only when
+  nothing waits on the person. The next work of the same conversation
+  takes it out of the archive (`server/host/finished-work.ts:29-62`,
+  `:185-203`; `server/store.ts:1975-1977`).
+  - **Problem in the reference:** the reference finds "archived by its
+    result" when the close time equals the archive time
+    (`archivedOnResult`, `server/host/finished-work.ts:44-49`). The close
+    and the archive are two store calls (`:60-61`, `:227-228`). A turn
+    start clears the close and keeps the archive time
+    (`server/index.ts:7629`). After that, the thread reads as archived by
+    the person, so `Store.workThread` does not find it and the next work
+    opens a new thread. The release problem: "A feature added, then
+    removed or reversed" (the standing thread was never archived until
+    this commit). This is a judgment call: no release had a fault from the
+    equal times, and the path where a turn starts in an archived thread
+    with no message that reopens it is not verified.
+  - Why: `AGENTS.md` asks for one transaction for a state change and its
+    event. A typed field cannot be confused by two equal times.
+  - Options:
+    - a. Follow the reference: equal times mean "archived by its result".
+    - b. The stored field above.
+
+## New facts at `741b0e8684` for proposals that exist
+
+- **P224 (each wait has a limit).** The room clock now keeps its idle
+  time when the wall clock moves back (`server/room-turn-timeout.ts:173-183`,
+  `7be20aa86f`). A wait on the person still holds the clock with no limit
+  (`:149-165`). P224 stands.
+- **P820 (pictures of a hand-off).** The image route refusal is
+  `server/routes/bot-patch.ts:255-257`. The turn paths read the capability
+  at `server/index.ts:7499` and `:9578`.
+- **P1287 and P1446.** The mask of a hand-off result is
+  `server/index.ts:3921`.
+- **P1666.** The flag `features.placesWorkTogether` is
+  `server/config.ts:215` and `server/index.ts:1402`. `link.ts` and
+  `owner-lineage.ts` do not change in the range.

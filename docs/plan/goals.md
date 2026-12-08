@@ -40,6 +40,10 @@ the reference project.
   tag v0.1.198. No goal file changed, so no proposal is new or overtaken.
   The section "New facts for the proposals, from the update to
   `68e42e6e61`" has the moved lines.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`
+  (upstream `main` after the tag v0.1.198). No goal file changed, so no
+  proposal is new or overtaken. The section "New facts for the proposals,
+  from the update to `741b0e8684`" has the moved lines.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
@@ -484,3 +488,24 @@ did not change in `26a102f16..68e42e6e61`. Only these citations moved. At
 - **P1255:** `server/routines.ts:1161-1167` (at `eb9059671`) is
   `:1152-1158`, and `:1349-1354` is `:1340-1345`. The code of these lines
   did not change.
+
+## New facts for the proposals, from the update to `741b0e8684`
+
+Batch 24 read `68e42e6e61..741b0e8684`. The goal code did not change. At
+`741b0e8684`:
+
+- **P1255:** still open. Commit `7b94f66a10` settles stale routine
+  questions only for the target `bot`
+  (`server/automation-reports.ts:139`, `:419`, `:444`), and the goal card
+  is still not one of `CARD_ROWS` (`server/host/person-waits.ts:28`).
+  `server/routines.ts:1152-1158` and `:1340-1345` did not move.
+- **P821:** `server/index.ts:7711` is `:7710`, and `:7712` is `:7711`.
+  The condition of `continuingAfterFold` (now `:7711`) also needs no
+  file comment. A goal step is
+  a card continuation, so P821 does not change.
+- **P1139, P538, P541:** `server/index.ts:10651-10653`, `:10493` and
+  `:8757` did not move. `finishGoalRun` stays at
+  `server/routines.ts:1339-1370`.
+- **P541:** a routine can now run for several bots, but only with the
+  target `bot` (`server/routine-input.ts:118-119`). A goal routine keeps
+  one run for each time, so the two stores of P541 did not change.
