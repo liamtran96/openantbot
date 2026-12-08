@@ -1,5 +1,7 @@
 # Plan: The workspace backup
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The section "New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)" adds P1743, and the section after it has new facts for P871, P874, P876, P879, P1578 and P1629.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24" has new facts for P871, P883, P1563 and P1629. It adds no proposal.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "New proposals from batch 23 at `68e42e6e61` (v0.1.198)" adds P1650 and new facts for P871, P1563 and P1629, with lines at `68e42e6e61`. The sections of batches 21 and 22 are at `2bd09a761d` and `68e42e6e61`.
@@ -581,3 +583,74 @@ The facts are in the research file, section "Changes up to `741b0e8684`
   move left the file out with no sign, and the manifest that the desktop
   checks did not name it (`server/cloud-send-manifest.ts:1-3`). The
   reference now fails closed here, as P883 asks for the archive check.
+
+## New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)
+
+The facts are in the research file, section "Changes up to `551b3a887f`
+(v0.1.199 and after)". Each line of the reference here is at `551b3a887f`,
+upstream main on 2026-12-08. The tag v0.1.199 is `e096d48b4c`.
+
+- **P1743 (step 8 and the backup step, with P1578). The store has one
+  owner of the threads, so a backup has no "flipped" state to detect.** Our
+  threads live in the SQLite store from the first release (P189 of the
+  threads plan). No JSON copy holds them, and no marker says which copy
+  is the truth. A backup takes one snapshot of the store with the SQLite
+  backup API (P881). When the store cannot be read, the backup returns a
+  typed refusal.
+  - Kind: better than the reference.
+  - **Problem in the reference:** in stage (c1) the threads can live in
+    the JSON files or in `registry.db`, and three functions decide which:
+    `folderState` (`server/registry-state.ts:104`), `dbIsFlipped`
+    (`server/registry-folder.ts:70-91`) and `isFlippedForBackup`
+    (`server/cloud-backup-stage.ts:151-160`). Only the third counts the
+    file `registry.generation`. `dbIsFlipped` returns false on any error
+    (`server/registry-folder.ts:87-88`). Then the export reads the JSON as
+    it is, with no threads for a record that has none inline (`:117-129`,
+    inference). To stage one moment, the Cloud stage compares file stamps
+    before and after, with 5 tries 1 s apart
+    (`server/cloud-backup-stage.ts:34-35`, `:163-274`). At `551b3a887f` no
+    code writes a marker (`server/registry-rows.ts:589`), so this risk is
+    latent. The release problem: "The same work done two times, or lost"
+    of `changelog.md` section 5.
+  - What:
+    1. No dual layout and no flip markers in our store.
+    2. The backup reads the threads through the store (P1533), from the
+       snapshot, in one read transaction.
+    3. An error of the read is a typed refusal of the backup, never an
+       empty list of threads.
+  - Done when: a test makes the store unreadable during an export, and the
+    export fails with the typed refusal.
+  - Why: one rule, one owner, and a failure that stops the backup.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist, batch 25
+
+- **P871 and P1629:** the list of names grows again. v0.1.199 adds
+  `registry-history.json` (`server/workspace-backup.ts:41`,
+  `server/workspace-backup-policy.ts:54-57`), `listen-url.json`,
+  `engine-launches.json`, `prepared-threads.json` and `mcp-lists`
+  (`server/workspace-backup.ts:49-50`). Each one is a separate edit of the
+  hand-kept list, in three commits (`13808e49bb`, `a9229c37c4`,
+  `d29f7bbd14`). The batch 24 notes add two files that no rule names, so a
+  backup carries them: `skills-library/department-skills.json`
+  (`server/skill-library.ts:224`, `:636`) and `skill-review-routines.json`
+  (`server/index.ts:5275`) (inference from the rules). P1629 makes each
+  module state its rule.
+- **P1578:** the export of a flipped folder now writes `bots.json` and
+  `groups.json` with the threads inline and carries no `registry.db`
+  (`server/workspace-backup.ts:415`, test
+  `server/registry-c1-backups.test.ts:117`). This is the shape that P1578
+  asks for: a backup never carries a database that the store can make
+  again. The option `inlineRegistry` (`server/workspace-backup.ts:92`) has
+  no caller at `551b3a887f`.
+- **P1578 and P879:** a restore moves the destination's
+  `registry-history.json` into its safety copy, because `preserved()` is
+  false for a thread-rows file (`server/workspace-backup.ts:115-119`). The
+  restored folder starts with no flip-gate history (inference).
+- **P876:** the Cloud stage of a flipped folder has a limit: 5 tries, 1 s
+  apart, then a throw (`server/cloud-backup-stage.ts:34-35`, `:273`). The
+  export and the maintenance lock still have none.
+- **P874 and the dated config copies:** `a0a5de52d4` keeps the restore
+  source out of the retention (`server/config-backup.ts:141-146`,
+  `:186`). The final write still has no `try` (`:194`). The name race at
+  `:101-103` stays. Our store writes one config copy with a unique
+  temporary name and a rename, so neither gap applies.

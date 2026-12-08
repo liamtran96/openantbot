@@ -27,7 +27,11 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** eight commits.
+- **Reference commit:** nine commits.
+  - `551b3a887f` (2026-12-08, upstream main, after the tag v0.1.199):
+    batch 25 read the commits of `741b0e8684..551b3a887f` that change the
+    "waiting-on-you" activity, and the notes of batch 24. The section
+    "Changes up to `551b3a887f` (v0.1.199 and after)" has them.
   - `741b0e8684` (2026-12-07, upstream main, after the tag v0.1.198, no
     release yet): batch 24 read the commits of `68e42e6e61..741b0e8684`
     that change phone push. The section "Changes up to `741b0e8684`
@@ -168,6 +172,146 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads the 56 commits (not merges) from `741b0e8684` to
+`551b3a887f` (upstream main, 2026-12-08). The release v0.1.199
+(`e096d48b4c`, 2026-12-08) is in this range. Each line number in this
+section is at `551b3a887f`. No commit of the range changes
+`server/notify.ts`, `server/routes/notifications.ts`,
+`server/done-notice.ts`, `server/wait-host.ts`, `server/message-db.ts`,
+`server/phone-push.ts`, `server/routes/phone-push.ts`,
+`server/phone-activity.ts`, `server/host/place-inbox.ts`,
+`server/outbound-hold.ts`, `server/host/chief-notices.ts`,
+`server/your-computer-consent.ts`, `server/host/burst-host.ts`,
+`server/automation-reports.ts`, `server/host/lending-lifts.ts`,
+`server/host/check-backs.ts` or `server/host/cloud-lending-turns.ts`. A
+search of the range for `notify(` and `buildNotification` finds only
+`8dfc8b0f8d`, and there only the new `heldElsewhere` wiring next to
+`notify` (`server/index.ts:4899`). The release commit of v0.1.199
+(`e096d48b4c`) changes only the version, two size checks and a data file.
+So the makers, the feed and phone push do not change. The change is in the
+"waiting-on-you" activity (point 1).
+
+1. **A turn of a person that stops because its AI is signed out now stays
+   "waiting-on-you"** (`8dfc8b0f8d`, #8847, in v0.1.199).
+   1. Before: the turn posted a sign-in notice, but the task went back to
+      "idle". So the status looked like a thread with no work (from the
+      commit message).
+   2. Now the activity at the end of such a turn is
+      `activityAfterSignInBlock(blocked)`: "waiting-on-you" when the turn
+      was blocked, else "idle" (`server/host/sign-in-activity.ts`; used at
+      the turn end, `server/index.ts:6667`, and at a failed start,
+      `:8468`). It is the same chip as an open question.
+   3. **Two owners of one activity.** "waiting-on-you" now has two
+      sources: an open card or routine question (`person-waits`) and a
+      sign-in wait (`sign-in-resume`). Each one clears it only when it is
+      the owner:
+      - `person-waits` keeps the set `ownedActivity` of the threads where
+        it set the activity (`server/host/person-waits.ts:58`, `:85-87`).
+        It clears the activity only when a wait just ended and the thread
+        is in that set (`:88-91`). Before, it cleared each
+        "waiting-on-you" that had no card behind it.
+      - `sign-in-resume` does not clear the activity while a card waits on
+        the person (`personWaiting`, `server/host/sign-in-resume.ts:88`;
+        the wiring, `server/index.ts:8624`). It clears it when the
+        sign-in wait ends or passes the resume window
+        (`releaseWaitActivity`, `:85-91`, used at `:190` and `:210`).
+      - `person-waits` asks `sign-in-resume` whether a sign-in wait holds
+        the thread (`heldElsewhere`, `server/host/person-waits.ts:26`;
+        `holds`, `server/host/sign-in-resume.ts:264-267`; the wiring,
+        `server/index.ts:4899`).
+   4. **After a restart.** `ownedActivity` is in memory. At start, `boot`
+      builds it again from the saved cards and the sign-in waits: a
+      thread with a sign-in wait is not owned by `person-waits`, a thread
+      with an open card is, and a "waiting-on-you" with neither is stale
+      and goes back to "idle" (`server/host/person-waits.ts:171-183`).
+      Section 5 of `changelog.md`: "State lost at a restart or a crash".
+      The owner of the activity is not lost at a restart, because it is
+      computed from stored rows.
+   5. `setup-recovered` may now also resume a "waiting-on-you" task, but
+      only one that a sign-in wait marked (from the diff of
+      `server/host/setup-recovered.ts`).
+   6. **No new notification.** The commit changes no maker. The sign-in
+      notice of the turn is the same. A thread that is "waiting-on-you"
+      for a sign-in is not in the `waiting()` list of `person-waits`,
+      because that list reads cards and routine questions only
+      (`server/host/person-waits.ts:186-190`). So the place inbox does not
+      list it under `needs-you` (inference from the code, not run).
+   7. Section 5 of `changelog.md`: "The same work done two times or lost".
+      Before, a signed-out turn looked idle, and a person could miss that
+      it must be resumed.
+2. **Note of batch 24: a changed routine report refreshes the wait**
+   (`7b94f66a10`, #8839, 2026-12-06, in the batch 24 range). A routine
+   report line makes `person-waits` read the thread again also when the
+   line is patched (`message.patch`), not only when it is added. A line
+   of the person still counts only when it is added
+   (`server/host/person-waits.ts:142`). `threadsWithCardsSince` finds the
+   threads with a routine question at start (`server/message-db.ts:559-567`,
+   the union at `:562`). `server/message-db.ts` has no diff in the batch 25
+   range. Applied: the section "Changes up to `eb9059671`", point 1.5,
+   now points here.
+3. **P1679 is still open.** `PUT /api/push/presence` is still not in the
+   routes of the `client` scope (`server/request-auth.ts:374-375` do not
+   change). `requiredScope` is still at `:596-602`. The deny of a scope is
+   now at `:772-775` (it was `:770-773`). The two lines before it come
+   from `016ad5873d`: `/api/mcp/servers` joins the list of mutating
+   routes, and its comment and its condition each take one more line
+   (`:711-714`).
+   `74723688cc` adds `/api/updates/clis` to an existing line (`:718`) and
+   moves nothing.
+4. **A conversation made ahead and the read of notifications**
+   (`bfefcb28e6`, `897e11112c`). The switch with `seen=0` moved to
+   `server/routes/tasks.ts:307-308` (it was `:286-287` at `741b0e8684`).
+   It does not change. A thread made ahead has no message, so it has no
+   feed row. [`event-bus-fold.md`](event-bus-fold.md), the section
+   "Changes up to `551b3a887f`", point 2, has the rest.
+5. **Lines that moved** (checked by content at both commits):
+
+   | Cited as | At `551b3a887f` |
+   |---|---|
+   | `server/index.ts:4561` (the field `away`, at `741b0e8684`) | `:4560` |
+   | `server/index.ts:4568` (`!client.away`, at `741b0e8684`) | `:4567` |
+   | `server/index.ts:12316` (the presence route, at `741b0e8684`) | `:12315` |
+   | `server/index.ts:14400` (`away: false`, at `741b0e8684`) | `:14381` |
+   | `server/index.ts:7910`, `:8465` (the notices of a failed turn, at `68e42e6e61`) | `:7908`, `:8464` |
+   | `server/request-auth.ts:770-773` (the deny, at `741b0e8684`) | `:772-775` |
+   | `server/routes/tasks.ts:286-287` (`seen=0`, at `741b0e8684`) | `:307-308` |
+   | `server/host/person-waits.ts:54` (`resting`, at `eb9059671`) | `:56` |
+   | `person-waits.ts:59` (`pastWindow`) | `:62` |
+   | `person-waits.ts:96` (`announce`) | `:104` |
+   | `person-waits.ts:128` (the branch of a routine question) | `:136` |
+   | `person-waits.ts:134` (the refresh on a line of the person or a report) | `:142` |
+   | `person-waits.ts:140` (the `setImmediate` of a card) | `:148` |
+   | `person-waits.ts:150` (the loop over `resting`) | `:159` |
+   | `person-waits.ts:171` (`pastWindow` in `waiting()`) | `:188` |
+   | `person-waits.ts:179` (`atTurnEnd`) | `:196` |
+   | `person-waits.ts:184` (`spokenSince`) | `:201` |
+   | `person-waits.ts:185` (the notification) | `:202` |
+
+   The lines of `server/phone-push.ts`, `server/routes/phone-push.ts` and
+   `server/message-db.ts` do not move.
+6. **Commits that were read and that give no fact for this file:**
+   - `13808e49bb` (the health telemetry of the thread store, stage c1).
+     It changes the Cloud health report and the thread store.
+   - `551b3a887f` (the last two replies of a room thread). It changes the
+     summary route of a room. It sends no push and writes no feed row.
+   - `897e11112c` (a conversation made ahead is hidden from bots). Only
+     the line move of point 4.
+7. **Notes of batch 24 for this file:** one note, from the security group
+   (the automations reader and the lead): `person-waits.ts:134` and
+   `message-db.ts:559-567`. Applied in point 2, with the line of
+   `551b3a887f`. No note is refused.
+
+Read for this update: `server/host/person-waits.ts` (208 lines) and
+`server/host/sign-in-activity.ts` completely; the diff of `8dfc8b0f8d` in
+`server/host/person-waits.ts`, `server/host/sign-in-resume.ts` and
+`server/host/setup-recovered.ts`; `server/host/sign-in-resume.ts` lines
+80-92, 185-212 and 260-268; `server/request-auth.ts` lines 370-376,
+594-604, 710-722 and 770-776; `server/routes/tasks.ts` lines 200-310
+(partial); the cited lines of `server/index.ts` by content at both
+commits.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -461,12 +605,16 @@ The changes:
    3. `restsOn` gives the newer of the open card and the routine question
       (`:62-70`).
    4. The thread and its bot get the activity `waiting-on-you` (`:82`).
+      (Since `8dfc8b0f8d`, `person-waits` clears it only when it set it.
+      See the section "Changes up to `551b3a887f`", point 1.3.)
       The place inbox lists the question in its tab `needs-you`
       (`server/host/place-inbox.ts:175-190`, through `waiting`,
       `server/index.ts:2762`).
    5. A plain report of the same routine, or a line that the person wrote,
       makes `person-waits` read the thread again, and the wait ends
-      (`person-waits.ts:134`).
+      (`person-waits.ts:134`). (Since `7b94f66a10` a patched report line
+      does it too, at `:142` at `551b3a887f`. See the section "Changes up
+      to `551b3a887f`", point 2.)
    6. At start, `threadsWithCardsSince` also gives the threads with a
       routine question of the last 7 days, through a new partial index
       `messages_routine_asks` (`server/message-db.ts:28`, `:77`,
@@ -2323,3 +2471,10 @@ Where the documents of the reference disagree with its code:
 - After v0.1.198: the 25 s that an iPhone keeps its stream open comes from
   the commit message of `cfb53c5be4` and `docs/phone-push.md:330-345`. The
   phone app is not read.
+- v0.1.199 and after (`551b3a887f`): whether the place inbox or a phone
+  push shows a thread that is "waiting-on-you" for a sign-in. From a read
+  of `waiting()` (`server/host/person-waits.ts:186-190`) it does not.
+  Nobody ran it.
+- v0.1.199 and after: the resume of a "waiting-on-you" task by
+  `setup-recovered` comes from the diff of `8dfc8b0f8d` only. The whole
+  file `server/host/setup-recovered.ts` is not read.

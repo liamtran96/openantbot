@@ -8,6 +8,12 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after
+  the tag v0.1.199), for batch 25. The section "Changes up to
+  `551b3a887f` (v0.1.199 and after)" has the port record for the MCP
+  client, the routes that left `server/index.ts`, a Windows test fix,
+  the notes of batch 24 and the lines that moved, with lines at
+  `551b3a887f`.
 - Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
   v0.1.198), for batch 24. The section "Changes up to `741b0e8684`
   (after v0.1.198)" has the SIGHUP reload, the Rust relay changes, the
@@ -178,7 +184,8 @@ What the reference does, in six points:
 3. **The service file is a draft.** `service install` writes the unit or
    plist next to the data and prints the `sudo` or `launchctl` lines. It
    runs none of them (`server/service-cli.ts:91-101`). The unit restarts the
-   server after every exit (`Restart=always`, `server/service-unit.ts:52`),
+   server after every exit (`Restart=always`, `server/service-unit.ts:52`;
+   `:53` at `551b3a887f`, see "Changes up to `551b3a887f`", item 5.4),
    and it sets no loopback trust, so the server trusts each local program
    as the owner (`server/request-auth.ts:119`).
 4. **The CLI client chooses a server in a fixed order.** A token file or
@@ -1194,7 +1201,9 @@ in [`store-and-data-format.md`](store-and-data-format.md), section
    minutes (`server/thread-rows/flag.ts:19`, `:75-95`).
    `OMB_DISABLE_ANNOUNCEMENTS` stops it (`server/registry-dual.ts:263`).
 6. **The Cloud health report** has `threadRows` with the mode, its source
-   and counts (`server/cloud-health.ts:371-372`).
+   and counts (`server/cloud-health.ts:371-372`). Since `13808e49bb` it
+   also has the layout and a summary of the history: see section
+   "Changes up to `551b3a887f`", part 7 (the table of problems).
 
 ## Changes up to `68e42e6e61` (v0.1.198): a small Cloud's start
 
@@ -1432,7 +1441,9 @@ the same commit is in [`turn-limits.md`](turn-limits.md).
       server whose trust is not `service`, may call them (`:53-55`, `:66`,
       `:77`). Both paths are in `mutatingPublicRoute`, so a local program
       with no desktop owner header gets 403
-      (`server/request-auth.ts:706-709`).
+      (`server/request-auth.ts:706-709`; `:717-720` at `551b3a887f`, with
+      `/api/updates/clis` added, see "Changes up to `551b3a887f`",
+      item 4).
 8. The updaters of the desktop (read only for the hold):
    1. Update all waits at most 2 hours for the chats of a machine, then
       fails that machine with "chats" (`electron/update-all-run.mjs:8`,
@@ -1628,7 +1639,8 @@ the cited files are listed in item 6, without a full read.
    synchronous read (`:195`). It calls `changed()` only when the result is
    good and at least one key was applied (`:196`). It writes one log line
    (`:197`). An error logs only the name of the error (`:198-199`).
-2. **Where it is on.** `server/index.ts:12182` installs it only when the
+2. **Where it is on.** `server/index.ts:12182` (`:12181` at
+   `551b3a887f`) installs it only when the
    server is not a Cloud home and not a hosted workspace. The route and the
    signal share one set of inputs (`configReloadDeps`, same line). The
    route lets only the desktop main process call it (`desktopMainMover`,
@@ -1683,7 +1695,8 @@ the cited files are listed in item 6, without a full read.
     when the inode, size or change times differ, and it never trusts a
     file written in the last 2 s (`server/settled-file.ts:5-12`, `:16-26`).
 11. **The shutdown signals did not change.** Only SIGINT and SIGTERM start
-    the graceful stop (`server/index.ts:15149`).
+    the graceful stop (`server/index.ts:15149`; `:14914` at `551b3a887f`,
+    see "Changes up to `551b3a887f`", item 6).
 12. **The tests.** `server/config-reload.test.ts` (SIGHUP on POSIX, a
     restart-only or broken file, no listener on `win32`, the MCP revoke),
     `server/config-reload.e2e.test.ts` (the same process id after a
@@ -1703,7 +1716,7 @@ and P837. Each has a pointer to this item.
    connections and Skill Burgers. A bad percent escape, for example
    `%E0%A4%A`, threw a `URIError`. The error reached the last catch of the
    request handler, which answers 500 with the raw error message
-   (`server/index.ts:14927-14933`). Now each route answers its own 404
+   (`server/index.ts:14927-14933`; `:14692-14698` at `551b3a887f`). Now each route answers its own 404
    (`server/routes/phones.ts:95`, `server/routes/team-connections.ts:138`,
    `server/skill-burger/routes.ts:204`).
 2. `bbec754195` does the same for a trace id
@@ -1845,7 +1858,8 @@ subject: `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`,
    hosted workspace (`server/request-auth.ts:126`), and `ownerOrAdmin`
    lets such a caller pass (`:83-85`). The update routes are in
    `mutatingPublicRoute` at `:716` and `:718` (`:706-709` at
-   `68e42e6e61`).
+   `68e42e6e61`; `:718` and `:720` at `551b3a887f`, see "Changes up to
+   `551b3a887f`", item 5.5).
 3. A room send that waits in the queue returns `at: queued.queuedAt` at
    `server/routes/channels.ts:528` and `:570`. The section "Changes up to
    `eb9059671`" cites `:524` and `:566` at `8c372723c1`.
@@ -1856,7 +1870,7 @@ subject: `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`,
    hold is not verified: `tasks.ts` does not call `beginTurn`
    (`server/index.ts:7434`) by name. See section 9.
 5. `beginTurn` is now at `server/index.ts:7434` (`:7435` at
-   `68e42e6e61`).
+   `68e42e6e61`; `:7433` at `551b3a887f`).
 
 ### 8. Problems of section 5 of `changelog.md`
 
@@ -1868,6 +1882,175 @@ subject: `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`,
 | One slow part blocks the others | The reload reads and parses on the event loop: one small file. The relay waits at most the close grace for each session, in its own task | `server/config-reload.ts:195`, `relay/rust/src/splice.rs:416-433` |
 | Process control on Windows | No reload signal on Windows | `server/config-reload.ts:190`, `server/cli.ts:805` |
 | A secret or an access right in the wrong place | Better: a reload revokes changed MCP tokens; the log never quotes the file; three routes no longer answer 500 with a raw message. Open: the last catch still echoes a raw message; the relay cutover guide names an image of one person | `server/config-reload.ts:153`, `:167-180`, `server/index.ts:14927-14933` |
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the backend commits of the range
+`741b0e8684..551b3a887f` (2026-12-08, upstream `main`) that change this
+subject. The tag v0.1.199 (`e096d48b4c`) is in the range. Each line
+number in this section is at `551b3a887f`, unless a line names another
+commit. `server/index.ts` is read only in ranges. The commits read for
+this file are `2501e7f04d`, `7d3f2bf407` and `a9229c37c4`, and the
+index and route parts of `897e11112c`.
+
+No file of the CLI client, `serve`, the container launcher, the service
+files or the relay changes in the range: `git diff 741b0e8684 551b3a887f`
+is empty for `server/headless/`, `server/cli.ts`,
+`server/server-launcher.ts`, `server/service-unit.ts`,
+`server/service-cli.ts`, `server/config-reload.ts` and `relay/`. So
+section "Changes up to `741b0e8684`" items 1 to 4 still hold. Only their
+cites of `server/index.ts` and `server/request-auth.ts` move (item 6).
+
+### 1. The MCP client finds the port from a file in the data folder (`a9229c37c4`)
+
+1. **The record.** When the server listens, it writes
+   `listen-url.json` in its data folder: `{ url, pid }`, with the port
+   that the socket really bound, not the configured one
+   (`server/listen-url.ts:9`, `:19-26`). The write is a temporary file
+   with mode 0600, then a rename (`:23-26`). A failed write logs one line
+   and the server still serves (`:27-31`). The call is in the listen line
+   (`server/index.ts:14782`).
+2. **The removal.** A `process.once("exit")` hook removes the file only
+   while the record still names this process (`server/listen-url.ts:32`,
+   `:36-39`). So a newer server's record stays. A SIGKILL, or a kill on
+   Windows, runs no hook and leaves the file. The reader then checks the
+   pid with `kill(pid, 0)` (`:43-46`, `:61-68`).
+3. **The reader.** With the token variable set and no address variable
+   and no `OMB_PORT`, the MCP client command reads the record again at
+   each call. It accepts only `http://127.0.0.1:<port>`
+   (`server/listen-url.ts:57-58`). It asks `/api/health` with no token
+   and sends the token only when the answer has the app name of the
+   reference (`scripts/mcp-base-url.ts:86-96`, `:122-135`). With no
+   record, or with another program on the port, it refuses with a text
+   that names the address variable and `OMB_PORT` (`:119-120`). Before
+   this commit, a token with no address made the client refuse at once
+   (`a9229c37c4^:scripts/mcp-server.ts:112-113`).
+4. **One data folder only.** The reader looks in the default data folder,
+   or in `OMB_DATA_DIR` when it is set (`scripts/mcp-base-url.ts:122`,
+   `server/data-dir.ts:45-46`). For a named local environment the person
+   must set `OMB_DATA_DIR` or the port (`docs/mcp-server.md:69-72`). The
+   commit message speaks of a copy of the record in the account folder,
+   but the code at `551b3a887f` writes only to the server's own folder.
+5. **Not in a backup.** `server/workspace-backup.ts` leaves
+   `listen-url.json` out, with the engine run records
+   (`server/workspace-backup.ts:49-50`).
+6. **What it proves.** The health check proves only that the program on
+   the port gives the app name of the reference. It does not compare the environment id of
+   the server, as the CLI client does before it sends a saved token
+   (section 3.13). The file is in a folder that only the person can write,
+   and the comment makes that the security rule (`server/listen-url.ts:1-4`).
+7. **The tests.** `server/listen-url.test.ts` (60 lines) and
+   `server/mcp-server.test.ts` (+62 lines). Not read.
+
+### 2. Routes move out of `server/index.ts` (`2501e7f04d`, `e096d48b4c`)
+
+1. Three new route modules take 23 routes that were `if` blocks of the
+   request handler: `server/routes/routines.ts` (137 lines),
+   `server/routes/connectors.ts` (179) and
+   `server/routes/bot-soul-history.ts` (146). One `ROUTES.push` adds the
+   three (`server/index.ts:12342-12396`).
+2. They run in `dispatchRoutes` (`server/index.ts:12578`), behind the
+   sign-in check. Before, the same code ran after the table. Both places
+   are after the gate, and no earlier handler takes the same paths, so a
+   CLI call gets the same answer. [`composition-root.md`](composition-root.md)
+   has the detail.
+3. The release commit lowers the caps of the ratchets:
+   `server/index.ts` from 15,150 to 14,915 lines
+   (`scripts/testing/file-size-ratchet.test.ts:19`), and the counts of
+   `path === "/` from 79 to 73 and of `path.match(` from 22 to 8
+   (`scripts/testing/index-route-ratchet.test.ts:11-12`).
+4. `scripts/mcp-server.ts` goes from a cap of 1,396 to 1,295 lines
+   (`scripts/testing/file-size-ratchet.test.ts:37`),
+   because `a9229c37c4` moves its address code to
+   `scripts/mcp-base-url.ts`.
+
+### 3. A test of the event feed on Windows (`7d3f2bf407`)
+
+The heartbeat tests of `server/sse-fanout.test.ts` need a stream that
+keeps bytes in its queue. On Windows the loopback took 16 MiB at once, so
+the stream was never full, and two tests failed on each Windows shard
+(the commit message). The helper now writes chunks of 16 MiB, up to 16
+times, 20 ms apart, until `res.writableLength > 0`, and asserts it
+(`server/sse-fanout.test.ts:117-145`). Only the test changes. This is one
+case of "Tests that fail by chance, and a red main branch" and "Process
+control on Windows" of section 5 of `changelog.md`.
+
+### 4. The update routes (`74723688cc`, `016ad5873d`)
+
+`mutatingPublicRoute` adds two paths. A local program with no desktop
+owner header gets 403 for them too:
+
+- `/api/updates/clis`, the updates of the engine CLIs that the person
+  installed, beside `/api/updates/engines` (`server/request-auth.ts:718`).
+- `GET /api/mcp/servers`, because the URL or the arguments of an MCP
+  server can hold keys (`:712-715`).
+
+[`security-model.md`](security-model.md) owns the rule.
+
+### 5. Notes of batch 24 for this file
+
+1. **`team apply` checks each bot first** (`8ca8c84cb8`, in v0.1.199,
+   before `741b0e8684`). Before it writes any bot, the apply checks the
+   model and the effort of each bot against the engines of the server. It
+   collects every refusal and stops with all of them in one error
+   (`server/headless/team-apply.ts:181-196`). An engine that is not
+   available is not checked. The plan pass (`--dry-run`, `--check`) runs
+   the same code with `apply: false` (`:368`). A failure during the real
+   apply still stops part way: the text says "apply the file again to
+   carry on" (`:380-382`). Section 3.19 and P843 have the apply.
+2. **The `sudo` hint of the browser libraries** is one constant,
+   `LIBRARIES_COMMAND` (`server/browser/chrome/host-setup.ts:20`), used in
+   the error of a host with missing libraries (`:102`). The CLI hint of
+   the section "Changes up to `741b0e8684`", item 5.1 (`server/cli.ts:596`)
+   holds.
+3. **The phone relay uses the companion's stream limits.** The server's
+   phone relay passes `RELAY_STREAM_DEADLINES` to the encrypted origin
+   (`server/phone-relay.ts:259-260`): 30 s for the headers and 300 s for
+   a whole request (`companion/src/e2e/origin.ts:53`). The companion is
+   not read for this file (section "Changes up to `fa1a92378`").
+4. **`Restart=always`** is now at `server/service-unit.ts:53`, after the
+   `ExecReload` line (`:52`), and `RestartSec=3` at `:54`. Section 1
+   cites `:52` and section 3.10, item 1, cites `:52-53`, both at
+   `238f2c67e`.
+5. **The update routes in `mutatingPublicRoute`** are at
+   `server/request-auth.ts:717-720` (`:706-709` at `68e42e6e61`, `:716`
+   and `:718` at `741b0e8684`). Item 4 has the new path.
+6. **Refused:** `PUT /api/push/presence` has no client row. That is an
+   access rule of a phone route, and
+   [`security-model.md`](security-model.md) owns it.
+
+### 6. Lines that moved
+
+`server/index.ts` has 14,915 lines (15,150 at `741b0e8684`). Lines
+before `:12342` move by -1. The route block of item 2 adds lines, so the
+lines from the gate to the table move by +53. The removed `if` blocks
+move each line after the table by -235.
+
+| Cite | At `551b3a887f` |
+|---|---|
+| `server/index.ts:12182` (SIGHUP install, at `741b0e8684`) | `:12181` |
+| `server/index.ts:15149` (SIGINT and SIGTERM, at `741b0e8684`) | `:14914` |
+| `server/index.ts:14927-14933` (the last catch, at `741b0e8684`) | `:14692-14698` (from `catch` to `finally`) |
+| `server/index.ts:7434` (`beginTurn`, at `741b0e8684`) | `:7433` |
+| `server/index.ts:673` (the count of work of the restart hold, at `68e42e6e61`) | `:671` |
+| `server/index.ts:15010-15011` (the power check, at `68e42e6e61`) | `:14775-14776` |
+| `server/index.ts:7077`, `:7094-7095` (the send refusal, at `68e42e6e61`) | `:7075`, `:7092-7093` |
+| `server/index.ts:7061`, `:7123`, `:7147` (`at: queued.queuedAt`, at `68e42e6e61`) | `:7059`, `:7121`, `:7145` |
+| `server/index.ts:672` (`doctorAtStart`, at `68e42e6e61`) | `:670` |
+| `server/index.ts:15017`, `:15133` (the listen line and `closeThreadRows()`, at `68e42e6e61`) | `:14782`, `:14898` |
+| `server/request-auth.ts:716`, `:718` (at `741b0e8684`) | `:718`, `:720` |
+
+The older cites of section 3 (at `238f2c67e`) are not mapped here. Section
+9 says so.
+
+### 7. Problems of section 5 of `changelog.md`
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | Better: a token goes only to the port that the person's own folder names, after a health check with no token. Open: the check reads only the app name, not the environment id | `server/listen-url.ts:1-4`, `scripts/mcp-base-url.ts:86-96`, `:122-135` |
+| Tests that fail by chance, and a red main branch | A Windows test fixed. A new variable went in with no box decision, and the test of the box names failed on main (`66d931cf01`). [`environments-and-flags.md`](environments-and-flags.md) has it | `server/sse-fanout.test.ts:117-145`, `server/bot-box/env.test.ts:58` |
+| State lost at a restart or a crash | A stale record after a kill. The reader checks the pid and the health first | `server/listen-url.ts:32`, `:43-46` |
+| One slow or stuck part blocks all the others | Each Cloud health report reads the thread-rows layout with `folderState`, which parses all of `bots.json` and `groups.json` synchronously, and it reads `registry-history.json` (`13808e49bb`). [`store-and-data-format.md`](store-and-data-format.md) has the layout and the history | `server/registry-dual.ts:338-342`, `server/registry-state.ts:104-106` (it calls `inspectRegistryFiles`, `:66-100`), `server/cloud-health.ts:372` |
 
 ## 2. Files read completely
 
@@ -3882,3 +4065,15 @@ From the update to `68e42e6e61`:
     first turn, or saved with its first message and then lost. The create
     route has no hold check (`server/routes/tasks.ts:227-233`); the path to
     `beginTurn` (`server/index.ts:7434`) was not read.
+- At `551b3a887f` (batch 25):
+  - `server/listen-url.test.ts` and the new lines of
+    `server/mcp-server.test.ts` were not read.
+  - What the MCP client command does when a SIGKILL left a record and a new
+    process got the same pid. The pid check then passes, and only the
+    health check stays. Not run.
+  - Whether the desktop app sets `OMB_DATA_DIR` for the MCP client of a
+    named local environment. Only `docs/mcp-server.md:69-72` was read.
+  - The cites of `server/index.ts` at `238f2c67e` and other older commits
+    in sections 3 to 8 are not mapped to `551b3a887f`. From `741b0e8684`
+    the file moves by -1 before line 12342, by +53 from the gate to the
+    table, and by -235 after the table.

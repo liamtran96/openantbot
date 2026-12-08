@@ -12,7 +12,10 @@ with the commits from `eb9059671` only. The commits from `b73c43d5e` to
 commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22
 (batch 23): see "New facts at `68e42e6e61` (v0.1.198), batch 23". Updated on 2026-12-07 to commit
 `741b0e8684` (after v0.1.198), batch 24: see "New proposals from the update
-to `741b0e8684` (after v0.1.198)" (P1676 and a new fact for P87). The steps, the pull requests
+to `741b0e8684` (after v0.1.198)" (P1676 and a new fact for P87). Updated on
+2026-12-08 to commit `551b3a887f` (after the tag v0.1.199), batch 25: see
+"New proposals from the update to `551b3a887f` (v0.1.199 and after)" (P1744
+and new facts for P26, P87 and P89). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -372,3 +375,85 @@ Each line of the reference here is at `741b0e8684`.
   (`server/index.ts:15149`). A third signal, SIGHUP, now reloads the
   settings and does not stop (`server/index.ts:12182`). See P1674 in
   [`headless-server.md`](headless-server.md).
+
+## New proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+The source is the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+Each line of the reference here is at `551b3a887f`. The agent numbered
+the new proposal P1744. The main session gives the P-number.
+
+- **P1744 (step 7, with P87). A pause of a store for maintenance is a
+  different call from its final close. Only the stop of the root marks
+  "clean stop".**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the store of thread rows marks a clean
+    stop in `close()` (`server/registry-dual.ts:168`,
+    `server/registry-history.ts:228`). The root calls that close in the
+    stop (`server/index.ts:14898`) and also in the maintenance flush of a
+    backup, while the server keeps running (`:11873`). The start record
+    that sets the mark back to "not clean" runs one time for each registry
+    object (`server/registry-rows.ts:531-552`,
+    `server/registry-dual.ts:74-76`). So after a backup, a crash of the
+    same run is recorded as a clean stop at the next start
+    (`server/registry-history.ts:163-170`). The record decides how the next
+    start reads a "behind" compare (`:227`). This is an inference from
+    the code; it was not run. The release problem: "State lost at a
+    restart or a crash" (v0.1.74, v0.1.165).
+  - What:
+    1. A store in `bot-core` has two calls: `pause()` for maintenance
+       (it lets go of the file and keeps the run state) and `close()` for
+       the stop.
+    2. Only the stop path of the root (P87) writes the clean-stop mark,
+       after every store has closed, as the last write before the lock is
+       released.
+    3. The mark is a typed state of the run (`Running`, `Stopping`,
+       `Stopped`) in one place. No store writes it.
+    4. A test: pause for a backup, then end the run with no stop. The next
+       start reads "not clean".
+  - Why: the mark is a fact about the whole process. Only the root knows
+    that the process stops.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist
+
+- **P26 (the root):** `server/index.ts` is 14,915 lines, 235 fewer than
+  at `741b0e8684`, and the ratchet cap is the same number
+  (`scripts/testing/file-size-ratchet.test.ts:19`). Most of the lines
+  went because 23 routes moved to three route modules
+  (`server/routes/routines.ts`, `server/routes/connectors.ts`,
+  `server/routes/bot-soul-history.ts`, pushed at
+  `server/index.ts:12342-12396`, `2501e7f04d`). One commit of the range
+  still folded lines to stay under the cap: `a9229c37c4` put its import
+  and its call on existing lines (`server/index.ts:516`, `:14782`), and
+  its message says so. This is one more case for the older P26 fact: a
+  cap on lines makes code fold, not leave. The route ratchet now allows 73 `path === "/` and 8
+  `path.match(` (`scripts/testing/index-route-ratchet.test.ts:11-12`).
+  The moved code runs at the same place relative to the sign-in check.
+  The routines handler does work for each request before it matches a
+  path (`server/routes/routines.ts:56-57`), and uses `as never` casts
+  (`:71`, `:78`, `:110`). With Tauri commands (D10) each command has its
+  own function, so a handler that reads every request does not exist.
+- **P26:** the store still chooses its registry itself, and now from the
+  state of the data folder first (`server/registry-dual.ts:285-293`,
+  `server/thread-rows-switch.ts:29-32`). The root starts it after the
+  listen and closes it in the stop and in a backup flush
+  (`server/index.ts:14782`, `:14898`, `:11873`). P1744 is the case of the
+  backup flush.
+- **P87 (one shutdown):** the order did not change. The anchors are now
+  `createGracefulShutdown({` at `server/index.ts:14839`,
+  `closeThreadRows()` at `:14898`, `bus.flushWithin(1_000)` at `:14904`
+  and the signal handlers at `:14914`. The SIGHUP install of the fact at
+  `741b0e8684` (`server/index.ts:12182`) is now at `:12181`. The last
+  catch that P1676 cites (`server/index.ts:14927-14933`) is now at
+  `:14692-14698`. Two new parts end outside the stop
+  jobs: the port record goes in a `process.once("exit")` hook
+  (`server/listen-url.ts:32`), and the 60 s sweep of prepared
+  conversations is an `unref` timer with no stop
+  (`server/index.ts:12097`). In our root each such part is a task that
+  the stop ends, in order.
+- **P89 (build all parts before the first command):** the listen line
+  now writes the port record before the launch hooks and the thread rows
+  (`server/index.ts:14782`). The rows start 5 s later on a timer
+  (`server/registry-dual.ts:303`, `:307`). Both are work that waits for
+  the listener, as the doctor does at `:670`.

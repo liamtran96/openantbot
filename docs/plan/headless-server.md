@@ -9,6 +9,11 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Updated on 2026-12-08 to commit `551b3a887f` (upstream
+  `main`, after the tag v0.1.199), batch 25. The section "New facts at
+  `551b3a887f` (v0.1.199 and after) for proposals that exist" has new
+  facts for P840, P843, P837, P839 and P1641, and the lines that moved.
+  This update adds no proposal.
 - **Updated:** Updated on 2026-12-07 to commit `741b0e8684` (upstream
   `main`, after v0.1.198), batch 24. The section "New proposals from the
   update to `741b0e8684` (after v0.1.198)" has P1674, P1675 and new facts
@@ -1037,3 +1042,59 @@ Each line of the reference here is at `741b0e8684`.
   `relay/rust/src/splice.rs:800-811`). The new black-box tests of
   `relay/test/blackbox.test.ts` cover both. The direct crates and their
   licences are in the research section, item 4. Seven are not verified.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist
+
+The source is the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/headless-server.md`](../research/features/headless-server.md).
+Each line of the reference here is at `551b3a887f`. No file of the CLI
+client, `serve`, the service files or the relay changes in the range, so
+the proposals above keep their problem texts. This update adds no
+proposal.
+
+- **P840 (a saved sign-in goes only to a server that proves the same
+  identity).** The MCP client of the reference now has a third rule for
+  where a token goes. With a token and no address, it reads the port from
+  `listen-url.json` in the person's data folder, then asks `/api/health`
+  with no token, and sends the token only when the answer gives the app
+  name of the reference (`server/listen-url.ts:19-33`,
+  `scripts/mcp-base-url.ts:86-96`, `:122-135`). It fails closed when the
+  record is missing or another program answers (`:119-120`). It does not
+  compare the environment id, as the CLI client does. So the reference
+  now has three rules for one question. P840 item 1 ("one rule for both
+  paths") covers the MCP client too: the rule compares the environment
+  id, and each client calls it.
+- **P843 (a team file cannot grant what the window asks to confirm).**
+  `team apply` now checks the model and the effort of each bot before it
+  writes any bot, and lists every refusal in one error
+  (`server/headless/team-apply.ts:181-196`, `8ca8c84cb8`). The plan pass
+  runs the same check (`:368`). A failure during the real apply still
+  stops part way (`:380-382`). The three grants of P843 did not change.
+- **P837 (stop on every signal).** The signal line moved to
+  `server/index.ts:14914`. The SIGHUP listener is at `:12181`. The
+  problem text holds.
+- **P839 (a safe service file).** `Restart=always` is now at
+  `server/service-unit.ts:53`, after the `ExecReload` line (`:52`).
+- **P1641 (the restart hold counts all work).** The count of work of the
+  hold is at `server/index.ts:671`. The power check that counts hand-offs
+  and live calls is at `:14775-14776`. `beginTurn` is at `:7433`, and the
+  send refusal at `:7075`, `:7092-7093`. The gaps of P1641 hold:
+  `server/restart-hold.ts` has no diff in the range.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`:
+
+- `server/index.ts:12182` (P1674, P837) is now `:12181`.
+- `server/index.ts:15149` (P837 at `741b0e8684`) is now `:14914`.
+- `server/index.ts:673`, `:7435`, `:15010-15011` (P1641, at
+  `68e42e6e61`) are now `:671`, `:7433`, `:14775-14776`.
+- `server/index.ts:7061`, `:7123`, `:7147` (P1259, at `68e42e6e61`) are
+  now `:7059`, `:7121`, `:7145`.
+- `server/service-unit.ts:52-53` (the list of proposed changes, the item
+  for P668, at `238f2c67e`) is now `:53-54`: `Restart=always` and
+  `RestartSec=3`. `:52` is the `ExecReload` line.
+
+The other cites of `server/index.ts` in this file (at `238f2c67e` and
+`eb9059671`) are not mapped to `551b3a887f`.

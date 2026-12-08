@@ -7,6 +7,11 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
+Updated on 2026-12-08 at commit `551b3a887f` (upstream main, after the
+tag v0.1.199) by batch 25: the section "Changes up to `551b3a887f`
+(v0.1.199 and after)". It reads the commits of `741b0e8684..551b3a887f`
+that change the frames, and the notes of batch 24.
+
 Updated on 2026-12-07 at commit `741b0e8684` (upstream main, after the tag
 v0.1.198, no release yet) by batch 24: the section "Changes up to
 `741b0e8684` (after v0.1.198)". It reads the commits of
@@ -299,6 +304,152 @@ The fold in `server/index.ts` now starts at `:6235-6236` (`:6256` at
      of the fold now depends on which bot owns the thread.
    - "The same work done or delivered two times, or lost": point 1. A late
      tool event of an old turn can no longer change a row of a newer turn.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads the 56 commits (not merges) from `741b0e8684` to
+`551b3a887f` (upstream main, 2026-12-08). The release v0.1.199
+(`e096d48b4c`, 2026-12-08) is in this range. Each line number in this
+section is at `551b3a887f`.
+
+1. **No change of the bus, the fold or the feed in the range.** The files
+   `server/harness/bus.ts`, `server/thread-events.ts`,
+   `server/host/sse-replay.ts`, `server/sse-fanout.ts`,
+   `server/routes/event-feed.ts` and `server/save-batch.ts` have no diff
+   in `741b0e8684..551b3a887f`. Eleven commits change `server/index.ts`
+   (`897e11112c`, `a9229c37c4`, `2501e7f04d`, `bfefcb28e6`, `d4b921748a`,
+   `379ab3015c`, `74723688cc`, `37e62952ef`, `8dfc8b0f8d`, `34057b388f`,
+   `00ad8bb789`). In the parts of the fold and of the feed that this file
+   cites, they only move lines (point 5). The one new rule for frames is
+   point 2.
+2. **A conversation made ahead is kept out of every frame until it has a
+   message** (`bfefcb28e6`, #8996, in v0.1.199, and `897e11112c`,
+   #9027, after v0.1.199).
+   1. When a person types in a blank "New chat", the window asks the
+      server to make the conversation ahead (`prepare: true`). The server
+      then starts the engine of the bot for it, so the engine is up when
+      the person sends (from the commit message). The task route records
+      the thread as made ahead in the callback of its creation
+      (`server/routes/tasks.ts:268`), and answers 201 `{prepared}`
+      (`:271`).
+   2. `hidden(threadId)` is true while the thread is made ahead and has no
+      message (`server/prepared-threads.ts:52-54`). The bot frame
+      (`wireBot`) leaves out each hidden task, also in a frame that names
+      one thread (`server/index.ts:2864`). So no live frame lists it. The
+      commit message says that the record comes before the store first
+      shows the thread. This batch did not trace the order of the store
+      event and the callback.
+   3. The first message of the person lands in that thread
+      (`land`, `server/prepared-threads.ts:56-60`; the switch,
+      `server/routes/tasks.ts:251`). From then on it is an ordinary thread
+      and its frames go out as before.
+   4. A thread made ahead that stays unused goes away: when the blank chat
+      closes (DELETE `/api/bots/:id/prepared-tasks/:threadId`,
+      `server/routes/tasks.ts:207-208`), after 15 minutes
+      (`PREPARED_TTL_MS`, `server/prepared-threads.ts:9`; the sweep each
+      60 s, `server/index.ts:12097`), and at the next start (`restore`,
+      `server/prepared-threads.ts:73-82`). At most 8 wait at one time
+      (`:11`, `:48`). A thread that got a message or that is busy is not
+      removed (`:37`).
+   5. Since `897e11112c`, the bot tools also do not see a hidden thread:
+      `list_threads` and the other thread routes answer 404 for it
+      (`server/routes/internal-threads.ts:50-52`), and `post_to_thread`
+      refuses it (`server/host/thread-posts.ts:86-87`, `:96`). A send whose
+      folder differs from the folder of the thread made ahead discards
+      that thread and makes a new one (`server/routes/tasks.ts:241-245`).
+   6. **The record of threads made ahead.** It is a map in memory, saved
+      to `prepared-threads.json` in the data folder at each change
+      (`server/index.ts:1655`). The write is atomic, mode 0600, with
+      `durable: false`, and an error is dropped
+      (`server/prepared-threads.ts:30`). At start, a file that does not
+      parse makes `restore` return with nothing done (`:76`). The next
+      `add` then writes the file again with the new map only (`:46-49`).
+      So the threads that the last run made ahead are not removed. They
+      are no longer in the map, so they are not hidden. They show as empty
+      conversations. The same occurs when a crash comes after the store
+      made the thread and before the file write. (Inference from the code;
+      nobody ran it.)
+   7. Section 5 of `changelog.md`: "State lost at a restart or a crash" and
+      "A file written over after a failed read": point 2.6. The loss is
+      small (an empty conversation in the list), but the rule of
+      `AGENTS.md` for our runtime puts the row and its state in one
+      transaction. See the plan, P1747.
+3. **The last replies of a room thread do not use the bus** (`551b3a887f`).
+   A room thread summary now has `latest`: the last 2 replies, each
+   clipped to 200 characters by code points
+   (`packages/phone-protocol/src/room-threads.ts:20-25`, `:39`, `:49-50`;
+   `server/message-db-thread-summaries.ts:36-41`, `:59-63`, `:96-104`).
+   Only GET `/api/groups/:id/threads/summary` serves it
+   (`server/routes/channels.ts:222-230`). No frame carries it, and the
+   fold does not change. A window that shows the summary reads it again;
+   a new reply sends no summary frame.
+4. **Note of batch 24: no closing picture for a reply that only opened
+   pages** (`941cbffb64`, #8842, 2026-12-06, in the batch 24 range).
+   Section 3.9, point 6.4, says that `settleDirectTurn` waits for the last
+   screen picture when the thread has one. Since this commit, a tool call
+   marks the turn as one that needs that picture only when
+   `screenPictureTool` is true (`server/index.ts:7327`, `:7331`; the call
+   at `:6395`). That is true for a tool that acts on the screen or asks for
+   a picture of it. It is false for a browser tool that only opens, moves
+   between or scrolls pages (`PAGE_LOOKUP_TOOLS`,
+   `shared/tool-surface.ts:63-74`). `agent_browser_script` is in
+   `SCREEN_TOUCHING_TOOLS` (`shared/tool-surface.ts:19`). So a reply that
+   only read pages no longer asks for a closing picture. Then, from the
+   commit title, it also does not wait up to 10 s
+   (`SCREEN_SETTLE_TIMEOUT_MS`, `server/index.ts:7284`) before "busy"
+   ends. This batch did not trace how `touched` gates that wait. `shared/tool-surface.ts` and
+   `server/screen-frame-gate.ts` have no diff in the batch 25 range.
+5. **Lines that moved** (checked by content at both commits):
+
+   | Cited as (at `741b0e8684`) | At `551b3a887f` |
+   |---|---|
+   | `server/index.ts:4561` (the field `away` of a stream) | `:4560` |
+   | `server/index.ts:4568` (`!client.away`) | `:4567` |
+   | `server/index.ts:4611-4618` (`closeSessionStreams`) | `:4610-4617` |
+   | `server/index.ts:4644-4648` (`SSE_HEARTBEAT_MS`) | `:4643-4647` |
+   | `server/index.ts:4667-4686` (`broadcast`) | `:4666-4685` |
+   | `server/index.ts:4688-4702` (`streamJson`) | `:4687-4701` |
+   | `server/index.ts:14395-14417` (the `/api/events` handler) | `:14376-14398` |
+   | `server/index.ts:14400` (`away: false`) | `:14381` |
+   | `server/index.ts:14411-14416` (the replay) | `:14392-14397` |
+
+   | Cited as (at `68e42e6e61`, batch 23) | At `551b3a887f` |
+   |---|---|
+   | `server/index.ts:2266` (`retiredProviderTurns`) | `:2264` |
+   | `server/index.ts:5383` (`toolTurnMessages.end`, the digest) | `:5381` |
+   | `server/index.ts:6235-6236` (the start of the fold) | `:6233-6234` |
+   | `server/index.ts:6237` (`eventBotId`) | `:6235` |
+   | `server/index.ts:6250` (`toolTurnMessages.end` at the turn end) | `:6248` |
+   | `server/index.ts:6287` (the coordinator text masked) | `:6285` |
+   | `server/index.ts:6294` (`publicEvent`) | `:6292` |
+   | `server/index.ts:6384-6392` (`take`) | `:6382-6390` |
+   | `server/index.ts:6386` (`if (messageId)`) | `:6384` |
+   | `server/index.ts:6391` (the tool output masked) | `:6389` |
+   | `server/index.ts:6408` (the input of the tool row) | `:6406` |
+   | `server/index.ts:6411` (`toolTurnMessages.start`) | `:6409` |
+   | `server/index.ts:7388` (`batchSaves` in `startTurn`) | `:7386` |
+   | `server/index.ts:11684` (the detach) | `:11683` |
+
+   The lines of `server/sse-fanout.ts`, `server/routes/event-feed.ts`,
+   `server/harness/bus.ts` and `server/host/sse-replay.ts` do not move.
+   The citations of `server/index.ts` at older commits (3aec210,
+   `54a74441f`, `26a102f16`) are not mapped. See section 9.
+6. **Commits that were read and that give no fact for this file:**
+   `13808e49bb` (the health telemetry of the thread store, stage c1) and
+   `8dfc8b0f8d` (a signed-out turn of a person stays "waiting-on-you").
+   Each changes a store or an activity, not a frame. The activity reaches
+   the window through the bot frame as before.
+   [`notifications.md`](notifications.md) has `8dfc8b0f8d`.
+7. **Notes of batch 24 for this file:** one note, from the engines group:
+   `941cbffb64` and the closing picture. Applied in point 4, checked again
+   at `551b3a887f`. No note is refused.
+
+Read for this update: `server/prepared-threads.ts` (86 lines) completely;
+`server/routes/tasks.ts` lines 200-272; the diff of `bfefcb28e6` in
+`server/index.ts`; the diff of `941cbffb64` in `server/index.ts`;
+`shared/tool-surface.ts` lines 1-80; `packages/phone-protocol/src/room-threads.ts`
+and `server/message-db-thread-summaries.ts` (the diff of `551b3a887f`);
+the cited lines of `server/index.ts` by content at both commits.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -725,7 +876,9 @@ check ignores three kinds of events:
       `turnSucceeded: event.ok`.
    3. It records usage, the digest, the unread flag and the notification.
    4. For a 1:1 bot, `settleDirectTurn` waits for the digest. It also waits
-      for the last screen picture when the thread has one. Then it sets the
+      for the last screen picture when the thread has one (since
+      `941cbffb64`, not after a reply that only opened pages: see the
+      section "Changes up to `551b3a887f`", point 4). Then it sets the
       task to "idle", which clears `busy`. Then it drains the queue
       (`:6704-6711`).
    5. For a room, the speaker becomes idle (`:6829-6836`).
@@ -1501,3 +1654,16 @@ Step 7 does not need these parts:
 - After v0.1.198: how long the operating system kept a stalled connection
   after a graceful close, before `9432e777e5`. The socket timeout is off
   (`server/routes/event-feed.ts:22`). Not measured.
+- v0.1.199 and after (`551b3a887f`): whether the store emits its first
+  change of a thread made ahead before or after the task route records it
+  (`server/routes/tasks.ts:268`). The commit message says the record comes
+  first. Not traced.
+- v0.1.199 and after: the empty conversations that stay after a damaged
+  `prepared-threads.json` or a crash (section "Changes up to
+  `551b3a887f`", point 2.6) come from a read of
+  `server/prepared-threads.ts:30`, `:46-49` and `:73-82`. Nobody ran it.
+- v0.1.199 and after: how `entry.touched` gates the wait for the closing
+  picture in `settleDirectTurn` (`server/index.ts:7331`). Not traced.
+- v0.1.199 and after: the citations of `server/index.ts` at commits older
+  than `68e42e6e61` are not mapped to `551b3a887f`. Eleven commits of the
+  range change that file.

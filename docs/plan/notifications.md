@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/notifications.md`](../research/features/notifications.md)
 (batch 7, reference commit `96ff84455`). Batch 24 adds the section "Batch
-24: the changes up to `741b0e8684` (after v0.1.198)". The steps, the pull requests and the
+24: the changes up to `741b0e8684` (after v0.1.198)". Batch 25 adds the
+section "Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)". The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -618,3 +619,80 @@ and there is one new proposal, P1679.
     `:4568`, `:12316`, `:14400`; `server/phone-push.ts:378`, `:449`,
     `:465-467`; `server/request-auth.ts:374-375`;
     `docs/phone-push.md:330-345`.
+
+## Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line number here is at `551b3a887f`. No maker, no feed
+route, no quiet rule and no phone push file changes in the range. The
+"waiting-on-you" activity changes (`8dfc8b0f8d`, in v0.1.199), so P1250
+gets new facts and there is one new proposal, P1748.
+
+- **P1250 (what rests on the person is computed from the store):** the
+  reference now has two sources of the one activity "waiting-on-you": an
+  open card or routine question (`person-waits`), and a turn of the person
+  that stopped because its AI is signed out (`sign-in-resume`,
+  `server/host/sign-in-activity.ts`; `server/index.ts:6667`, `:8468`).
+  To stop one source from clearing the activity of the other, it adds an
+  owner set in memory (`ownedActivity`,
+  `server/host/person-waits.ts:58`, `:85-91`) and two callbacks between
+  the hosts (`heldElsewhere`, `:26`, `server/index.ts:4899`;
+  `personWaiting`, `server/host/sign-in-resume.ts:88`,
+  `server/index.ts:8624`). At start, `boot` builds the owner set again
+  from the saved cards and sign-in waits (`person-waits.ts:171-183`).
+  This makes option b of P1250 stronger: when the activity is the result
+  of one function over all stored waits, no owner set and no callback
+  between hosts is needed. The `resting` map is now at `:56`, `pastWindow`
+  at `:62`, the loop at `:159` and `waiting()` at `:186-190`.
+- **P1247 (a routine question waits on the person):** a patched report
+  line of the routine now also ends the wait
+  (`server/host/person-waits.ts:142`; `7b94f66a10`). The test of P1247
+  that "a later plain report of the same routine ends the wait" also
+  covers a report line that is changed, not only one that is added.
+- **P1679 (away and the client scope):** still open.
+  `PUT /api/push/presence` is still not in the routes of the `client`
+  scope (`server/request-auth.ts:374-375`). The deny of a scope is now at
+  `:772-775`. The field `away` of a stream is at `server/index.ts:4560`,
+  the live rule at `:4567`, the route wiring at `:12315` and `away: false`
+  at `:14381`. `server/phone-push.ts` and `server/routes/phone-push.ts` do
+  not change, so their lines in P1679 stay.
+- **P905, P1076, P1077:** no change. The phone push files have no diff in
+  the range.
+- **The switch with `seen=0`** is now at `server/routes/tasks.ts:307-308`.
+  It does not change.
+
+### New proposal
+
+- **P1748 (plan, the step of P314, with P1250). A turn blocked by a
+  signed-out engine is a stored wait on the person, of its own kind.**
+  - **Problem in the reference:** until `8dfc8b0f8d` a turn of the person
+    that stopped because every engine was signed out posted a sign-in
+    notice but set the thread back to "idle". So the status looked like a
+    thread with no work, and the person could miss the turn that must be
+    resumed (from the commit message). The fix puts the same activity
+    "waiting-on-you" on the thread, but the sign-in wait is not one of the
+    waits that `person-waits` lists. `waiting()` returns cards and
+    routine questions only (`server/host/person-waits.ts:186-190`), so the
+    `needs-you` tab of the place inbox does not show a thread that waits
+    on a sign-in (inference from the code; nobody ran it). And the two
+    hosts must coordinate through an owner set in memory and two
+    callbacks (`:58`, `:26`; `server/host/sign-in-resume.ts:85-91`,
+    `:264-267`). Section 5 of `changelog.md`: "The same work done two
+    times or lost".
+  - What: `bot-core` stores a blocked turn of a person as a wait with the
+    kind `SignIn { engine }`, next to the kinds `Card` and `RoutineAsk` of
+    P1250 and P1247. The one function of P1250 returns it. The activity of
+    the thread and the "Needs you" list both come from that function. A
+    sign-in of the engine ends the wait in the transaction that starts
+    the resumed turn.
+  - Why: one stored list of waits gives one place for the status, the
+    inbox and a later push rule. No host can clear a wait of another, and
+    a restart needs no rebuild of an owner set.
+  - Test: with the fake driver signed out, a turn of the person ends with
+    the thread "waiting on you" and one `SignIn` wait in the list. A card
+    answered in the same thread does not end it. A sign-in ends it, and a
+    restart in between keeps it.
+  - Source: `server/host/sign-in-activity.ts`;
+    `server/host/person-waits.ts:26`, `:58`, `:85-91`, `:171-183`,
+    `:186-190`; `server/host/sign-in-resume.ts:85-91`, `:190`, `:210`,
+    `:264-267`; `server/index.ts:4899`, `:6667`, `:8468`, `:8624`.

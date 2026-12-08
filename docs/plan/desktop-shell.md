@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/desktop-shell.md`](../research/features/desktop-shell.md)
-(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The section "Update to `741b0e8684` (after v0.1.198), batch 24" adds facts at `741b0e8684`. The steps, the pull requests and
+(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The section "Update to `741b0e8684` (after v0.1.198), batch 24" adds facts at `741b0e8684`. The section "Update to `551b3a887f` (v0.1.199 and after), batch 25" adds facts at `551b3a887f`. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -494,3 +494,45 @@ has no new proposal, and no proposal becomes wrong.
   `6655208abd`). The text goes into the note of a turn (`:50-52`, `:225`).
   The rule of `AGENTS.md` already applies to us: redact keys before text
   reaches disk. The same rule applies to text that reaches a turn.
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The facts are in the research file, section "Changes up to `551b3a887f`
+(v0.1.199 and after)". Each line number here is at `551b3a887f`. This
+update has no new proposal, and no proposal becomes wrong.
+
+- **P94 (updater rules), `docs/plan/composition-root.md`:** the reference
+  now has a third update route, for the AI command-line apps that the
+  person installed: GET `/api/updates/clis` and POST
+  `/api/updates/clis/:key` (`server/routes/update-check.ts:87-98`;
+  `74723688cc`, in v0.1.199). It has the same gate as the engine updates
+  (`mayUpdateEngines`, `:58-60`, `:89`) and is in the list of mutating
+  routes that a local program may not call
+  (`server/request-auth.ts:718`). A Cloud home or a hosted workspace gets
+  no CLI route (`server/routes/update-check.ts:139`). One update runs at a time. It waits until no bot
+  runs a turn on that AI, holds new starts of the AI at its gate, and
+  closes the idle processes of the AI first, because on Windows they hold
+  the program open (`server/cli-updates.ts:1-7`, `:381-394`). If our
+  updater ever updates an engine CLI that the person installed, P94 gets
+  the same three rules: one gate for all update routes, no update while a
+  turn runs on that engine, and the idle engine processes stop before the
+  files change.
+- **P94, the lines of batch 24:** the update routes in the list of
+  mutating routes are now at `server/request-auth.ts:717-720`. The restart
+  hold is at `server/routes/update-check.ts:58-79`, and the count of work
+  at `server/index.ts:671`. The restart hold does not change
+  (`server/restart-hold.ts` has no diff in the range).
+- **T9 (one restart policy):** no change. `server/service-unit.ts` has no
+  diff in the range.
+- **Text that a turn reads (no proposal):** the `VNC_PW` argument of the
+  Local VM container is now at `server/container-computer.ts:803-804`
+  (`affd470475`, after v0.1.199). The mask of `server/desktop-updates.ts`
+  does not change.
+- **For a later "own places" design (no proposal):** with the flag
+  `allPlaces`, the desktop of the reference opens one session of the owner
+  on each own server, keeps its token in memory only, and signs it out
+  when the place is off, the window is signed out there, the server is no
+  longer the person's alone, or the app quits
+  (`docs/feature-flags.md:63`). If we add more than one place, a token
+  that our desktop gets for another place also stays in memory only, and
+  has the same four ends.

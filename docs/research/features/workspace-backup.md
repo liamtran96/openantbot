@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The tag v0.1.199 is `e096d48b4c`. The section "Changes up to `551b3a887f` (v0.1.199 and after)" holds the new facts and the batch 24 notes, with lines at that commit. A mark "(changed in v0.1.199)" points to it. Five commits change the backup modules in this range.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "Changes up to `741b0e8684` (after v0.1.198)" holds the new facts and the batch 23 notes, with lines at that commit. The backup modules do not change in this range.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23" checks the notes that batches 20, 21 and 22 left for this file, with lines at `68e42e6e61`. It has two corrections (sections 3.3 and 4.4) and four other points.
@@ -249,10 +251,12 @@ v0.1.198)" points to this section.
      match" (`docs/design/threads-in-sqlite.md:850` of the reference at
      `2bd09a761d`). The code does no match, because in stage (b) no folder
      is flipped and the JSON wins at a restore
-     (`server/cloud-backup-stage.ts:13-14`).
+     (`server/cloud-backup-stage.ts:13-14`). (Changed in v0.1.199: a
+     flipped folder now stages a matched set, item 2 of the section
+     "Changes up to `551b3a887f`".)
 3. **The maintenance flush closes the rows.** Before a snapshot, the
    server closes `messages.db` and now also the rows
-   (`server/index.ts:11874`). The close commits what is owed, then runs a
+   (`server/index.ts:11874`, `:11873` at `551b3a887f`). The close commits what is owed, then runs a
    PASSIVE checkpoint that does not wait for a reader such as the Cloud
    stage's snapshot (`server/registry-rows.ts:342-347`). The next save
    opens the rows again and compares them with the files, because a
@@ -283,6 +287,109 @@ Lines of the section "Changes up to `2bd09a761d`" that moved:
 | `server/workspace-backup-policy.ts:62-64` (`grok-connector-key`) | `:71-73` |
 | `server/workspace-backup-policy.ts:65-66` (the mailbox rule) | `:74-75` |
 | `server/workspace-backup.ts:110-114` (the archive check) | `:110-114` (same) |
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The tag v0.1.199 is `e096d48b4c`, inside the range. Each line
+is at `551b3a887f`. Only the backend was read. All commits below come
+before the tag, so a mark "(changed in v0.1.199)" points here.
+
+Five commits change the backup modules in this range: `c4ec7ec5c6`,
+`13808e49bb`, `a9229c37c4`, `d29f7bbd14` and `a0a5de52d4` (`git log` of
+`server/workspace-backup*.ts`, `server/cloud-backup-stage.ts`,
+`server/config-backup.ts` and `shared/workspace-backup.ts`).
+
+1. **The export writes `bots.json` and `groups.json` with their threads
+   inline** (`c4ec7ec5c6`, stage (c1) of threads in SQLite).
+   - The export reads the registry through `readRegistryFolder`
+     (`server/workspace-backup.ts:20`). For a flipped folder this function
+     builds the threads of each record from `registry.db`
+     (`server/registry-folder.ts:93-135`). An unflipped folder gives the
+     JSON text as it is (`:117-129`).
+   - The two files go into the archive in "format 2": threads inline, no
+     `threadsIn`, and no `registry.db` (`server/workspace-backup.ts:415`,
+     test at `server/registry-c1-backups.test.ts:117`).
+     The source is `options.inlineRegistry`, else the materialized records
+     (`materializedRegistryRecords`, `server/registry-folder.ts:184`).
+   - `inlineRegistry` is declared at `server/workspace-backup.ts:92`. No
+     caller passes it at `551b3a887f` (a search of the tree). It is an
+     option for a later stage.
+   - The team-private filter now runs on the built records, so it strips
+     private threads of a flipped folder too (`:339`, `:415`, `:419`).
+   - A flipped folder with no `registry.db` makes the export throw, not
+     pack an empty list (`server/registry-folder.ts:46-50`). The test is
+     `server/registry-c1-backups.test.ts:148` (207 lines, read completely).
+   - At `551b3a887f` no code writes a flip marker. The only layout write
+     is "json" (`server/registry-rows.ts:589`). So the new path does not
+     run on a real folder yet.
+2. **The Cloud backup stage takes the registry as one matched set**
+   (`c4ec7ec5c6`). This corrects item 2 of the section "Changes up to
+   `68e42e6e61` (v0.1.198)", which says that the code does no match.
+   - On a flipped folder, `stageMatchedRegistrySet` stages `registry.db`,
+     `bots.json`, `groups.json` and `registry.generation` from one moment
+     (`server/cloud-backup-stage.ts:163-274`). It takes no lock.
+   - Each try reads the generation and the stamps (size, time, inode) of
+     the files before and after the copy (`:163-274`). It tries 5 times,
+     1 s apart (`:34-35`). Then it throws, so the stage never packs a
+     mixed set (`:273`, the comment at `:13-19`).
+   - A flipped folder skips the plain snapshot of `registry.db`
+     (`:290-293`). The matched set runs after the other databases
+     (`:315-325`).
+   - "Flipped" here is `isFlippedForBackup` (`:151-160`). It counts the
+     file `registry.generation` as a marker, which the two other rules do
+     not (`server/registry-folder.ts:70-91`,
+     `server/registry-state.ts:104`). `dbIsFlipped` returns false on any
+     error (`server/registry-folder.ts:87-88`). Three rules for one state
+     can disagree (inference, no test compares them).
+3. **The thread rows' history stays out of a backup** (`13808e49bb`).
+   - `registry-history.json` keeps the flip-gate history and the
+     load-compare results outside `registry.db`, so they survive a rebuild
+     (`server/registry-history.ts:1-11`). It holds only codes, counts and
+     dates (`:4-5`).
+   - The name is in `EXCLUDED` (`server/workspace-backup.ts:41`) and in
+     `threadRowsFile` (`server/workspace-backup-policy.ts:54-57`).
+   - `preserved()` is false for a thread-rows file
+     (`server/workspace-backup.ts:115-119`). So a restore moves the
+     destination's own history into its safety copy, as the comment says
+     (`server/workspace-backup-policy.ts:48-53`). The restored folder
+     starts with no history (inference, the restore was not run).
+4. **Four more names that a backup leaves out** (`a9229c37c4`,
+   `d29f7bbd14`). The comment says "This machine's own, made again as it is
+   used" (`server/workspace-backup.ts:49-50`):
+   - `listen-url.json`, the port that the server bound (`a9229c37c4`).
+   - `engine-launches.json`, the engine processes started ahead,
+     `prepared-threads.json`, the conversations made ahead, and
+     `mcp-lists`, the cached tool lists (`d29f7bbd14`).
+   - `EXCLUDED` is still `:34-66`. This adds to section 4.4.
+5. **A config restore keeps its source copy** (`a0a5de52d4`). This closes
+   the first gap of section 3.12.
+   - `pruneConfigBackups` now skips the copy that the person restores
+     (`server/config-backup.ts:141-146`). `writeConfigBackup` passes it
+     on (`:107`), and the restore calls it with that name (`:186`).
+   - The final write still has no `try` (`:194`). The source copy now
+     survives, so a second try works.
+   - The test is `server/config-restore-retention.test.ts` (64 lines).
+   - The second gap stays: `writeConfigBackup` checks the name with
+     `existsSync` and then writes (`:101-103`).
+6. **Batch 24 notes, checked at `551b3a887f`.**
+   - A backup carries `skills-library/department-skills.json`
+     (`server/skill-library.ts:224`, `:636`,
+     `server/department-skills.ts:29`) and `skill-review-routines.json` at
+     the top of the data folder (`server/index.ts:5275`). Neither
+     `EXCLUDED` (`server/workspace-backup.ts:34-66`) nor
+     `excludedWorkspaceAuthPath` (`server/workspace-backup-policy.ts:63`)
+     names them (inference from the rules, the export was not run).
+   - The team backup keeps `botIds` (`server/team-backup.ts:134`). That
+     is the team backup, not this feature, so this file does not take it.
+7. **Lines that moved.** The maintenance flush that closes `messages.db`
+   and the rows is at `server/index.ts:11873` (was `:11874`). The lines of
+   `excludedWorkspaceAuthPath` (`:63-90`), `threadRowsFile` (`:54-57`) and
+   `setAsideRegistryCopy` (`:61`) do not move.
+
+**Not verified in this section.** The matched set was not run. Which
+release first writes a flip marker. What a restore of a format-2 archive
+does on an older server.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -992,6 +1099,9 @@ A workspace backup does not take `registry.db`. Since v0.1.198 only the
 Cloud backup stage takes a snapshot of it, from its own list
 `CLOUD_STAGE_DATABASES` (`server/workspace-backup-databases.ts:22-24`,
 `server/cloud-backup-stage.ts:62` at `68e42e6e61`) (changed in v0.1.198).
+On a flipped folder the Cloud stage skips this snapshot and takes a matched
+set instead (`server/cloud-backup-stage.ts:290-293`, `:315-325`) (changed
+in v0.1.199, item 2 of the section "Changes up to `551b3a887f`").
 
 The live `-wal` and `-shm` files never go into the archive. A test writes
 to the three databases each 1 ms during an export, and the restored copies
@@ -1256,7 +1366,10 @@ restores the oldest, retention deletes that source copy before the final
 write, and the final write has no `try` (`server/config-backup.ts:185`,
 `:193`). And `writeConfigBackup` checks a name with `existsSync` and then
 renames, so two processes in the same second can pick the same name
-(`:101-103`).
+(`:101-103`). (Changed in v0.1.199: retention now keeps the restore source,
+so the first gap is closed. The final write still has no `try`, at
+`server/config-backup.ts:194`. The second gap stays. Item 5 of the section
+"Changes up to `551b3a887f`".)
 
 ## 4. The data
 
@@ -1358,11 +1471,16 @@ groups, with the reason that the code gives:
 - **Logins:** `engine-homes` (CLI login homes on a Team Cloud),
   `claude-user-skills` (a link to the person's own skills).
 - **Short-lived:** `waits.json` ("waits end within a week").
+- **Made again as it is used** (added in v0.1.199,
+  `server/workspace-backup.ts:49-50`): `listen-url.json`,
+  `engine-launches.json`, `prepared-threads.json`, `mcp-lists` (item 4 of
+  the section "Changes up to `551b3a887f`").
 - **The format marker:** `data-format.json` ("would stop an older server").
 - **The backups themselves:** `.backups`.
 - **The thread rows and their copies** (new in v0.1.198, lines at
   `68e42e6e61`): `registry.db`, `-wal`, `-shm`, `-journal`,
-  `registry.generation`, `bots.before-rows.json`, `groups.before-rows.json`,
+  `registry.generation`, `registry-history.json` (added in v0.1.199),
+  `bots.before-rows.json`, `groups.before-rows.json`,
   `registry-backups` (`server/workspace-backup.ts:41`), and by name prefix
   `bots.json.unaccepted-`, `groups.json.unaccepted-`, `registry.db.damaged-`
   (`server/workspace-backup-policy.ts:59-61`). The reason: `bots.json` and
@@ -1729,8 +1847,27 @@ New facts for existing proposals:
   of a move now fails when it cannot read a file
   (`server/cloud-send-files.ts:71-74`, `:79-82`). Before, the move left the
   file out with no sign. P883 in the plan.
+- At `551b3a887f` (v0.1.199), "The same work done two times, or lost": the
+  Cloud stage takes the registry as one matched set and throws when it
+  cannot (`server/cloud-backup-stage.ts:163-274`). But `dbIsFlipped`
+  returns false on any error (`server/registry-folder.ts:87-88`). Then an
+  export of a flipped folder with no `threadsIn` on a record would pack
+  the JSON as it is, with no threads (inference from `:117-129`). No code
+  writes a marker yet (`server/registry-rows.ts:589`). P1743 in the plan.
+- At `551b3a887f`, "State lost at a restart or a crash": a config restore
+  keeps its source copy now, so a failed final write can be tried again
+  (`server/config-backup.ts:141-146`, `:194`).
 
 ## 9. Not verified
+
+- In the update to `551b3a887f`: the matched set of the Cloud stage was not
+  run. Which release first writes a flip marker. What an older server does
+  with a format-2 archive. Whether the three rules for "flipped" give the
+  same answer on one folder (`server/cloud-backup-stage.ts:151-160`,
+  `server/registry-folder.ts:70-91`, `server/registry-state.ts:104`). That
+  a restore leaves the destination with no `registry-history.json`
+  (`server/workspace-backup.ts:115-119`). That a backup carries the two
+  skills files of item 6.
 
 - In the update to `741b0e8684`: the status code and the error text that
   a client gets when the file list of a move fails, and the effect of a
@@ -1738,6 +1875,9 @@ New facts for existing proposals:
 - No test of the reference was run. Every claim comes from reading.
 - The order-dependent double carry of two followed links (section 3.3), and
   the two gaps of the dated config copies (section 3.12): from reading only.
+  (In v0.1.199 a test covers the first gap and the code closes it,
+  `server/config-restore-retention.test.ts`. The second gap is still from
+  reading only.)
 - What the desktop window shows when the server child exits at each start
   because of a throw of the restore. [`desktop-shell.md`](desktop-shell.md)
   has the start of the desktop, but nobody followed this case.

@@ -1,5 +1,7 @@
 # Plan: Threads
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The section "New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)" adds P1741 and P1742, and the section after it has new facts for P186, P189, P193, P1260, P1585, P1672 and P1673.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New proposals from batch 24 at `741b0e8684` (after v0.1.198)" adds P1671 to P1673, and the section after it has new facts for P189, P192, P1585 and P1649.
 
 The proposals from the research file
@@ -950,7 +952,7 @@ the prefix WS-B. The facts are in the research file, section "Changes up to
   - **Problem in the reference:** `roomPostThread`
     (`server/host/room-post-thread.ts:9-20`, new in `a45456b805`) creates
     the thread, titles it, and then the caller appends the post
-    (`server/index.ts:13786`). These are separate writes. If the append
+    (`server/index.ts:13786`, `:13839` at `551b3a887f`). These are separate writes. If the append
     fails, the room keeps an empty new thread as its current thread
     (inference, no test). A confined poster still posts into the archived
     thread (`server/host/room-post-thread.ts:15`). A post in an archived
@@ -978,7 +980,7 @@ the prefix WS-B. The facts are in the research file, section "Changes up to
     read is a scan with `Array.find` for each candidate, and a delete that
     already runs does not stop when the thread wakes. The sweep also has no
     pause for maintenance or a move, as the other sweeps have
-    (`server/index.ts:15024`). The release problem: "The same work done or
+    (`server/index.ts:15024`, `:14789` at `551b3a887f`). The release problem: "The same work done or
     delivered two times, or lost" of section 5 (the fix of `de4de383cc`,
     #8912, "recheck the current task state before a delete").
   - Done when: a test starts a sweep on an idle thread, wakes the thread in
@@ -1006,3 +1008,94 @@ the prefix WS-B. The facts are in the research file, section "Changes up to
   that a person reads when a backup engine cannot take over
   (`server/automatic-recovery.ts:36-39`). One capability flag in our
   driver serves the folder, the takeover check and the text.
+
+## New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)
+
+The facts are in the research file, section "Changes up to `551b3a887f`
+(v0.1.199 and after)". Each line of the reference here is at `551b3a887f`,
+upstream main on 2026-12-08. The tag v0.1.199 is `e096d48b4c`.
+
+- **P1741 (step 11, with P1260). A conversation made ahead is a thread row
+  with a state, and a send that changes its folder keeps the key.** A
+  blank chat can ask for a thread before the first message, so the engine
+  can start early. The store keeps that thread as a row with the state
+  "prepared" and a deadline. A list query leaves the state out. The first
+  send changes the state in the same transaction as its message. A send
+  that names another folder deletes the prepared row and inserts the new
+  row with the same creation key, in one transaction.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the list of prepared conversations is in
+    memory and in `prepared-threads.json`, written atomic but not durable,
+    with a failed write ignored (`server/prepared-threads.ts:27-31`). At
+    start, a file that does not parse leaves every prepared conversation of
+    the earlier run in the lists, and the next add writes over the file
+    (`:73-82`, `:48`). `retire` drops a busy conversation from the list
+    before it checks it, so the conversation never goes (`:35-36`). When a
+    send with the key of a prepared conversation names another folder, and
+    the old conversation got a message meanwhile, the new conversation gets
+    no key (`server/routes/tasks.ts:238-245`). A retry of that send then
+    returns the old conversation in the old folder (inference, no test).
+    The release problems: "State lost at a restart, or a crash" and "The
+    same work done two times, or lost" of `changelog.md` section 5.
+  - What:
+    1. A thread row has `state` (`open`, `prepared`) and `prepared_until`.
+       The list index leaves out `prepared`, as `threads_list` leaves out
+       deleted and archived rows (`server/registry-db.ts:54-55`).
+    2. The upkeep task deletes a prepared row past its deadline only when
+       it has no message and no turn, in one transaction with its event.
+    3. A start of the server deletes the prepared rows from the store. No
+       second file holds them.
+    4. The key moves to the new row in the transaction that removes the
+       prepared row. When the prepared row got a message, it keeps the key,
+       and the core returns a typed refusal "the conversation that this send
+       made is in another folder".
+  - Why: one owner of the state, the store, and one transaction for each
+    change of it (AGENTS.md, architecture rules).
+
+- **P1742 (step 11, judgment call). The room list reads a bounded summary of
+  each thread.** The summary of a room thread (first line, reply count, the
+  last two replies) is a row that the append of a message updates in the
+  same transaction. The room list reads one page of threads with their
+  summaries.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the summary ranks every line of each
+    thread with `ROW_NUMBER` at each read
+    (`server/message-db-thread-summaries.ts:36-41`). The route summarizes
+    every shown thread of the room, with no limit
+    (`server/routes/channels.ts:222-230`). The cost grows with the lines and
+    the threads of the room (inference, not measured). The release problem:
+    "One slow part blocks the others".
+  - What: a `room_thread_summary` table keyed by thread, with the clip to
+    200 code points done at write (as `clamp` does,
+    `server/message-db-thread-summaries.ts:59-63`). The list route takes a
+    page size and a cursor. A branched thread keeps the summary of its shown
+    branch, as the reference counts it
+    (`packages/phone-protocol/src/room-threads.ts:28-32`).
+  - Why: the read cost does not grow with the history of the room.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist, batch 25
+
+- **P1260 (a create with a key):** the reference now has an index on the
+  creation key, but it is not unique
+  (`server/registry-db.ts:57`). The JSON files stay the truth, so the
+  index does not stop a second thread with one key. P1260 asks for a
+  unique index. Keep it.
+- **P189 (a `threads` table):** stage (c1) of the reference adds the
+  columns `order_at`, `archived_at`, `closed_at`, `deleted_at`, `pinned`,
+  `opened_by` and `creation_key` (`server/registry-db.ts:37-51`). The
+  schema version is 2 (`:20`). No code writes a flip marker yet
+  (`server/registry-rows.ts:589`), so the table is still a copy.
+- **P1585 (ended run threads):** the list index of the reference leaves out
+  routine-run threads (`server/registry-db.ts:54-55`). This supports
+  option b of P1585: the list of a bot does not show the run threads.
+- **P193 (small rules for the thread record):** the room summary now clips
+  text by code points, as SQLite `substr` counts
+  (`server/message-db-thread-summaries.ts:59-63`, `:100`). Before, the
+  first line was a slice of UTF-16 units. Our rule: clip by `char` in
+  Rust, which is a code point.
+- **P186 (`start_thread`):** the cue is at
+  `server/drivers/agents-catalog.ts:270`. It does not change in this range.
+- **P1672 and P1673:** the lines of `server/index.ts` that these proposals
+  cite moved. `:13786` is now `:13839` (`roomPostThread`), and `:15024` is
+  now `:14789` (`startUpkeep`). The P1649 fact cites `:6236`, now `:6235`.
+  The lines cited at older commits keep the label of their commit.
