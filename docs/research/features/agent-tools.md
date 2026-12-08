@@ -76,6 +76,13 @@ of the native Antigravity CLI, the browser script tool, the tools of the
 xAI chat API, `app_settings` about and doctor, and a log line of the
 Gemini fit.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the tag
+v0.1.199). Only what the range `741b0e8684..551b3a887f` changes was
+updated, in "Changes up to `551b3a887f` (v0.1.199 and after)": the pinned
+order of the tool menu, the Pi share, the in-process agents server of the
+chat driver, the lazy tool list, parallel read-only calls and the
+Gemini-safe enums.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -115,6 +122,9 @@ chat API driver) gets these tools as one MCP server with the name `agents`.
   (`server/drivers/agents-proxy.ts`, 33 lines) that the engine starts. It
   speaks MCP on stdin and stdout. It holds no state. For each tool call it
   sends one HTTP request to the main server on the loopback address.
+  (Changed after v0.1.198: the chat driver and Pi can run the same server
+  in their own process. See item 4 of "Changes up to `551b3a887f`
+  (v0.1.199 and after)".)
 - **The harness**: the reference's name for its main server process.
 - **The catalog**: the static list of all tool definitions
   (`server/drivers/agents-catalog.ts`).
@@ -918,7 +928,10 @@ Release notes:
      `call_tool` (`:7`, `:52`). The core servers come first, by their rank.
      A core server that does not fit is listed in part (`:55-58`).
    - Then the other servers come by recent use, then by size, smallest
-     first. Each is listed whole or not at all (`:59-69`). Each tool that
+     first. Each is listed whole or not at all (`:59-69`). (Changed after
+     v0.1.198: on the chat driver, the pinned servers are now first. See
+     item 1 of "Changes
+     up to `551b3a887f` (v0.1.199 and after)".) Each tool that
      is not listed goes behind the search: "Nothing is ever left out"
      (`:1-3`).
 2. **The tool search on each engine.**
@@ -1558,6 +1571,182 @@ this batch, and checked each cited line at `741b0e8684`.
    The engine list now sends the raw `localComputerMcp` value: `true`,
    `"full-access"` or `false` (`server/harness/registry.ts:736-739`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the commits of the range `741b0e8684..551b3a887f`
+(batch 25) that change this feature. The tag v0.1.199 (`e096d48b4c`) is
+in the range. Each line number in this section is at `551b3a887f`. One
+reader read the backend diff of each commit and the changed functions,
+their callers and their tests.
+
+1. **The tool menu keeps the order of the last turn** (commit
+   `37e62952ef`, v0.1.199).
+   - `planToolMenu` takes two new options: `maxChars` and `pinned`
+     (`server/mcp-tool-menu.ts:25-29`).
+   - `maxChars` makes the context share smaller. The share is the lower
+     of `menuChars(contextWindow)` and `maxChars` (`:52-55`).
+   - `pinned` names the servers that the conversation listed before. The
+     servers outside the core now sort first by `pinned`, then by recent
+     use, then by size, smallest first (`:67-72`). Before, the sort was by
+     recent use, then by size (item 1 of the v0.1.195 section, now
+     changed).
+   - The comment of the option says that the pins keep the prompt cache
+     valid (`:27-28`). But a pinned server that no longer fits is still
+     not listed (`:75`). So the pin sets only the order, not the list.
+   - The menu runs only when the tools do not all fit (`:58`). Then the
+     pins have no effect.
+2. **Where the chat driver keeps the pins** (commit `37e62952ef`).
+   - The chat driver keeps the servers of the last turn in a map in
+     memory (`server/drivers/openai-chat.ts:181`). It writes the map after
+     each turn (`:876`).
+   - The key of the map is `turn.botId ?? turn.threadId` (`:472`). So two
+     conversations of one bot share one entry. The last turn of either
+     conversation sets the pins of both.
+   - A restart of the server clears the map. P1493 in
+     [`../../plan/agent-tools.md`](../../plan/agent-tools.md) has the same
+     problem for the order of a conversation.
+   - On a model that is not local, the mount works in the background.
+     With pins, it waits for the pinned servers (`waitFor`) and gives no
+     grace. With no pins, it waits for no server and gives every server a
+     grace of 3 s (`:566-568`;
+     `FIRST_TURN_START_GRACE_MS`, `server/drivers/chat-mcp-tools.ts:94`).
+   - The grace ends when all servers settle, when 3 s pass, or when the
+     turn aborts (`settledWithin`, `:114-118`; the call at `:814`). So the
+     grace cannot make a wait that does not end.
+   - The comment of the grace says "a conversation's first turn"
+     (`:93`). In the code, the grace applies when the bot has no pins in
+     memory. That is the first turn after a restart, or the first turn of
+     a bot.
+3. **Pi lists fewer tools outside the core** (commit `37e62952ef`).
+   `PI_LISTED_CHARS_MAX` is 24,000 characters, about 6,000 tokens
+   (`server/drivers/pi-mcp-servers.ts:18-19`). `piToolMenu` passes it as
+   `maxChars` (`:29`). The comment says that idle servers stay behind
+   `mcp_search_tools` (`:18`). Pi passes no pins.
+4. **The chat driver runs the agents server in its own process** (commit
+   `37e62952ef`). `tryCreateDirectMcpClient` gives an in-process client
+   for the agents proxy and for a harness MCP proxy
+   (`server/drivers/chat-direct-mcp.ts:176-198`). It does so only when the
+   mount command is the Node binary of the server and the arguments name
+   one of these proxies (`:180-184`). Else it gives null, and the driver
+   starts the process as before. The mount tries it for each built-in
+   server (`server/drivers/chat-mcp-tools.ts:771`). Pi gets a similar
+   client in its extension process (`server/drivers/pi-direct-mcp.ts:171-197`).
+   The Pi reader owns those details. The section "Terms" is now wrong for
+   these two engines.
+5. **A lazy tool list for two built-in servers** (commit `37e62952ef`).
+   - Only `composio` and `own_apps` use it
+     (`LAZY_BUILT_INS`, `server/drivers/chat-mcp-tools.ts:111`). It
+     applies on the chat driver only, and only when no in-process client
+     exists (`:772`).
+   - The first mount keeps the tool list in a cache of the process
+     (`:795-798`). The cache holds at most 64 lists for 10 minutes each
+     (`server/drivers/mcp-lazy-catalog.ts:10-11`).
+   - A later mount lists the kept tools and starts no process. The real
+     server starts at the first tool call (`:69-71`, `:104-121`).
+   - A failed start or a failed call removes the entry (`:113`,
+     `:135-136`). The next turn then reads the list again.
+   - The key is a SHA-256 hash of the server name, command, arguments and
+     environment. Entries whose name matches token, secret, password,
+     key, authorization, session, nonce or cookie are not in the key
+     (`:14`, `:22-27`).
+   - The `composio` mount sets `OMB_BOT_ID` and `OMB_THREAD_ID`
+     (`server/composio.ts:265-266`). These names do not match the
+     pattern. So the key is per bot and per conversation. The variable
+     `OMB_CONNECTOR_UPSTREAM_HEADERS` holds the bearer (`:261`). Its name
+     does not match the pattern either, so the hash includes the bearer.
+     The hash is in memory only.
+   - The `own_apps` mount comes from the same function, with a bearer
+     minted for the person (`connectorsFor`,
+     `server/host/team-connections-host.ts:330-332`). The bearer depends
+     on the grants of the session, not on the turn
+     (`server/index.ts:1671`). So the key differs for each member, but
+     only because the hash includes the bearer (inference). No
+     filtered name carries the identity of the member.
+6. **Read-only calls can run in parallel on the chat driver** (commit
+   `37e62952ef`).
+   - `isReadOnly` is true for `search_tools` and `describe_tool`. It is
+     also true for a tool whose server sets `readOnlyHint`, and for
+     `call_tool` of such a tool
+     (`server/drivers/chat-mcp-tools.ts:869-878`).
+   - The batch runs such calls with `Promise.all`
+     (`server/drivers/chat-parallel-tools.ts:70-126`). A call that needs a
+     card stays in the sequence: `shown.ask` without Full access, a call
+     that `isFloored` marks, a repeat refusal or `ask_user` (`:76-77`,
+     `:90-91`).
+   - So the approval model does not change. But the person's own server
+     decides `readOnlyHint`, and so it decides which calls run at the
+     same time.
+7. **Gemini-safe enums** (commit `db1507639c`, v0.1.199).
+   - The Gemini fit now removes an `enum` that holds a value that is
+     not a string, at every depth (`dropNonStringEnums`,
+     `server/tool-schema-profile.ts:347-351`; the call at `:362`). The
+     field keeps its type. The handler still checks the value. The
+     comment says that Gemini refuses such a function declaration.
+   - `compactAdvertisedSchema` does the same for every model
+     (`server/advertised-schema.ts:72-73`). It has no Gemini check. It
+     runs only on a list with a share profile
+     (`server/tool-list-budget.ts:166-171`, `:240`;
+     `server/drivers/own-mcp-session-budget.ts:47`, `:86`).
+   - Both comments credit `pingdotgg/t3code@167c6ee632` under the MIT
+     License (`server/advertised-schema.ts:14-16`;
+     `server/tool-schema-profile.ts:344-346`).
+8. **Line moves in `server/tool-schema-profile.ts`** (commit `db1507639c`
+   adds 10 lines at `:344` and `:362`). Checked at `551b3a887f`:
+   `fitToolListForBudget` is at `:409` (was `:399`). The six fit steps
+   are at `:435-442` (was `:425-432`). The collapse step is at `:438`.
+   The media short words are at `:449-458` (was `:439-448`). The
+   `additionalProperties` step is at `:460-471` (was `:450-461`). The log
+   line is at `:473-477` (was `:463-467`).
+9. **Line moves in `server/index.ts`** (checked at `551b3a887f`; the file
+   now has 14,915 lines). The part "tool-cues" is at `:8234` and `:9998`
+   (was `:8235` and `:9999`). The Auto place checks of item 2 of "Facts
+   from the other readers of batch 24" are at `:8018`, `:8069` and
+   `:8077` (was `:8019`, `:8070` and `:8078`).
+10. **The goldens do not change in the range.** No commit of the range
+    changes `server/drivers/agents-catalog-goldens/`,
+    `agents-catalog.ts`, `agents-tool-cues.ts` or `agents-mcp.ts`
+    (`git log`).
+
+### Old notes applied in batch 25
+
+1. **The refusal of `propose_team_setup` names the keys** (`900da38195`,
+   batch 24, not applied before). The commit message says that a Chief on
+   Antigravity sees `operations` collapsed to a bare object by the Gemini
+   fit. A wrong call then got a refusal with no path.
+   - Now each refusal names the path. A wrong or missing key also lists
+     the keys that the level takes (`planProblem`,
+     `server/team-setup-requests.ts:57-64`; `takenKeys`, `:47-53`).
+   - The collapse step of the fit is at `server/tool-schema-profile.ts:438`.
+   - This is the second fix of this kind. The first is the media short
+     words of item 1 of "Goldens commits".
+2. **The access "Only you" of a published app** is at
+   `server/host/published-apps.ts:137`, not `:135`. The line is the same
+   at `741b0e8684` and `551b3a887f`. Section 5 is corrected.
+
+### The problems in the code of this range
+
+- A turn or a wait that does not end: not found. The grace has a limit of
+  3 s (item 2). The saved list of the Claude driver holds a call for at
+  most 90 s ([`tool-selection.md`](tool-selection.md), the same section).
+- The same work done two times or lost: the parallel calls are read-only
+  only (item 6). Not found otherwise.
+- Sign-in to an engine, and engine CLIs that change: the Gemini enum rule
+  depends on the Gemini engines (item 7).
+- The size of the tool list of one turn: items 1, 3 and 7.
+- Usage and cost numbers: the pins aim at the prompt cache (item 1). Not
+  measured.
+- The person's own engine config reaches the bots: not found.
+- One slow part blocks the others: items 2 and 5.
+- The approval model changed: not found (item 6).
+
+### Not verified in batch 25
+
+- Whether a cached `composio` list goes stale when the person connects an
+  app within the 10 minutes. The code removes an entry only on a failure.
+- The net change of `server/drivers/pi-mcp-extension.ts` for the browser.
+  It belongs to the Pi reader.
+- Whether the Gemini engines also refuse a `const` that is not a string.
+
 ## 2. Files read completely
 
 Line counts are at `eee23ebbe`. "Ranges" means that only those lines were
@@ -1813,6 +2002,25 @@ Read at `741b0e8684` for the subsection "Goldens commits `442707e6ad` and
 | goldens: `antigravity-cli.tools-list.json` | 2,852 | its three server lists by script (58, 23 and 5 tools), and the commits that change it in the range |
 | `server/index.ts` | 15,150 | lines 8235 and 9999, and the enclosing function names, found by search |
 | the diffs of `442707e6ad` and `7d66156ff2` (not `enterprise/`) | | whole for `server/`; the file list only for `evals/` |
+
+### Batch 25
+
+Read at `551b3a887f` for "Changes up to `551b3a887f` (v0.1.199 and
+after)".
+
+| File | Lines | How |
+|---|---|---|
+| `server/drivers/mcp-lazy-catalog.ts` and test | 151, 67 | whole |
+| `server/mcp-tool-menu.ts` and test | 81, 63 | whole |
+| `server/drivers/chat-parallel-tools.ts` | 126 | lines 60-126 |
+| `server/advertised-schema.ts` | 95 | the diff, lines 1-16, 66-95 |
+| `server/tool-schema-profile.ts` | 484 | the diff, lines 72-94, 340-477 |
+| `server/drivers/chat-mcp-tools.ts` | 977 | the diff, lines 90-118, 765-815, 866-879, 944-950 |
+| `server/drivers/openai-chat.ts` | | the diff lines on the pins, lines 175-185, 470-474, 564-568, 876 |
+| `server/drivers/chat-direct-mcp.ts` | | lines 176-196 |
+| `server/composio.ts` | | lines 240-270 |
+| `server/index.ts` | 14,915 | partial: lines 2905-2928, 8216, 8234, 9970-9998, 11425-11427, and the lines found by search |
+| the backend diffs of `37e62952ef` (its tool list part) and `db1507639c` (its schema part) | | whole for the files above |
 
 ## 3. How it works
 
@@ -3067,7 +3275,8 @@ The feature has little UI of its own.
    preview of a chat page has a switch of the visibility before Share
    (`src/components/app/PageTools.tsx`, `toggleVisibility`). The page
    "Published apps" shows the access "Only you"
-   (`server/host/published-apps.ts:135`;
+   (`server/host/published-apps.ts:137`, corrected in batch 25, see "Old
+   notes applied in batch 25";
    `publishedApps.access.owner`, `en.json:7479`).
 
 ## 6. The tests

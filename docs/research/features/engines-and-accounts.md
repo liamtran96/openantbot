@@ -53,6 +53,10 @@ signs them in and out, with one or more accounts for each engine.
   lists the five owned commits of `68e42e6e61..741b0e8684` and one fact of
   `c84d30bc90`. It also checks sections 6 and 8 again at `741b0e8684`. Its
   lines are at `741b0e8684`.
+- Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after
+  v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and after)"
+  lists the four owned commits of `741b0e8684..551b3a887f` and checks the
+  notes of batch 24. Its lines are at `551b3a887f`.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -130,7 +134,10 @@ signs them in and out, with one or more accounts for each engine.
 - Out of scope: the organization policy for engines (company models), all
   of `enterprise/`, the detail of each ACP engine except its account and
   sign-in code, the onboarding screens except the engine library and the
-  default model, engine updates, and the plan usage numbers.
+  default model, engine updates, and the plan usage numbers. (At
+  `551b3a887f` this file has the update of the CLIs that the person
+  installed. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1.
+  The updates of the app's own copies stay out of scope.)
 
 ## 1. In short
 
@@ -271,7 +278,7 @@ this file did not describe the part before, so no statement changed.
 | A provider's short throttle that Grok reports is a rate limit, not the usage limit of the plan | `c7b2af0bb` (#7635) | tag | `server/drivers/acp/grok-signals.ts:39`, `:44-47` | new fact |
 | An added OpenAI-compatible server takes the workspace model and provider only at the workspace server's address | `4a62e5856` | tag | `server/credential-env.ts:70-74`; `server/config.ts:1186-1187`; `server/drivers/openai-compat.ts:167-170` | new fact |
 | An OpenCode usage limit holds only the models of the provider that hit it | `645566fe8`, `2624b5105` (#4878) | after | `server/drivers/acp/opencode-go.ts:782-806`; `server/limit-resets.ts:163-173` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
-| The bot settings refuse a backup AI that can never take over the bot's work | `248379166` | tag | `server/routes/bot-patch.ts:259-279` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
+| The bot settings refuse a backup AI that can never take over the bot's work (at `551b3a887f` the image model and a new backup get the words of `recoveryCapabilityError`, `server/routes/bot-patch.ts:260-264`, `:308-309`, see the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 5) | `248379166` | tag | `server/routes/bot-patch.ts:259-279` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
 
 The commit message of `73f557e06` says: "The memory one-shot session gets
 the same gate". The code does not do this. The one-shot path passes
@@ -2465,6 +2472,299 @@ this batch, and checked each cited line at `741b0e8684`.
    [`driver-contract.md`](driver-contract.md), "Changes up to
    `741b0e8684`", item 5.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section lists the changes of this feature in the range
+`741b0e8684..551b3a887f` (upstream main on 2026-12-08). The tag v0.1.199
+is `e096d48b4c`. One reader read the backend part of each owned commit
+completely, then the changed functions with their callers and tests. Each
+line number in this section is at `551b3a887f`. Two commits are shared:
+
+- `8dfc8b0f8d`: this section has the sign-in part. The file of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md) has the person
+  waits and the setup recovery.
+- `3da8392808`: this section has the account and cost part. The file of
+  [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+  session part.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Settings offers an update for a CLI that the person installed, and runs it when no bot uses that CLI. Section 5: "Sign-in to an engine, and engine CLIs that change" | `74723688cc` | v0.1.199 | `server/cli-updates.ts:24-54`, `:242-257`, `:382-458`, `server/routes/update-check.ts:58-60`, `:87-99`, `server/routes/instances.ts:538`, `:547` | 1 ("Out of scope"), 3.1, 4.1, 7, 8 |
+| A person's turn that stops because the AI is signed out sets its conversation to "waiting on you", not "idle". Section 5: "A turn or a wait that does not end" | `8dfc8b0f8d` | v0.1.199 | `server/host/sign-in-activity.ts:1-4`, `server/host/sign-in-resume.ts:85-103`, `:190`, `:210`, `:264-267`, `server/index.ts:6666-6667`, `:8468`, `server/store.ts:1595-1613` | 3.12, 4.3, 6.3 |
+| Kiro model discovery waits up to 5 s for the full model list that kiro-cli sends after `session/new`. Section 5: "Sign-in to an engine, and engine CLIs that change" | `4a7269dd54` | after v0.1.199 | `server/drivers/acp/kiro.ts:57-64`, `server/drivers/acp/custom-model-catalog.ts:43-45`, `:262-269` | none (see [`acp-engine-details.md`](acp-engine-details.md)) |
+| The Claude engine names each new session, so the CLI makes no title call of its own. Section 5: "Usage and cost numbers corrected" | `3da8392808` | after v0.1.199 | `server/drivers/claude-sdk.ts:21-23`, `server/drivers/claude.ts:1016` | none (cost only) |
+
+### 1. Updates of the CLIs that the person installed (`74723688cc`)
+
+The commit adds `server/cli-updates.ts` (525 lines). The engine updater
+of the app updates only the copies that the app installed. This checker
+covers the other copies: the CLIs that the person installed on the
+computer.
+
+1. **Which CLIs it covers.** `cliPlans` takes each built-in driver with
+   a default CLI and an npm package or a release feed. It omits a
+   driver with a managed install, such as Antigravity
+   (`server/cli-updates.ts:71-91`).
+   - `claude` and `codex` have their own `update` subcommand
+     (`:41-44`). The code says that each finds how its copy was
+     installed (npm, Homebrew or the vendor's installer).
+   - Qwen Code follows the npm package `@qwen-code/qwen-code` (`:47-49`).
+   - The names that the row shows are a table by driver kind (`:51-54`).
+2. **How it finds the install kind** (`cliInstallOf`, `:137-157`).
+   - A copy in the app's own folder `<DATA_DIR>/tools` is the app's, and
+     the checker leaves it to the engine updater (`:140`, `:480`).
+   - A custom CLI path gets the CLI's own update only when a package
+     manager owns that copy (`:144`).
+   - `packageOwner` checks Homebrew before npm (`:162-185`). A Homebrew
+     cask is upgraded. A Homebrew formula is "manual" (copy the command),
+     because its upgrade also upgrades the formulae that depend on it
+     (`:171`).
+   - npm needs a global prefix that this user can write (`:182`). The
+     checker never uses `sudo`. An npm copy updates with
+     `install -g --prefix <prefix> <package>@latest` (`:405-406`).
+   - A path that it cannot attribute gets only a command to copy.
+3. **When it asks for the newest release.** One GET to the npm registry,
+   with a limit of 5 s (`:188-199`).
+   - It asks every 6 h (`:24`), and again when Settings opens and the
+     answer is older than 15 minutes (`:26`).
+   - A failed lookup is asked again after 30 minutes (`:27`).
+   - One lookup runs for each package at a time (`:343-357`).
+4. **One row for each executable.** The row key is the driver kind plus
+   the first 12 hex characters of the SHA-256 of the real path (`:325`).
+   All accounts that run the same file share one row.
+5. **The press** (`start`, `:432-458`). The route answers 202 at once.
+   The job then waits in one lock for all app updates of the computer,
+   `appUpdateLock` (`:242-257`, `:440`).
+6. **The wait for idle bots** (`whenFree`, `:382-395`).
+   1. Every 5 s it asks if a bot runs a turn on one of the row's
+      accounts (`:33`, `:385`). The row shows that bot's name
+      (`waitingFor`, "Waiting for Ada to finish…" in the commit message).
+   2. When no bot is busy, it shuts the engine gate of the driver kind
+      (`:387`). New turns of that driver kind then wait at the gate.
+   3. If the turns that already started do not end within 60 s, `shut`
+      gives null and opens the gate again (`server/engine-gate.ts:21`,
+      `:57-61`). The checker then waits 5 s and tries again
+      (`server/cli-updates.ts:388-393`).
+   4. The loop has no limit of time or of tries.
+7. **The update** (`update`, `:403-421`).
+   1. It stops the kept processes of the row's accounts
+      (`adapter.stopAll()`, `:410`, `:522`). Then it waits up to 30 s for
+      the processes that run from that folder (`:35`, `:411`). The commit
+      message says that Windows needs this to free the files.
+   2. It runs the step. The CLI's own update has a limit of 5 minutes.
+      npm or `brew upgrade --cask` has a limit of 10 minutes (`:30-31`,
+      `:404-408`). Homebrew runs with
+      `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1` (`:37`). The code names
+      Homebrew 4 for this flag.
+   3. It reads `--version` with a limit of 30 s (`:32`, `:414`). A new
+      version gives "updated". The same version gives "failed", and the
+      checker offers that release no more until a newer one comes
+      (`:312-313`, `:419`).
+   4. The step runs outside the bots' sandbox. The provider credentials
+      are removed from its environment (`cliProbeEnvironment`,
+      `:493-500`). A step past its limit gets `SIGKILL` (`:496`).
+8. **After the update.** The gate opens (`:446-448`). A finished row
+   shows for 10 minutes (`:29`). The root forgets all engine snapshots
+   and sends the config again (`server/index.ts:11997`).
+9. **The routes** (`server/routes/update-check.ts:87-99`).
+   - `GET /api/updates/clis` gives `{clis: rows}`. `POST
+     /api/updates/clis/<key>` starts an update.
+   - The answers:
+     - 403 "Only an admin, signed in, can update AI apps here." with
+       `code: "admin_only"`.
+     - 404 "There is no update for that app.".
+     - 409 "Update this app with its command in a terminal." for a manual
+       row.
+     - 202 `{cli}`.
+   - Who may press: an admin session, or the desktop app's own page on
+     loopback that is not a local service (`mayUpdateEngines`, `:58-60`).
+   - A Cloud or a hosted workspace has no such routes (`:139`).
+   - The request check counts `/api/updates/clis` as a route that changes
+     state (`server/request-auth.ts:718`).
+   - No route cancels an update. A search of `update-check.ts` for
+     "cancel" finds nothing.
+10. **The Claude Update button shares the lock**
+    (`server/routes/instances.ts:538`, `:547`). While any app update
+    runs or waits, the button answers 409 "Another AI app is updating. Try
+    again when it finishes.". Its own update runs inside the lock. It does
+    not shut the engine gate and does not stop processes (read from the
+    code, not run). Its busy check now uses the shared function
+    `busyProviderSelections` (`server/busy-providers.ts:12-19`, called at
+    `server/routes/instances.ts:131`).
+11. **The gate is shared with "Update all".** The engine updater shuts the
+    same gate for its driver kind (`server/engine-updates.ts:250`). The
+    gate is keyed by the driver kind (`server/engine-gate.ts:79-81`). A
+    turn waits at a shut gate with no limit (`:43`). The engine updater
+    does not take `appUpdateLock`.
+12. **The tests** (`server/cli-updates.test.ts`):
+    - "never needs sudo" (`:68`).
+    - a cask "without Homebrew's dependents check" (`:277`).
+    - the wait for a bot and the held starts (`:251`).
+    - "one update at a time" (`:299`).
+    - a release that the update could not reach (`:344`).
+
+The problems of section 5 in this change:
+
+| Problem | Finding |
+|---|---|
+| A turn or a wait that does not end | Yes. The wait for idle bots has no limit (`server/cli-updates.ts:384-394`), and no route cancels it. While it waits, it holds `appUpdateLock`. So the Claude Update button answers 409, and each other CLI update waits behind it (`server/routes/instances.ts:538`). Read from the code, not run. |
+| One slow or stuck part blocks all the others | Yes. The gate is for the driver kind, but the busy check is for the row's accounts only (`server/engine-gate.ts:81`, `server/cli-updates.ts:385`, `:387`). An update of one copy holds the new turns of every account of that kind, also an account on another copy. The hold lasts up to the step limit of 10 minutes, plus 30 s for the processes and 30 s for the version. Inferred, not run. |
+| Work done two times or lost | Partly. A step that passes its limit gets `SIGKILL` (`:496`), which can leave a half-replaced install. The row then says "failed" and offers the update again (test `:317`). Inferred, not run. |
+| Sign-in to an engine, and engine CLIs that change | Yes. The checker depends on the `update` subcommand of two CLIs and on the folder layout of npm and Homebrew. It checks the result with `--version` (`:414-420`). |
+| The person's own engine config reaches the bots | No. The step gets no provider credentials (`:493-500`). It changes the person's own CLI on purpose, which the person's terminal also uses. |
+| The approval model | An admin session or the desktop page (`server/routes/update-check.ts:58-60`). The CLI route passes no actor to the checker, while the server update passes one (`:102`). |
+| The size of the tool list, usage and cost | No effect found. |
+
+The change also adds three tables keyed by driver kind (`:41-54`). This
+is one more case of the name gates of section 8, point 6.
+
+### 2. A signed-out person's turn waits on the person (`8dfc8b0f8d`, the sign-in part)
+
+1. A person's turn that stops because its AI is signed out now sets the
+   conversation activity to `waiting-on-you`. Before, it set `idle`
+   (`activityAfterSignInBlock`, `server/host/sign-in-activity.ts:1-4`).
+   Two paths set it:
+   - the end of a turn that the engine refused unsent, when the server
+     saves a resume wait (`server/index.ts:6643`, `:6666-6667`).
+   - the refusal at the start of a turn, for each
+     `TurnAuthenticationRefusedError` of a person's turn
+     (`server/index.ts:8468`). This path sets the activity also when it
+     saves no wait (`ownRequest` false).
+2. Both paths pass `noTurnRunning`. Then the conversation shows
+   `waiting-on-you` but is not busy (`server/store.ts:1595-1613`,
+   `:1599`). The commit message gives the reason: a busy conversation made
+   sign-in resume drop its wait.
+3. `releaseWaitActivity` sets the conversation back to `idle`
+   (`server/host/sign-in-resume.ts:85-91`). It does this only when:
+   - no other wait of that conversation stays,
+   - the conversation is not busy,
+   - no person wait (a question card) rests on it (`personWaiting`),
+   - the activity is still `waiting-on-you`.
+4. Sign-in resume calls it in two cases. A pass removes a wait past the
+   24-hour window (`:93-103`, `:190`). A pass drops a wait whose message
+   it can no longer send (`:210`).
+5. `holds(threadId)` is true while a wait of that conversation is inside
+   the window (`:264-267`). The person waits read it, so they do not
+   clear a `waiting-on-you` that sign-in resume owns
+   (`server/index.ts:4899`).
+6. The prune at start removes the expired waits, but does not release
+   their activity (`:123`).
+7. The tests: an expired wait clears `waiting-on-you` on sign-in
+   (`server/host/sign-in-resume.test.ts:151`). It stays when a person
+   wait rests on the conversation (`:164`). `holds` ends with the window
+   (`:178`). The activity does not hold the turn slot
+   (`server/host/sign-in-activity.test.ts:21`).
+
+The problems of section 5 in this change:
+
+| Problem | Finding |
+|---|---|
+| A turn or a wait that does not end | Partly repaired, partly new. The person now sees which conversations wait for a sign-in. But a `waiting-on-you` can stay with no wait behind it. The start-up prune does not release it (`:123`). An expired wait is released only in a pass for its AI, which runs after a sign-in or a recheck (`:168-178`, `:190`). The start refusal sets it with no saved wait (`server/index.ts:8468`). The person-wait boot clears a stale one only for a conversation with a card (`server/host/person-waits.ts:172-181`). Inferred from the code, not run. |
+| Work done two times or lost | No change. A wait is still sent at most one time (`sending`, `:199-207`). |
+| Sign-in to an engine, and engine CLIs that change | No change to the sign-in itself. |
+
+### 3. The Kiro model list after `session/new` (`4a7269dd54`)
+
+1. The code names a vendor fact: kiro-cli answers `session/new` with its
+   cached model alone. It sends the full list in a
+   `config_option_update` once it loads (`server/drivers/acp/kiro.ts:62`).
+2. Kiro's discovery sets `lateCatalogMs: 5_000` (`:63`). No other engine
+   sets it.
+3. When `session/new` lists at most one model, discovery waits up to that
+   time for a larger list (`server/drivers/acp/custom-model-catalog.ts:43-45`,
+   `:266-268`). With no larger list, it keeps the first answer (`:267`).
+4. The whole discovery keeps its limit of 60 s (`:12-13`).
+5. The test: "lists the models kiro-cli sends after session/new, not only
+   the one it answered with" (`server/drivers/acp/kiro.test.ts:153`).
+6. The sign-in of Kiro does not change.
+
+This is one more case of the problem "Sign-in to an engine, and engine
+CLIs that change". The fix follows one CLI's behaviour with a fixed wait.
+Not checked against a live kiro-cli.
+
+### 4. The Claude session title (`3da8392808`, the account and cost part)
+
+1. Each new Claude session gets the SDK option `title`
+   (`server/drivers/claude.ts:1016`). A resumed session gets none.
+2. The value is the product name for every session
+   (`server/drivers/claude-sdk.ts:23`).
+3. The code names a vendor fact. With no title, the CLI names the
+   session itself with its own model call, `generate_session_title`
+   (Claude Code 2.1.337, `:21-22`).
+4. So each new session makes one model call less on the account. This is
+   a cost change on the person's plan or key. The commit title says "per
+   turn".
+5. The test checks that the request carries the title
+   (`server/drivers/claude-prestart.test.ts:124-134`).
+
+Inferred, not run: each session in the CLI's own session list has the
+same title. For the default Claude account, that list is the person's
+own.
+
+### 5. The notes of batch 24, checked at `551b3a887f`
+
+| Note | What it says | Result |
+|---|---|---|
+| E1 | `minimaxCodeAgent` can resume. `paidPlanRequired` and `reasonCode` are on the snapshot | Applied in part. `minimaxCodeAgent` has `resume: true` (`server/runtime/capabilities.ts:37`, `38138f8d0e`). `paidPlanRequired` (`server/contracts.ts:411`) and `reasonCode` (`:415`) are already in this file, and their lines hold. |
+| E2 | The words of a refused remove or hide, and the gap of a busy turn | Applied. See below. |
+| E3 | The reason code of a failed CLI check, and the Windows folder of Devin | Already in this file (section "Changes up to `741b0e8684`", item 5). No commit of the range changes `server/procs.ts` or `server/env-path.ts`. |
+| E4 | The new words of `recoveryCapabilityError` and the refusals of the bot settings | Applied as a pointer only. The bot settings refuse an image model (`server/routes/bot-patch.ts:260-264`) and a new backup (`:308-309`) with the words of `recoveryCapabilityError` (`server/automatic-recovery.ts:34-42`). The words belong to [`recovery-and-pausing.md`](recovery-and-pausing.md). |
+
+E2 in detail (`adbf675dcf`, before `741b0e8684`):
+
+1. `inUseRefusal` gives the words of a 409 for a remove (`removing`) and
+   a hide (`hiding`) (`server/routes/instances.ts:118-130`, used at
+   `:589` and `:683`).
+2. When a bot or the new-bot default uses the account, the words name
+   the bots: "Choose another account for the bots and default model
+   using this account before removing it." (`:124-126`).
+3. When only conversations use it, the words name up to five
+   conversations with their bots: "These conversations are set to this
+   account: … Pick another model in them first, then try removing it
+   again." (`:128-129`).
+4. The gap: `providerInUse` also counts a running turn
+   (`busyProviderSelections`, `:115`). `inUseRefusal` does not. So an
+   account that only a running turn uses gets the words about the bots.
+   Read from the code, not run.
+5. The test: `server/routes/instances.test.ts:565-590`.
+
+### 6. Lines that this update maps
+
+Each row was found by the diff hunks, and the text was compared at both
+commits.
+
+| File | At `741b0e8684` | At `551b3a887f` |
+|---|---|---|
+| `server/routes/instances.ts` | `:89-99`, `:166`, `:375`, `:378-379`, `:391`, `:449-455`, `:484-489`, `:494-499`, `:534`, `:586`, `:597`, `:603`, `:618`, `:678-680` | `:91-101`, `:163`, `:372`, `:375-376`, `:388`, `:446-452`, `:481-486`, `:491-496`, `:531`, `:585`, `:596`, `:602`, `:617`, `:677-679` |
+| `server/drivers/antigravity.ts` | `:113-130`, `:304`, `:311-313` | `:119-136`, `:311`, `:318-320` |
+| `server/drivers/antigravity-acp.ts` | `:616-643`, `:645-668` | `:620-647`, `:649-672` |
+| `server/tool-schema-profile.ts` | `:344-355` | `:353-365` (`db1507639c` adds `dropNonStringEnums` above it) |
+| `server/config-backup.ts` | `:141-152`, `:162-195` | `:141-153`, `:163-196` (`a0a5de52d4`: the prune now keeps the source of a restore) |
+| `server/perf/perf-report.ts` | `:21` | `:22` |
+| `server/index.ts` | `:671`, `:1071`, `:1357`, `:4619`, `:6962`, `:7487`, `:7493`, `:9323`, `:9489`, `:11682`, `:11860`, `:12184`, `:15012` | `:670`, `:1070`, `:1356`, `:4618`, `:6961`, `:7486`, `:7492`, `:9322`, `:9488`, `:11681`, `:11859`, `:12183`, `:14777` |
+| `server/host/sign-in-resume.ts` | `:89-117` (the read and the save) | `:105-133`, with the same behaviour |
+| `server/host/sign-in-resume.test.ts` | a line after `:19`, `:45`, `:137`, `:141` | +1, +5, +6, +45 (the new cases are `:148-186`) |
+| `server/routes/instances.test.ts` | a line after `:20`, `:826` | +1, +19 |
+| `server/request-auth.test.ts` | a line after `:493` | +1 |
+
+The lines of `server/drivers/claude.ts` that this file cites do not move.
+Commit `2501e7f04d` moves about 300 lines of `server/index.ts` into
+`server/routes/`. Each line of `server/index.ts` in this section was read
+at `551b3a887f`.
+
+### 7. Not verified in this update
+
+- No CLI update ran. The wait without a limit, the hold of every account
+  of one driver kind, and a half-replaced install are read from the code.
+- Whether the admin log records a press of a CLI update.
+- The window of the CLI updates (`src/components/CliUpdates.tsx`) and the
+  locales. They are not read.
+- A `waiting-on-you` with no wait behind it after a restart is read from
+  the code, not run.
+- The Kiro wait is not run against a live kiro-cli.
+- The session list of the Claude CLI with many sessions of one title is
+  not checked.
+
 ## 2. Files read completely
 
 Each group lists the files that its reader read completely, then the files that it read in ranges, with the ranges. The lists are copied from the reports of the readers.
@@ -3022,6 +3322,37 @@ Read in ranges at `741b0e8684`:
 - A search over `server/` and `shared/` (not `enterprise/`) for checks by
   driver name, for point 6.
 
+### Group `engines` (batch 25)
+
+Read at `551b3a887f` for the section "Changes up to `551b3a887f` (v0.1.199
+and after)". The backend diffs of `74723688cc`, `8dfc8b0f8d` (the sign-in
+part), `4a7269dd54` and `3da8392808` (the account and cost part) were
+read completely.
+
+Read completely: `server/cli-updates.ts` (525), `server/engine-gate.ts`
+(107), `server/busy-providers.ts` (19), `shared/cli-update.ts` (30),
+`server/routes/update-check.ts` (141), `server/host/sign-in-resume.ts`
+(319), `server/host/sign-in-activity.ts` (4),
+`server/host/setup-recovered.ts` (52).
+
+Read in ranges at `551b3a887f`:
+
+- `server/index.ts`: 190, 4899, 6643, 6666-6667, 8460-8472, 11997.
+- `server/routes/instances.ts`: 112-140, 525-560. `server/store.ts`:
+  1595-1613. `server/request-auth.ts`: 718.
+- `server/host/person-waits.ts`: 166-190, and the diff of `8dfc8b0f8d`.
+- `server/drivers/acp/kiro.ts`: 55-65. `server/drivers/acp/custom-model-catalog.ts`:
+  10-14, 40-46, 262-270. `server/drivers/claude-sdk.ts`: 19-24.
+  `server/drivers/claude.ts`: 1014-1018.
+- `server/runtime/capabilities.ts`: 30-40. `server/contracts.ts`:
+  405-418. `server/routes/bot-patch.ts`: 255-312.
+  `server/automatic-recovery.ts`: 30-44.
+- The test names of `server/cli-updates.test.ts`,
+  `server/host/sign-in-resume.test.ts`,
+  `server/host/sign-in-activity.test.ts`, `server/drivers/acp/kiro.test.ts`
+  and `server/drivers/claude-prestart.test.ts`, and
+  `server/routes/instances.test.ts:560-590`.
+
 ## 3. How it works
 
 ### 3.1 The engine list
@@ -3082,7 +3413,7 @@ Guards that many routes share:
 
 The comment at `server/routes/instances.ts:425` and `server/routes/instances.ts:477` gives the reason for the 415 rule: a hostile page cannot send such a body as a simple cross-origin request.
 
-"In use" (`providerInUse`, `server/routes/instances.ts:83-85`) means: the new-bot default, a bot model, a bot backup list (`fallback`), a task model, or a busy selection. A busy selection is a task whose thread is busy, or the bot model while a group turn runs or the bot is busy with no busy task (`server/routes/instances.ts:86-91`).
+"In use" (`providerInUse`, `server/routes/instances.ts:83-85`) means: the new-bot default, a bot model, a bot backup list (`fallback`), a task model, or a busy selection. A busy selection is a task whose thread is busy, or the bot model while a group turn runs or the bot is busy with no busy task (`server/routes/instances.ts:86-91`). (At `551b3a887f` the busy selections come from `server/busy-providers.ts:12-19`. A refused remove or hide names the bots or up to five conversations, but never a running turn. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 5.)
 
 Routes that read:
 
@@ -3125,7 +3456,7 @@ Routes that change an instance:
    - The registry installs with the instance's own `installRuntime`, else the standalone build, else npm with a pinned version. It calls `forgetSnapshots()` after each install, also after a failure (`server/harness/registry.ts:475-497`).
 5. POST `/api/instances/:id/claude-update` is for `claudeAgent` only (`server/routes/instances.ts:439-471`):
    - It takes the program from the registry, never from the request (`server/routes/instances.ts:438`).
-   - It runs one update for each executable (`server/routes/instances.ts:112-113`, `server/routes/instances.ts:451`).
+   - It runs one update for each executable (`server/routes/instances.ts:112-113`, `server/routes/instances.ts:451`). (At `551b3a887f` it also runs inside the one lock of all app updates, and answers 409 "Another AI app is updating. Try again when it finishes." while the lock is held (`server/routes/instances.ts:538`, `:547`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1.)
    - A Claude task on the same executable gives 409.
    - It runs the update with a credential-free environment and calls `forgetSnapshots()` in `finally`, because a failed update can replace the program (`server/routes/instances.ts:468-469`).
 
@@ -4559,7 +4890,7 @@ Sign-in resume sends a person's own message again by itself when the engine is s
 How a wait is recorded:
 
 1. A turn fails, the hold kind is `signed-out`, the turn is `unsent`, and the request came from the person. The root hands the wait over after the turn settles and after the backup engine switch decides (`server/index.ts:6654`).
-2. A start refused with `TurnAuthenticationRefusedError` for a person's turn also records a wait (`server/index.ts:8490`).
+2. A start refused with `TurnAuthenticationRefusedError` for a person's turn also records a wait (`server/index.ts:8490`). (At `551b3a887f` both paths also set the conversation to `waiting-on-you` with no turn running. The start refusal sets it also when it records no wait (`server/index.ts:6666-6667`, `:8468`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 2.)
 3. `signInWait(...)` builds the wait from the thread's current model selection. Without a message id or a selection it gives null (`server/host/sign-in-resume.ts:66-69`).
 4. `waiting(wait)` ignores the wait if a newer wait for the same thread exists. It replaces older waits of that thread, except one that is being sent. It saves the file. It runs a pass only if a sign-in came after `failedAt` (`server/host/sign-in-resume.ts:228-233`).
 5. Signed-out notices come from automatic recovery, the takeover notice and the backup engine switch, through `noticed(notice)` (`server/index.ts:8455`, `8479`, `9439`, `server/host/sign-in-resume.ts:235-239`).
@@ -4579,7 +4910,7 @@ Flow of a pass, `run(instanceId)` (`server/host/sign-in-resume.ts:164-209`):
 3. If the read is null, arm a recheck as "unanswered" and stop.
 4. For each waiting row that is not being sent:
    1. Stop if the read no longer stands (the instance was replaced).
-   2. If the row is older than 24 h, drop it without a resend.
+   2. If the row is older than 24 h, drop it without a resend. (At `551b3a887f` the pass first removes each wait past 24 h and sets its conversation back to `idle`, unless something else holds it (`server/host/sign-in-resume.ts:85-91`, `:190`). The prune at start does not do this (`:123`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 2.)
    3. Ask `resumable(wait)`. A busy bot at capacity gives "park": keep the row and go on.
    4. Else, if the message can be sent, send it again as the Retry button does: `startTurn(botId, text, {threadId, editedMessageId: message.id, ...})` (`server/host/sign-in-resume.ts:279-283`). A failure is only logged.
    5. Remove the row and save.
@@ -4607,7 +4938,7 @@ After a restart, `resumeSaved()` runs after the first engine read. Each instance
 
 #### After a failed read of the file
 
-Load of the file (`server/host/sign-in-resume.ts:89-108`):
+Load of the file (`server/host/sign-in-resume.ts:89-108`, at `551b3a887f` `:105-124` with the same behaviour):
 
 1. ENOENT is silent.
 2. Another read error or a parse error is logged, and both lists stay empty.
@@ -5492,7 +5823,7 @@ The registry keeps these maps (`server/harness/registry.ts:140-179`). None of th
 Other process-wide state:
 
 - `providerConfigBusy`, one busy flag for all provider changes (`server/routes/instances.ts:49-71`).
-- `claudeUpdatesInFlight`, one Claude update for each executable (`server/routes/instances.ts:112-113`).
+- `claudeUpdatesInFlight`, one Claude update for each executable (`server/routes/instances.ts:112-113`). (At `551b3a887f` it is `:153`. The process also keeps `appUpdateLock` in memory. It allows one app update at a time, for the CLI rows and the Claude button. The jobs and answers of the CLI checker are in memory too (`server/cli-updates.ts:242-257`, `:308-315`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1.)
 - `running` in `server/engine-check.ts:30`: one live check for each engine.
 - `unsettled` in `server/cli-program.ts:21`: CLIs whose last status check could not finish.
 - The start failure notes: a map from thread id to `{at, why}`, with `why` "overloaded" or "provider". Codes only, never the words of the engine. At most `CAP` (200) notes for `START_FAILURE_KEEP_MS` (120 s). A note is taken one time (`server/engine-start-failures.ts:3-26`).
@@ -5676,7 +6007,7 @@ The sign-in methods that an instance reports: `device-code`, `browser` (the engi
 
 | File | Mode | Who writes it | Failed read |
 |---|---|---|---|
-| `<dataDir>/sign-in-resume.json` = `{waiting: SignInWait[], notices: SignedOutNotice[]}` | `0o600`, atomic write | sign-in resume, after each change (`server/host/sign-in-resume.ts:110-117`) | ENOENT is silent. Other errors are logged, the lists stay empty, and the next save writes over the file (`server/host/sign-in-resume.ts:89-108`) |
+| `<dataDir>/sign-in-resume.json` = `{waiting: SignInWait[], notices: SignedOutNotice[]}` | `0o600`, atomic write | sign-in resume, after each change (`server/host/sign-in-resume.ts:110-117`) | ENOENT is silent. Other errors are logged, the lists stay empty, and the next save writes over the file (`server/host/sign-in-resume.ts:89-108`). At `551b3a887f` the load is `:105-124` and the save `:126-133`, with the same behaviour |
 | Engine homes: `$CODEX_HOME` or `~/.codex`, `$GROK_HOME` or `~/.grok` (`auth.json`), `$KIMI_CODE_HOME` or `~/.kimi-code` (`credentials/kimi-code*.json`), `$CURSOR_CONFIG_DIR` or `~/.cursor`, `$VIBE_HOME` or `~/.vibe` | set by each CLI | the engine CLI during the login (`server/drivers/acp/core.ts:374-375`) | Grok: not ENOENT gives `unknown` (sign-out refuses). Kimi: any error is "signed out" (`server/drivers/acp/grok.ts:46-55`, `server/drivers/acp/kimi.ts:43-63`) (changed in v0.1.194: `~/.grok` is still masked, but no driver reads it, `drivers: []`. Back in v0.1.196: at `68e42e6e61` the driver `grokAgent` reads it again, `server/engine-homes/layout.ts:68`, and the `ENOENT` rule is at `server/drivers/acp/grok.ts:48-56`) |
 | Antigravity profile folder `<DATA_DIR>/providers/antigravity/<sha256(instanceId)>/` with `antigravity-acp/` and `omb-skills/` | `0o700` | the server, before each launch (`server/drivers/antigravity-acp.ts:196-198`, `262-272`) | not applicable (changed in v0.1.194: `antigravity-acp/omb-skills/`, `server/drivers/antigravity-profile-paths.ts:4-8`) |
 | `<profile>/antigravity-acp/acp_token.json` (pinned) | `0o600` in the fakes | the pinned runtime (`server/testing/fake-antigravity-signin.ts:15-28`) | any error is "signed out". The content is not parsed (`server/drivers/antigravity-acp.ts:331-343`). Update (v0.1.193): the file is not opened, only checked with `access(R_OK)` (`:337`, `ab2fba1369`). A Classic account's file stays on disk, unchanged, after the move to the CLI (`server/antigravity-first-install.test.ts:151-163`) |
@@ -5699,7 +6030,7 @@ A restart loses all of these.
 | One flow, the last `finished` status, `stopping` | each `AcpBrowserAuth` | `server/drivers/acp/browser-auth.ts:83-92` |
 | `flows: Map<instanceId, Flow>` with `owner`, `flowId`, `expiresAt`, `busy`, `starting`, `revoked`, `revision`, `told` | `ProviderAuthSessions`, one for the server | `server/provider-auth-sessions.ts:5-21` |
 | `requests: Map<id, CliLoginRequest>` with `verifierHash`, `state`, `token?`, `session?` | the terminal login route | `server/routes/cli-login.ts:23-30`, `70` |
-| `sending`, `signedInAt`, a pass chain per instance, `rechecks {ms, armed, unanswered}` | sign-in resume | `server/host/sign-in-resume.ts:77-81` |
+| `sending`, `signedInAt`, a pass chain per instance, `rechecks {ms, armed, unanswered}` | sign-in resume | `server/host/sign-in-resume.ts:77-81` (at `551b3a887f` `:77-83`, with the maps `chains` and `queuedPasses`. The flag `waiting-on-you` of a conversation is in the store, not here, see the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 2) |
 | Grok answer cache, keyed by `[cli, authFile]`, stamp `mtimeMs:size`, fresh 5 min | `grokLoginCheck` | `server/drivers/acp/grok-sign-in.ts:36-62` |
 | Copilot answer cache, keyed by CLI, home, `GH_HOST` and a SHA-256 of the token values | `rememberSignIn` | `server/drivers/acp/copilot.ts:95-115` |
 | `runtimeProcesses`, `launched`, `nativeSignIn` (cache), `loginProcesses`, `nativeSigningOut` | the Antigravity driver module, shared by every instance | `server/drivers/antigravity.ts:132-157` |
@@ -6879,9 +7210,9 @@ All engine processes in these tests are local fakes in a temporary HOME. Most te
 
 | Test file | What behaviour it guarantees |
 |---|---|
-| `server/host/sign-in-resume.test.ts` | Each waiting message is sent again after a sign-in, and the notice becomes "Claude is signed in again." (84-96). Nothing is sent while the read says signed out (98-112). The message is not sent, but the notice changes, when the conversation is busy, the person wrote again, the bot answered, or the model changed (114-131). Spoken lines, reactions, widget presses, app lines and relayed lines are never sent (133-142, 184-200, 228-237, 391-400). One recheck timer (202-226). Five unanswered reads, then wait for an event (239-258). Only rows from before the sign-in (260-280). A replaced instance stops the pass (282-295). The newer of two messages wins (317-329). Park at capacity, with delays 15 s, 30 s, 60 s, 120 s (331-345, 376-389). Past 24 h the message is forgotten but the notice changes (347-356). A damaged file drops bad rows and does not throw (402-420). It does not check the file after a later save. Host: `appSignedIn` and restart (448-483) Update (`741b0e8684`, complete read): no case asserts "It does not check the file after a later save", see the section "Sections 6 and 8 read completely at `741b0e8684`" |
-| `server/sign-in-resume.e2e.test.ts` | A full server. A signed-out turn fails with two setup rows (88-94). A sign-in in a terminal sends each stuck message exactly once more, and one "signed in again" notice shows (98-112). A thread moved to another model is not sent again (116-137). A message refused between two sign-ins less than 60 s apart is sent after the second (139-157) |
-| `server/sign-in-resume-antigravity.e2e.test.ts` | Skipped on Windows (15). A signed-out native Antigravity account gives "error: Antigravity needs a Google account — choose Sign in with Google in engine setup" and a signed-out notice, with no prompt sent (63-70). `auth/start` and `auth/complete` send the stuck message once and the turn settles (72-80) |
+| `server/host/sign-in-resume.test.ts` | Each waiting message is sent again after a sign-in, and the notice becomes "Claude is signed in again." (84-96). Nothing is sent while the read says signed out (98-112). The message is not sent, but the notice changes, when the conversation is busy, the person wrote again, the bot answered, or the model changed (114-131). Spoken lines, reactions, widget presses, app lines and relayed lines are never sent (133-142, 184-200, 228-237, 391-400). One recheck timer (202-226). Five unanswered reads, then wait for an event (239-258). Only rows from before the sign-in (260-280). A replaced instance stops the pass (282-295). The newer of two messages wins (317-329). Park at capacity, with delays 15 s, 30 s, 60 s, 120 s (331-345, 376-389). Past 24 h the message is forgotten but the notice changes (347-356). A damaged file drops bad rows and does not throw (402-420). It does not check the file after a later save. Host: `appSignedIn` and restart (448-483) Update (`741b0e8684`, complete read): no case asserts "It does not check the file after a later save", see the section "Sections 6 and 8 read completely at `741b0e8684`" Update (`551b3a887f`): three new cases on `waiting-on-you` and `holds` (`:151`, `:164`, `:178`), and the cites move, see the section "Changes up to `551b3a887f` (v0.1.199 and after)", items 2 and 6 |
+| `server/sign-in-resume.e2e.test.ts` | A full server. A signed-out turn fails with two setup rows (88-94). (At `551b3a887f` the control `wait` gives `needs-user`, not `failed` (`:88`, `:120`, `:146`), because the conversation now waits on the person. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 2.) A sign-in in a terminal sends each stuck message exactly once more, and one "signed in again" notice shows (98-112). A thread moved to another model is not sent again (116-137). A message refused between two sign-ins less than 60 s apart is sent after the second (139-157) |
+| `server/sign-in-resume-antigravity.e2e.test.ts` | Skipped on Windows (15). (At `551b3a887f` the control `wait` gives `needs-user` (`:63`).) A signed-out native Antigravity account gives "error: Antigravity needs a Google account — choose Sign in with Google in engine setup" and a signed-out notice, with no prompt sent (63-70). `auth/start` and `auth/complete` send the stuck message once and the turn settles (72-80) |
 | `server/host/sign-in-settle.test.ts` | Not an engine sign-in. An answer in the chat resumes handed-on work and hands the browser back (43-51). The person's own parked conversation is released (53-59). `verified` needs an `ok: true` tool call on that site (71-79). When a computer is handed back (98-133) Update (`741b0e8684`, complete read): the hand-back cases are `:90-141`, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 
 #### The Antigravity account
@@ -6994,6 +7325,7 @@ sign-in flow, no status read and no `doctor`.
 | The device code controller and its parsing | `server/drivers/device-auth.ts`, `shared/device-sign-in.ts` | `bot-engine`, `sign_in.rs` (no I/O for the parsing) | 9 | Not planned (P503, P511) |
 | The sign-in session, its owner and expiry | `server/provider-auth-sessions.ts` | `bot-core`, `sign_in.rs` | 9 | Not planned (P503) |
 | Sign-in resume | `server/host/sign-in-resume.ts` | `bot-core`, the store | new step of P462 | P462 |
+| The update of the CLIs that the person installed (after v0.1.198) | `server/cli-updates.ts`, `server/engine-gate.ts` | none | none | Not planned. P1757 and P1758 of the plan file |
 | The ChatGPT plan (an OAuth client of the server) | `server/drivers/chatgpt-plan-auth.ts`, `codex-plan-token.ts` | none | none | Not planned |
 | The Antigravity account | `server/drivers/antigravity-*.ts` | none | none | Not planned |
 | The SDK coding engine (v0.1.195): an ACP driver over a bridge to a proprietary vendor SDK | `server/drivers/grok-build/` | none | none | Not planned. The SDK is not open source, so our license rule (D11) does not allow it as a dependency (P1434 of the plan) |
@@ -7146,11 +7478,15 @@ up to `e1cc6a290` (v0.1.186)" have the details.
      `src/components/EngineSetup.tsx:40-42`, `:276-286`,
      `src/lib/engine-rail.ts:26-32`.
 
+   At `551b3a887f` the CLI checker adds three more tables by driver kind
+   (`server/cli-updates.ts:41-54`), see the section
+   "Changes up to `551b3a887f` (v0.1.199 and after)", item 1.
+
    Our `AGENTS.md` forbids such checks. This answers no release problem
    directly. It is the rule of `AGENTS.md`. P507.
 7. **A failed read of the sign-in resume file keeps the old file.** A read
    or parse error leaves the lists empty, and the next save writes over the
-   file (`server/host/sign-in-resume.ts:89-117`). The saved messages of the
+   file (`server/host/sign-in-resume.ts:89-117`, `:105-133` at `551b3a887f`). The saved messages of the
    person are lost. Changelog problem: "A file written over after a failed
    read" (v0.1.103, v0.1.107, v0.1.151). New facts for P462.
 8. **The keys of an engine process come from an allow list.** Two paths

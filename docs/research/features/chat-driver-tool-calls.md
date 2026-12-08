@@ -48,6 +48,14 @@ one commit: the stream reader joins the fragments of streamed reasoning
 details before the tool loop sends them back. A mark "(Changed after
 v0.1.198)" in an older section points to that section.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, the tag
+v0.1.199 and after). The section "Changes up to `551b3a887f` (v0.1.199
+and after)" has two commits. Read-only calls run at the same time, and
+built-in servers run in the server process. A refusal beside the reply
+has a new rule.
+A mark "(changed in v0.1.199)" in an older section points to that
+section.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -466,7 +474,9 @@ stream side of the local model changes is in
    the count is listed in part (`menu.ts:52-58`).
 6. Then the other servers: the servers that the bot used, most used
    first, then the smallest, each one whole or not at all, while they fit
-   the count and the share (`menu.ts:59-69`).
+   the count and the share (`menu.ts:59-69`). (changed in v0.1.199) The
+   servers that the bot listed last turn now come first, in their old
+   order. See "Changes up to `551b3a887f` (v0.1.199 and after)".
 7. The share is 10 % of the window, at 4 characters for each token, at
    most 100,000 characters. A window that is not known counts as 128,000
    tokens (`menu.ts:8-11`, `:36-39`, `server/mcp-directory.ts:21`). The
@@ -705,6 +715,194 @@ this batch, and checked each cited line at `741b0e8684`.
    when tools are on (`server/drivers/openai-chat.ts:936-937`), and
    `mountChatTools` mounts them (`server/drivers/chat-mcp-tools.ts:515-516`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read two commits of `741b0e8684..551b3a887f` that change the
+chat tool loop: `9ad7c8677e` and then `37e62952ef`. `551b3a887f` is the
+upstream `main` of 2026-12-08. The tag v0.1.199 (`e096d48b4c`) contains
+both commits (`git tag --contains`). Each line number in this section is
+at `551b3a887f`. `server/drivers/openai-chat.ts` has 995 lines at both
+ends of the range, but the lines of the tool loop moved. This section
+changes only the cites that it names.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A run of 2 or more calls in a row that are read-only and need no card runs at the same time. Each other call runs alone, in order | `37e62952ef` | v0.1.199 | `server/drivers/chat-parallel-tools.ts:25-53`, `:70-126`, `server/drivers/openai-chat.ts:801-808` | 3.6, 3.7, 3.13, 4.1 |
+| A tool is read-only when its server sets `annotations.readOnlyHint`, or when it is the search or describe tool of the directory | `37e62952ef` | v0.1.199 | `server/drivers/chat-mcp-tools.ts:624`, `:869-878` | 3.7 |
+| The agents server and five harness proxies run in the server process. They are not child processes now | `37e62952ef` | v0.1.199 | `server/drivers/chat-direct-mcp.ts:54-172`, `:176-198`, `chat-mcp-tools.ts:771` | 3.2, 3.13 |
+| On the first turn of a bot, the first request waits at most 3 s for the servers outside its wait list | `37e62952ef` | v0.1.199 | `chat-mcp-tools.ts:94`, `:114-118`, `:814`, `openai-chat.ts:566-568` | 3.2 |
+| The servers that the bot listed last turn keep their order at the top of the menu | `37e62952ef` | v0.1.199 | `openai-chat.ts:181`, `:568`, `:876`, `chat-mcp-tools.ts:146-147`, `:664`, `server/mcp-tool-menu.ts:27-29`, `:67-72` | 3.3 |
+| `runtime.error` has `refusedAfterReply` in place of `blockedAfterReply`. A person's "no" on a card now counts as a refusal. Only a reply in the message of the refused call counts | `9ad7c8677e` | v0.1.199 | `openai-chat.ts:710`, `:780-782`, `:793`, `:849`, `:893-894`, `packages/phone-protocol/src/runtime-events.ts:215-218` | 3.9, 4.1 |
+| The stop text says "The reply was already delivered" when the bot replied before the failed call | `9ad7c8677e` | v0.1.199 | `server/drivers/tool-failure.ts:17-18`, `:28`, `openai-chat.ts:744` | 3.9 |
+| The approval gate returns the source of each answer | `9ad7c8677e` | v0.1.199 | `server/drivers/chat-tool-approval.ts:41-67`, `:76-77` | 3.9 |
+
+**How a batch of calls runs now.** `dispatchToolBatch` replaces the
+loop that ran each call in order (`openai-chat.ts:801-865`).
+
+1. Before any call runs, the driver checks each call of the batch
+   (`chat-parallel-tools.ts:75-93`). A call can run in parallel only if
+   all of these are true:
+   - It is not `ask_user`.
+   - The repeat guard does not refuse it.
+   - Its arguments parse and pass `tools.validate`.
+   - `tools.isReadOnly` is true.
+   - The safety floor does not block it.
+   - The level is `full`, or the tool does not ask.
+2. Two or more such calls in a row make one parallel group. One such call
+   alone runs as a normal call (`chat-parallel-tools.ts:25-53`).
+3. The driver runs the groups in order. A normal call takes the old path
+   of 3.7 (`openai-chat.ts:809-865`).
+4. For a parallel group, the driver first emits `item.started` for each
+   call (`chat-parallel-tools.ts:101`). Then all calls run with
+   `Promise.all` (`:102-121`).
+5. An error gives the result "Tool interrupted; ..." after a stop, or else
+   the error text cut at 2,000 characters (`:107-118`). A
+   `ChatToolSessionError` becomes fatal.
+6. When all calls end, the driver records each result in the order of the
+   batch (`:122-124`). Each record emits `item.completed` and adds the
+   tool message (`openai-chat.ts:789-799`).
+7. A record throws when the turn stops, when the result is fatal, or when
+   the repeat guard stops the turn (`openai-chat.ts:796-798`).
+
+The tests cover the partition and the order of the results only
+(`server/drivers/chat-parallel-tools.test.ts:14`, `:22`). No test runs a
+parallel group through `openai-chat.ts`, a Stop in a group, or a change of
+level during a batch.
+
+**Which tools are read-only.** `isReadOnly` returns false for the
+stand-in tool. It returns true for the directory tools for search and
+describe. For `mcp_call_tool` it takes the flag of the tool that the call
+names. Else it takes the flag of the listed tool (`chat-mcp-tools.ts:869-878`).
+The flag is `annotations.readOnlyHint === true` from the server's own
+list (`:624`). The flag existed before this range. It kept a server open
+after a read-only call timed out (`:904`). Now it also decides a parallel
+run. The agents tools set the hint (`server/agent-tool-policy.ts:23`).
+Connected app tools set it from their action (`server/connector-app-tools.ts:217`).
+A configured MCP server sets it for its own tools. So at level `full` a
+third-party server decides which of its calls run in parallel. This
+changes only when a call runs, not if it needs a card.
+
+**The in-process servers.** `tryCreateDirectMcpClient` works only when
+the command of the server is the server's own executable
+(`chat-direct-mcp.ts:180`).
+
+- The agents server becomes `new InProcessMcpClient(agentsMcp(env))`
+  (`:181-183`).
+- `harnessMcp` with the kinds `browser`, `computer`, `data`, `email` and
+  `device` calls `harnessMcpRequest` in the process (`:184-196`,
+  `server/harness-mcp-request.ts:14`).
+- The file comment says that this "avoids spawning ... up to six
+  Node/Electron child processes per turn" (`chat-direct-mcp.ts:1-4`).
+- The client keeps a set of controllers for the calls in flight. `close()`
+  aborts each one (`:59`, `:66-70`).
+- A timeout or an error closes the client, unless `keepOnTimeout` is set
+  and the error is a timeout (`:119-123`). The driver sets `keepOnTimeout`
+  for a read-only tool (`chat-mcp-tools.ts:883`).
+- A JSON-RPC error becomes `DirectMcpRequestRefused` with a refusal text
+  (`chat-direct-mcp.ts:115`).
+- `harnessMcpRequest` now takes the signal of the call. Its fetch ends at
+  a stop or at the time limit (`harness-mcp-request.ts:66`, `:72`, `:99`).
+- The commit message says: "Stop cancels in-process built-in tool calls".
+
+`composio` and the own apps server start as a child process at the
+first mount and the driver keeps their tool list. A later mount, while
+the list is in the cache, starts no process until the first call
+(`chat-mcp-tools.ts:111`, `:772-783`, `:795-798`,
+`server/drivers/mcp-lazy-catalog.ts`). The facts of the cache are in
+[`agent-tools.md`](agent-tools.md).
+
+**The start grace.** `FIRST_TURN_START_GRACE_MS` is 3,000 ms
+(`chat-mcp-tools.ts:94`).
+
+1. The driver gives the grace only when it has no list of servers from an
+   earlier turn (`openai-chat.ts:566-568`).
+2. Then the first request waits until the other servers settle, or 3 s
+   pass, or the turn stops (`chat-mcp-tools.ts:114-118`, `:814`).
+3. A server that is still starting after 3 s joins later, as before.
+4. The key of the list is `turn.botId ?? turn.threadId`
+   (`openai-chat.ts:472`). So the grace is for the first turn of a bot
+   after a server start, not for the first turn of each conversation.
+   The comments say "a conversation's first turn" (`chat-mcp-tools.ts:93`,
+   `:143`). Inferred from the code. The test passes `graceMs` directly
+   (`server/drivers/chat-mcp-tools.test.ts:1809-1815`).
+
+**The pinned order.** `listedServers` now keeps an ordered list for each
+key (`openai-chat.ts:181`). The menu puts those servers first, in that
+order, before the rank of use (`server/mcp-tool-menu.ts:27-29`, `:67-72`).
+The comment of the option says "already listed on an earlier turn of this
+thread". The key is the bot, as in item 4 above. The menu facts are in
+[`agent-tools.md`](agent-tools.md).
+
+**A refusal beside the reply** (`9ad7c8677e`).
+
+1. `askWithSource` returns `{ allowed, source }`
+   (`chat-tool-approval.ts:41-67`). `ask` is now a wrapper of it (`:76`).
+   A kept session grant and a closed gate give the source `system`. A time
+   limit gives `timeout`.
+2. A call is a gate refusal when the floor blocked it, or when a person
+   said no on its card (`openai-chat.ts:849`). A time limit is not a gate
+   refusal.
+3. `replied` is true when the model message that carried the calls had
+   text (`openai-chat.ts:710`). Before, `spoke` stayed true after any
+   earlier reply of the turn, a preamble too.
+4. Each failed call sets `repliedBeforeFailure` when `replied` is true. A
+   gate refusal sets `refusedAfterReply`. Each other failure adds 1 to
+   `unrefused` (`openai-chat.ts:793`).
+5. A later reply after the failure clears `refusedAfterReply`
+   (`openai-chat.ts:782`).
+6. At the end, `runtime.error` gets `partial: true` for each `tool_error`
+   stop. It gets `refusedAfterReply: true` only when no failure was
+   outside the gate (`openai-chat.ts:893-894`).
+7. The stop text uses `repliedBeforeFailure` (`openai-chat.ts:744`). With
+   it, the text says "The reply was already delivered". Else it says "The
+   bot's reply isn't proof the work was done" (`tool-failure.ts:28`).
+8. The event comment says that such a run "completes, partly done"
+   (`runtime-events.ts:215-218`). The routine side belongs to the limits
+   reader. The card side is in [`approval-cards.md`](approval-cards.md).
+9. A deny that the server sends with no card also gets the source
+   `user`. Each `deny` through `respondToRequest` calls `finish("user")`
+   (`chat-tool-approval.ts:103-104`). In link-limited work the server
+   denies in this way (`server/index.ts:6512`). So that deny counts as a
+   person's "no" for `refusedAfterReply`. Inferred from the code, no
+   test.
+
+The tests are `server/drivers/openai-chat-safety-floor.test.ts:180` and
+`server/drivers/openai-chat-tools.test.ts:330`.
+
+**Open risks found in this update.**
+
+1. **A Stop does not reach an in-process agents call.** `agentsMcp(env)`
+   returns a handler that takes a message and no signal
+   (`server/drivers/agents-mcp.ts:26`). `tools/call` runs `callTool` to
+   its end (`agents-mcp.ts:68`). The loopback requests of `callTool` get
+   no signal of the turn, except two reads with a 3 s limit
+   (`server/drivers/agents-call.ts:140`, `:245`). So a Stop, a close or a
+   time limit ends the wait of the driver, but the work continues. The
+   commit message claims a cancel for all in-process calls. Its test
+   covers the browser proxy only
+   (`server/drivers/chat-direct-mcp.test.ts:169`). Section 5 of
+   `changelog.md`: "A turn or a wait that does not end". What the old
+   child process did at a Stop is not verified (section 9).
+2. **A Stop or a fatal error in a parallel group loses the results of the
+   calls after it.** Each call of the group got `item.started`, and each
+   call ran. The first record that throws ends the loop
+   (`openai-chat.ts:796-798`, `chat-parallel-tools.ts:122-124`). The other
+   calls get no `item.completed` and no tool message. A stop of the
+   repeat guard has the same effect. Inferred from the code, no test.
+   Section 5 of `changelog.md`: "The same work done or delivered two
+   times, or lost".
+3. **The driver reads the level and the floor before the batch runs.**
+   Before, the driver read the level right before each call (3.7 item 6).
+   Now the partition reads it for the whole batch
+   (`chat-parallel-tools.ts:89-91`).
+   A change to a lower level while an earlier call of the batch runs does
+   not reach the parallel group after it. Inferred from the code, no test.
+   Section 5 of `changelog.md`: "The approval model changed".
+4. **The approval model changed for routines.** A person's "no" beside the
+   reply now completes a routine run, partly done. A deny of the server
+   in link-limited work counts as a "no" too (item 9 above). Section 5 of
+   `changelog.md`: "The approval model changed".
+
 ## 2. Files read completely
 
 Five subagents read these files, each line. The key findings were then
@@ -770,6 +968,24 @@ checked against the code by a second read of `chat.ts:544-633` and
 `approval-summary.ts` (98), `tool-liveness.ts` (19), `friendly-activity.ts`
 (54).
 
+**Read for the update to `551b3a887f`, at `551b3a887f`:**
+
+- Read completely: `server/drivers/chat-parallel-tools.ts` (126, new),
+  `chat-parallel-tools.test.ts` (69, new), `chat-direct-mcp.ts` (198,
+  new), `server/drivers/mcp-lazy-catalog.ts` (151, new),
+  `chat-tool-approval.ts` (125), `tool-failure.ts` (30).
+- Read as the diff of `9ad7c8677e` and `37e62952ef`, with the lines
+  around each hunk: `openai-chat.ts` (995), `chat-mcp-tools.ts` (977),
+  `server/harness-mcp-request.ts` (116), `server/mcp-tool-menu.ts` (81),
+  `packages/phone-protocol/src/runtime-events.ts` (231),
+  `tool-failure.test.ts` (34), `openai-chat-safety-floor.test.ts` (279),
+  `openai-chat-tools.test.ts` (1841), `chat-mcp-tools.test.ts` (1902).
+- Read in ranges: `chat-direct-mcp.test.ts` (199) 80-199,
+  `server/drivers/agents-mcp.ts` (81) by search lines 4-13, 26, 55
+  and 68, `server/drivers/agents-call.ts` by search lines 140 and 245,
+  `server/drivers/agents-client.ts` by search lines 1-52, `openai-chat.ts` 176-184,
+  468-474, 560-572, 704-900.
+
 **Read in ranges only:** `server/index.ts` (lines 1040-1129, 2225-2256,
 4690-5021, 6235-6738, 6945-6965, 7612-7625, 7780-8019, 8140-8219,
 8738-8758), `server/store.ts` (1060-1294), `src/components/ChatView.tsx`
@@ -814,7 +1030,11 @@ starts and the request has no `tools` field (`chat.ts:287`).
 1. `mountChatTools` runs one time for each turn (`chat.ts:614`). The session
    closes when the turn ends (`chat.ts:895`). No process stays warm between
    turns.
-2. Each server is one child process. All start at the same time, and the
+2. Each server is one child process. (changed in v0.1.199) The agents
+   server and five harness proxies now run in the server process.
+   `composio` and the own apps server start at the first call when their
+   tool list is in the cache from an earlier mount. See "Changes up to `551b3a887f` (v0.1.199 and after)".
+   The rest of this item is true for the other servers. All start at the same time, and the
    results are used in configuration order, so that tool names stay stable
    (`mcp.ts:767-768`). (changed in v0.1.195) The built-in servers start
    at once. Configured servers start 8 at a time, the servers that the turn
@@ -989,7 +1209,9 @@ already showed stays. The held tail is not shown
    3. The assistant message is appended: `{ role: "assistant", content,
       tool_calls }` (`chat.ts:797`).
    4. Each call runs, **one after the other, in order** (`chat.ts:803`).
-      There is no parallel run.
+      There is no parallel run. (changed in v0.1.199) Two or more
+      read-only calls in a row that need no card now run at the same
+      time. See "Changes up to `551b3a887f` (v0.1.199 and after)".
    5. After the batch, all screenshots go in one `user` message
       (`chat.ts:885`).
    6. Go to step 3.
@@ -1039,10 +1261,14 @@ For each call of the batch (`chat.ts:803-884`):
    - Each other MCP tool asks. `mcp_call_tool` shows the real tool, not
      itself.
    - This is decided by where the tool comes from. A `readOnlyHint` from
-     an MCP server is not used.
+     an MCP server is not used. (changed in v0.1.199) This is still true
+     for the card. But `readOnlyHint` now decides if a call runs in
+     parallel. See "Changes up to `551b3a887f` (v0.1.199 and after)".
 6. The driver reads the approval level **now**, not the level at the start
    of the turn (`chat.ts:839`). So a change of level in the middle of a turn
-   applies to the next call.
+   applies to the next call. (changed in v0.1.199) A call of a parallel
+   group gets the level that the driver read before the batch ran.
+   See "Changes up to `551b3a887f` (v0.1.199 and after)".
 7. The safety floor check, then the approval (`chat.ts:840-842`):
    - Level `full`: the call runs with no card.
    - Each other level (`ask`, `edits`, `auto`, `custom`): the driver asks.
@@ -1173,7 +1399,10 @@ model the same tool result (`approval.ts:21`):
    didn't run.` (`chat.ts:759-767`, `tool-failure.ts:17-28`). Update
    (v0.1.186): `runtime.error` also gets `blockedAfterReply: true` when
    each failed call was a block of the safety floor after the bot gave its
-   answer text (`chat.ts:761`, `:904`).
+   answer text (`chat.ts:761`, `:904`). (changed in v0.1.199) The field is
+   now `refusedAfterReply`. A person's "no" on a card counts too, and only
+   a reply in the message of the refused call counts. When the bot replied
+   first, the text says "The reply was already delivered". See "Changes up to `551b3a887f` (v0.1.199 and after)".
 
 After a denial, the model gets no second attempt: "A person's 'no' is never
 answered with another attempt" (`chat.ts:760`).
@@ -1331,7 +1560,8 @@ a call is the tool name plus the arguments with sorted keys.
 | The reply streams | The HTTP request is aborted. The text that streamed gets no `item.completed`. Update (v0.1.186): in a chain of continued pieces, the pieces that finished get one `item.completed` from the `finally` block (`chat.ts:889`, from the code, no test) |
 | A card waits | The card closes: `request.resolved` with `behavior: "deny"`, `source: "system"`. The call did not run, but it gets the result `Tool interrupted; an operation already dispatched may have taken effect. Verify its state before retrying.` and `item.completed` with `ok: false` |
 | A tool runs | The driver sends `notifications/cancelled` and closes all MCP processes. The call gets the same "Tool interrupted" result. The driver does not know if the operation took effect |
-| The other calls of the batch | No event and no tool message |
+| The other calls of the batch | No event and no tool message. (changed in v0.1.199) The calls of a parallel group all got `item.started` and all ran. The calls after the first one that throws get no `item.completed`. See "Changes up to `551b3a887f` (v0.1.199 and after)", open risk 2 |
+| A tool runs in the server process (since v0.1.199) | The client aborts its own wait. An agents call does not get the signal, so its work continues. See "Changes up to `551b3a887f` (v0.1.199 and after)", open risk 1 |
 
 In each state, the end is the same: no `runtime.error`, then one
 `turn.completed` with `ok: false`, `stopReason: "interrupted"`. A late answer
@@ -1398,6 +1628,11 @@ and `createdAt`. The order for one round with one tool call, at level `ask`
 5. `request.resolved` (`:560-563`)
 6. `item.started` with `itemType: "tool"` (`:844-846`)
 7. `item.completed` with `itemType: "tool"` (`:877`)
+
+(changed in v0.1.199) For a parallel group the order is: `item.started`
+for each call, then `item.completed` for each call, in the order of the
+batch. No request event comes, because these calls need no card.
+See "Changes up to `551b3a887f` (v0.1.199 and after)".
 
 At the end of the turn: `runtime.error` on a failure (`:908`),
 `cap.exhausted` at the limit of 200 (`:919`), then `turn.completed`
@@ -2062,3 +2297,28 @@ Things to keep as they are, because they are correct and tested:
 - The cites of `openai-chat.ts` after line 132 and of
   `openai-chat-protocol.ts` after line 88 that the new section does not
   name are not mapped to `741b0e8684`.
+
+**Not verified in the update to `551b3a887f`:**
+
+- What the old agents child process did at a Stop. The driver killed the
+  process, and that closed its loopback requests. Nobody checked if the
+  routes of `/api/internal/*` stop their work when the request closes. So
+  open risk 1 is sure for the new path only.
+- The in-process handlers run on the event loop of the server. A slow
+  handler can then delay other work of the server. Inferred, not
+  measured.
+- A call that the floor blocks goes to the normal path, and the normal
+  path asks the floor again (`chat-parallel-tools.ts:90`,
+  `openai-chat.ts:839`). The comment of `floored` says that the block is
+  "already logged" (`chat-tool-approval.ts:70`). So the decision log can
+  get two rows for one block. Inferred, not tested.
+- How often models send two or more read-only calls in one batch, and how
+  much time the parallel run saves. The commit gives no numbers.
+- The cites of `openai-chat.ts` and `chat-mcp-tools.ts` that the new
+  section does not name are not mapped to `551b3a887f`.
+- These cited files changed in this range by commits that batch 25 did
+  not give to this reader: `server/index.ts` (`bfefcb28e6`, `8dfc8b0f8d`,
+  `897e11112c`, `2501e7f04d` and others), `server/routes/instances.ts`
+  (`74723688cc`), `server/routes/tasks.ts`, `server/mcp-gate.ts` and
+  `server/local-computer-proxy.ts` (`bfefcb28e6`). Their cites in this
+  file are not checked at `551b3a887f`.

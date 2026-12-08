@@ -21,7 +21,9 @@ file.
   v0.1.195): see the last two sections. P777 is marked "Overtaken by
   v0.1.195". Updated on 2026-12-07 to `741b0e8684` (upstream `main`,
   after v0.1.198): the last section has new facts for P33 and P1017, and
-  P1723.
+  P1723. Updated on 2026-12-08 to `551b3a887f` (upstream `main`, the tag
+  v0.1.199 and after): the last section has new facts for P33, P7, P1335,
+  P1422, P1654 and P50, and P1754 and P1755.
 
 ## Proposals
 
@@ -598,3 +600,107 @@ The main session gives the P-numbers.
     test and no release note shows it. No theme of `changelog.md`
     section 5 names it, so the author can keep the reference.
   - Changes: P33, P1017, step 12.
+
+## New facts and proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+Each line in this section is at `551b3a887f` (upstream `main`,
+2026-12-08). The commits `9ad7c8677e` and `37e62952ef` are in the tag
+v0.1.199. The source is the section "Changes up to `551b3a887f` (v0.1.199
+and after)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+The labels P1754 and P1755 are labels of batch 25. The main session
+gives the P-numbers.
+
+### New facts for proposals that exist
+
+- **P33.** Two more parts of the tool loop of the reference. Read-only
+  calls in a row that need no card now run at the same time
+  (`server/drivers/chat-parallel-tools.ts:70-126`). The agents server and
+  five harness proxies run in the server process
+  (`server/drivers/chat-direct-mcp.ts:176-198`). With option a, our tools
+  run in our process already. P1754 and P1755 give the rules for
+  both parts.
+- **P7.** The reference renamed `blockedAfterReply` to
+  `refusedAfterReply` and made it wider
+  (`packages/phone-protocol/src/runtime-events.ts:215-218`). A person's
+  "no" on a card now counts as a refusal, next to a block of the floor
+  (`server/drivers/openai-chat.ts:849`). Only a reply in the message of
+  the refused call counts, not a preamble (`openai-chat.ts:710`, `:782`).
+  The approval gate returns the source of each answer
+  (`server/drivers/chat-tool-approval.ts:41-67`). So the reason of P7
+  needs the source of a deny: `user`, `timeout`, `system` or the floor. A
+  time limit is not a refusal in the reference. **Problem in the
+  reference:** a deny that the server sends with no card also gets the
+  source `user` (`chat-tool-approval.ts:103-104`). In link-limited work
+  the server denies in this way (`server/index.ts:6512`). So a server
+  deny completes a routine run as partly done, as a person's "no" does.
+  Inferred, no test. Our deny keeps the real source: `Person`,
+  `ServerRule`, `Timeout`, `TurnClosed` or `Floor`.
+- **P1335.** The agents server and the harness proxies are not child
+  processes now. Their handlers get the filtered environment as an object
+  (`chat-mcp-tools.ts:771`), but they run in the server process. So the
+  allow-list of P1335 is no boundary for them. Inferred from the code.
+  For our port, P1335 applies to the servers that the person configures.
+- **P1422, P1654.** The menu of the reference has a new input: `pinned`,
+  the servers that the bot listed last turn, in their order
+  (`server/mcp-tool-menu.ts:27-29`, `:67-72`). They come before the rank
+  of use. Add `pinned` to the input of the pure menu, and a test case: a
+  change of rank does not move a pinned server.
+- **P50.** The stop text has a second form. When the bot replied before
+  the failed call, it says "The reply was already delivered"
+  (`server/drivers/tool-failure.ts:28`). It is one more text for the
+  model and the person in another file.
+
+### New proposals
+
+- **P1754 (plan, step 12, through gap P33). Read-only calls of one
+  batch run at the same time, and each call that started gets its own
+  typed outcome.** Our chat driver runs two or more read-only calls in a
+  row at the same time, when they need no card. Each call that gets
+  `ToolStarted` also gets one `ToolCompleted`, with
+  `Outcome::{Done, Failed, Interrupted}`, also after a Stop. The driver
+  reads the level and the floor right before each call starts.
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    1. After a Stop or a fatal error, the first record of a parallel
+       group throws. The other calls ran, but they get no
+       `item.completed` and no tool message
+       (`server/drivers/openai-chat.ts:796-798`,
+       `chat-parallel-tools.ts:101`, `:122-124`). Inferred, no test.
+    2. The level and the floor of a parallel call are read before the
+       batch runs (`chat-parallel-tools.ts:89-91`). Before v0.1.199 the
+       driver read them right before each call. Inferred, no test.
+    3. The tests cover only the partition and the order of the results
+       (`server/drivers/chat-parallel-tools.test.ts:14`, `:22`).
+  - In our port the parallel group is a `JoinSet` of tasks. The driver
+    records all outcomes, and only then acts on a stop. The rule "every
+    started call completes" is one test with a fake driver: a Stop in a
+    group of three calls gives three `ToolCompleted` events.
+  - A call is read-only only from our own tool table, or from a server
+    flag that the person accepts. A third-party `readOnlyHint` alone does
+    not decide. This is a judgment call. In the reference, a configured
+    server decides it at level `full` (`chat-mcp-tools.ts:624`).
+  - Section 5 of `changelog.md`: "The same work done or delivered two
+    times, or lost" and "The approval model changed".
+  - Changes: P33, P1017 (a `ToolRound` has one outcome for each call),
+    step 12.
+- **P1755 (plan, step 12, through gap P33). Each tool that runs in our
+  process takes the cancel signal of the turn.** The trait of an
+  in-process tool has a required `CancellationToken` argument. A test
+  starts a slow in-process tool and sends a Stop. It checks that the tool
+  stops its work, not only that the driver stops its wait.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the in-process agents handler takes no
+    signal (`server/drivers/agents-mcp.ts:26`). `tools/call` runs
+    `callTool` to its end (`agents-mcp.ts:68`). Its loopback requests get
+    no signal of the turn (`server/drivers/agents-call.ts:140`, `:245`
+    have only a 3 s limit). So a Stop, a close or a time limit ends the
+    wait of the driver (`chat-direct-mcp.ts:66-70`), but the agents work
+    continues. The commit message says that a Stop cancels in-process
+    calls. Its test covers the browser proxy only
+    (`server/drivers/chat-direct-mcp.test.ts:169`). What the old child
+    process did is not verified.
+  - In Rust the compiler makes each tool take the token, because the
+    trait has it as an argument. No tool can leave it out.
+  - Section 5 of `changelog.md`: "A turn or a wait that does not end".
+  - Changes: P33, step 12, the driver contract.

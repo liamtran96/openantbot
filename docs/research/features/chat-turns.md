@@ -22,6 +22,11 @@ section "Changes up to `26a102f16` (v0.1.195)" has the facts: the `/btw`
 side question beside a chat turn, its checks and its fork, and the lines
 of the v0.1.193 section that moved.
 
+Checked on 2026-12-08 at commit `551b3a887f` (upstream `main`, the tag
+v0.1.199 and after), for the two chat commits of batch 25 only. The
+section "Changes up to `551b3a887f` (v0.1.199 and after)" has the changed
+cites and the `/refine` message.
+
 This file adds to these files and does not repeat them:
 
 - [`../turn-flow-comparison.md`](../turn-flow-comparison.md) has the happy
@@ -564,6 +569,44 @@ The tag of each commit is the first tag that contains it
      `server/turn-dispatch-guard.ts` and
      `server/host/tool-turn-messages.ts` did not change.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read two commits of `741b0e8684..551b3a887f` that change the
+chat driver: `9ad7c8677e` and `37e62952ef`. `551b3a887f` is the upstream
+`main` of 2026-12-08. The tag v0.1.199 (`e096d48b4c`) contains both. Each
+line number in this section is at `551b3a887f`. Neither commit changes
+the path of a turn from the send to the driver. The changes are in the
+tool loop, in [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md),
+and at the start and the end of a chat turn, in
+[`chat-streaming.md`](chat-streaming.md). This section has only the facts
+that change a cite of this file.
+
+1. `server/drivers/chat-tool-approval.ts` has 125 lines now, not 122.
+   `9ad7c8677e` adds `askWithSource`, which returns the answer and its
+   source (`chat-tool-approval.ts:41-67`). `ask` is now a wrapper of it
+   and returns the same answer as before (`:76`).
+2. `37e62952ef` changes `server/drivers/chat-mcp-tools.ts` (977 lines).
+   The ranges of section 2 (77, 85, 148-175, 255-330) are not checked at
+   `551b3a887f`. Line 77 is now the doc comment of `isReadOnly`.
+3. **A message that starts with `/refine` makes no turn.** This came in
+   `482be8c488`, also in v0.1.199, and batch 24 did not record it here.
+   When the text matches `/refine` and the review can start, the server
+   stores the message. Then it starts a skills review of the conversation
+   and answers HTTP 202 (`server/routes/bot-messages.ts:352-369`). The text
+   after `/refine` is the focus, cut at 500 characters
+   (`server/review-signals.ts:10-11`, `:27-30`). A message with a guard,
+   a widget press, an app send or a pointer does not count
+   (`bot-messages.ts:352`). A resent `/refine` with the same send id gets
+   the saved message and starts no second review (`:353-355`). The skills
+   review is in [`skills.md`](skills.md).
+
+**Not verified in the update to `551b3a887f`:** the result of a `/refine`
+message that is a retry with no saved match. The same is true when no
+review can start.
+The code then continues to the normal send (`bot-messages.ts:360`,
+`:371`). So it can become a normal turn with the text `/refine`. Inferred
+from the code, no test read.
+
 ## 2. Files read completely
 
 Eight subagents read the files in groups, one subagent for each group. I
@@ -622,7 +665,7 @@ listed in section 9.
 | `server/saved-steps/replay.test.ts` | 226 |
 | `server/routes/saved-steps.ts` | 19 |
 | `server/routes/computer-journal.ts` | 24 |
-| `server/drivers/chat-tool-approval.ts` | 122 |
+| `server/drivers/chat-tool-approval.ts` | 122 (125 at `551b3a887f`) |
 | `server/bot-folder.ts` | 87 |
 | `server/atomic.ts` | 142 |
 | `server/local-computer-proxy.ts` | 51 |

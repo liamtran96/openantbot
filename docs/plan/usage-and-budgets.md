@@ -483,3 +483,41 @@ the facts in the section "Changes up to `741b0e8684` (after v0.1.198)".
   ([P255](context.md)), its check goes through the gate of P381 with the
   bot id, as an unattended job.
 - No proposal of this file becomes wrong or not needed in this range.
+
+### New facts at `551b3a887f` (v0.1.199 and after), batch 25
+
+Each line of the reference here is at `551b3a887f`. The research file has
+the facts in the section "Changes up to `551b3a887f` (v0.1.199 and
+after)". The lead gives the new proposal its P-number.
+
+- **P1762 (plan, step of the turn record, `bot-core` and the
+  `Driver` trait). Engine start timings are a capability of the driver,
+  and the report says which engines do not give them.**
+  - **Problem in the reference:** a judgment call. Only the Claude driver
+    sends `engineStart` and `startup` (`server/drivers/claude.ts:897`,
+    `:900`, `:1198`, `:1544`). The report gives p50 and p95 of each step
+    with no word about the engines left out
+    (`server/perf/perf-report.ts:112-116`, `:146`). Inferred: on a bot
+    with two engines, `init`, the tool server times and `how` describe
+    only the Claude turns, while `firstToken` counts each engine.
+    Our rule: engine behaviour goes by capability flags, never by the
+    name of a driver.
+  - What: the `Driver` capabilities get `reports_start_timings: bool`. A
+    driver with the flag sends `EngineStart { how: Cold | Warm |
+    Prestarted, init_ms, tool_servers: Vec<(ToolServerKind, u32)> }` once
+    for each turn. The turn record keeps these numbers. A tool server that
+    the person added is always `ToolServerKind::Custom`, never its name.
+    The report counts turns of engines without the flag as "not
+    reported", apart from the percentiles.
+  - Follows the reference: fixed step names (`driver`, `init`,
+    `firstToken`, `sendToFirstToken`, `mcpSlowest`), the kinds of tool
+    servers, "custom" for a person's own server, and only whole numbers
+    that are not negative (`server/perf/engine-start.ts:5-62`). The
+    folder of the timing files does not reach the person's own server
+    (`server/mcp-gate.ts:246`).
+  - Done when: a fake driver without the flag gives turn records with no
+    start numbers, and the report line counts those turns as "not
+    reported". A fake driver with the flag gives the percentiles.
+  - Importance: low. It is a diagnosis aid, not a usage number that a
+    person pays for.
+- No proposal of this file becomes wrong or not needed in this range.

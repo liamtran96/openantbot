@@ -5,7 +5,8 @@ The proposals from the research file
 (batch 3, reference commit `d6660e2`; updated to `fa1a92378` on
 2026-11-30, to `54a74441f`, the tag v0.1.190, on 2026-12-02, and to
 `eb9059671`, the tag v0.1.193, on 2026-12-03). Updated on 2026-12-05 to
-commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
+commit `26a102f16`, the tag v0.1.195. Updated on 2026-12-08 to commit
+`551b3a887f` (batch 25, section "Update to `551b3a887f`"). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -577,3 +578,73 @@ The research file has the changes in its section "Changes up to
     never starts the process.
   - Importance: low. It is a judgment call. The reference wait is likely
     short in practice, and nobody measured it.
+
+## Update to `551b3a887f` (after v0.1.199), batch 25
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The agent numbered the new proposals with the prefix
+VE-proc. The main session gives the P-numbers.
+
+### Lines that moved
+
+- **P1601:** the computer routes of a bot are at `server/index.ts:12209`,
+  not `:12210`. The saved place of a new bot is at `:11932`, not
+  `:11933`. The Auto line is at `:5960`, not `:5962`. These are partial
+  reads of `index.ts`. The saved place still compares
+  `localComputerMcp === true` (`:11932`). So the problem of P1601 did not
+  change.
+- **P1423 and P1601:** `server/drivers/grok-build/driver.ts:170-171` is
+  `:194-195`. `server/contracts.ts:302-304` is `:303-305`.
+  `server/local-routing.ts:16-19` is `:17-20`. The research file has the
+  full table ("Lines that moved").
+
+### New proposals of batch 25
+
+- **P1766 (step 3, `bot-engine`). The host chooses an in-process tool
+  server by a typed field of the server, not by its file name.** Each
+  built-in tool server that the host owns has a field `in_process: true`
+  in its typed mount. A driver that can call it in process does so. A
+  server of the person never has the field.
+  - Kind: better than the reference.
+  - **Problem in the reference:** Pi and the chat driver choose the
+    in-process client when the launch arguments name a file that matches
+    `agents-proxy` or `harness-mcp-proxy`
+    (`server/drivers/pi-direct-mcp.ts:168-169`, `:183`, `:186`). A
+    renamed or moved proxy uses one child process for each server
+    instead, with no error (`server/drivers/pi-mcp-extension.ts:715`). The
+    rule of our `AGENTS.md` asks for typed flags, not a match on a name.
+    The release problem 12: "Memory and the number of processes".
+  - Done when: a test mounts each built-in server and a server of the
+    person, and checks which ones start a child process.
+  - Importance: low.
+  - Source: research "Changes up to `551b3a887f`", item 6.
+- **P1767 (step 3, `bot-engine`). The driver contract lists the model
+  calls that an engine makes outside the turn.** A driver declares each
+  hidden model call of its engine (for example a title of the session or
+  a summary), and the option that disables it. The host disables each
+  one that it does itself, and counts the others in usage.
+  - Kind: follows the reference, and makes the fact a part of the
+    contract.
+  - The reference gives the Claude SDK a `title` for a new session
+    (`server/drivers/claude.ts:1016`, `3da8392808`). Its comment says
+    that, with no title, Claude Code 2.1.337 makes a model call of its own
+    for each message (`server/drivers/claude-sdk.ts:21-23`). The reference
+    found this in a new CLI version, after the call ran. The release
+    problems 4 "Sign-in to an engine, and engine CLIs that change" and 13
+    "Usage and cost numbers corrected".
+  - Done when: the fake driver declares one hidden call, and a test checks
+    that the host disables it or counts it.
+  - Importance: low.
+  - Source: research "Changes up to `551b3a887f`", item 2.
+
+### New facts at `551b3a887f` for proposals that exist
+
+- **The tool list of one turn.** Pi has a schema limit of 24,000
+  characters since v0.1.199 (`server/drivers/pi-mcp-servers.ts:19`,
+  `:29`, `37e62952ef`). The connected apps are no longer core servers of
+  Pi (`server/drivers/pi-mcp-extension.ts:32`). The chat driver starts the
+  connected apps at the first call, from a saved tool list
+  (`server/drivers/chat-mcp-tools.ts:111`, `:772`). A proposal of the tool
+  menu can take a limit in characters beside the limit in tools.
+

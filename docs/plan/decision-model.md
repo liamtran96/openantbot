@@ -288,12 +288,12 @@ the reference project.
 
 - Problem in the reference: the call site gives no signal
   (`server/index.ts:7668`, `:7666` at `68e42e6e61`). A stop during the wait of up to 1.5 s is seen
-  only after the answer. The function takes a signal
+  only after the answer. (Corrected at `551b3a887f`: see the section "Update to `551b3a887f`" at the end of this file.) The function takes a signal
   (`server/decider/turn-effort.ts:55`), and a test proves that it drops a
   late answer (`server/decider/turn-effort.test.ts:56-66`).
 - Release problem: "A turn or a wait that does not end" (a chat "marked
   busy with nothing running, and Stop couldn't clear it", v0.1.151). Here
-  the wait is bounded at 1.5 s.
+  the wait is bounded at 1.5 s. (Corrected at `551b3a887f`: see the section "Update to `551b3a887f`" at the end of this file.)
 - Step: the step of turn effort, with P-numbers of `docs/plan/chat-turns.md`
   that cite `server/decider/turn-effort.ts:7`, `bot-core`.
 - Options:
@@ -519,7 +519,8 @@ Other facts for it:
 
 ### `docs/comparison.md` (not a research file)
 
-- Line 206 is correct (1.5 s, 0.6, the lead answers). It can add: five
+- Line 206 is correct (1.5 s, 0.6, the lead answers). At `551b3a887f`
+  the 1.5 s is only the default: see "Update to `551b3a887f`". It can add: five
   providers, fail-open with typed reasons, and the decision log.
 
 ### `docs/research/changelog.md`
@@ -633,3 +634,75 @@ gives the P-numbers for P1721.
     one without, shows that a read-and-draft run is allowed only on the
     first, and that a run whose model changes after the check is refused.
   - Importance: low. The brief is step 15 and is not built yet.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the change in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. One commit changes the decider: `d7ece5d3b3` (#8787). The
+main session gives the P-numbers for P1751 and P1752.
+
+### New facts for the proposals that exist
+
+- **P1364.** The problem is larger. The limit of turn effort is now a
+  config value of up to 30 s. With no saved value, it is 5 s when the
+  account of the job is on Workers AI, else 1.5 s
+  (`server/decider/index.ts:97-102`; `shared/decider-timeouts.ts:2`).
+  The call still passes no stop signal (`server/index.ts:7664`), and
+  `resolveTurnEffort` still takes one (`server/decider/turn-effort.ts:54`).
+  So a stop can now wait up to 30 s for the answer. Recommended: b, as
+  before.
+- **P1353 (the scope).** If we build room routing or turn effort, the
+  limit of each job is data of that job, as in the reference. The rule of
+  the reference: a `timeoutMs` of the caller wins, else the saved value,
+  else a default that depends on the provider
+  (`server/decider/index.ts:388-389`). Tests:
+  `server/decider/helper-backends.test.ts`,
+  `server/decider/decider-config.test.ts`.
+- **Lines that moved:** `server/index.ts:7668` (P1364) is `:7664`.
+  `server/decider/turn-effort.ts:55` is `:54`. `:7` stays the threshold
+  0.8, and the time constant is gone.
+
+### New proposals
+
+- **P1751 (with P1353, `bot-core` config). A bot cannot widen a
+  time limit that holds a turn or a room without a card.** Judgment
+  call.
+  - **Problem in the reference:** the bot tool `app_settings` can set
+    `roomRoutingMs` and `turnEffortMs` up to 30 s
+    (`server/app-settings/registry-config.ts:59-73`). The change applies
+    at once with an Undo card, and the log row says "auto-approved"
+    (`server/app-settings/host.ts:136-154`, `:182-193`). It is allowed
+    only in the owner's own conversation (`host.ts:168-172`). So words
+    in that conversation can make each later turn and each Auto room
+    wait longer, and nobody approves the change first. The release
+    problems: "The approval model changed" and "A turn or a wait that
+    does not end" (section 5 of `../research/changelog.md`). Each wait
+    stays bounded at 30 s.
+  - Options:
+    1. Follow the reference: an owner turn applies the change, with
+       Undo.
+    2. This proposal: a lower limit applies at once, and a higher limit
+       waits for a card.
+    3. The limits are not in the bot tool at all, only in config.
+  - Done when: a test with a fake driver asks the bot tool for a higher
+    limit and shows that the stored limit does not change before the
+    card is answered.
+- **P1752 (with P1353, the room step). The first reply of an Auto
+  room does not wait for the router longer than a fixed budget of the
+  room.** Judgment call.
+  - **Problem in the reference:** the queued job of the room waits for
+    the route before any bot answers (`server/index.ts:10733`). The route
+    has the limit of the job: 5 s by default on Workers AI, up to 30 s
+    when set (`server/decider/index.ts:97-102`). Before `d7ece5d3b3` it
+    was always 1.5 s. A slow helper model now holds the room and its
+    queue for that time (derived, not run). The release problems: "One
+    slow part blocks the others" and "A turn or a wait that does not
+    end" (section 5 of `../research/changelog.md`).
+  - Options:
+    1. Follow the reference: the room waits for the full limit, then
+       takes the fallback responders.
+    2. This proposal: the room has its own short budget. After it, the
+       fallback responders start, and a late route is only logged.
+  - Done when: a test with a fake decider that answers after the budget
+    shows that the fallback responder starts at the budget.

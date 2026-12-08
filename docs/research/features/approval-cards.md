@@ -934,7 +934,9 @@ the range over the cited paths gave the other commits.
    - Changelog section 5: "A turn or a wait that does not end". Section
      3.4 of this file says that a routine run that waits fails with
      "Stopped: nobody answered the approval to use …". This is now true
-     for each open card of the run, not only the first.
+     for each open card of the run, not only the first. (Corrected at
+     `551b3a887f`: the lines are now `routines.ts:1272-1281`. See
+     "Changes up to `551b3a887f`".)
 4. **The skill card has no scan warnings in its subtitle** (commit
    `3541e318b8`, #8511). `skillCardCopy` still takes `warnings`. The
    subtitle now has only the gist, the line about the prompt index and
@@ -975,6 +977,79 @@ the range over the cited paths gave the other commits.
 - The batch 23 section, item 1: `driver.ts:170-171` is now `:194-195`,
   and `server/local-routing.ts:16-19` is now `:17-20`. The update to
   `26a102f16`, item 10: the policy `driver.ts:62-66` is now `:72-76`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section lists the changes of the range `741b0e8684..551b3a887f` for
+this file. The tag v0.1.199 (`e096d48b4c`) is in the range. Each line
+number in this section is at `551b3a887f`. One commit changes what a
+card answer does: `9ad7c8677e` (#8465). This section uses only its part
+for the chat engines (`server/drivers/chat-tool-approval.ts`) and the
+routine run that reads it.
+
+1. **A person's "no" on a card of a chat engine can complete a routine
+   run, partly done** (commit `9ad7c8677e`).
+   - The gate of the chat engines gets `askWithSource`. It gives the
+     answer and its source (`server/drivers/chat-tool-approval.ts:40-67`).
+     The type `Source` ("user", "timeout", "system") and the callback
+     `resolved(ask, allowed, source)` were there before. Only
+     `askWithSource` is new. `ask` now calls it and keeps only the yes or
+     no (`:76`).
+   - The sources:
+     - "system": the gate is closed or the signal is already aborted
+       (`:42`), a kept "Allow for this session" covers the ask (`:43`),
+       the signal aborts while the card waits (`:60`), or the gate closes
+       (`:120-122`).
+     - "timeout": nobody answered in 15 minutes (`:61`).
+     - "user": an answer through `answer` (`:100-111`). A deny gives
+       `rejected` (`:103-106`).
+   - The chat driver asks only below Full and only when the tool asks
+     (`server/drivers/openai-chat.ts:838-842`). A refused call is a "gate
+     refusal" when the safety floor blocked it or the source is "user"
+     (`:849`). A card that timed out, or that the turn closed, is not a
+     gate refusal.
+   - The turn error carries `refusedAfterReply` only when each failed call
+     was a gate refusal and the reply was sent with the failing call
+     (`openai-chat.ts:793`, `:893-894`). A later reply clears it (`:782`).
+     The wire field replaces `blockedAfterReply`, which counted only the
+     safety floor
+     (`packages/phone-protocol/src/runtime-events.ts:215-218`;
+     `server/routine-recovery.ts:41-44`, `:143-144`).
+   - A routine run completes, partly done, only when four things are true
+     (`server/routines.ts:1292-1294`):
+     - the turn stopped with `tool_error`.
+     - `partial` and `refusedAfterReply` are set.
+     - the run has output.
+     The failed step stays in the error line of the run. Any other failed
+     turn still fails the run.
+   - Test: `server/drivers/openai-chat-safety-floor.test.ts`.
+   - Scope: only the chat driver sets `refusedAfterReply`. For each
+     engine, a card timeout still stops the run with "Stopped: nobody
+     answered the approval …" (`server/routine-waits.ts:66`;
+     `server/routines.ts:1274-1278`). What a deny does on Claude, Codex or
+     an ACP engine was not checked. A turn that completes with no error
+     keeps each deny in `run.denials` and completes the run
+     (`routines.ts:1290`). So a deny there can complete the run when the
+     engine goes on after it (derived, not run).
+   - Changelog section 5, "The approval model changed": the person's no
+     on a card now counts as a safety-floor block for the result of a
+     routine run. Before this commit such a run failed.
+
+2. **Commits that only move lines of cited files.** No card changes.
+   - `server/routines.ts` (`379ab3015c`, `9ad7c8677e`): the routine wait
+     lines `:1276-1285` (item 3 of "Changes up to `741b0e8684`") are now
+     `:1272-1281`.
+   - `server/drivers/openai-chat.ts` (`37e62952ef`, `9ad7c8677e`) and
+     `packages/phone-protocol/src/runtime-events.ts` (`bfefcb28e6`,
+     `9ad7c8677e`). This file had no older line of them to map.
+
+**Corrections of older lines.**
+
+- Section 3.4, the line "Stopped: nobody answered the approval to use
+  …": still true for a card timeout. A person's no on a card of a chat
+  engine can now complete the run, partly done (item 1).
+- "Changes up to `741b0e8684`", item 3: `server/routines.ts:1276-1285` is
+  now `:1272-1281` (item 2).
 
 ## 2. Files read completely
 

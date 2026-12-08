@@ -280,3 +280,39 @@ Each line in this section is at `68e42e6e61`.
     change, and a change that writes a thread it did not name is refused.
   - Source: `server/registry-save.ts:18-38`, `:59`, `:62-75`;
     `server/registry-store.ts:104`.
+
+## New proposals of batch 25 (update to `551b3a887f`)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The agent numbered the proposal with the prefix VE-proc.
+The main session gives the P-number. Updated on 2026-12-08 to commit
+`551b3a887f` (batch 25) for this section only.
+
+- **P1768 (step 8, `bot-store` and `bot-core`). A conversation made
+  ahead is a state of the thread row.** When the app makes a conversation
+  before the first message, the store writes the thread with the state
+  `prepared` and its event in one transaction. The lists read the state.
+  The first message changes the state to `open` in the same transaction
+  as the message. At start, the runtime removes each `prepared` thread
+  with no message.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the thread is a normal task in the
+    store (`server/routes/tasks.ts:267-268`). The fact "made ahead" is in
+    a second file, `prepared-threads.json`, written with no fsync
+    (`server/prepared-threads.ts:30`, `:46-50`). A system crash or a power
+    loss after the task is saved and before that file is on disk leaves a blank conversation
+    that is not in the file. Then `restore` does not remove it (`:73-82`)
+    and the lists show it. From reading, not run. Release problem 8:
+    "State lost at a restart or a crash".
+  - Why: the `AGENTS.md` rule says each state change writes the row and
+    its event in one transaction. One row with one state has no second
+    file to lose.
+  - Done when: a test with an in-memory store makes a prepared thread,
+    stops the runtime before the first message, starts it again, and
+    finds no thread. A second test checks that a thread with a message is
+    never removed.
+  - Importance: low. The cost of the failure is one empty conversation in
+    a list.
+  - Source: research "Changes up to `551b3a887f`", item 1.
+

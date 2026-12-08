@@ -1004,3 +1004,55 @@ The research file has the facts in its section "Changes up to
     backup carries on.
   - Importance: medium. It applies to each engine whose service sells
     plans.
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The lead gives the new proposal its P-number.
+
+- **P462. New facts:** the rule of P462 still holds. A pass removes a
+  wait after one try, also when `startTurn` throws
+  (`server/host/sign-in-resume.ts:192-212`). The old cites `:119-134` and
+  `:183-194` are now `:135-150` and `:192-212`. A refusal during the
+  dispatch of the resend goes through `server/index.ts:8468` and can make
+  a new wait. When `startTurn` itself throws, no new wait is made, and
+  since `8dfc8b0f8d` the conversation stays marked `waiting-on-you`
+  (`:199-210`). Which errors throw there was not traced.
+- **P1760 (plan, step of the backups, `bot-core`). "Waits on the
+  person" comes from the stored waits, not from a separate mark.**
+  - **Problem in the reference:** the mark `waiting-on-you` is a field of
+    the task, apart from the waits. A refused start of a person's turn
+    sets the mark also when no sign-in wait is made
+    (`server/index.ts:8468`). No later success clears such a mark
+    (`server/host/setup-recovered.ts:43`). When the resend of a wait
+    throws in `startTurn`, the wait goes and the mark stays
+    (`server/host/sign-in-resume.ts:199-210`). A restart
+    sets every mark to `idle` (`server/store.ts:518-521`), and the load of
+    sign-in waits sets no mark again (`sign-in-resume.ts:105-124`).
+    Only cards get their mark back (`server/host/person-waits.ts:171-183`).
+    So the mark can stay with no wait, and a wait can stay with no mark.
+    Inferred, not tested. The release problems: "A turn or a wait that
+    does not end" (v0.1.153) and "State lost at a restart or a crash".
+  - What: a conversation waits on the person while at least one stored
+    wait row is open: a card, a question, or a sign-in wait for an engine.
+    The runtime reads this state from those rows. It keeps no second flag.
+    A sign-in wait is a typed row, `PersonWait::SignIn { engine }`, next
+    to `PersonWait::Card`. Each change of a wait row writes the row and
+    its event in one transaction. The status that teammates read follows
+    the same rows.
+  - Follows the reference: a signed-out turn of the person's own request
+    waits on the person, and not "needs setup" (`index.ts:6643`,
+    `:6666-6667`). Teammates read the status `waiting-on-user`
+    (`server/peer-roster.ts:115-127`). A later successful turn on the same
+    engine clears the mark of a marked conversation
+    (`server/host/setup-recovered.ts:41-46`).
+  - Done when: tests with a fake driver and an in-memory store show three
+    things. A refused start with no wait leaves the conversation `Idle`.
+    A resend that fails keeps the wait (P462) and the state. After a
+    reload of the store, a saved sign-in wait still shows "waits on the
+    person".
+  - Importance: medium. The wrong state does not block a new turn, but a
+    person and the teammates read a wrong status.
+  - Related: P462 (keep a failed resend), P1719 (a plan refusal as its own
+    hold).

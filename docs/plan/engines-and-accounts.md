@@ -9,7 +9,8 @@ The proposals from the research file
 tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195, on
 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197, and on 2026-12-06 to
-commit `68e42e6e61`, the tag v0.1.198 (batch 23). The steps, the pull requests and the
+commit `68e42e6e61`, the tag v0.1.198 (batch 23), and on 2026-12-08 to
+commit `551b3a887f`, after the tag v0.1.199 (batch 25). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -1539,3 +1540,94 @@ session gives the P-numbers.
   open sign-in, with a ceiling of 30 minutes (`server/move-waits.ts:22`,
   `:73`). A backup or a restore does not wait: it refuses with 409
   (P1716).
+
+## New proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The tag v0.1.199 is `e096d48b4c`. The main session gives
+the P-numbers. Until then the proposals are P1757 to P1759.
+
+- **P1757 (a later step for the updates of engine CLIs, with P503). An
+  update that waits for idle bots has a limit and a Cancel, and holds the
+  update lock only while it changes files.** The rest follows the
+  reference. One update runs at a time. It waits for the turns on that CLI
+  and stops its kept processes. The step gets no provider credentials and
+  never uses `sudo`. A check with `--version` confirms the result
+  (`server/cli-updates.ts:242-257`, `:403-421`, `:493-500`). Ours has a deadline for the wait (for example 30 minutes).
+  At the deadline, the row says which bot still runs and offers "Try
+  again". A Cancel ends a waiting job. In Rust: `tokio::time::timeout` on
+  the wait, and the lock guard taken only for the step.
+  - Problem in the reference: the wait for idle bots loops with no limit
+    (`server/cli-updates.ts:384-394`). It runs inside the one lock of all
+    app updates (`:440`). No route cancels it
+    (`server/routes/update-check.ts:87-99`). While a long turn runs, the
+    Claude Update button answers 409 "Another AI app is updating. Try
+    again when it finishes." (`server/routes/instances.ts:538`), and each
+    other CLI update waits. Read from the code, not run.
+  - Section 5 theme: "A turn or a wait that does not end". This is a
+    judgment call: no release had this problem, because the checker is
+    new in v0.1.199 (`74723688cc`).
+  - Importance: low.
+
+- **P1758 (step 9, with P505). An engine update holds the new turns of
+  the accounts that run the file it changes, not of every account of the
+  driver kind.** The gate key is the real path of the executable, the
+  same key that the update row uses (`server/cli-updates.ts:325`). An
+  account that runs another copy starts its turns as before.
+  - Problem in the reference: the engine gate is keyed by the driver kind
+    (`server/engine-gate.ts:79-81`). The CLI update checks the busy turns
+    of its row's accounts only, then shuts the gate of the whole driver
+    kind (`server/cli-updates.ts:385`, `:387`). So an update of one Claude
+    copy holds the new turns of every Claude account, also on another
+    copy. The hold can last 10 minutes plus 60 s (`:30-35`). A turn waits at a shut gate with no limit
+    (`server/engine-gate.ts:43`). The engine updater of the app shuts the
+    same gate (`server/engine-updates.ts:250`). Inferred from the code,
+    not run.
+  - Section 5 theme: "One slow or stuck part blocks all the others". This
+    is a judgment call: no release names this case.
+  - Importance: low.
+
+- **P1759 (the accounts step, with P462). The state "waiting on you" of
+  a conversation comes from the stored waits, not from a flag that several
+  parts set and clear.** The store keeps each sign-in wait and each card
+  wait as a row. The runtime computes the state of a conversation from
+  those rows. A wait that ends or expires ends the state in the same
+  transaction (`AGENTS.md`: a row and its event in one transaction).
+  - Problem in the reference: commit `8dfc8b0f8d` (v0.1.199) sets
+    `waiting-on-you` for a person's turn that stopped signed out, so the
+    person can find it. That repairs one half. The flag can now stay with
+    no wait behind it:
+    - the start refusal sets it also when it saves no wait
+      (`server/index.ts:8468`).
+    - the prune at start removes expired waits but does not release their
+      flag (`server/host/sign-in-resume.ts:123`).
+    - the person waits clear a stale flag at start only for a
+      conversation with a card (`server/host/person-waits.ts:172-181`).
+    Three modules decide the flag: sign-in resume, the person waits and
+    the setup recovery (`server/host/sign-in-resume.ts:85-91`,
+    `server/host/setup-recovered.ts:41-46`). Inferred from the code, not
+    run.
+  - Section 5 theme: "A turn or a wait that does not end" (the commit
+    repairs a conversation that looked idle while it waited). The stale
+    flag is a judgment call: no release names it.
+  - Importance: medium.
+
+### New facts for existing proposals (`551b3a887f`)
+
+- **P501:** a refused remove or hide of an account now names the bots,
+  or up to five conversations that use the account
+  (`server/routes/instances.ts:118-130`, used at `:589` and `:683`,
+  commit `adbf675dcf`). An account that only a running turn uses is in
+  use (`:115`), but the words then name the bots. Our typed refusal
+  `AccountInUse` carries each user: a bot, a conversation or a running
+  turn.
+- **P507:** the CLI checker adds three tables keyed by driver kind: the
+  own update command, the release package and the display name
+  (`server/cli-updates.ts:41-54`).
+- **P509 and P1715:** the read and the save of the sign-in resume file
+  are now `server/host/sign-in-resume.ts:105-133`. A failed read still
+  leaves the lists empty, and the next save still overwrites the file.
+- **P508:** a CLI update runs with the provider credentials removed from
+  its environment (`server/cli-updates.ts:493-500`). This follows the
+  allow list of P508 for each process that the server starts.

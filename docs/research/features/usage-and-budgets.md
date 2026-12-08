@@ -28,6 +28,10 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     v0.1.198). Three keep-warm commits change which pings run and which
     pings are booked. The section "Changes up to `741b0e8684` (after
     v0.1.198)" has them.
+  - Updated on 2026-12-08 (batch 25) to commit `551b3a887f` (upstream
+    `main` after the tag v0.1.199). The section "Changes up to
+    `551b3a887f` (v0.1.199 and after)" has the new engine start timings
+    of the performance report and the guard of a trace id.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -630,6 +634,85 @@ this file are at `96ff84455`: `:110` (`overBudget`) is `:120`, and
 `bookForkUsage` (`server/index.ts:5131-5137` at `96ff84455`) is
 `:5134-5139`. `server/index.ts:5167` (the check of a ping) did not move.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Range `741b0e8684..551b3a887f` (upstream `main` on 2026-12-08). The tag
+v0.1.199 (`e096d48b4c`) is in this range. Each line here is at
+`551b3a887f`. The limits reader read the perf timing part of
+`bfefcb28e6` (in the tag) for this file. The rest of that commit (the
+engine started while the person types, the saved tool lists of slow MCP
+servers) was not read.
+
+1. **The performance report times how an engine gets to its first token**
+   (`bfefcb28e6`). These are timing numbers, not token or cost numbers.
+   - A new record `start` on each turn timing has these steps
+     (`server/perf/engine-start.ts:5-11`):
+     - `driver`: from the end of the turn setup to the engine announcing
+       the turn.
+     - `init`: from the start of the engine process to its report that
+       its tool servers are connected.
+     - `firstToken`: from the turn start to the first text or thinking.
+     - `sendToFirstToken`: from the arrival of the person's message to
+       that first token.
+     - `mcpSlowest`: the slowest tool server start.
+   - `how` says how the process came to be: `cold` (started for this
+     turn), `warm` (kept from the last turn) or `prestarted` (started
+     before the message) (`engine-start.ts:14-17`). The event
+     `turn.started` carries it as `engineStart`
+     (`packages/phone-protocol/src/runtime-events.ts:55-58`). The event
+     `session.started` carries `startup` (`:49-50`).
+   - Only the Claude driver sends these fields
+     (`server/drivers/claude.ts:897`, `:900`, `:1198`, `:1544`). For the
+     other engines the record has no `how` and no `init`. Inferred:
+     `firstToken` and `sendToFirstToken` still come from the shared
+     events (`server/perf/turn-timings.ts:251-253`). The time of arrival
+     is set only for a turn that waited in the queue (`:187`), so
+     `sendToFirstToken` exists only for such a turn (`:117`).
+   - Tool servers are counted by kind. The product's own servers keep
+     their fixed names. Each server that a person added counts as
+     `custom` and is never named (`engine-start.ts:19-24`,
+     `server/drivers/claude-startup.ts:15-19`). Each server writes one
+     small file (mode 0600) in a folder that the engine environment names
+     (`server/mcp-start-clock.ts:1-24`). The gate removes that variable
+     from the environment of the person's own server
+     (`server/mcp-gate.ts:246`).
+   - The parser keeps only known names and whole numbers that are not
+     negative (`engine-start.ts:29-30`, `:44-62`). The report shows p50,
+     p95 and max for each step in the last hour, and drops the start
+     numbers first when the health body is too large
+     (`server/perf/perf-report.ts:61`, `:73`, `:112-116`, `:146`).
+2. **Old note M1 of batch 24: the trace id guard** (`bbec754195`, before
+   `741b0e8684`, in the tag). `detail` decodes the trace id inside a
+   `try`. A bad escape returns `null`, which the route answers as "not
+   found" (`server/usage-trace/service.ts:70-77`). The guard runs after
+   `roots()` has read the ledger (`:69`). Inferred: a bad id still costs
+   one ledger read. The file has 90 lines (section 2 says 83).
+3. **Moved lines in `routines.ts`** (`379ab3015c`, another reader). Two
+   hunks at `741b0e8684` lines 69 and 196 each take away 2 lines. So each
+   line after about line 205 moved up 4 lines. The cap skip of
+   a routine fire (`capSkip`) is at `:1063` (was `:1067` at
+   `741b0e8684`). `routines.ts:1060-1070` in the table of 3.x is now
+   `:1056-1066`. The rule does not change.
+4. **Cost of a routine run.** `9ad7c8677e` does not change how a run
+   adds `event.cost` (`server/routines.ts:1289`).
+5. **Problems of section 5 of the changelog.**
+   - Usage and cost numbers: new timing numbers only (item 1). No token,
+     cost or cap number changes.
+   - A person's own engine config reaches bots: the timing folder does
+     not reach the person's server (item 1). A person's server name does
+     not reach the report.
+   - One slow part blocks others: the same commit adds saved tool lists
+     for slow MCP servers (`server/mcp-list-front.ts`). Not read.
+   - A turn that does not end, the same work two times, sign-in, size of
+     the tool list, the approval model: not found in this part.
+
+Read for this section: the diff of the perf part of `bfefcb28e6`.
+`server/perf/engine-start.ts` (85), `server/mcp-start-clock.ts` (40),
+`server/drivers/claude-startup.ts` (20) and
+`server/usage-trace/service.ts` (90), all completely.
+`server/perf/turn-timings.ts` (367), `server/perf/turn-record.ts` (115)
+and `server/perf/perf-report.ts` (172) only in the diff hunks.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -677,7 +760,7 @@ Paths are relative to the root of the reference project.
 | trace | `server/usage-trace/ledger.ts` | 79 |
 | trace | `server/usage-trace/recorder.ts` | 456 |
 | trace | `server/usage-trace/recorder.test.ts` | 279 |
-| trace | `server/usage-trace/service.ts` | 83 |
+| trace | `server/usage-trace/service.ts` | 83 (90 at `741b0e8684` and `551b3a887f`. See "Changes up to `551b3a887f`", item 2) |
 | trace | `server/usage-trace/spans.ts` | 161 |
 | trace | `server/usage-trace/token-breakdowns.test.ts` | 100 |
 | trace | `shared/usage-trace.ts` | 185 |
@@ -1076,7 +1159,7 @@ Caps are checked only **before** work starts. "Nothing is cut off mid-turn"
 | Channel post (`routes/channels.ts:400-404`) | monthly limit only. The caps come later at `:9598` | 409 |
 | Webhook enqueue (`index.ts:9338`) | caps | 429 with `Retry-After` |
 | Bot API call | caps | 429 with `Retry-After` (`usage-caps.e2e.test.ts:61-66`) |
-| Routine fire (`:8661`, `routines.ts:1060-1070`) | caps, with `personWaiting` false | one `missed` row for each routine, cap and period, with the cause `cap:<routineId>:<capId>:<periodKey>`. A one-time routine moves to the reset time |
+| Routine fire (`:8661`, `routines.ts:1060-1070`. At `551b3a887f` `capSkip` is at `:1063`) | caps, with `personWaiting` false | one `missed` row for each routine, cap and period, with the cause `cap:<routineId>:<capId>:<periodKey>`. A one-time routine moves to the reset time |
 | Hand-off (`:3846`) | caps | text to the asking bot: "Nothing was handed to @name ... Do not retry, and do not hand this to another bot to work around the cap." (`usage-cap-gate.ts:169-175`) |
 | Side jobs (`:5053`; `:5063` at `54a74441f`) | monthly limit, and server caps under `everything`. Changed in v0.1.190: titles are the exception (next rows) | the call is not sent |
 | Keep-warm (`:5167`) | monthly limit and caps (corrected at `741b0e8684`: the server caps only, never the caps of the bot, see item 4 of the section "Changes up to `741b0e8684`") | the warm window ends |

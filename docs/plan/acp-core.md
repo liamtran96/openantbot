@@ -740,3 +740,45 @@ P-numbers.
     `server/drivers/acp/minimax-code.ts:85-128`.
   - Importance: medium.
   - Related: P103.
+
+## Changes from the update to `551b3a887f` (v0.1.199 and after)
+
+The research files have the changes in their sections "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f` (upstream main on 2026-12-08). The main session gives the
+P-numbers.
+
+### New proposals (v0.1.199 and after)
+
+- **P1750 (step 9). A prompt steer is on only from a declared engine
+  release.** An adapter that steers with a second prompt declares the
+  first release that takes it. The core reads the version that the engine
+  reports in `initialize`. It allows the steer only for an `x.y.z` at or
+  above that release. A version with no `x.y.z` stops the steer. The
+  message then waits in the queue for the next turn.
+  - Kind: follows the reference.
+  - Source: `server/drivers/acp/steer.ts:30-32`, `:189-192`, and
+    `server/drivers/antigravity-acp.ts:834-845` (commit `db1507639c`).
+  - Why: the comment of the reference says this. A CLI with no known
+    release can queue a steer and run it as a separate turn
+    (`antigravity-acp.ts:836-837`). The engine then runs the message after
+    the turn of the app ended, and no turn of the app owns that work.
+    Inferred, not run. The release problem: "The same work done twice or
+    lost" (changelog section 5).
+  - The reference does this in a function of the adapter. Here the
+    release is data of the adapter record, as P1324 asks for the minimum
+    version ([`acp-engine-details.md`](acp-engine-details.md)).
+  - Importance: low. It matters only for an adapter with a prompt steer.
+  - Related: P106, P1324.
+
+### Proposals that the range changes (v0.1.199 and after)
+
+- **P106:** the cited `steer.ts:16-21` does not change. The prompt steer
+  has a new hook, `supported(initializeResult)` (`steer.ts:30-32`).
+- **P107:** the cited `kiro.ts:117-125` is `:123-131`. The cited
+  `antigravity.ts:237-258` is old. At `551b3a887f` the mode check of
+  Antigravity is `configureSession`, `server/drivers/antigravity.ts:332-352`.
+  It stops the turn unless the reply echoes the mode (`:351`).
+- **P108:** `sanitizeToolPayload` of Antigravity is
+  `server/drivers/antigravity.ts:229`. It is still the one engine that
+  sets it (a grep of `server/drivers` for `sanitizeToolPayload: true`).

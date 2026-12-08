@@ -20,6 +20,12 @@ file.
   This update read only `eb9059671..26a102f16`. New proposals: P1467 and
   P1470, in the section "New proposals from the update to `26a102f16`". P9
   and P38 have new facts. 
+- **Checked on 2026-12-08 at reference commit `551b3a887f`** (v0.1.199
+  and after). The two chat commits of batch 25, `9ad7c8677e` and
+  `37e62952ef`, do not change the path of a turn from the send to the
+  driver. No proposal of this file changes, and there is no new one. The
+  research file has a short section for the changed cites and for the
+  `/refine` route of `482be8c488`.
 
 ## Proposals
 

@@ -23,6 +23,12 @@ not check for this feature. The sections "New proposals from the update to
 `741b0e8684`" and "New facts at `741b0e8684` for proposals that exist"
 list what this changes here.
 
+Updated on 2026-12-08 to commit `551b3a887f` (the `main` of the reference
+after v0.1.199), in batch 25. This update reads only the owned commits of
+the process group. The sections "New proposals from the update to
+`551b3a887f`" and "New facts at `551b3a887f` for proposals that exist"
+list what this changes here.
+
 - **Steps:** 3, 9, 10.
 - **State:** all open. Decide P65, P66 and P67 before step 3 is typed,
   because they change the `interrupt` method of the `Driver` trait.
@@ -587,3 +593,103 @@ order of its table.
   `server/drivers/claude-keepwarm.ts:168-175`, `7724310fa8`). The ping
   does not pass the turn gate or the engine gate (from reading). A count
   of engine processes must count these forks too.
+
+## New proposals from the update to `551b3a887f`
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The agent numbered the proposals with the prefix VE-proc.
+The main session gives the P-numbers. The problem numbers count the rows
+of section 5 of [`../research/changelog.md`](../research/changelog.md)
+from 1, in the order of its table.
+
+- **P1763 (step 9, `bot-engine` and `bot-store`). A kept launch is
+  built from named fields, not cleaned by a pattern.** When we keep the
+  last launch of a bot across restarts, the record holds only typed
+  fields from an allow-list: the engine, the model, the approval level,
+  the folder rule and the names of the mounted servers. It holds no
+  environment, no header and no argument text. The engine builds the
+  launch again from the stored config and the secret store at the early
+  start.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the kept launch is the full launch
+    input as JSON. A set of patterns decides if it still holds a secret
+    (`server/engine-prestart-saved.ts:21-23`, `:44-53`). The first
+    version kept the bot's own MCP servers, whose keys have "names and
+    shapes no pattern can know" (commit text of `d29f7bbd14`). The fix
+    refuses only those servers (`KEYED_SERVERS`, `:30`). The other
+    launches still pass through the patterns. The name pattern accepts
+    each value that starts with `/` or a drive letter (`:23`).
+    The keys reached the disk only on builds of `main`, for about 7
+    hours, and the fix cleans the file at load (`:79`, `:85`). Release
+    problem 5: "A secret or an access right in the wrong place".
+  - Why: an allow-list fails closed when a new server kind comes. A
+    deny-list fails open.
+  - Done when: a test builds a launch with a key in an environment
+    value, a header and an argument, keeps it, and finds none of the
+    three in the file. A second test checks that the early start from
+    the kept record gives the same launch as a normal turn.
+  - Importance: high if we keep launches on disk. None if we keep them in
+    memory only.
+  - Source: research "Changes up to `551b3a887f`", item 4.
+- **P1764 (steps 3 and 9, `bot-core`). A conversation made ahead keeps
+  the request that made it, and the first send checks it.** A
+  conversation that the app makes before the first message stores its
+  project, its folder and its approval level. The send that takes it
+  compares the three values. When one differs, the runtime makes a new
+  conversation and removes the one made ahead, in one transaction.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a prepare request may not carry an
+    approval level (`server/routes/tasks.ts:213`). The send with the same
+    `sendId` takes the conversation made ahead (`:246-252`) before the
+    route reads the level of the send (`:264-265`). `897e11112c` compares
+    the project and the folder only (`:239-245`). So a send that asks for
+    Ask on a bot at Full access can run at Full access. Whether the app
+    sends a level after a prepare was not read. Release problem 9: "The
+    approval model changed".
+  - Why: a level that the person chose must not depend on the time they
+    took to type.
+  - Done when: a test with a fake driver prepares a conversation, sends
+    with another level, and checks that the turn runs at the level of
+    the send.
+  - Importance: medium. The case needs a level for each conversation,
+    which our first target may not have.
+  - Source: research "Changes up to `551b3a887f`", items 1 and 2, and the
+    table of problems.
+- **P1765 (steps 9 and 11, with P70). An early start is a typed
+  claim on the process limit.** An engine that starts before the first
+  message takes one place of the P70 limit with the kind `early`. A turn
+  can take that place from it. A Stop, the end of the blank chat, or a
+  limit of time returns the place. The runtime counts each early start
+  in the same gate as the turns.
+  - Kind: follows the reference in its form, and adds the count.
+  - The reference allows at most 2 early starts (`PRESTART_MOST`,
+    `server/drivers/session-idle.ts:243`) and refuses them on a small or
+    full host (`:251`, `server/index.ts:1655`). Since `bfefcb28e6` an
+    early start also starts the browser server, the connected apps and
+    the driver of this computer (`server/engine-prestart.ts:81-82`). So
+    one early start can hold more child processes than before. The
+    in-process tool servers of `37e62952ef` remove up to six child
+    processes of each Pi or chat turn
+    (`server/drivers/pi-direct-mcp.ts:1-3`).
+  - Done when: a test fills the limit with early starts and checks that a
+    real turn takes a place at once.
+  - Importance: medium.
+  - Source: research "Changes up to `551b3a887f`", items 3 and 6.
+
+## New facts at `551b3a887f` for proposals that exist
+
+- **P70.** The early start of the reference now mounts the slow servers
+  of a bot before any message (`server/engine-prestart.ts:16-18`,
+  `:81-82`, `bfefcb28e6`, v0.1.199). The count of engine processes must
+  count these trees too. See P1765.
+- **P1717.** Each in-process tool call of Pi now ends at its time limit
+  or at the abort of the call (`server/harness-mcp-request.ts:66`,
+  `:99`). `dispose` aborts each call that still runs
+  (`server/drivers/pi-direct-mcp.ts:161-164`). This is the form that P1717
+  asks for: one wait with a limit and the cancel token of the turn.
+- **P1634.** `ensureCliVersion` of the Claude driver now reads
+  `claude --help` also at the first check
+  (`server/drivers/claude.ts:460`). A launch before that read differs from
+  the next one. A start-time read of a CLI must end before the first
+  launch uses its result.

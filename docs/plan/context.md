@@ -397,7 +397,11 @@ here, except the parts below that touch the context.
     uses the wait type of step 3, with a limit and a reason (P254). In the
     reference that wait has no limit of its own
     (`server/drivers/local-server-queue.ts:22-30`). The request that holds
-    the server has its own limit, so the wait ends in the end.
+    the server has its own limit, so the wait ends in the end. (At
+    `551b3a887f` the queue lines are `:7` for `:4`, `:20-44` for `:15-41`
+    and `:26-36` for `:22-30`. Item 2 of "Changes up to `741b0e8684`" in
+    [`../research/features/context.md`](../research/features/context.md)
+    records the move.)
   - Test: with a fake chat server that reports `prompt_tokens`, a turn
     whose prompt leaves less than the reply room sends a smaller request.
     A reply with `finish_reason: "length"` and a tool call runs no tool and
@@ -582,3 +586,59 @@ Each line of the reference here is at `741b0e8684` (upstream main,
   - Options:
     - (a) Follow the reference: stop until the person acts.
     - (b) This proposal: a bounded stop and a compare in one unit.
+
+## New facts and proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+Each line of the reference here is at `551b3a887f` (upstream main,
+2026-12-08, after the tag v0.1.199). The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)".
+
+- **The stable half of the prompt.** A new test of the reference checks
+  that two messages of one bot with a computer and a browser give the
+  same stable half (`server/system-prompt.test.ts:734-751`). The comment
+  says that an engine that the reference starts before the message is
+  taken only when the stable half matches (`:735-736`). Our runtime keeps
+  the same rule: the stable half contains no part that a message
+  decides. A test like this one checks
+  it.
+- **The tool list of a conversation.** The chat driver of the reference
+  keeps the servers of the last turn listed first, for the prompt cache
+  (commit `37e62952ef`). It keeps them in memory, per bot
+  (`server/drivers/openai-chat.ts:181`, `:472`, `:876`). P1769 in
+  [`agent-tools.md`](agent-tools.md) stores them per conversation.
+- **Micro-compaction.** The message of `37e62952ef` names a
+  micro-compaction of the replay. The same commit added and removed it.
+  The replay of the chat driver does not change in the range. P1726 and
+  P247 do not change.
+
+- **P1771 (plan, step of P247, `bot-core`). One builder makes the
+  computer and browser parts for each kind of turn.** One function of our
+  runtime builds the parts "computer" and "browser" of the system prompt
+  from the mounts of the turn. Each kind of turn and the preview call it.
+  The sign-in rules then appear one time when a computer and a browser
+  are mounted.
+  - **Problem in the reference:** commit `37e62952ef` removes the double
+    sign-in rules only on the normal turn of a bot
+    (`computerPrompt(..., { signIn: !integrations.browser })`,
+    `server/index.ts:8216`).
+    - The turn of a room member still calls `computerPrompt` with no
+      option (`:9987`) and adds the browser part (`:9991`).
+    - The preview does the same (`:2917`, `:2928`).
+    - So a room member turn with a computer and a browser has the sign-in
+      rules two times. The preview shows a prompt that differs from the
+      prompt of the turn.
+    - The browser part ends with the same rules
+      (`server/host/browser.test.ts:189-201`).
+    - No release problem names this case (a judgment call). The cost is
+      in "Usage and cost numbers" (section 5 of `changelog.md`), because
+      the model reads these bytes. The rules are one string literal of
+      2,586 characters
+      (`server/system-prompt.ts:139`, measured by script).
+  - Why: three copies of one prompt build drift apart. One builder gives
+    one result for each turn and for the preview.
+  - Options:
+    - (a) Follow the reference: each turn kind builds its own parts.
+    - (b) This proposal: one builder.
+  - Source: `server/system-prompt.ts:138-139`, `:188-191`;
+    `server/index.ts:2881`, `:2917`, `:2928`, `:8216`, `:8222`, `:9440`,
+    `:9987`, `:9991`.

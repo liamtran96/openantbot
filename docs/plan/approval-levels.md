@@ -602,3 +602,27 @@ The research file has the changes in its section "Changes up to
     value runs a direct turn and a room turn below Full with a stored
     "This computer". Both get the same typed result, and the event log
     has the line for the person.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. This update has no new proposal here. P1753 in
+[`approval-cards.md`](approval-cards.md) covers the new rule for a deny.
+
+### New facts for the proposals that exist
+
+- **P1720.** No change of the rule. The lines moved: the direct turn
+  skip `server/index.ts:8013-8016` is now one line, `:8012`. The room
+  turn skip `:9831` is now `:9830`, still with no place source.
+- **P1504.** The sticky skip below Full is now at `server/index.ts:8012`.
+  Ask is still offered (`packages/phone-protocol/src/approval-mode.ts:22-26`).
+- **P1503.** It still holds. `followBotModel` takes the level of the bot
+  on its engine, else Ask (`server/store.ts:2061-2080`, `:2069`).
+  `botLevelOnItsEngine` checks that the engine has the level, but it does
+  not compare it with the own level of the thread
+  (`approval-mode.ts:119-126`).
+- **P112.** The chat gate now uses the source of an answer: a deny with
+  the source "user" counts as a gate refusal, like a safety floor block
+  (`server/drivers/openai-chat.ts:849`; commit `9ad7c8677e`). This is one
+  more place that reads the result of a decision on its own.

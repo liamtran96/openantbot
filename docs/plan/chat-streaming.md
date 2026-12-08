@@ -21,6 +21,9 @@ file.
   proposals and the new facts of the local model changes of v0.1.194.
   Updated on 2026-12-07 to `741b0e8684` (upstream `main`, after
   v0.1.198): the last section has new facts for P1420 and P14, and P1722.
+  Updated on 2026-12-08 to `551b3a887f` (upstream `main`, the tag v0.1.199
+  and after): the last section has new facts for P1022 and P995, and
+  P1756.
 
 ## Proposals
 
@@ -667,3 +670,62 @@ The main session gives the P-numbers.
     the person and does nothing. Our decode of a config is one typed
     function, so a test can cover the whole path.
   - Changes: P1420, PR 5.4, the endpoint fields of the catalog in step 5.
+
+## New facts and proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+Each line in this section is at `551b3a887f` (upstream `main`,
+2026-12-08). The commits `9ad7c8677e` and `37e62952ef` are in the tag
+v0.1.199. The source is the section "Changes up to `551b3a887f` (v0.1.199
+and after)" of
+[`../research/features/chat-streaming.md`](../research/features/chat-streaming.md).
+The label P1756 is a label of batch 25. The main session gives the
+P-numbers.
+
+### New facts for proposals that exist
+
+- **P1022.** Two more parts keep the start of a request the same:
+  - The servers that the bot listed last turn keep their order at the
+    top of the tool list (`server/drivers/openai-chat.ts:181`, `:876`,
+    `server/mcp-tool-menu.ts:27-29`, `:67-72`). A change of the rank of
+    use no longer moves them.
+  - With no list from last turn, a hosted model waits at most 3 s for the
+    servers before its first request
+    (`openai-chat.ts:566-568`, `server/drivers/chat-mcp-tools.ts:94`,
+    `:814`). So fewer servers join in the middle of the first turn.
+  - The cite `openai-chat.ts:560-563` of the update to `26a102f16` is now
+    `:566-568`.
+- **P995.** The key of the servers listed last turn now decides two more
+  things: the start grace and the pinned order. It is still
+  `turn.botId ?? turn.threadId` (`openai-chat.ts:472`). The comments of
+  the reference say "a conversation's first turn"
+  (`chat-mcp-tools.ts:93`, `:143`) and "an earlier turn of this thread"
+  (`mcp-tool-menu.ts:27`). The code keys by bot. So a new conversation of
+  a bot gets the order and the wait of its last conversation. Inferred,
+  no test. A `ConversationKey` makes the choice clear in the type.
+- **P7** of [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md) has
+  the new field `refusedAfterReply` of `runtime.error`
+  (`packages/phone-protocol/src/runtime-events.ts:215-218`).
+
+### New proposals
+
+- **P1756 (plan, step 5, with P1022 and P995). A bounded wait for the
+  tool servers before the first request of a conversation.** On the
+  first turn of a conversation, our chat driver waits at most a fixed
+  time for the tool servers that are still starting. The bound is a
+  field of the config with a default, and the key is the
+  `ConversationKey` of P995.
+  - Kind: follows the reference for the wait. The key is a judgment call.
+  - The reference: 3,000 ms (`chat-mcp-tools.ts:94`). The wait ends when
+    all servers settle, when the time passes, or at a Stop
+    (`chat-mcp-tools.ts:114-118`). A server that is still starting joins
+    later. A local model waits for every server.
+  - Why: the commit message says that this lists "what starts quickly ...
+    from step one again". The wait has a bound, so one slow server does
+    not hold the turn. Section 5 of `changelog.md`: "One slow or stuck
+    part blocks all the others".
+  - The choice of the key is for the author. Option a: the conversation,
+    as the comments of the reference say. Option b: the bot, as the code
+    of the reference does. With option b, a bot that works in two
+    conversations keeps one tool list, so its cache stays the same across
+    them.
+  - Changes: P1022, P995, PR 5.4.

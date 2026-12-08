@@ -36,6 +36,11 @@ in this file are relative to its root, unless a path starts with `crates/` or
     "Changes up to `741b0e8684` (after v0.1.198)". Only what the range
     `68e42e6e61..741b0e8684` changes was updated. One commit of the range
     changes this feature: `5ecb9efc12`, the thrash guard of the fold.
+  - `551b3a887f` (2026-12-08, upstream main after the tag v0.1.199): the
+    section "Changes up to `551b3a887f` (v0.1.199 and after)". Only what
+    the range `741b0e8684..551b3a887f` changes was updated: the sign-in
+    rules of the system prompt, the stable half of a browser bot, and the
+    tool list of a conversation and the prompt cache.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -630,7 +635,10 @@ These core files have no diff in the range:
      `server/drivers/openai-chat.ts:219`). The wait has no time limit of
      its own. Only the abort signal of the turn ends it
      (`server/drivers/local-server-queue.ts:22-30`). The request that holds
-     the server has its own time limit.
+     the server has its own time limit. (These queue lines moved after
+     v0.1.198: `:4` is `:7`, `:15-41` is `:20-44`, `:22-30` is `:26-36`.
+     See item 2 of "Changes up to `741b0e8684` (after v0.1.198)". Checked
+     again at `551b3a887f`.)
    - The window is the learned window of a size refusal, else the catalog
      window (`windowOf`, `server/drivers/openai-chat.ts:181`). The learned
      window is still only in memory (`:180`, `:645`, `:696`).
@@ -900,6 +908,85 @@ this batch, and checked each cited line at `741b0e8684`.
    compacts at 200K (`DEFAULT_AUTOCOMPACT_TOKENS`, the same line). P1713
    in [`../../plan/engines-and-accounts.md`](../../plan/engines-and-accounts.md)
    is about this gap.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the commits of the range `741b0e8684..551b3a887f`
+(batch 25) that change this feature. The tag v0.1.199 (`e096d48b4c`) is
+in the range. Each line number in this section is at `551b3a887f`. One
+reader read the backend diff of each commit and the changed functions,
+their callers and their tests.
+
+1. **The sign-in rules are in the prompt one time on a normal turn**
+   (commit `37e62952ef`, v0.1.199).
+   - `computerPrompt` takes a new option `signIn`. With `signIn: false`
+     it does not add `SIGN_IN_PROMPT` (`server/system-prompt.ts:188-191`).
+   - The turn of a bot passes `signIn: !integrations.browser`
+     (`server/index.ts:8216`). The browser part already ends with the
+     same rules. So a turn with a computer and a browser now has the rules
+     one time, not two times.
+   - A new test checks that a turn with a browser and no computer still
+     has the rules (`server/host/browser.test.ts:189-201`).
+   - Two other prompt builds did not change. The preview of the system
+     prompt (`previewSystemPrompt`, `server/index.ts:2881`) calls
+     `computerPrompt` with no option (`:2917`) and adds the browser part
+     (`:2928`). The turn of a room member (`runClaimedGroupMemberTurn`,
+     `:9440`) does the same (`:9987`, `:9991`). So these two still have
+     the rules two times when a computer and a browser are mounted.
+   - The part `computer` is in the stable half. It is not in
+     `VOLATILE_SECTIONS` (`server/system-prompt.ts:49-50`). It now
+     depends on `integrations.browser`. The part `browser` already
+     depended on it (`server/index.ts:8222`). So this adds no new cause
+     of a change of the stable half.
+2. **A test fixes the stable half of a browser bot** (commit
+   `bfefcb28e6`). The test builds two prompts for two messages of one bot
+   with a computer part and a browser part. It checks that the stable
+   halves are the same bytes and that the volatile halves differ
+   (`server/system-prompt.test.ts:734-751`). The comment says why: an
+   engine that the reference starts before the message is taken only
+   when the stable half matches
+   (`:735-736`). Our `bot-core` must keep the same rule for its stable
+   prompt.
+3. **The chat driver keeps the tool list of a conversation stable**
+   (commit `37e62952ef`). A tool list that changes in the middle of a
+   conversation makes the model read the whole prompt again (the comment
+   of `waitFor`, `server/drivers/chat-mcp-tools.ts:140-142`).
+   - The tool menu now puts the servers of the last turn first. The chat
+     driver keeps them in memory, per bot (item 2 of "Changes up to
+     `551b3a887f`" in [`agent-tools.md`](agent-tools.md)).
+   - The key is the bot, not the conversation. A restart clears the map.
+     So the pins of one conversation can come from another conversation
+     of the same bot.
+   - The commit message also names a micro-compaction of the replay.
+     The same commit added it and removed it again. So the replay of the
+     chat driver does not change in the range.
+4. **The saved tool list of the Claude CLI can change the list in the
+   first turn** (commit `bfefcb28e6`).
+   - The front answers the Claude CLI from a saved list. When the real
+     list is different, it sends `notifications/tools/list_changed`
+     (`server/mcp-list-front.ts:316-327`).
+   - The source comment says that Claude Code 2.1.337 honours this
+     notification (`:6-7`). Then the tool list of the CLI changes after
+     the first request. That is a change of the tool list in the middle
+     of a turn (inference). How the CLI bills the prompt cache then is not
+     verified.
+   - A saved list is at most 7 days old (`LIST_MAX_AGE_MS`, `:23`). It
+     is removed after a failed start, an outage or a time-out (`:189-192`,
+     `:302`, `:311-314`, `:248`).
+
+The problems in the code of this range:
+
+- A turn or a wait that does not end: not found. The grace of the chat
+  driver has a limit of 3 s.
+- The same work done two times or lost: not found.
+- Engine CLIs that change: item 4 depends on Claude Code 2.1.337.
+- The size of the tool list of one turn: items 3 and 4.
+- Usage and cost numbers: items 1, 3 and 4 aim at the prompt cache. The
+  reference measures the first token per stage in its performance report
+  (`server/mcp-start-clock.ts:1-5`). The cost effect is not measured.
+- The person's own engine config reaches the bots: not found.
+- One slow part blocks the others: item 4 is the aim of the front.
+- The approval model changed: not found.
 
 ## 2. Files read completely
 
@@ -1315,6 +1402,20 @@ does not track it.
 | `server/contracts.ts`, `store.ts`, `routes/channels.ts`, `routine-recovery.ts`, `system-prompt.ts` | 23, 32, 23, 4, 12 | the whole diff |
 | `server/config.ts`, `request-auth.ts`, `user-errors.ts`, `routes/tasks.ts`, `host/skills-library.ts` | 48, 36, 17, 23, 106 | the commit list, and a search for context words |
 | `server/index.ts` | about 350 | the hunks of `91420a8c69`, and a search of the diff for context words. The other cited lines by the remap helper |
+
+### Batch 25
+
+Read at `551b3a887f` for "Changes up to `551b3a887f` (v0.1.199 and
+after)".
+
+| File | Lines | How |
+|---|---|---|
+| `server/system-prompt.ts` | 362 | the diffs, lines 45-56, 136-140, 186-191 |
+| `server/system-prompt.test.ts` | 751 | the diffs, lines 734-751 |
+| `server/host/browser.test.ts` | | the diff, lines 189-201 |
+| `server/mcp-list-front.ts` | 365 | whole |
+| `server/drivers/chat-mcp-tools.ts` | 977 | the diff, lines 90-147 |
+| `server/index.ts` | 14,915 | partial: lines 2881, 2905-2928, 8216, 8222, 9440, 9970-9998, 11425-11427 |
 
 ## 3. How it works
 
