@@ -8,6 +8,7 @@ becomes a decision, a pull request or a choice, and its text leaves this
 file.
 
 - **Steps:** 4, 6.
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198) by batch 24: the section "Batch 24: changes up to `741b0e8684` (after v0.1.198)" adds P1669 and P1670 and new facts for P10, P22, P1182 and P1562, with lines at `741b0e8684`.
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Update to `26a102f16` (v0.1.195)" adds P1562 and new facts for P22, with lines at `26a102f16`.
 
 - **State:** open. No proposal is decided.
@@ -203,3 +204,82 @@ update adds no proposal.
     the rows off (`server/doctor/checks/registry-db.ts:48`). This is the
     behaviour that P22 asks for, in a data file that is not the settings.
 
+## Batch 24: changes up to `741b0e8684` (after v0.1.198)
+
+The facts are in the research file, section "Changes up to `741b0e8684`
+(after v0.1.198)". Each line number here is at `741b0e8684`. The commit
+`ae6bcd3537` makes the load of `config.json` drop each bad value and keep
+the rest. The save does not change, and v0.1.198 and older still ignore the
+whole file.
+
+### Proposals
+
+- **P1669 (step 6, refines P22 and P76). A save never removes an entry that
+  the load could not read.**
+  - **Problem in the reference:** the load drops a bad value in memory only
+    (`server/stored-config.ts:68-113`). An instance save uses
+    `replaceInstances`, which starts from an empty map and takes each known
+    field from memory (`server/config.ts:925-935`,
+    `server/index.ts:11738-11750`). An instance whose `driver` is not a
+    string is dropped whole (`server/stored-config.ts:52-54`), so the next
+    instance save deletes it from the file. A known field with a value of
+    a later release, for example `access` (`server/config.ts:234`), is
+    written back without that field. When the load drops every instance,
+    the save writes the default fleet (`:1100-1102`). Sections that a save
+    replaces whole lose a dropped value too (`:868-921`). No test saves
+    after a recovered load. The release problem: "A file written over after
+    a failed read" (v0.1.103, v0.1.107, v0.1.151, v0.1.190).
+  - Proposal: the load keeps each entry that fails to parse as raw JSON,
+    with its key. A save of a list writes the raw entries back unchanged,
+    next to the entries that it changed. A save that replaces a section
+    whole keeps the raw values of that section. A test loads a file with
+    one bad instance, saves another instance, and reads the file again.
+  - Kind: better than the reference.
+  - Source: research file, section "Changes up to `741b0e8684`", item 5.
+- **P1670 (step 6, judgment call). Every reader of the settings file uses
+  one parse.**
+  - **Problem in the reference:** the start drops the bad values and runs.
+    Four other readers still call the strict `parseStoredConfig`
+    (`server/config.ts:511-512`, `server/stored-config.ts:62-66`). The
+    reload gives 422 `schema` (`server/config-reload.ts:129-132`), and its
+    comment says that the load "falls back to defaults on a bad one"
+    (`:134`), which is out of date. The setup refuses
+    (`server/cli-setup.ts:67-75`). `config restore` refuses a dated copy
+    that the start would read (`server/config-cli.ts:39-48`). A workspace
+    backup reads the file with no `catch`
+    (`server/workspace-backup-policy.ts:14`,
+    `server/workspace-backup.ts:417`), so it fails (read in the code, not
+    run). No release of `changelog.md` section 5 names a reader that
+    disagrees with the start, so this is a judgment call.
+  - Proposal: the start, the reload, the setup, the restore of a dated copy
+    and the backup all call one function that returns the settings and the
+    list of values that it kept raw. None of them refuses a file that
+    another reads.
+  - Kind: better than the reference.
+  - Option b: the other readers stay strict, and the window says which
+    value they refuse.
+
+### New facts for open proposals
+
+- **P22.** The reference now does part of P22 at load: it drops a bad
+  value and keeps the rest of the file
+  (`server/stored-config.ts:130-144`). It still drops the value, and it
+  does not keep it as raw JSON. The downgrade case is not fixed: the same
+  commit adds `s3-pro-free` to `FISH_TTS_MODELS`
+  (`shared/fish-voice.ts:3`). v0.1.198 has no recovery, so a file with
+  that value makes it ignore the whole file. Only releases after v0.1.198
+  recover.
+- **P1182.** The new load removes the value, the bad list item or the
+  section with a missing required field, and logs the paths
+  (`server/stored-config.ts:47-55`, `:122-128`). It never logs a value or
+  the name of an unknown key (`:94`). A bad `cdpUrl` removes the whole
+  browser profile, for a security reason (`:50-51`). P1182 keeps the raw
+  value. The reference keeps nothing, so a save loses it (P1669).
+- **P1562.** Narrower now. An unknown key under `privacy` drops only that
+  key. But a switch whose value is not a boolean is dropped, and an absent
+  `usageData` or `dailyCheckin` means on (`shared/privacy.ts:62-63`). So
+  one bad value of a switch still turns sending on, with only a log line.
+- **P10.** An instance whose `driver` is not a string is dropped whole,
+  because the removal of `driver` leaves a required field that is missing
+  (`server/stored-config.ts:52-54`). With P10 the entry stays as raw JSON
+  and shows as "unavailable".

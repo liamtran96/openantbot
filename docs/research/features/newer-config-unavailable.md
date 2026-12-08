@@ -17,6 +17,8 @@ Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
 v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
 at `b73c43d5e`.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main, after v0.1.198, no release yet) by batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" reads `ae6bcd3537`, the load that keeps the rest of an invalid file. A mark "(changed after v0.1.198)" points to it.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", with lines at `68e42e6e61`. The commits from `26a102f16` to `68e42e6e61` are not read one by one for this file.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Changes up to `26a102f16` (v0.1.195)", with lines at `26a102f16`. Only the commits from `eb9059671` to `26a102f16` are read for it. The commits from `b73c43d5e` to `eb9059671` are not read for this file, and its older citations are not mapped.
@@ -66,6 +68,13 @@ instance, an unknown top-level key and an unknown feature switch. It does not
 hold for an unknown key in one of about 16 "strict" sections, or for a new
 value of a closed list (an enum). In those cases the older version ignores
 the whole file and starts with default settings (section 3.1).
+
+(changed after v0.1.198) At `741b0e8684` the load drops only the bad values
+and keeps the rest of the file (`server/stored-config.ts:130-144`). That
+helps only a release that has this code. v0.1.198 and each older release
+still ignore the whole file, so the main finding still holds for a person
+who goes back to one of them. See the section "Changes up to `741b0e8684`
+(after v0.1.198)".
 
 ## Changes up to `54a74441f` (v0.1.190)
 
@@ -300,7 +309,7 @@ This update read the backend commits from `eb9059671` (v0.1.193) to
    reads the bot's replies aloud word for word
    (`server/live-settings.ts:78`).
 4. **The default instances.** `instanceConfigs` also treats a configured
-   `grokBuild` instance as a reason not to add the default instances
+   instance of the coding engine of one hosted provider as a reason not to add the default instances
    (`08555d2757`, v0.1.194). The SDK coding engine replaces two ACP
    engines, and v0.1.194 did not move their old setups.
 5. **No change** to the load of 3.1, the registry build of 3.2, the save of
@@ -340,6 +349,150 @@ v0.1.198).
 5. **Not in this file (the desktop app).** The no-downgrade rule of the
    install of an own server is in `electron/server-install.mjs`, which a
    batch does not read (`MEMORY.md`, 2026-12-02).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads the commit `ae6bcd3537` (#8587, 2026-12-07, "Fish Audio:
+accept s3-pro-free, and keep the rest of an invalid config"). It is in
+`68e42e6e61..741b0e8684`, after the tag v0.1.198, and no release has it
+yet. Each line number in this section is at `741b0e8684`. A mark "(changed
+after v0.1.198)" in sections 1 to 8 points to this section.
+
+**The main finding changes in one direction only.** A release after
+v0.1.198 that reads a file with one bad value now drops that value and keeps
+the rest of the file. v0.1.198 and each older release still ignore the whole
+file. So the rule of this file ("a config written by a newer build must load
+in an older one") still breaks when a person goes back to v0.1.198 or older.
+The commit itself gives an example (item 6).
+
+1. **The load keeps the rest of a file that fails the schema.** The cache of
+   `config.json` now calls `readStoredConfig` (`server/config.ts:662`,
+   `server/stored-config.ts:130-144`):
+   1. It reads the text and parses the JSON (`stored-config.ts:131-132`).
+   2. If the schema accepts the value, it returns it (`:133-137`).
+   3. Else `recoverStoredConfig` works on a copy of the value
+      (`:68-113`). In each round it parses the copy again and removes one
+      value: the first value of the error list that it can remove
+      (`:76-109`). Each round removes at least one value, so the number of
+      values in the file limits the rounds (`:74-75`).
+   4. When the copy passes the schema, the load uses it and writes one
+      warning (`:78-80`, `:139-141`).
+   5. When the value is not a JSON object, or no error names a value that it
+      can remove, the load throws as before (`:69`, `:110`, `:143`). Then
+      `loadConfig` uses `{}` and the old warning "ignoring ... and using
+      defaults" (`server/config.ts:668-679`).
+2. **What one round removes** (`server/stored-config.ts:47-55`, `:83-86`):
+   - A value that is present and bad: that value only. For example, a bad
+     `tts.fishModel` goes, and the rest of `tts` stays.
+   - A required field that is missing: its parent. For example, a `threads`
+     section with no `maxConcurrentPerBot` goes whole. An instance whose
+     `driver` is not a string goes whole, because the removal of `driver`
+     leaves a required field that is missing.
+   - An unknown key in a strict section: that key only.
+   - A bad `cdpUrl` of a browser profile: the whole profile. The comment
+     gives a security reason: a "chrome" profile with no working `cdpUrl`
+     would attach the bot to the person's own Chrome (`:50-51`).
+   - A bad item of a list: that item. The warning counts the items
+     (`:90-92`, `:79`).
+3. **The warning.** The text is "config: ignoring invalid values in <file>
+   and using their defaults: ...", with at most 8 names and then "and N
+   more" (`server/stored-config.ts:122-128`). A name is a path, for example
+   `tts.fishModel`, `threads (unknown key)` or
+   `threads (needed for threads.maxConcurrentPerBot)`. It never has a
+   value or the name of an unknown key, because "either can quote the
+   file's text" (`:94`). The warning comes one time for each text of the
+   file (`:115`, `:123`). A good read and a failed load reset it
+   (`:135`, `server/config.ts:670`). Only the log gets it. The module keeps
+   no state that a route can read.
+4. **What a read that fails does: no change.** `readConfigFile` gives
+   `missing`, `unreadable` (the read throws), `invalid` (not JSON, or not an
+   object) or `ok` (`server/config-backup.ts:43-59`). A save refuses
+   `unreadable` and `invalid` with status 503, and keeps a copy of an
+   `invalid` file aside (`server/config.ts:847-848`,
+   `server/config-backup.ts:61-70`). A file that is a JSON object and fails
+   the schema is `ok` for the save, as before.
+5. **What the next save does with a value that the load dropped.** The drop
+   is in memory only. The save reads the raw file again
+   (`server/config.ts:847-849`). So the result depends on the key. This is
+   read in the code, and nobody ran it:
+   - **Merged sections keep the bad value on disk.** A save merges each
+     section of the patch over the raw section on disk (`:855-866`). A key
+     that the patch does not name stays as it is in the file. So the next
+     start drops it again and writes the warning again.
+   - **Instances lose it.** An instance save uses `replaceInstances`
+     (`server/index.ts:11740`, and `persistableInstanceConfigs` at
+     `server/routes/instances.ts:143`, `:227`, `:246`, `:431`, `:583`,
+     `:676`). Then the save starts from an empty map, and the known fields
+     of each instance come from memory (`server/config.ts:925-935`). So:
+     - An instance that the load dropped, for example for a bad `driver`,
+       is deleted from the file at the next instance save.
+     - A known field whose value the load dropped, for example a new value
+       of `access` (`:234`) or of the icon (`:227-233`), is written back
+       without that field.
+     - When the load drops every instance, `instanceConfigs` gives the
+       default fleet (`:1100-1102`), and the save writes it. This is the
+       hole of section 3.6, now only for this case.
+   - **Sections that a save replaces whole lose it when the patch names
+     them.** `signIn` (`:872`), `automaticRecovery` (`:874`), `usageCaps`
+     and `cacheKeepWarm` (`:875`), `newBotDefaults` (`:886-893`),
+     `cliStartup` (`:894`), `mcpServers` (`:895-897`) and `browserProfiles`
+     (`:898-921`) come from the patch. A window that sends the section that
+     it read from memory sends it with no dropped value.
+   - **Browser profiles can also lose their partition.** The save reads the
+     stored profiles with `storedBrowserProfilesSchema` as one list
+     (`:853`). One bad profile fails the whole list, so no profile gives
+     back its `partitionId` or `cdpUrl` (`:899-905`). Whether a lost
+     `partitionId` detaches the saved browser data of a profile was not
+     read.
+   - **A save can throw on a raw section.** A save of
+     `defaultModelSelection` or of `browserProfiles` parses the raw
+     `newBotDefaults` with its strict schema (`:878-879`, `:914`). A bad
+     value there makes the save throw. This was there before, but a server
+     now runs on such a file.
+   - Each save first writes a dated copy (`:953`), as before.
+6. **The commit adds a new value that v0.1.198 refuses.** `s3-pro-free` is
+   a new value of the list `FISH_TTS_MODELS` (`shared/fish-voice.ts:3`). A
+   release after v0.1.198 can save `tts.fishModel: "s3-pro-free"`. v0.1.198
+   has no recovery, so it ignores the whole file on that one value, starts
+   with the defaults, and its next instance save can write the default fleet
+   (section 3.6). This is the downgrade case of section 3.1, made by the
+   same commit that fixes the upgrade case.
+7. **Four readers still refuse the whole file.** They call
+   `parseStoredConfig`, which still throws on the first error
+   (`server/config.ts:511-512`, `server/stored-config.ts:62-66`):
+   - The reload of the settings file gives 422 `schema`
+     (`server/config-reload.ts:129-132`). So the reload refuses a file that
+     the start reads. Its comment "load() ... falls back to defaults on a bad
+     one" is out of date (`:134`). The commit `4632e41b01` (a reload on
+     `SIGHUP`, not read for this file) uses the same reload.
+   - The terminal setup refuses: "Existing config.json could not be read or
+     validated" (`server/cli-setup.ts:67-75`).
+   - The CLI command `config restore` refuses a dated copy that the start would
+     read (`server/config-cli.ts:39-48`).
+   - A workspace backup reads `config.json` through
+     `portableWorkspaceConfig` (`server/workspace-backup-policy.ts:14`,
+     `server/workspace-backup.ts:417`). The walk has no `catch` there, so
+     the backup fails (read in the code, not run).
+8. **Tests.** Twelve cases in `server/config.test.ts:2442-2563`: one bad
+   section, one bad value, a nested value, an unknown key that is not
+   named in the log, a bad browser profile, list items, a bad instance,
+   several values in one warning, one warning for each text, a new warning
+   after the file comes back, and defaults for a file that is not an
+   object. No test saves after a recovered load and reads the file again.
+9. Section 5 of `changelog.md`:
+   - "A file written over after a failed read" (v0.1.103, v0.1.107,
+     v0.1.151, v0.1.190): the start no longer puts the default fleet in
+     memory for one bad value, so an instance save no longer writes it over
+     the person's instances. A dropped instance, or a dropped field of an
+     instance, is still written away (item 5).
+   - "State lost at a restart or a crash": a person who goes back to
+     v0.1.198 or older after a release with this commit still loses all
+     settings for that run (item 6).
+   - The privacy case of P1562 changes. An unknown key under `privacy` now
+     drops only that key, so `offTheGrid` and the two switches stay. A
+     switch whose value is not a boolean is dropped, and an absent
+     `usageData` or `dailyCheckin` means on (`shared/privacy.ts:62-63`). So
+     one bad value of a switch still turns sending on.
 
 ## 2. Files read completely
 
@@ -426,6 +579,11 @@ Read in ranges only:
    | A new value of `access` or `icon.kind` in an instance | `z.enum`, strict union (`:242-248`) | **The whole file is ignored** |
    | A value of a wrong type (for example `enabled: "yes"`) | | **The whole file is ignored** |
 
+   (changed after v0.1.198) At `741b0e8684` the three rows "The whole file
+   is ignored" are true only for v0.1.198 and older. A later release drops
+   the unknown key or the bad value, or the parent of a missing required
+   field, and keeps the rest (`server/stored-config.ts:47-55`).
+
    The strict sections in `config.ts` are `mcp` (73), the browser profile
    (81, 87), `onboarding` (236), the instance `icon` (242-243),
    `automaticRecovery` (262), `cacheKeepWarm` (268), `threads` (275),
@@ -454,6 +612,13 @@ Read in ranges only:
    4. The file is not changed, renamed or copied.
    5. No part is saved. Test `config.test.ts:2256-2268`: a bad `threads`
       section also loses the Claude instance.
+   6. (changed after v0.1.198) At `741b0e8684` items 1 to 5 apply only to a
+      file that is not JSON, not an object, or that has no value that the
+      recovery can remove. For a schema failure the load drops the bad
+      values, keeps the rest, and writes the warning "config: ignoring
+      invalid values in <file> and using their defaults: ...". The same
+      test now expects the Claude instance to stay
+      (`server/config.test.ts:2442-2455`).
 8. There is no version field and no format marker in the config. There is no
    migration step in `loadConfig`. `ensureDirs()` renames one old feature
    switch in the raw file (`legacy-feature-flags.ts:11-27`).
@@ -536,6 +701,13 @@ Facts for this feature:
 
 - A wrapper that throws when it is applied makes the instance a shadow,
   because the wrappers run inside the `try`.
+- (changed after v0.1.198, a note of batch 23) The table has six wrappers,
+  as read at `3aec210`. At `741b0e8684` the chain has eight. `withEngineGate`
+  is next to `withTurnScope`, and `withOwnSignIns` is between
+  `withEngineHomes` and `withUnaskedStops`
+  (`server/harness/registry.ts:261`, imports at `:10` and `:20`). What the
+  two new wrappers do, and whether they can throw when they are applied,
+  was not read for this file.
 - The order matters. `withTurnScope` must be the innermost (comment
   `crash-guard.ts:8-9`). `withEngineMemory` sets `prestart: undefined`
   (`engine-memory.ts:877`), so the outer wrappers see no `prestart` on those
@@ -682,6 +854,12 @@ Two holes, from the code (no test covers them):
   the default fleet, with `replaceInstances`. The instances of the file that
   are not in the default fleet are then removed. The dated backup is the only
   protection. This is an inference; we did not run it.
+  (changed after v0.1.198) At `741b0e8684` the load keeps the good
+  instances, so this hole stays only when the load drops every instance.
+  A save still deletes each instance that the load dropped, and writes back
+  each instance without a known field whose value the load dropped
+  (`server/config.ts:925-935`). See item 5 of the section "Changes up to
+  `741b0e8684` (after v0.1.198)".
 - **`boxAgent` entries** are removed at the first API save of any instance
   (`config.ts:1138`). This is on purpose, for one removed driver.
 
@@ -830,7 +1008,10 @@ What has no test:
   parse (`server/config.test.ts:600-610`), but no test reads a newer file
   with an older release: a `cdpUrl`, `idleTimeoutMinutes: 0`, or a value
   of `standbyIdleSeconds` or `history*` outside this release's range
-  (changed in v0.1.190).
+  (changed in v0.1.190). (changed after v0.1.198) At `741b0e8684` twelve
+  tests cover the load of a file with bad values
+  (`server/config.test.ts:2442-2563`). No test reads a newer file with an
+  older release, and no test saves after such a load.
 - The exact reason text of an unknown driver (the test checks only that it
   contains the name).
 - A `create` that throws synchronously, a `defaultConfig` that throws, a
@@ -873,7 +1054,7 @@ Where we differ, or where the plan is silent:
 | A driver kind as a closed Rust enum | No: `driver` is a string | 4.1 says "a kind (`fake`, later `chat` and `acp`)". If this is a `serde` enum, an unknown kind fails the whole file. Not decided |
 | Unknown fields in an entry, round trip | Kept at save by a merge with the raw file | Not in the plan |
 | Unknown top-level keys | Kept at save | Not in the plan |
-| A strict section with an unknown key | The whole file is ignored | `deny_unknown_fields` is in the comparison for requests. If it is used for the settings file, we copy the problem |
+| A strict section with an unknown key | The whole file is ignored. (changed after v0.1.198) At `741b0e8684` only that key is dropped, in memory, and the next save keeps it on disk for a merged section | `deny_unknown_fields` is in the comparison for requests. If it is used for the settings file, we copy the problem |
 | A version marker in the file | None | None |
 | The reason of an unavailable entry | Plain text, not redacted | Must contain no secret (step 4 choice) |
 | Remove an unavailable entry | Not possible from the UI or the API | Not in the plan |
@@ -893,7 +1074,10 @@ Where we differ, or where the plan is silent:
    warning. *Reason:* the reference's main gap: one unknown key in one of 16
    strict sections, or one new enum value, makes it ignore all settings and
    start with defaults (section 3.1). Then a later save can replace the fleet
-   (section 3.6).
+   (section 3.6). (changed after v0.1.198) At `741b0e8684` the reference
+   drops only the bad values at load. The reason still holds for each
+   release up to v0.1.198, and a value dropped in memory is still lost at the
+   next save of an instance or of a section that is replaced whole.
 3. **Keep unknown fields with `#[serde(flatten)] extra: Map<String, Value>`**
    on the settings types, and write them back at save. *Reason:* the round
    trip is a property of the type, and a test can check it with a fixed
@@ -972,7 +1156,7 @@ Where we differ, or where the plan is silent:
   `withEngineHomes`.
 - The UI files `ConnectAi.tsx`, `HiddenProviders.tsx`, `CloudEngineSignIn.tsx`,
   all of `Composer.tsx`, and the suffixed test files (for example
-  `EngineSetup.grok.test.ts`). A send guard in a part that was not read is
+  the `EngineSetup.*.test.ts` file of one provider). A send guard in a part that was not read is
   possible.
 - Where the chat gets the `engine` value for a failed-turn row, and when the
   server sets `tool.setup`.
@@ -982,3 +1166,19 @@ Where we differ, or where the plan is silent:
 - At `26a102f16`: whether `.extend` of the strict stored schema keeps
   `privacy` strict in zod 4 was not run. The section itself has its own
   `.strict()` (`server/config.ts:366`).
+
+- At `741b0e8684` (batch 24): the effects of a save after a recovered load
+  (item 5 of the section "Changes up to `741b0e8684`") come from the code,
+  not from a run. The backup failure on a partly bad `config.json` (item 7)
+  is read from the walk of `server/workspace-backup.ts:397-425`, not run.
+  What a lost `partitionId` does to the saved data of a browser profile was
+  not read. The wrappers `withOwnSignIns` and `withEngineGate` were not
+  read. The commit `4632e41b01` (the reload on `SIGHUP`) was not read. Read
+  completely for this update: `server/stored-config.ts` (144 lines). Read
+  in ranges: `server/config.ts` (1,191 lines) 370-395, 505-515, 655-700,
+  838-1007, 1100-1104, `server/config-backup.ts` 43-70,
+  `server/config-reload.ts` 115-145, `server/cli-setup.ts` 60-80,
+  `server/config-cli.ts` 30-60, `server/workspace-backup-policy.ts` 1-45,
+  `server/workspace-backup.ts` 405-425, 605-615, `server/index.ts`
+  11738-11750, `server/config.test.ts` 2400-2563, `shared/privacy.ts`
+  60-63, the whole diff of `ae6bcd3537`.

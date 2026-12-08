@@ -8,6 +8,10 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
+  v0.1.198), for batch 24. The section "Changes up to `741b0e8684`
+  (after v0.1.198)" has the SIGHUP reload, the Rust relay changes, the
+  relay licences and the notes of batch 23, with lines at `741b0e8684`.
 - Checked on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, for
   the notes of batches 20 to 22 (batch 23). The section "Changes up to
   `68e42e6e61` (v0.1.198), batch 23" has the result, with lines at
@@ -76,7 +80,9 @@ host adapter, a machine roster and `GET /api/machine`.
   server, graceful shutdown, the crash path and the data folder lease. This
   file adds only what touches a server with no desktop. The 14 stop jobs
   start in order. A fatal error during a stop skips the last saves. No
-  handler catches `SIGHUP`. composition-root.md cites `server/index.ts`
+  handler catches `SIGHUP` (corrected: since `4632e41b01` SIGHUP reloads
+  `config.json` off Windows; see "Changes up to `741b0e8684`
+  (after v0.1.198)", item 1). composition-root.md cites `server/index.ts`
   lines of an older commit. At `238f2c67e` graceful shutdown is
   `server/index.ts:15134-15210`.
 - [`security-model.md`](security-model.md) has loopback trust, pairing and
@@ -790,7 +796,7 @@ desktop, but it is the one server part of the reference that is written in Rust.
    The TypeScript relay has about 1,460 lines in 13 files.
 2. **The crates.** Direct dependencies (`relay/rust/Cargo.toml:11-26`): `base64` 0.22, `bytes` 1, `ed25519-dalek` 2
    (no default features, `fast`), `futures-util` 0.3, `httparse` 1, `libc` 0.2, `rand` 0.9, `serde` 1, `serde_json` 1,
-   `sha1` 0.10, `sha2` 0.10, `subtle` 2, `tokio` 1, `tokio-tungstenite` 0.26 and `url` 2. `Cargo.lock` has 100 packages.
+   `sha1` 0.10, `sha2` 0.10, `subtle` 2, `tokio` 1, `tokio-tungstenite` 0.26 and `url` 2. `Cargo.lock` has 100 packages (corrected: 99, see "Changes up to `741b0e8684`", item 4).
    - The licenses in the local Cargo cache are all permissive: MIT, Apache-2.0, "MIT OR Apache-2.0", "Unlicense OR
      MIT", Unicode-3.0, and expressions with "Apache-2.0 WITH LLVM-exception". Our `deny.toml` allows each of them, or
      one choice of each expression.
@@ -819,7 +825,8 @@ desktop, but it is the one server part of the reference that is written in Rust.
      be the number 1 (`:68-73`).
 6. **Routes** (`relay/rust/src/server.rs:270-277`): `/v1/host` (the control socket of a host), `/v1/host/data` (a data
    socket of a host) and `/v1/phone`. Plain HTTP: `/healthz` answers 200 `{"ok":true,"node"}`, and 503 while it drains
-   (`:664-677`); `/metrics` needs the bearer token, else 401, and answers 404 when no token is set (`:678-729`).
+   (`:664-677`; since `c726416471` the 503 has `{"ok":false}` and each answer has `no-store` and `nosniff`: see
+   "Changes up to `741b0e8684` (after v0.1.198)", item 3.6); `/metrics` needs the bearer token, else 401, and answers 404 when no token is set (`:678-729`).
 7. **The host token** (`relay/rust/src/token.rs`). The form is `b64u(payload).b64u(signature)`, an Ed25519 signature
    over the ASCII of the first part (`:96-102`), at most 2,048 characters (`:8`). The payload needs `v` 1, a `kid` from
    `k0` to `k999` (`:44-50`), a 16-byte `hid`, an `iid` of 1 to 64 characters, and `iat` and `exp` as positive safe
@@ -854,7 +861,8 @@ desktop, but it is the one server part of the reference that is written in Rust.
     `Sec-WebSocket-Key` (400); then 101; then the drain (4503), the socket limit (4503) and the limits of the IP address
     (4429). The TypeScript relay has the same order (`relay/src/server.ts:121-163`).
 11. **The HTTP part is written by hand** on `httparse` (`server.rs:531-610`, `:763-770`). Headers are at most 16 KiB
-    and 64 (`:29`, `:542-545`). Each read waits at most 10 s (`:547`). The TypeScript relay sets `headersTimeout` 5 s,
+    and 64 (`:29`, `:542-545`). Each read waits at most 10 s (`:547`; since `c726416471` the whole head has 5 s:
+    "Changes up to `741b0e8684` (after v0.1.198)", item 3.6). The TypeScript relay sets `headersTimeout` 5 s,
     `requestTimeout` 10 s, `keepAliveTimeout` 5 s and a connection limit (`relay/src/server.ts:111-119`). The Rust
     loop has only the 10 s for each read, and it keeps a plain HTTP keep-alive connection with no count
     (`server.rs:741-751`; `sockets_open` counts only upgraded sockets, `:794`). In the shipped deployment Caddy is in
@@ -878,7 +886,8 @@ desktop, but it is the one server part of the reference that is written in Rust.
 15. **The drain** (`server.rs:389-467`). Accept stops. Each host gets `{"t":"restarting","reconnectInMs":0,
     "tryForMs":15000}` and then 1001. Each session and each idle socket gets 4503 with `{"retryInMs":1000}`. The
     process waits at most 5 s for the sockets to close.
-16. **Logs and metrics.** One JSON line for each event on stdout: start, session, host, throttle, budget, drain and
+16. **Logs and metrics** (`c726416471` adds three gauges and stops the double count of `relay_closes_total`: "Changes
+    up to `741b0e8684` (after v0.1.198)", items 3.3 and 3.6). One JSON line for each event on stdout: start, session, host, throttle, budget, drain and
     stop (`relay/rust/src/log.rs:6-35`). A host id is logged only as the first 8 hex characters of its SHA-256
     (`:45-52`). Ten counters, three peaks for each UTC day, and the delay of the scheduler, sampled each 100 ms
     (`relay/rust/src/metrics.rs:13-24`, `:97-126`, `:228-236`).
@@ -1087,7 +1096,9 @@ times that do not depend on the locale, npm must answer with a version) and
    (`server/tailnet-listener.ts:55`) and binds the interface addresses
    (`:174`). The commit says that "saved http://<name>:8799 addresses
    stopped answering" after the fallback of v0.1.195 to 8443 and 10000.
-2. **The headless CLI does not do this.** On a good serve, `serve
+2. **The headless CLI does not do this** (wrong since `e504dafb80`,
+   v0.1.198: see "Changes up to `741b0e8684` (after v0.1.198)", item 7.1).
+   On a good serve, `serve
    --tailscale` sets only `OMB_PUBLIC_URL` (`server/cli.ts:747-755`). No
    code sets `OMB_TAILNET_SERVED` or `OMB_TAILNET_ADDRESSES`. Only the doc
    comment names them (`server/tailnet-listener.ts:66-68`). Also
@@ -1165,8 +1176,8 @@ in [`store-and-data-format.md`](store-and-data-format.md), section
    The close commits the rows that are owed, then runs a PASSIVE
    checkpoint, which does not wait for a reader
    (`server/registry-dual.ts:143-150`,
-   `server/registry-rows.ts:337-353`). A stop with no `finish` (SIGHUP,
-   SIGKILL, exit 1 before `finish`) loses nothing of the rows: the JSON is the truth,
+   `server/registry-rows.ts:337-353`). A stop with no `finish` (SIGHUP
+   before `4632e41b01`, SIGKILL, exit 1 before `finish`) loses nothing of the rows: the JSON is the truth,
    and the next start compares the rows with the files
    (`server/registry-rows.ts:509-513`).
 3. **The maintenance flush of a backup** also closes the rows
@@ -1596,6 +1607,267 @@ the files that the notes name.
 - `server/request-auth.ts` has 834 lines (830 at `26a102f16`).
 - Section 3.1, item 1: `scripts/build-npm-package.mjs:39-66` is now
   `:39-74`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the backend commits of the range
+`68e42e6e61..741b0e8684` (2026-12-07, upstream `main`) that change this
+subject. Each line number in this section is at `741b0e8684`. Five commits
+are read: `4632e41b01`, `235ac17c1a`, `c726416471`, `db4cb9d9ba` and
+`bbec754195`. Their backend diffs are read completely. Of their tests,
+only the added lines are read, and `relay/test/blackbox.test.ts` is not
+read. The other commits of the range that touch
+the cited files are listed in item 6, without a full read.
+
+### 1. A hangup signal reloads `config.json` (`4632e41b01`)
+
+1. **The server.** `installConfigReloadSignal`
+   (`server/config-reload.ts:182-204`) adds a SIGHUP listener. The
+   listener runs `reloadConfig` (`:113-155`), the same function as the
+   desktop route `POST /api/config/reload`. It reads the file with a
+   synchronous read (`:195`). It calls `changed()` only when the result is
+   good and at least one key was applied (`:196`). It writes one log line
+   (`:197`). An error logs only the name of the error (`:198-199`).
+2. **Where it is on.** `server/index.ts:12182` installs it only when the
+   server is not a Cloud home and not a hosted workspace. The route and the
+   signal share one set of inputs (`configReloadDeps`, same line). The
+   route lets only the desktop main process call it (`desktopMainMover`,
+   `server/move-back.ts:65`). The signal has no such check, so a server
+   that the desktop manages also reloads on SIGHUP. A signal needs the
+   rights of the same system user or of root.
+3. **Not on Windows.** The function returns a no-op on `win32`
+   (`server/config-reload.ts:190`). Windows has no reload signal. The only
+   reload there is the desktop route.
+4. **`serve` passes the signal on.** `runServe` adds a SIGHUP listener
+   off Windows (`server/cli.ts:805`). It sends SIGHUP to the child only
+   when the child is ready, has not exited, and no stop has started
+   (`:803`, `ready = true` at `:822`). It removes the listener at the end
+   (`:891`). A SIGHUP before the server is ready is dropped.
+5. **The container launcher passes the signal on.**
+   `superviseServer` sends SIGHUP to the child unless it waits for a
+   restart or stops (`server/server-launcher.ts:31`). The listener is off
+   Windows (`:50`) and `finish` removes it (`:32`).
+6. **The systemd unit.** The unit now has
+   `ExecReload=/bin/kill -HUP $MAINPID` (`server/service-unit.ts:52`).
+   `ExecStart` runs `<script> serve` (`:33-35`, `:51`), so `$MAINPID` is
+   the `serve` process, and item 4 passes the signal to the server. A
+   `systemctl reload` during start is dropped by the ready gate
+   (`server/cli.ts:803`). The launchd file has no reload entry: the file
+   has only this one `ExecReload` line.
+7. **The log never quotes the file.** `formatConfigReloadLog`
+   (`server/config-reload.ts:167-180`) writes fixed words for a missing,
+   unreadable or invalid file (`:169-173`). A JSON error gives only the
+   line, the column and a reason (`:88-100`). A good reload names the keys
+   it applied and the keys that need a restart (`:176-179`).
+8. **A reload now revokes MCP tokens.** When `mcpServers` is applied,
+   `reloadConfig` revokes the remembered broker tokens of each changed or
+   removed server (`server/config-reload.ts:138`, `:153`,
+   `server/bot-box/broker-mcp.ts:41-44`). This covers the route too.
+   Before this commit a reload that changed the headers of a URL MCP server
+   left the old token usable through the broker until the next turn of
+   that conversation, which revokes a token whose grants changed
+   (`server/bot-box/broker-mcp.ts:83-85`). The
+   compare leaves out `resultBudget` (`server/bot-box/broker-mcp.ts:34-38`).
+   The save path uses the same compare (`:47-49`), so a save that changes
+   only `resultBudget` no longer revokes tokens.
+9. **Nothing is written.** A missing, unreadable, bad-JSON or invalid file
+   leaves the running settings as they are (`server/config-reload.ts:115-133`).
+   The function reads the file a second time and refuses when the text
+   changed (`:136`). The save path of Settings patches the file on disk,
+   not the live settings. It refuses a file that it cannot read or that is
+   not a JSON object (`server/config.ts:846-849`,
+   `server/config-backup.ts:43-59`). So a save after a reload does not write
+   over a hand edit of a section that waits for a restart.
+10. **The cache is not stale.** `loadConfig` reads through
+    `settledFileCache` (`server/config.ts:662`). The cache parses again
+    when the inode, size or change times differ, and it never trusts a
+    file written in the last 2 s (`server/settled-file.ts:5-12`, `:16-26`).
+11. **The shutdown signals did not change.** Only SIGINT and SIGTERM start
+    the graceful stop (`server/index.ts:15149`).
+12. **The tests.** `server/config-reload.test.ts` (SIGHUP on POSIX, a
+    restart-only or broken file, no listener on `win32`, the MCP revoke),
+    `server/config-reload.e2e.test.ts` (the same process id after a
+    SIGHUP, skipped on Windows), `server/restart.test.ts` (the launcher
+    passes SIGHUP on and ignores it on `win32`),
+    `server/service-unit.test.ts` (the `ExecReload` line).
+
+This item corrects older text of this file: the list at the top (SIGHUP),
+section "Changes up to `68e42e6e61` (v0.1.198): the thread rows at start
+and stop" item 2, section 3.5 item 4, section 3.6 item 1, section 4.4,
+the rows "State lost" and "Process control on Windows" of section 8.1,
+and P837. Each has a pointer to this item.
+
+### 2. A bad escape in a path segment answers 404 (`235ac17c1a`, `bbec754195`)
+
+1. Three routes decoded a path segment with no guard: phones, team
+   connections and Skill Burgers. A bad percent escape, for example
+   `%E0%A4%A`, threw a `URIError`. The error reached the last catch of the
+   request handler, which answers 500 with the raw error message
+   (`server/index.ts:14927-14933`). Now each route answers its own 404
+   (`server/routes/phones.ts:95`, `server/routes/team-connections.ts:138`,
+   `server/skill-burger/routes.ts:204`).
+2. `bbec754195` does the same for a trace id
+   (`server/usage-trace/service.ts:72-78`). usage-and-budgets owns it.
+3. For the CLI client this means a 404 in place of a 500 for such a path.
+   [`composition-root.md`](composition-root.md) has the request side.
+
+### 3. The Rust relay (`c726416471`, `db4cb9d9ba`)
+
+The relay is in the section "Changes up to `26a102f16` (v0.1.195): the
+Rust relay binary". These two commits change it.
+
+1. **The close code reaches a peer that still sends.** After its close
+   frame, the relay stops writing and reads and drops what the peer still
+   sends. It stops when the peer closes or when the close grace ends
+   (`linger`, `relay/rust/src/server.rs:195-224`). The grace is
+   `close_grace_ms`, 2,000 ms by default (`relay/rust/src/config.rs:72`).
+   Before, the relay dropped the socket at once. The kernel then sent a
+   reset, and the peer saw 1006 in place of the code.
+2. **Frames that wait go out before the close.** When one end closes, the
+   writer of the other end sends the frames in its queue, then the close
+   frame (`relay/rust/src/splice.rs:800-811`). The end that closed gets
+   only the echo of its close. The commit gives the reason: a desktop that
+   removes a phone sends GoAway, then 4001. Before, the phone could get
+   4001 without GoAway.
+3. **A close with no code** is echoed with no code (1005). The echo is not
+   counted in `relay_closes_total` (`relay/rust/src/splice.rs:812-833`).
+   Before, each passed code was counted two times.
+4. **No missed wake-up.** The end signal is registered before any task can
+   end the session (`relay/rust/src/splice.rs:260-262`, `:468-470`,
+   `:686-688`). The wait for queue space registers before it reads the
+   queue.
+5. **The session ends in order.** The session is removed and logged first
+   (`relay/rust/src/splice.rs:403-411`). The readers and writers are
+   joined within the grace. At the end of the grace all of them stop
+   (`:416-433`). Each side that is not cut hard and whose peer did not
+   close lingers (`:439-447`).
+6. **HTTP like the Node relay.** A request head must arrive within 5 s in
+   total, not 10 s for each read (`relay/rust/src/server.rs:33`, `:564`).
+   `/healthz` while the relay drains answers 503 with `{"ok":false}`
+   (`:693-711`). Each plain answer has `Cache-Control: no-store` and
+   `X-Content-Type-Options: nosniff`. A 401 has
+   `WWW-Authenticate: Bearer` (`:780-787`). `/metrics` adds
+   `relay_sockets_max`, `relay_ip_entries` and `relay_draining`
+   (`:745-760`), the same names as `relay/src/server.ts:87-89`.
+7. **The tests.** `relay/test/blackbox.test.ts` (+97 lines) runs against
+   both relays (`relay/package.json`, script `test:rust`). The commit says
+   that the new tests fail on the old binary.
+8. **A load compare and a cutover guide** (`db4cb9d9ba`).
+   `relay/load/compare.ts` runs one load against the Node relay and then
+   against the Rust binary, and prints a table. With `--gate` it fails
+   when the Rust relay has errors or does not use less CPU and less peak
+   memory. `relay/rust/README.md` gives one run on one macOS machine:
+   0.029 CPU cores against 0.146, peak memory 31 MB against 115 MB, p50
+   0.28 ms against 0.72 ms, the same p99. One run is not a benchmark of
+   record.
+9. **Problem in the reference: the cutover guide names checks that do not
+   exist.** The guide tells the operator to check `/readyz` and the
+   metrics `omb_relay_hosts`, `omb_relay_sessions`,
+   `omb_relay_process_resident_bytes` and
+   `omb_relay_event_loop_lag_seconds` (`relay/rust/README.md`). At
+   `741b0e8684` no `readyz` route and no `omb_relay_` metric are in
+   `relay/rust/src` or `relay/src`. The real names are
+   `relay_hosts_connected` (`relay/rust/src/server.rs:725`),
+   `process_resident_memory_bytes` (`relay/rust/src/metrics.rs:314`) and
+   `relay_event_loop_lag_p99_seconds` (`:304`). The guide also names an
+   image under the account of one person, with the moving tag `main` and
+   no digest. A canary check that follows the guide fails, or checks
+   nothing.
+10. **Unsafe locks.** The new code reads a standard mutex with `unwrap()`
+    in async code (`relay/rust/src/server.rs:752`,
+    `relay/rust/src/splice.rs:804`). Our rules forbid `unwrap()` without a
+    stated invariant (`AGENTS.md`).
+
+### 4. The relay crates and their licences
+
+`relay/rust/Cargo.toml` and `Cargo.lock` do not change from `26a102f16`
+to `741b0e8684`. The lock has 99 packages: the relay and 98 crates. (The
+section "Changes up to `26a102f16`: the Rust relay binary", item 2, says
+100. The right count is 99.) The licence below is the `license` field of
+the crate's own `Cargo.toml` in the local Cargo registry, for the locked
+version. `Cargo.lock` has no licence field.
+
+| Crate | Locked | Licence |
+|---|---|---|
+| `base64` | 0.22.1 | not verified |
+| `bytes` | 1.12.2 | MIT |
+| `ed25519-dalek` | 2.2.0 | not verified |
+| `futures-util` | 0.3.34 | MIT OR Apache-2.0 |
+| `httparse` | 1.10.1 | MIT OR Apache-2.0 |
+| `libc` | 0.2.191 | MIT OR Apache-2.0 |
+| `rand` | 0.9.5 | not verified |
+| `serde` | 1.0.229 | MIT OR Apache-2.0 |
+| `serde_json` | 1.0.154 | MIT OR Apache-2.0 |
+| `sha1` | 0.10.7 | not verified |
+| `sha2` | 0.10.9 | MIT OR Apache-2.0 |
+| `subtle` | 2.6.1 | not verified |
+| `tokio` | 1.54.1 | MIT |
+| `tokio-tungstenite` | 0.26.2 | not verified |
+| `url` | 2.5.9 | not verified |
+
+- No verified direct crate has a licence outside MIT, Apache-2.0, BSD or
+  MPL-2.0.
+- Seven direct crates are not in the local registry at the locked version.
+  Their licences are not verified. This update does not guess them.
+- The transitive findings of the older section still hold, because the
+  lock did not change: Unicode-3.0 and "Unlicense OR MIT" are outside the
+  four licences of our rule. Our `deny.toml` allows them. `r-efi` offers
+  LGPL as one choice of three.
+
+### 5. Other changes
+
+1. `0d72f9bb76` changes a hint of `browser install` on Linux: the
+   command is now `sudo env "PATH=$PATH" ... browser install --with-deps`
+   (`server/cli.ts:596`).
+2. `258bb4dfda` (security-model): the scope check reads the path with
+   its percent escapes, but the Skill Burger route decodes it and then
+   reads the end of the path. So `<name>%2Fruns` passed as a client call.
+   The allow rows now use the real shape of a name
+   (`server/request-auth.ts:339-341`, `:586-587`).
+   [`composition-root.md`](composition-root.md) has the request side.
+
+### 6. Other commits of the range on the cited files
+
+Each one changes `server/index.ts` by 1 to 12 lines for another
+subject: `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`,
+`2d13d4193d`, `93a473ee5d`, `482be8c488`, `e0c9e88c80`, `cfb53c5be4`,
+`7b94f66a10`, `7724310fa8`, `a45456b805`, `941cbffb64`, `bb49abefd7`,
+`442707e6ad`, `6cd9fd92ae`. `ae6bcd3537` changes `server/config.ts`
+([`environments-and-flags.md`](environments-and-flags.md) has it).
+
+### 7. Notes of batch 23 for this file
+
+1. `serve --tailscale` sets `OMB_TAILNET_SERVED` when its serve lands on
+   a port (`server/cli.ts:751`). The old item "The headless CLI does not
+   do this" (section "Changes up to `2bd09a761d`", part 2, item 2) is
+   wrong since `e504dafb80` (v0.1.198). It now has a pointer to this item.
+2. Loopback trust still defaults to `owner` on a server that is not a
+   hosted workspace (`server/request-auth.ts:126`), and `ownerOrAdmin`
+   lets such a caller pass (`:83-85`). The update routes are in
+   `mutatingPublicRoute` at `:716` and `:718` (`:706-709` at
+   `68e42e6e61`).
+3. A room send that waits in the queue returns `at: queued.queuedAt` at
+   `server/routes/channels.ts:528` and `:570`. The section "Changes up to
+   `eb9059671`" cites `:524` and `:566` at `8c372723c1`.
+4. The new room thread refuses with 409 and the code `restarting`
+   (`server/routes/channels.ts:213-214`). The create of a bot task has no
+   such check: `server/routes/tasks.ts` has no word "restart", and its
+   create starts at `:227-233`. What happens to a task made during the
+   hold is not verified: `tasks.ts` does not call `beginTurn`
+   (`server/index.ts:7434`) by name. See section 9.
+5. `beginTurn` is now at `server/index.ts:7434` (`:7435` at
+   `68e42e6e61`).
+
+### 8. Problems of section 5 of `changelog.md`
+
+| Problem | In this range | Where |
+|---|---|---|
+| State lost at a restart or a crash | No new loss. A reload writes nothing | `server/config-reload.ts:113-155` |
+| A file written over after a failed read | No. A bad file keeps the running settings; a save refuses a file that is not a JSON object | `server/config-reload.ts:115-136`, `server/config.ts:848`, `server/config-backup.ts:43-59` |
+| The same work done two times, or lost | A hangup of a terminal can reach `serve` and the server, so the server can reload two times. The second pass finds no change. The relay no longer loses frames that wait before a close | `server/cli.ts:803`, `relay/rust/src/splice.rs:800-811` |
+| One slow part blocks the others | The reload reads and parses on the event loop: one small file. The relay waits at most the close grace for each session, in its own task | `server/config-reload.ts:195`, `relay/rust/src/splice.rs:416-433` |
+| Process control on Windows | No reload signal on Windows | `server/config-reload.ts:190`, `server/cli.ts:805` |
+| A secret or an access right in the wrong place | Better: a reload revokes changed MCP tokens; the log never quotes the file; three routes no longer answer 500 with a raw message. Open: the last catch still echoes a raw message; the relay cutover guide names an image of one person | `server/config-reload.ts:153`, `:167-180`, `server/index.ts:14927-14933` |
 
 ## 2. Files read completely
 
@@ -2087,7 +2359,9 @@ the restarts (`docs/superpowers/plans/2026-08-31-05-headless-harness.md:95-116`,
    are separate, so a mix of 75 and crashes can give up to 10 new starts
    in a row.
 4. Any other exit (0, 1, 2, 130, a death by SIGTERM, SIGINT or SIGHUP)
-   ends the supervisor.
+   ends the supervisor. Since `4632e41b01` the container launcher and
+   `serve` pass SIGHUP on to the server, which reloads ("Changes up to
+   `741b0e8684` (after v0.1.198)", item 1).
 5. When the caller passes `stopping = true`, the policy never starts the
    server again (`server/restart.ts:31`).
 
@@ -2110,7 +2384,10 @@ composition-root.md section 3.10 has this flow. What this file adds:
 
 1. Only SIGINT and SIGTERM have a handler
    (`server/index.ts:15209`). **No handler catches SIGHUP** (the terminal
-   closes), SIGQUIT, or SIGBREAK on Windows. Node then ends the process at
+   closes), SIGQUIT, or SIGBREAK on Windows. Corrected at `741b0e8684`:
+   off Windows, SIGHUP now reloads `config.json` and does not stop the
+   server ("Changes up to `741b0e8684` (after v0.1.198)", item 1).
+   SIGQUIT and SIGBREAK still have no handler. Node then ends the process at
    once: no stop job runs, nothing is flushed, and the lease file stays.
    The next start finds the lease dead and takes it.
 2. A second signal is ignored (`server/graceful-shutdown.ts:21`).
@@ -2892,6 +3169,7 @@ Environment=HOME=<home>
 Environment=OMB_DATA_DIR=<data>
 Environment="OMB_CLI_PREFIX=npx openmausbot"     # only for an npx copy
 ExecStart=<node> [--experimental-strip-types] <script> serve <args>
+ExecReload=/bin/kill -HUP $MAINPID                # since 4632e41b01
 Restart=always
 RestartSec=3
 KillMode=mixed
@@ -3110,8 +3388,8 @@ CLI skip `win32`. No test starts `serve` on Windows.
 | Problem | Found here | Where |
 |---|---|---|
 | A turn or a wait that does not end | Yes | `events` connects again for ever (`server/headless/events.ts:89-122`). The stops of the tunnel, Caddy and Tailscale in `stop()` have no limit (`server/cli.ts:789-793`). The container launcher waits for ever (`server/server-launcher.ts:31-44`). `npm install` for the service copy has no limit (`server/service-cli.ts:124-125`). The vendor login of `setup` has no limit (`server/cli-setup.ts:42-58`). A stream of `raw()` has no limit (`server/headless/client.ts:139`). `computers start` has no limit (`server/headless/fleet.ts:313-316`) |
-| Process control on Windows | Yes | No service on Windows (`server/service-cli.ts:63-67`). `serve` stops only the direct child (`server/cli.ts:793-794`). No handler for SIGBREAK or a console close (`server/index.ts:15209`). The sweep of old engines is off on Windows (`server/engine-records.ts:1-10`). `chmod` is skipped for the token files (`server/headless/saved-servers.ts:85`, `:162`). The desktop stops its server with `TerminateProcess`, so no stop job runs (`server/save-batch.ts:91-92`). `doctor --host` has no Windows check (`server/headless/host-doctor.ts:244-247`). The trust test is skipped on Windows |
-| State lost at a restart or a crash | Yes | `serve` starts the server again after a stop, and the SIGKILL loses the deferred saves (section 3.8). A fatal error during a stop skips `finish` (section 3.7). No SIGHUP handler (`server/index.ts:15209`). Pending sign-ins are only in memory (`server/routes/cli-login.ts:70`). The service draft and the token file are not written atomically. A failed session save turns 75 into 1 (`server/index.ts:15187-15192`) |
+| Process control on Windows | Yes | No service on Windows (`server/service-cli.ts:63-67`). `serve` stops only the direct child (`server/cli.ts:793-794`). No handler for SIGBREAK or a console close (`server/index.ts:15209`). The reload signal of `4632e41b01` is off on Windows (`server/config-reload.ts:190` at `741b0e8684`). The sweep of old engines is off on Windows (`server/engine-records.ts:1-10`). `chmod` is skipped for the token files (`server/headless/saved-servers.ts:85`, `:162`). The desktop stops its server with `TerminateProcess`, so no stop job runs (`server/save-batch.ts:91-92`). `doctor --host` has no Windows check (`server/headless/host-doctor.ts:244-247`). The trust test is skipped on Windows |
+| State lost at a restart or a crash | Yes | `serve` starts the server again after a stop, and the SIGKILL loses the deferred saves (section 3.8). A fatal error during a stop skips `finish` (section 3.7). No SIGHUP handler (`server/index.ts:15209`); since `4632e41b01` SIGHUP reloads and does not stop ("Changes up to `741b0e8684`", item 1). Pending sign-ins are only in memory (`server/routes/cli-login.ts:70`). The service draft and the token file are not written atomically. A failed session save turns 75 into 1 (`server/index.ts:15187-15192`) |
 | One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). At `68e42e6e61` its SQLite check of `messages.db` runs on a worker thread after the listener, unless the log is above 64 MiB (`server/doctor/start.ts:101-121`, changed in v0.1.198). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
 | The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
 | A secret or an access right in the wrong place | Yes | Changed in v0.1.198: on a headless server, a loopback call can link a place as `kind: "computer"`, and that place's work then runs at the bot's own level (`server/bot-link/far-side.ts:146`, `server/routes/bot-link.ts:38`, P1636 in `docs/plan/remote-bots.md`). A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
@@ -3164,7 +3442,9 @@ session, and let a second signal make the stop short.**
 - Kind: better than the reference.
 - **Problem in the reference:** only SIGINT and SIGTERM have a handler
   (`server/index.ts:15209`). When the terminal of `serve` closes, SIGHUP
-  ends the server at once. No stop job runs. The deferred saves of the last
+  ends the server at once. (Changed at `741b0e8684`: SIGHUP now reloads
+  `config.json` off Windows. See "Changes up to `741b0e8684` (after
+  v0.1.198)", item 1, and the plan.) No stop job runs. The deferred saves of the last
   second are lost (`server/save-batch.ts:87-95`). The engines keep running
   until the next start sweeps them. On Windows that sweep is off
   (`server/engine-records.ts:1-10`). A second signal is ignored
@@ -3582,3 +3862,23 @@ From the update to `68e42e6e61`:
   caller must know that id to reach the side conversation of another.
 - Batch 23: what the UI does with `deviceKind`. Only the server files were
   read.
+- At `741b0e8684` (batch 24):
+  - What a closed terminal does now to `serve` and the server. Both have a
+    SIGHUP listener (`server/cli.ts:805`, `server/config-reload.ts:202`),
+    so the default action of Node no longer ends them. This is an
+    inference. It was not run. What happens at the next write to the
+    closed terminal was not checked.
+  - A SIGHUP before `server/index.ts:12182` runs, or before `serve` adds
+    its listener (`server/cli.ts:805`), meets the default action of Node,
+    which ends the process. Not run.
+  - The licences of seven direct relay crates: `base64` 0.22.1,
+    `ed25519-dalek` 2.2.0, `rand` 0.9.5, `sha1` 0.10.7, `subtle` 2.6.1,
+    `tokio-tungstenite` 0.26.2, `url` 2.5.9. They are not in the local
+    registry at the locked version.
+  - The benchmark of `relay/rust/README.md` was not run.
+  - `server/config-reload.test.ts`, `server/restart.test.ts` and
+    `relay/test/blackbox.test.ts` were read only in their new lines.
+  - Whether a bot task made during the restart hold is refused at its
+    first turn, or saved with its first message and then lost. The create
+    route has no hold check (`server/routes/tasks.ts:227-233`); the path to
+    `beginTurn` (`server/index.ts:7434`) was not read.

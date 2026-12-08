@@ -1,5 +1,7 @@
 # Plan: Threads
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New proposals from batch 24 at `741b0e8684` (after v0.1.198)" adds P1671 to P1673, and the section after it has new facts for P189, P192, P1585 and P1649.
+
 The proposals from the research file
 [`../research/features/threads.md`](../research/features/threads.md)
 (batch 6, reference commit `eee23ebbe`). The steps, the pull requests and the
@@ -904,3 +906,103 @@ the prefix ZF. The facts are in the research file, section "Changes up to
   `server/workspace.ts:16` exports it again. The check of a backup engine
   that takes over a turn also uses it (`:17-19`). So one capability flag
   in our driver serves both the folder and the takeover check.
+
+## New proposals from batch 24 at `741b0e8684` (after v0.1.198)
+
+The main session gives the P-numbers. The agent numbered the proposals with
+the prefix WS-B. The facts are in the research file, section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`, upstream main on 2026-12-07.
+
+- **P1671 (step 8, with P189). The owner of a thread is a key of the
+  threads table, with no second cache.** Each thread row has its owner (a
+  bot or a room) and an index on the thread id. A write of a message finds
+  its owner with one indexed read. The store keeps no cache of owners that
+  must check itself, and a second owner of one thread id is a typed refusal
+  at the create.
+  - Kind: better than the reference.
+  - **Problem in the reference:** two caches find the owner of a thread,
+    with different rules. `createThreadOwnerIndex`
+    (`server/thread-lookup.ts:63-136`, new in `6d20303b69`) holds bots and
+    rooms. It clears when a list is replaced or its length changes
+    (`:77-83`), and it trusts a cached hit after a check of that one owner
+    (`:87-95`). So when a second owner gets the same thread id by a push
+    into an existing list, the index does not visit it (inference, no
+    test). A miss is not kept and scans all lists (`:131`). `botByThread`
+    uses a second cache, for bots only (`server/thread-bot-index.ts:20-50`,
+    `server/store.ts:1242`), and the mask of a bot message reads it
+    (`server/store.ts:1122`, `:1144`). The release problem: "One slow or
+    stuck part blocks all the others" of section 5. This commit is the
+    fourth fix of a thread-count path: three releases (v0.1.195 to
+    v0.1.197) and main after v0.1.198.
+  - Done when: a test with 50 bots of 200 threads each writes 10,000
+    messages and reads one row for each. A second test creates a thread
+    with an id that another owner holds and gets a typed refusal.
+  - Why: one index with the rules of the database, not two caches that
+    each check themselves.
+
+- **P1672 (step 11, judgment call). A post to a room whose current thread is
+  archived opens the new thread and writes the post in one transaction.**
+  The new thread row, its title, the post and its unread mark are one
+  transaction. A confined poster (work from another place) gets a typed
+  refusal, not a post into a hidden thread.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `roomPostThread`
+    (`server/host/room-post-thread.ts:9-20`, new in `a45456b805`) creates
+    the thread, titles it, and then the caller appends the post
+    (`server/index.ts:13786`). These are separate writes. If the append
+    fails, the room keeps an empty new thread as its current thread
+    (inference, no test). A confined poster still posts into the archived
+    thread (`server/host/room-post-thread.ts:15`). A post in an archived
+    thread is not visible in the room (the test name at
+    `server/post-to-room.test.ts:466`). The release problem: "The same work done or delivered two
+    times, or lost" of section 5. Judgment call: no release names the
+    confined case.
+  - Done when: a test archives the current room thread, posts as a bot and
+    sees one new thread with the post. A second test makes the append fail
+    and sees no new thread.
+  - Why: a post is never lost in a hidden thread, and a failed post leaves
+    no empty thread.
+
+- **P1673 (step 11 and step 15, judgment call). The sweep of thread folders
+  takes the slot of the thread before it deletes.** The sweep claims the
+  thread slot (P184) for the delete. A turn that wakes the thread waits for
+  the short claim, or the sweep gives the claim back between files. The
+  state that the sweep checks is read from the store by key in the same
+  step as the claim.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the sweep checks a copy of the task. Since
+    `de4de383cc` it reads the task again before each delete
+    (`server/start-upkeep.ts:57-67`,
+    `server/task-workspace-retention.ts:64-65`, `:72`, `:76`). But the
+    read is a scan with `Array.find` for each candidate, and a delete that
+    already runs does not stop when the thread wakes. The sweep also has no
+    pause for maintenance or a move, as the other sweeps have
+    (`server/index.ts:15024`). The release problem: "The same work done or
+    delivered two times, or lost" of section 5 (the fix of `de4de383cc`,
+    #8912, "recheck the current task state before a delete").
+  - Done when: a test starts a sweep on an idle thread, wakes the thread in
+    the middle, and the turn finds its folder whole.
+  - Why: one owner of the thread at a time, the same rule as for turns.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24
+
+- **P1585:** the reference fixed a fourth path whose cost grows with the
+  number of threads: the write of each message (`6d20303b69`,
+  `server/thread-lookup.ts:63-136`). It still sets no limit on the number
+  of threads of a bot. This makes option b of P1585 stronger.
+- **P189:** the store now has a cache of owners for bots and rooms, and a
+  second one for bots only (`server/thread-lookup.ts:63-136`,
+  `server/thread-bot-index.ts:20-50`). A threads table with an owner
+  column and an index replaces both (P1671).
+- **P1649:** `botByThread` gives null for a room thread unless a bot holds
+  the same id (`server/store.ts:1242`, `server/thread-bot-index.ts:11-12`).
+  Then the mask of a room message with no author masks every held value
+  (`shared/redact.ts:149-157`), and a live event takes the room speaker
+  (`server/index.ts:6236`, was `:6237`). The mask of a room message thus
+  depends on whether a bot claims the thread id. P1649 removes this case.
+- **P192:** since `a73a522d85` the list of nine driver names
+  (`shared/recovery-compatibility.ts:2-4`) also picks the refusal text
+  that a person reads when a backup engine cannot take over
+  (`server/automatic-recovery.ts:36-39`). One capability flag in our
+  driver serves the folder, the takeover check and the text.

@@ -6,6 +6,11 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
+v0.1.198), for batch 24. The section "Changes up to `741b0e8684` (after
+v0.1.198)" has the SIGHUP reload and the decode of a path segment, with
+lines at `741b0e8684`.
+
 Checked on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, for the
 notes of batches 20 to 22 (batch 23). The section "Changes up to
 `68e42e6e61` (v0.1.198), batch 23" has the result, with lines at
@@ -518,6 +523,72 @@ anchors above name.
     - `RETIRED_DRIVERS` `:140-143` is now `:142-144`. The wrapper line
       `:260` is now `:261`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the backend commits of the range
+`68e42e6e61..741b0e8684` (2026-12-07, upstream `main`) that change how the
+server starts, stops, reads its settings and routes a request. Each line
+number in this section is at `741b0e8684`. The commits read completely are
+`4632e41b01` and `235ac17c1a`. `server/index.ts` is read only in ranges
+(see the report of batch 24).
+
+1. **A third signal.** `server/index.ts:12182` installs a SIGHUP listener
+   (`installConfigReloadSignal`, `server/config-reload.ts:182-204`) when
+   the server is not a Cloud home and not a hosted workspace. The listener
+   reloads `config.json` and does not stop the server. It is off on
+   Windows (`:190`). The graceful stop still starts only on SIGINT and
+   SIGTERM (`server/index.ts:15149`). So section 3.10 "Triggers" is still
+   right for the stop. A reload is a new path beside it.
+2. **One set of inputs for two callers.** The same line builds
+   `configReloadDeps` (the live config, the file, `loadConfig`, the engine
+   launches and a `changed` callback that forgets the registry snapshots
+   and sends a `config` event). The route `createConfigReloadRoutes` and
+   the signal take it. The route adds an access check
+   (`desktopMainMover`, `server/move-back.ts:65`). The signal has none:
+   the operating system checks who may send it.
+3. **The supervisors pass SIGHUP on.** `serve` passes it to its child only
+   when the child is ready and no stop has started (`server/cli.ts:803`,
+   `:805`, `:822`, `:891`). The container launcher passes it unless it
+   waits for a restart or stops (`server/server-launcher.ts:31`, `:50`).
+   Both skip Windows. The systemd unit sends it to `serve` with
+   `ExecReload` (`server/service-unit.ts:52`).
+   [`headless-server.md`](headless-server.md) has the detail.
+4. **A reload revokes MCP tokens.** `reloadConfig` now calls
+   `revokeChangedMcpGrants` when `mcpServers` is applied
+   (`server/config-reload.ts:153`). The `onConfigSaved` listener of the
+   save path calls the same function (`server/bot-box/broker-mcp.ts:47-49`).
+   A reload does not run the other `onConfigSaved` listeners: the keys that
+   need them wait for a restart (`RESTART_SECTIONS`,
+   `server/config-reload.ts:17-24`).
+5. **A bad escape in a path segment.** `dispatchRoutes` still has no
+   `try` (`server/routes/pass.ts:24-30`). The last catch of
+   `handleRequest` answers with `e.status` or 500 and the raw
+   `e.message` (`server/index.ts:14927-14933`). Before `235ac17c1a`, a
+   bad escape such as `%E0%A4%A` made three routes throw a `URIError` into
+   that catch. Now each route catches it and answers its own 404
+   (`server/routes/phones.ts:95`, `server/routes/team-connections.ts:138`,
+   `server/skill-burger/routes.ts:204`). `bbec754195` does the same for a
+   trace id (`server/usage-trace/service.ts:72-78`). There is still no
+   guard in one place: each route decodes its own segment.
+6. **The access check and the route read different paths**
+   (`258bb4dfda`, read in its diff only). The scope check reads
+   `url.pathname`, which keeps its percent escapes. The Skill Burger route
+   decodes the segment and then reads the end of the decoded text
+   (`server/skill-burger/routes.ts:204-206`). With an allow row of
+   `[^/]+`, the path `<name>%2Fruns` passed as a client call, while
+   `<name>/runs` needs an admin. The fix changes only the allow rows: a
+   name must have the real shape (`server/request-auth.ts:339-341`,
+   `:586-587`). The route still decodes and then branches.
+   [`security-model.md`](security-model.md) owns the rule.
+7. **Lines that moved.** `beginTurn` and its `restartHold.assertTurns()`
+   are at `server/index.ts:7434`. The last catch of `handleRequest` is at
+   `:14927-14933`. The HTTP server is made at `:14938`. The signal handlers
+   are at `:15149` (no change).
+8. **Other commits of the range on `server/index.ts`** change 1 to 12
+   lines each for another subject. They are listed in
+   [`headless-server.md`](headless-server.md), the same section, item 6.
+9. **Notes of batch 23.** No note of batch 23 names this file.
+
 ## 2. Files read completely
 
 Five subagents read these groups. Each subagent read each file in its group
@@ -1005,7 +1076,9 @@ it is `pass.ts:24-30`, with the same body) (changed in v0.1.190):
 - It stops at the first handler that returns a value that is not `PASS`.
 - It also stops when the handler wrote headers, even if it returned
   `PASS`.
-- It has no `try`. An error goes to the outer `catch` of `handleRequest`.
+- It has no `try`. An error goes to the outer `catch` of `handleRequest`. That catch answers with
+  the raw error message. At `741b0e8684` see "Changes up to `741b0e8684`
+  (after v0.1.198)", items 5 and 6.
 
 The order of the table: three `unshift` calls put a team guard, the usage
 caps and the move freeze first. Then the four modules of `table.ts`. Then the
@@ -1119,7 +1192,9 @@ Other places where one part waits for another:
 
 Triggers:
 
-- SIGINT or SIGTERM (checked: `index.ts:15275`).
+- SIGINT or SIGTERM (checked: `index.ts:15275`). Since `4632e41b01`, SIGHUP reloads `config.json` and
+  does not stop the server ("Changes up to `741b0e8684` (after v0.1.198)",
+  item 1).
 - A restart that a route asks for: the move freeze (`:9375`), a workspace
   restore (`:11939`), a Cloud reload (`:8755`). These set
   `restartRequested = true` first.
@@ -1662,3 +1737,10 @@ or a known problem of the reference.
 - Batch 23: which of the 36 server files that import from `electron/`
   load code that runs only under the desktop app. Only the import lines
   were read.
+- At `741b0e8684` (batch 24): whether each other call of
+  `decodeURIComponent` in `server/` has a guard. A search of single lines
+  finds 11 calls outside the tests and `server/testing/`. It misses forms
+  such as `.map(decodeURIComponent)`. Not each call was read.
+- At `741b0e8684` (batch 24): which other routes branch on a decoded path
+  while an allow row of `CLIENT_ALLOW` reads the path with its escapes.
+  Only the Skill Burger routes were read.

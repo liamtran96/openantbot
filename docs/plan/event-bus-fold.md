@@ -6,7 +6,7 @@ The proposals from the research file
 from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195, with the commits from `eb9059671`
 only; and on 2026-12-06 by batch 23 at `68e42e6e61`, with the notes of
-batches 20 to 22 only. The commits from 3aec210 to `fa1a92378` and from
+batches 20 to 22 only. Batch 24 updated it on 2026-12-07 at `741b0e8684`. The commits from 3aec210 to `fa1a92378` and from
 `54a74441f` to `eb9059671` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
@@ -155,3 +155,27 @@ proposal.
   server (`server/harness/public-reply.ts:1-3`). If we take that point,
   the redaction function in `bot-core` takes the bot of the thread as an
   argument from the first version.
+
+## The update of batch 24, at `741b0e8684` (after v0.1.198)
+
+The source is the section "Changes up to `741b0e8684` (after v0.1.198)" of
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
+Each line of the reference here is at `741b0e8684`. The update gives no new
+proposal.
+
+- **P28 (a slow window reloads, no replay).** Since `9432e777e5` the
+  reference aborts a slow SSE stream. It destroys the socket and drops the
+  queued output (`server/sse-fanout.ts:23-33`, `:42-44`, `:126-128`).
+  Before, it ended the stream and still sent that output. A graceful end
+  is kept only for a stream that the server closes on purpose
+  (`:123-125`, `server/index.ts:4611-4618`). So the reference also drops
+  what a slow receiver did not get. The receiver then connects again and
+  gets the replay (`server/index.ts:14411-14416`). P28 keeps one path: a
+  receiver that falls behind gets nothing more from the old stream, and the
+  window reads the thread again. P28 stays.
+  Our desktop needs no socket. If a later remote client gets a stream, it
+  closes a slow stream at once and does not drain it.
+- **P29 (one payload enum).** A stream of the reference now has the field
+  `away`, set by the phone (`server/index.ts:4561`). It is state of the
+  server, not part of the frame. P29 does not change. The notifications
+  plan has the proposal P1679 for it.

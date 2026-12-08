@@ -6,8 +6,11 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project, at four commits. Each path below is
+- Reference: the reference project, at five commits. Each path below is
   relative to its clone.
+  - `741b0e8684` (2026-12-07, upstream main, after the tag v0.1.198, no
+    release yet): only the section "Changes up to `741b0e8684` (after
+    v0.1.198)". It reads the backend side only.
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): only the section "Changes
     up to `68e42e6e61` (v0.1.198), batch 23". It checks the notes of the
     batches 20 to 22 and reads the backend side only.
@@ -477,6 +480,73 @@ only where an item above says so.
     `:1839-1845` (one line of that move came before `fa1a92378`). The range `1828-1840` of section 2 is `1836-1848`.
   - `src/components/settings/pages/AppPages.tsx:72` does not move.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads the commits from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (upstream main, 2026-12-07) that change the backend side of
+the shell. No release has these commits yet. Each line number in this
+section is at `741b0e8684`. The commits of the range change many files of
+`electron/` (places, the chrome rail, keep-awake). This section does not
+read them (`MEMORY.md`, 2026-12-02).
+
+1. **The Mac companion closes a stalled relay stream** (`3a4334f7eb`).
+   - The companion carries the end-to-end relay of a phone to the local
+     server through its own HTTP origin. Before this commit, only the
+     server relay gave deadlines to that origin. The companion gave none
+     (`companion/src/index.ts:188`).
+   - Now the origin has two deadlines by default:
+     `RELAY_STREAM_DEADLINES = {headersMs: 30_000, requestMs: 300_000}`
+     (`companion/src/e2e/origin.ts:52-53`, `:94-98`). The guard is always
+     on (`:102`, `:108`).
+   - The header deadline: a stream that sends no complete request head in
+     30 s closes. The timer starts again after each response
+     (`:71`, `:83-86`). An upgrade to WebSocket stops it (`:74-76`).
+   - The body deadline: a request that is not complete after 300 s closes
+     (`:64-66`).
+   - The reason, from the comment: Node checks its own timeouts only on a
+     server that listens, and this origin never listens (`:45-46`).
+   - The server relay now uses the same constant, with no change of
+     behaviour (`server/phone-relay.ts:259-260`). A phone still has at most
+     4 relay sessions (`:44`).
+   - Section 5 of `changelog.md`: "Limits and timeouts that are missing".
+     A stalled phone stream no longer holds an origin socket for ever.
+2. **The text of a failed Local VM update hides the VNC password**
+   (`6655208abd`).
+   - After an app update, the server updates each Local VM desktop that
+     runs an older image (`server/desktop-updates.ts:1-3`). When the update
+     fails, the server keeps the failure text. It shows it on the card (`:232`), in the note for a
+     turn (`localVmUpdateNote`, `:50-52`, `:225`), in the error that a turn
+     gets (`:248`) and in the log (`:210`).
+   - The run arguments of the container carry `-e VNC_PW=<password>`
+     (`server/container-computer.ts:805-806`). Before this commit, the
+     failure text was the first 300 characters of the error, with no mask.
+   - Now `failureText` first masks the value of `VNC_PW` (`:90`, `:97`,
+     `mask` at `shared/redact.ts:10`). Then it keeps the first line, a
+     "…" and as many of the last lines as fit. The limit is 300 characters
+     in all, and 100 characters for each line (`:83-84`, `:95-110`). The
+     failure is set at `:208`.
+   - Section 5 of `changelog.md`: "Secrets that reach a log or the UI".
+   - Not verified: whether the password was inside the first 300
+     characters of a real failure before this commit.
+3. **The systemd unit reloads its config on SIGHUP** (`4632e41b01`).
+   The unit now has `ExecReload=/bin/kill -HUP $MAINPID`
+   (`server/service-unit.ts:52`). So `Restart=always` moves to `:53`,
+   and the unit is `:36-65`. The facts of T9 do not change.
+4. **Lines of the batch 23 section that moved.** The restart hold does not
+   change. `server/restart-hold.ts` and `server/routes/update-check.ts:53-74`
+   are the same. Two cites move:
+   - The two update routes in the list of mutating routes:
+     `server/request-auth.ts:706-709` is now `:715-718`.
+   - The count of work that runs: `server/index.ts:673` is now `:672`.
+5. **Batch 23 notes.** No note of batch 23 names this file.
+
+Read for this update: the whole diff of `3a4334f7eb` and `6655208abd`;
+`companion/src/e2e/origin.ts` lines 40-110; `server/desktop-updates.ts`
+(287 lines) completely; `server/service-unit.ts` lines 34-66;
+`server/container-computer.ts` lines 800-810; `server/phone-relay.ts`
+lines 40-46 and 255-262; the cited lines of `server/request-auth.ts`,
+`server/routes/update-check.ts` and `server/index.ts` by search.
+
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
 This section checks the notes that the batches 20, 21 and 22 wrote for
@@ -529,7 +599,8 @@ number in this section is at `68e42e6e61`.
    - While the hold is up, the server refuses each new turn with 409 and
      the code `restarting` (`server/restart-hold.ts:8`, `:79-81`).
 3. **Lines that moved.** This section does not map the older citations of
-   this file to `68e42e6e61`.
+   this file to `68e42e6e61`. (Two cites of point 2 move after v0.1.198.
+   See the section "Changes up to `741b0e8684`", point 4.)
 
 ## 2. Files read completely
 
@@ -1702,7 +1773,7 @@ Each proposal has a T-number. The main session gives the P-numbers.
 service).**
 
 - Problem in the reference: the systemd unit has `Restart=always`
-  (`server/service-unit.ts:52`), and `serve` has its own policy that stops
+  (`server/service-unit.ts:52`, `:53` at `741b0e8684`), and `serve` has its own policy that stops
   after five crashes (`server/restart.ts:9`, `:33-35`). systemd then starts
   it again each 3 s, so a crash loop never ends (inference). The release
   problem: "Memory and the number of processes" (v0.1.165, "EAGAIN"), by
@@ -1773,3 +1844,14 @@ service).**
   home. The commit `1b683831a` does not change the rail.
 - Row 135 of `reference-features.md` says "not stated" for the host adapter.
   It was not built. The grant over the private port takes its place.
+- After v0.1.198 (`741b0e8684`): whether the VNC password was inside the
+  first 300 characters of a real Local VM update failure before
+  `6655208abd`. The argument is at `server/container-computer.ts:805-806`.
+  Nobody ran it.
+- After v0.1.198: how a stalled stream of the companion origin behaved
+  before `3a4334f7eb`. The comment at `companion/src/e2e/origin.ts:45-46`
+  says that Node checked no timeout there. Nobody ran it.
+- After v0.1.198: the range `68e42e6e61..741b0e8684` changes many files of
+  `electron/` (for example `electron/main.mjs` and `electron/preload.cjs`).
+  Batch 24 reads the backend only, so the citations of those files are not
+  mapped to `741b0e8684`.

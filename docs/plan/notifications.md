@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/notifications.md`](../research/features/notifications.md)
-(batch 7, reference commit `96ff84455`). The steps, the pull requests and the
+(batch 7, reference commit `96ff84455`). Batch 24 adds the section "Batch
+24: the changes up to `741b0e8684` (after v0.1.198)". The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -559,3 +560,61 @@ route and no quiet rule changes, so no proposal changes and none is new.
 - **P319** (a key from each maker): the lending lift of a check-back keeps
   the key `check-back:<id>` (`server/host/cloud-lending-turns.ts:115`).
 
+## Batch 24: the changes up to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line number here is at `741b0e8684`. No maker, no feed
+route and no quiet rule changes. Phone push changes, so P905 gets new facts
+and there is one new proposal, P1679.
+
+- **P905 (phone push), option b:** a phone can now say that it is away
+  (`PUT /api/push/presence`, `server/routes/phone-push.ts:45-68`;
+  `cfb53c5be4`). Then its open stream no longer holds back its pushes
+  (`server/index.ts:4568`). The offer still checks it in one line
+  (`server/phone-push.ts:378`). Option b must now name this input too. See
+  P1679.
+- **P1077 (mute single bots):** the lines do not move. The mute check of
+  the offer is `server/phone-push.ts:378`, of each attempt `:446`, and the
+  check after the new registration `:465-467`. That last check reads the
+  device and its mutes again, but not whether the phone is live or away.
+- **P1076:** no change (`server/phone-push.ts:319-321` is the same).
+- **The lines of the feed** (`server/message-db.ts`) moved. The table is in
+  the research file, section "Changes up to `741b0e8684`", point 5.
+
+### New proposal
+
+- **P1679 (plan, for P905 option b). "Away" is one input of each push
+  decision, and each paired phone may set it.**
+  - **Problem in the reference:** until `cfb53c5be4` the server skipped the
+    push for each phone with an open stream and never tried again. An
+    iPhone keeps its stream open for about 25 s after it leaves the screen,
+    and a suspended app longer. So each alert in that time was lost (from
+    the commit message). The fix adds a flag that the phone sets on its
+    open streams (`server/index.ts:4561`, `:4568`, `:12316`). Two gaps stay:
+    - A phone with only the `client` scope cannot set the flag. Its call
+      gets 403, because the route is not in the list of routes for
+      `client` (`server/request-auth.ts:374-375`, `:596-602`, `:770-773`).
+      A Team Cloud member and a pairing for chat only have only `client`
+      (`server/cloud-team.ts:29`, `server/routes/share-computer.ts:97`).
+      The end-to-end test pairs with `admin` and `client`
+      (`server/phone-push.e2e.test.ts:85`), so it does not see this. From a
+      read of the code, not run.
+    - The flag is on the stream, in memory. The check after the new
+      registration with the relay does not read it again
+      (`server/phone-push.ts:465-467`).
+    - Section 5 of `changelog.md`: "The same work done or delivered two
+      times, or lost".
+  - What: the core keeps one presence for each paired phone: `Present` or
+    `Away`. A new stream of the phone sets `Present`. The phone command
+    `SetPhoneAway { away }` sets it. It is a command of the phone for
+    itself, so each scope that may register for push may call it. The
+    offer of a push and each attempt read the presence, also after each
+    `await`. A test pairs a phone with the lowest scope that can register
+    for push and sends `SetPhoneAway`.
+  - Why: the same scope rule for "register" and "away" stops the loss of
+    pushes on a phone that can get them. One read of presence in each
+    attempt stops a push to a phone that came back during an `await`.
+  - Source: `server/routes/phone-push.ts:45-68`; `server/index.ts:4561`,
+    `:4568`, `:12316`, `:14400`; `server/phone-push.ts:378`, `:449`,
+    `:465-467`; `server/request-auth.ts:374-375`;
+    `docs/phone-push.md:330-345`.

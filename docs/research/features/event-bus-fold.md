@@ -7,6 +7,11 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
+Updated on 2026-12-07 at commit `741b0e8684` (upstream main, after the tag
+v0.1.198, no release yet) by batch 24: the section "Changes up to
+`741b0e8684` (after v0.1.198)". It reads the commits of
+`68e42e6e61..741b0e8684` that change the SSE stream.
+
 Updated on 2026-12-06 at commit `68e42e6e61` (v0.1.198) by batch 23, with
 the notes that batches 20 to 22 left for this file: the section "Changes up
 to `68e42e6e61` (v0.1.198), batch 23". Batch 23 did not read the whole
@@ -132,7 +137,9 @@ messages both ways. Here the browser only receives on it.
    4 MiB limit and stops at a closed stream (`event-feed.ts:25`, `:48`).
    Before, the server wrote the replay with a plain `res.write`. This
    answers a part of "One slow or stuck part blocks all the others": a
-   window that cannot keep up is cut, not filled with no limit.
+   window that cannot keep up is cut, not filled with no limit. (Changed
+   after v0.1.198: an SSE window is now aborted, and its waiting output is
+   dropped. See the section "Changes up to `741b0e8684`", point 1.)
 4. **SSE stays the fallback.** The client tries the socket first and uses
    SSE for good after one miss, or after three misses in a row when a
    socket worked before (`src/lib/live-events.ts:239-251`). The desktop
@@ -292,6 +299,110 @@ The fold in `server/index.ts` now starts at `:6235-6236` (`:6256` at
      of the fold now depends on which bot owns the thread.
    - "The same work done or delivered two times, or lost": point 1. A late
      tool event of an old turn can no longer change a row of a newer turn.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads the commits from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (upstream main, 2026-12-07). No release has these commits
+yet. Each line number in this section is at `741b0e8684`. Of the files of
+this feature, only `server/sse-fanout.ts` and `server/routes/event-feed.ts`
+change. The bus, the fold, the log and the replay buffer
+(`server/harness/bus.ts`, `server/thread-events.ts`,
+`server/host/sse-replay.ts`) have no diff in the range.
+
+Two terms, each explained one time:
+
+- **Graceful close**: the server calls `res.end()`. Node first sends all
+  the output that waits in the queue of the response, then ends it.
+- **Abort**: the server calls `res.destroy()`. Node drops the output that
+  waits and closes the connection at once.
+
+1. **A slow SSE window is now aborted, not closed gracefully**
+   (`9432e777e5`, #8352).
+   1. Each SSE client has a second way to end: `abort()`
+      (`server/sse-fanout.ts:10-13`). `openSseHeartbeat` returns a function
+      for the graceful close, with an `abort` method on it
+      (`SseLifecycle`, `:108-111`, `:114`).
+   2. Both ways first stop the heartbeat and call `onClose` one time, so
+      the stream leaves the list of live streams before its connection
+      ends (`finish`, `:117-122`). Then the graceful close calls `res.end()`
+      (`:123-125`), and the abort calls `res.destroy()` (`:126-128`). An
+      abort also works after a graceful close started.
+   3. `deliverSseFrame` aborts the client when more than 4 MiB waits before
+      the write (`:23-26`). It now also checks after the write, so the
+      write that crosses 4 MiB aborts the client too (`:29-33`). A write
+      that throws aborts the client (`:42-44`). Before, all three cases
+      called the graceful close.
+   4. The heartbeat tick aborts a stream that has more than 4 MiB waiting,
+      before and after it writes the ping (`:131`, `:134`). A ping write
+      that throws aborts it (`:135-137`). A stream that is no longer live
+      still gets the graceful close (`:130`).
+   5. An `error` event of the response now aborts it (`:140`). It was the
+      graceful close.
+   6. The SSE writer of the event feed aborts the client when a send gives
+      `"disconnected"` (`server/routes/event-feed.ts:21`, `:24-28`).
+   7. Why it matters: the feed turns off the timeout of the socket
+      (`req.socket.setTimeout(0)`, `server/routes/event-feed.ts:22`). So a
+      graceful close of a window that reads nothing kept more than 4 MiB in
+      the queue of the response, with no time limit. That memory stayed
+      until the operating system ended the connection (inference from the
+      code, not measured). Now the server drops it at once.
+   8. Not changed: the WebSocket path already ended a socket with
+      `ws.terminate()` (`server/routes/event-feed.ts:45`). It checks the
+      waiting bytes only before a send (`:48`). A revoked session still
+      gets the graceful close (`closeSessionStreams`, `server/index.ts:4611-4618`).
+   9. New tests:
+      - `server/routes/event-feed.test.ts`: the write that crosses the
+        limit destroys the stalled SSE transport. The stream leaves the
+        list first, and the server ends with 0 connections.
+      - `server/sse-fanout.test.ts`: the abort comes after the client left
+        the list and its heartbeat stopped. A heartbeat aborts when the
+        limit is crossed before or during its write. An abort after a
+        graceful close still works, and a late `error` event does not
+        throw.
+      - A comment of the test says that on Windows the operating system
+        takes all 16 MiB of the queue, so `writableLength` may not reach
+        the limit there (`server/sse-fanout.test.ts:198`). The test sets the
+        value by hand.
+2. **Section 5 of `changelog.md`:**
+   - "Memory and the number of processes" and "One slow or stuck part
+     blocks all the others": point 1. A window that reads nothing no
+     longer holds 4 MiB or more of server memory.
+   - "Process control on Windows": the comment of point 1.9. The limit
+     depends on how much of the queue the operating system takes.
+3. **Statements of older sections that this changes.** Section 3.12, point
+   7, section 3.16, point 6, the section "Changes up to `54a74441f`", point
+   3, and the row "Bytes not sent to a window" of section 4.5 say that the
+   server closes the stream at 4 MiB. For SSE, the server now aborts it
+   (point 1).
+4. **Lines that moved** (checked by content at both commits):
+
+   | Cited as (at `54a74441f` or `68e42e6e61`) | At `741b0e8684` |
+   |---|---|
+   | `server/sse-fanout.ts:15` (the 4 MiB limit) | `:17` |
+   | `server/sse-fanout.ts:14-38` (the slow window) | `:16-46` |
+   | `server/sse-fanout.ts:43-49` (`live.codex.progress`) | `:51-57` |
+   | `server/sse-fanout.ts:59-86` (the shared heartbeat) | `:67-94` |
+   | `server/sse-fanout.ts:66-68` (the empty `catch {}`) | `:74-76` |
+   | `server/sse-fanout.ts:96` (the ping text) | `:106` |
+   | `server/sse-fanout.ts:110` (a stream that is no longer live) | `:130` |
+   | `server/index.ts:4650-4654` (`SSE_HEARTBEAT_MS`) | `:4644-4648` |
+   | `server/index.ts:4673-4691` (`broadcast`) | `:4667-4686` |
+   | `server/index.ts:4693-4707` (`streamJson`) | `:4688-4702` |
+   | `server/index.ts:14402-14425` (the `/api/events` handler) | `:14395-14417`, the replay `:14411-14416` |
+
+   The lines of `server/routes/event-feed.ts` do not move.
+5. **Commits of the range that change a file of this feature and that
+   another worktree owns:** none. The phone push commit `cfb53c5be4` adds a
+   field `away` to each stream (`server/index.ts:4561`, `:14400`).
+   [`notifications.md`](notifications.md) has it. It does not change the
+   frames.
+
+Read for this update: the whole diff of `9432e777e5`;
+`server/sse-fanout.ts` (142 lines) and `server/routes/event-feed.ts` (65
+lines) completely; `server/host/sse-replay.ts` lines 1-40; the diffs of
+the two test files; `server/index.ts` lines 4600-4720 and 14370-14430
+(partial).
 
 ## 2. Files read completely
 
@@ -715,7 +826,11 @@ same path. The steps below are at `54a74441f` (changed in v0.1.190).
    number but not their content (`:29`).
 7. A slow window (`sse-fanout.ts:14-38`):
    - When more than 4 MiB is not sent yet (`:15`), the server closes the
-     stream. The window connects again and gets the replay.
+     stream. The window connects again and gets the replay. (Changed after
+     v0.1.198: the server aborts the stream and drops what waits. It also
+     checks after each write and at each heartbeat
+     (`server/sse-fanout.ts:23-33`, `:131-134` at `741b0e8684`). See the
+     section "Changes up to `741b0e8684`", point 1.)
    - When a `write` returns false, the server drops `screen` frames until the
      `drain` event. It always writes the other frames.
 8. A replayed frame goes through the same `client.send` as a live frame
@@ -901,7 +1016,9 @@ numbers above. We did not measure it.
 5. The log disk fails, or the queue is full. Live delivery continues. A
    warning line in the log marks the gap (3.6).
 6. A window is slow. The server closes the stream at 4 MiB. Then the window
-   gets the replay or a full reload (3.12).
+   gets the replay or a full reload (3.12). (Changed after v0.1.198: for
+   SSE the server aborts the stream, see the section "Changes up to
+   `741b0e8684`", point 1.)
 7. A window is away for too long, or the server starts again with a new
    `STREAM_ID`. The window gets `resumed: false` and a full reload.
 8. A reply streams when the window opens. The window does not draw it until
@@ -996,7 +1113,7 @@ data: {"kind":"runtime","event":{"type":"content.delta","eventId":"…","provide
 | Log size | 256 MiB default, cut to half | `thread-log-rotation.ts:6` |
 | Log read | 300 default, 2,000 maximum, 8 MiB | `thread-events.ts:8-11` |
 | Replay buffer | 500 frames, 8,000,000 characters | `sse-replay.ts:15-17` |
-| Bytes not sent to a window | 4 MiB, for SSE and for a WebSocket | `sse-fanout.ts:15`, `event-feed.ts:48` (lines at `54a74441f`) |
+| Bytes not sent to a window | 4 MiB, for SSE and for a WebSocket. Since `9432e777e5` (after v0.1.198) an SSE stream past it is aborted, also on the write or the ping that crosses it | `sse-fanout.ts:15`, `event-feed.ts:48` (lines at `54a74441f`); `sse-fanout.ts:17`, `:23-33`, `:131-134` at `741b0e8684` |
 | Heartbeat | 15 s, one shared timer for each interval | `index.ts:4650-4654`, `sse-fanout.ts:59-86` (lines at `54a74441f`) |
 | Largest message from the browser on a WebSocket | 128 bytes, and any message closes the socket | `event-feed.ts:14`, `:61` (new in v0.1.190) |
 | Wait for `hello` on a WebSocket | 3,000 ms of visible, online time | `live-events.ts:253` (new in v0.1.190) |
@@ -1372,3 +1489,15 @@ Step 7 does not need these parts:
   `server/sessions.ts` and `server/drivers/openai-chat.ts` (other features
   change them). A cite of an older commit moves by the same amount only if
   it was still correct at `eb9059671`.
+- After v0.1.198 (`9432e777e5`): whether one frame can be larger than
+  about 4 MiB. The check after the write aborts the stream on such a frame
+  (`server/sse-fanout.ts:29-33`). The replay buffer always keeps the newest
+  frame (`server/host/sse-replay.ts:31`), and its comment says that bot
+  frames can be large (`:16`). So a window that connects again can get the
+  same frame again and be aborted again, until the frame leaves the
+  buffer. This comes from a read of the code. Nobody found a frame of that
+  size, and nobody ran it. The WebSocket path checks only before a send
+  (`server/routes/event-feed.ts:48`), so a socket still gets such a frame.
+- After v0.1.198: how long the operating system kept a stalled connection
+  after a graceful close, before `9432e777e5`. The socket timeout is off
+  (`server/routes/event-feed.ts:22`). Not measured.

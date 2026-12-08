@@ -6,6 +6,11 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
+v0.1.198) by batch 24. It reads three commits and the notes of batch 23.
+The section "Changes up to `741b0e8684` (after v0.1.198)" has them, and a
+mark "(changed after v0.1.198)" points to it.
+
 Updated again on 2026-12-06 at commit `68e42e6e61` by batch 23. It applies
 the notes that batches 20, 21 and 22 left for this file, each checked at
 `68e42e6e61`. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
@@ -96,7 +101,8 @@ These are the main facts:
 Terms used in this file:
 
 - **Data folder:** the folder that holds all data. It is `OMB_DATA_DIR`, or
-  `~/.openmausbot` (`server/data-dir.ts:45-55`).
+  a dot folder named after the product in the home folder
+  (`server/data-dir.ts:45-55`).
 - **Data format marker:** the file `data-format.json` in the data folder. It
   holds the newest format that a version left the folder in.
 - **`writes` and `reads`:** two numbers in the code of each version.
@@ -521,7 +527,8 @@ unless a line names another commit. The commits `96d23c7fb9` and
 7. **`messages.db`: one more stable order** (`c2145a5773`). The query of
    the latest bot replies orders a tie on `at` by `rowid DESC`
    (`server/message-db.ts:902-910`). The notification log has the same rule
-   (`:305`, `:323`). The schema does not change.
+   (`:305`, `:323`). The schema does not change. At `741b0e8684` these
+   lines are `:906-914`, `:306` and `:324` (changed after v0.1.198, point 5).
 8. **`server/index.ts` is 15,151 lines** (15,152 at `eb9059671`), the
    number of its ratchet (`scripts/testing/file-size-ratchet.test.ts:19`).
    `server/store.ts` is still 2,246 lines, and `server/message-db.ts` 992.
@@ -669,14 +676,17 @@ change is still `git diff 26a102f16 2bd09a761d`.
        not read these two files.
    - What still grows with the number of threads after stage (a):
      - Each thread change still writes the whole `bots.json`
-       (`server/registry-store.ts:137-154`). `BotsText` keeps one text for
+       (`server/registry-store.ts:137-154`). `RegistryText` (`server/bots-text.ts:150`
+       at `741b0e8684`, named `BotsText` here before) keeps one text for
        each bot, so one change writes the bot with all its threads. A text
        for each task was built and held back to stage (b), because it cost
        10 to 15 % more CPU with no reader (design:288-298).
      - `patchTask` reads every thread of the bot for the unread mark
        (`server/store.ts:2014`). A delete reads them again
        (`:2227-2232`, `:1027-1029`). `noteThreadActivity` still walks every
-       bot and room (`:546-552`).
+       bot and room (`:546-552`). Since `6d20303b69` it uses an index of
+       the owner, and only a miss walks every bot and room (changed after
+       v0.1.198, point 4).
 4. **How stage (a) relates to the reversal of v0.1.194.** Batch 20
    recorded that `947bc286c6` added a SQLite registry store and that
    `c986ae827f` and `f1c7c14a8f` dropped it on the same day (point 2 of the
@@ -718,9 +728,9 @@ change is still `git diff 26a102f16 2bd09a761d`.
    in v0.1.196).
    - Image labels: a publish step runs
      `node scripts/record-data-format.mjs --labels`
-     (`.github/workflows/docker.yml:647-650`). It gives two lines,
-     `org.openmausbot.data-format.reads=N` and
-     `org.openmausbot.data-format.writes=N`
+     (`.github/workflows/docker.yml:647-650`). It gives two lines, one label
+     `...data-format.reads=N` and one label `...data-format.writes=N`,
+     with the reverse-domain prefix of the product
      (`scripts/record-data-format.mjs:17-22`, `:34-36`). They go on the
      server image (`docker.yml:655`) and the Cloud home image (`:706`). They
      are image config labels, not a `LABEL` of the Dockerfile, so no layer
@@ -1256,6 +1266,185 @@ One note was not applied: the no-downgrade rule of the server install is in
 `electron/server-install.mjs`. A batch does not read `electron/`
 (`MEMORY.md`, 2026-12-02).
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads three commits of `68e42e6e61..741b0e8684` (upstream main,
+2026-12-07, after the tag v0.1.198, no release yet): `1796a926ac` (the step
+rule against the last published release), `ae6bcd3537` (the load of a
+`config.json` with bad values) and `6d20303b69` (an index of the owner of a
+thread). It also applies the notes that batch 23 left for this file. Each
+line number in this section is at `741b0e8684`. A mark "(changed after
+v0.1.198)" in sections 1 to 9 points to this section.
+
+1. **The data format did not change.** `DATA_FORMAT` is still
+   `{ writes: 2, reads: 2 }`, and the released record is still
+   `{ "version": "0.1.198", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). No version commit is in the
+   range.
+2. **The release check now uses the last published release**
+   (`1796a926ac`, #8849). Before, the workflow "Prepare next release"
+   compared the new numbers only with the record of the last version bump.
+   It read a published tag only when the record was `reads` 2 and `writes`
+   1, and only the tag of the version before. Now:
+   1. It asks for the list of releases and picks the highest tag
+      `vX.Y.Z` that is not a draft and not a prerelease
+      (`.github/workflows/prepare-release.yml:104`,
+      `scripts/record-data-format.mjs:54-73`, `:94-101`).
+   2. It reads `server/data-format.ts` of that tag and makes
+      `{ version, writes, reads }` from it. If that file is not in the tag,
+      it takes the tag's `server/data-format-released.json`
+      (`prepare-release.yml:105-110`, `record-data-format.mjs:102-105`).
+   3. It runs the script with `--published <file>`
+      (`prepare-release.yml:111`). The script first applies the old one-time
+      raise of `writes` from 1 to 2 (`enableLargeVaultWrites`, `:83-88`). Then
+      `checkPublishedFormatStep` throws "Refusing release bump against last
+      published release ..." when the numbers break the step rule. It throws
+      before it writes a file (`:44-48`, `:116-118`).
+   4. The record gets an optional field `published` with the version and
+      the numbers of that release (`server/data-format.ts:112`,
+      `record-data-format.mjs:75-81`). When the field is there,
+      `server/data-format.test.ts:37-39` checks the record against it. At
+      `741b0e8684` the record has no `published` field, because no version
+      bump came after the commit.
+   - The step rule is now in two copies: `dataFormatStepProblem` in
+     `server/data-format.ts:120-129`, and a copy in the script, "so
+     prepare-release.yml runs without installing dependencies"
+     (`record-data-format.mjs:26-41`). A test compares the two copies on
+     seven cases (`scripts/testing/record-data-format.test.ts:56-68`).
+   - A version bump by hand runs the script with no argument, so no check of
+     the published release runs (`record-data-format.mjs:45`). The test of
+     the server still compares the numbers with the record of the last bump.
+   - The pages of the list are joined with a regular expression that turns
+     `] [` into `,` (`record-data-format.mjs:98`). This can also change the
+     text of a release note, but not a tag name (read in the code).
+   - `CONTRIBUTING.md:165-174` now says that the rule is between published
+     releases, "not merely the last version bump, since a bumped version can
+     go unpublished". `CONTRIBUTING.md:152-163` replaces the list of formats
+     that the Cloud Admin kept with the image labels and the health report
+     of v0.1.196 (point 6 of the section "Changes up to `2bd09a761d`"). The
+     Admin raises its highest known format only after a release that reads
+     it has cleared its canary on the Clouds. The Admin is not in the
+     clone. `CONTRIBUTING.md:181` still says "all of it format 1".
+   - Why it matters: the design of Threads in SQLite names this change "A3"
+     and says that 0.1.188, 0.1.189 and 0.1.191 "were bumped and never
+     published" (`docs/design/threads-in-sqlite.md:1078-1082`). With the old
+     check, a release could raise `writes` past a reader that no person ever
+     got. The design plans A3 before the release that reads format 3
+     (`:111-112`, `:1345`). Its line `:111-112` still says "not built".
+3. **A `config.json` with bad values keeps the rest** (`ae6bcd3537`, #8587).
+   The load drops each bad value, in memory only, and keeps the other
+   settings (`server/stored-config.ts:68-113`, `:130-144`). A file that is
+   not JSON or not an object still gives the defaults
+   (`server/config.ts:668-679`). The save does not change: it reads the raw
+   file, so a section that the save merges keeps the bad value on disk, but
+   a save of the instances, or of a section that a save replaces whole,
+   writes the value away (`server/config.ts:855-866`, `:925-935`). The
+   full facts are in [`newer-config-unavailable.md`](newer-config-unavailable.md),
+   section "Changes up to `741b0e8684` (after v0.1.198)". This changes
+   section 3.11 item 3 and point 4 of section 8.
+4. **An index of the owner of each thread** (`6d20303b69`, #8850).
+   - `noteThreadActivity` runs at each message write
+     (`server/store.ts:1088`, `:1134`, `:1154`, `:1204`, `:1231`). Before, it
+     made one array of all bots and rooms and asked each one for the thread
+     (point 3 of the section "Changes up to `2bd09a761d`"). Now it asks
+     `threadOwners.visit` (`:546-553`).
+   - `createThreadOwnerIndex` keeps a map from a thread id to the bot or
+     room that holds it, with its place in the list, or to a list of such
+     owners (`server/thread-lookup.ts:63-136`). It is a field of the `Store`
+     (`server/store.ts:266`).
+   - **Its life.** It is in memory only. Nothing saves it, and nothing builds
+     it at start. After a restart it is empty, and the first lookup of each
+     thread fills it. So it cannot disagree with `bots.json`,
+     `groups.json` or `registry.db` after a restart.
+   - **Its checks.** A remembered owner is used only when it is still at the
+     same place in the same list and `taskIn` still finds the thread there
+     (`thread-lookup.ts:78-104`). A new bots or rooms array, or a new length,
+     clears the whole map (`:71-77`). The store makes a new array in some
+     changes (`server/store.ts:876`, `:1366`, `:1398`, `:1418`).
+   - **Its limits.** At 50,000 entries it clears the whole map (`:54`,
+     `:133`). A miss asks every bot, then every room (`:106-122`). For a bot
+     that does not hold the thread, `taskIn` reads its whole list
+     (`:23-26`). So a miss reads every thread of every owner. A thread that
+     no owner holds is not remembered, so each lookup of it is a full read
+     (`:131`).
+   - `taskIn` now also serves `activeTask`, `switchTask`, `switchGroupTask`
+     and the revoke of a thread grant at load (`server/store.ts:1966-1969`,
+     `:2180-2183`, `:968-970`, `:352`), and three room helpers
+     (`server/group-task-state.ts:11`, `:15`, `:38`).
+   - Still a full read: `workThread` (`server/store.ts:1975-1978`) and the
+     count of busy threads (`server/thread-lookup.ts:34-38`).
+   - The reference now has two caches of the owner of a thread, with two
+     rules. `createThreadBotIndex` holds bots only and keeps the first owner
+     (`server/thread-bot-index.ts:27-50`). `createThreadOwnerIndex` holds
+     bots and rooms, and all owners. Both clear all at 50,000 entries
+     (`thread-bot-index.ts:19`, `:45`).
+   - The test counts the reads of each list, not the time: 10,000 lookups
+     read at most 20,000 lists (`server/thread-lookup.test.ts:107-129`).
+5. **Notes of batch 23 for this file, checked at `741b0e8684`.**
+   - The text class of `server/bots-text.ts` is `RegistryText`
+     (`server/bots-text.ts:150`), not `BotsText`. The files
+     `server/bots-text.test.ts` and `server/bot-safety-digest.test.ts` exist.
+     They were not read.
+   - `server/save-batch.ts` (123 lines): `batchSaves` is at `:10-17`.
+     `savesOpen()` is at `:26`, and the verifier of the rows waits on it
+     (`server/registry-verify.ts:118`). A failed batched save writes one log
+     line and keeps the change in memory (`writePending`, `:41-52`). The
+     deferred delay is `min(1000, max(50, 10 × last write time))` ms
+     (`:59-71`). The exit rule and its comment on a kill on Windows are at
+     `:90-99`. A failed deferred save tries again each 1000 ms, up to 5
+     times (`:119-122`).
+   - `commitRegistryChange` is at `server/registry-save.ts:18-39`, with
+     `touched` (`:24-25`). The copy for the rollback is `snapshot`
+     (`:41-57`). The check of the named threads runs only under `VITEST` or
+     `OMB_BOTS_SAVE_CHECK=1` (`:59`, `server/registry-store.ts:104`). The
+     callers are `commitBotChange` and `commitGroupChange`
+     (`server/store.ts:629`, `:633`).
+   - The latest bot replies: `LATEST_SAID_BY_BOT_SQL` is at
+     `server/message-db.ts:906-914`, and its ties on `rowid DESC` are at
+     `:911` and `:914`. The notification log orders by `at DESC, rowid DESC`
+     at `:306` and `:324`. The lines moved by +1 from `68e42e6e61`, because
+     `3f823c0fb7` adds the optional field `pointedRefs` to the payload of a
+     follow-up (`:221`). An optional field needs no new format.
+   - The backup rule of the thread rows: `threadRowsFile` names
+     `registry.db` and its `-wal`, `-shm` and `-journal`,
+     `registry.generation`, `bots.before-rows.json`,
+     `groups.before-rows.json` and `registry-backups`
+     (`server/workspace-backup-policy.ts:54-57`). `setAsideRegistryCopy`
+     names the copies that the server sets aside, for example
+     `registry.db.damaged-` (`:61`). Most of these names are for later
+     stages.
+   - The design keeps the virtual column `routine_run_id` and its partial
+     index (`docs/design/threads-in-sqlite.md:241`, `:251`, `:288`). Stage
+     (b) built both (point 2 of the section "the thread rows").
+6. **Other commits of the range that touch this file** (not read in full):
+   - `2987e6967c` (#8856): the design of Threads in SQLite, version 5
+     (1,569 lines, it was 1,056). It splits stage (c) into (c1), a compare at
+     format 2/2, and (c2), the reader at `reads` 3. `user_version` becomes a
+     ladder: 1 for stage (b), 2 for (c1), 3 for a flipped database
+     (`docs/design/threads-in-sqlite.md:11-16`). It adds a release plan with
+     gates (`:1481`). The `design:NN` cites of this file are at version 4
+     (`2bd09a761d`) and are not mapped to version 5.
+   - `acc5b71bd6`: the doctor sets mode 0600 on the mailbox store and its
+     key too (`server/doctor/checks/secret-modes.ts`).
+     [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)
+     owns it.
+   - `5fba4afc6a`: `workThread` also gives a thread that was archived when
+     its result came back (`server/store.ts:1977`).
+   - `4632e41b01`: a reload of `config.json` on `SIGHUP`. It uses the strict
+     check of the reload.
+7. Section 5 of `changelog.md`:
+   - "One slow or stuck part blocks all the others": point 4 removes one
+     more read of every thread from each message write. It is one more fix
+     of this kind (v0.1.195, v0.1.196). The first lookup of each thread
+     after a start, and each lookup of a thread that no owner holds, still
+     read every thread.
+   - "A file written over after a failed read": point 3 narrows the case of
+     `config.json`. An instance that the load dropped is still deleted at
+     the next save of an instance.
+   - "State lost at a restart or a crash": the index of point 4 holds no
+     state, so a restart cannot leave it wrong. Point 2 closes a path to a
+     rollback onto a release that cannot read the data.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its files completely, and the
@@ -1336,7 +1525,7 @@ lead checked the key claims against the code (section 2.3).
 | No production code calls `checkInvariants` | grep of `server`, `src`, `electron`, `scripts` | Correct |
 | The restart block is at `runtime.ts:125-155` and has a fifth branch | `server/runtime/runtime.ts:109-158`, `server/memory-freeze-restart.ts:40-55` | Correct |
 | `report()` calls the runner before it writes `reportedAt` | `server/runtime/runtime.ts:790-803` | Correct |
-| A schema-invalid `config.json` loads as defaults, and a `replaceInstances` save writes the default fleet | `server/config.ts:698-713`, `:884-885`, `:958-961`, `:1135-1137`, `server/index.ts:11799` | Correct |
+| A schema-invalid `config.json` loads as defaults, and a `replaceInstances` save writes the default fleet | `server/config.ts:698-713`, `:884-885`, `:958-961`, `:1135-1137`, `server/index.ts:11799` | Correct at `ed8cb7278`. Since `ae6bcd3537` the load drops only the bad values, and the save deletes only the dropped instances (changed after v0.1.198, point 3) |
 | `CONTRIBUTING.md:168` says "all of it format 1" | `CONTRIBUTING.md:168` | Correct. The text is out of date |
 
 For the update to `2bd09a761d` (v0.1.197), the readers read these files
@@ -1421,13 +1610,13 @@ Edge cases:
 4. An unreadable marker:
    - While `writes` is 1, the server writes one warning and takes the data
      as format 1 (`:55-57`).
-   - While `writes` is 2 or more, the server stops: "OpenMausBot startup
+   - While `writes` is 2 or more, the server stops: "<product> startup
      failed: <file> cannot be read, so this version cannot tell whether it
      understands the data in <dir>. Nothing was changed. ..." (`:59`).
 5. If `marker.format` is more than `reads`, the server stops: "... the data
-   in <dir> was written by a newer OpenMausBot (<writtenBy>), in a format
+   in <dir> was written by a newer <product> (<writtenBy>), in a format
    this version (<version>) cannot read. Nothing was changed. Install
-   OpenMausBot <writtenBy> or newer, or put back the copy of the data taken
+   <product> <writtenBy> or newer, or put back the copy of the data taken
    before that update." (`:65`, `:68-73`).
 6. `dataFormatAtStart` catches only `DataFormatError`. It writes the message
    with `console.error` and calls `process.exit(1)` (`:132-136`). Other
@@ -1489,6 +1678,9 @@ touched (`CONTRIBUTING.md:114-120`).
    when the published tag before it already reads 2 (`:21-26`,
    `.github/workflows/prepare-release.yml:102-114`). The pull request text
    warns when `server/data-format.ts` changed (`prepare-release.yml:125-130`).
+   Since `1796a926ac` the workflow also checks the new numbers against the
+   last published release, and the script refuses a bump that breaks the
+   step rule (changed after v0.1.198, point 2).
 6. Since v0.1.196 the same script also prints the numbers as image labels
    (`--labels`), and the Cloud health report sends the marker and the
    numbers (`server/cloud-health.ts:369`, `server/data-format.ts:45-49` at
@@ -1569,7 +1761,7 @@ The checks that repair stored data:
 | Private files | Sets mode 0600 on thirteen files (`server/doctor/checks/secret-modes.ts:10-18`). It was eight files at `ed8cb7278`. `9439adb87` (after v0.1.187) added the three Vault files and `mcp-oauth.json`, and `2576853d6` added `boat-sign-in.json` (changed in v0.1.190) | see `file-modes-atomic-writes-redaction.md` 3.4 |
 | Data format, lease, settings file | Report only | `server/doctor/checks/data-format.ts:12-25`, `settings-file.ts:20-22` |
 
-The command `openmausbot doctor --data [--fix] [--json]` runs the same
+The CLI command `doctor --data [--fix] [--json]` runs the same
 checks. It exits with 8 while a problem is left (`server/doctor/command.ts:28`).
 With `--fix`, it refuses when another user owns the data folder or when a
 live server holds the lease (`server/doctor/run.ts:97-114`).
@@ -1648,7 +1840,9 @@ same as the last text written or read (`server/registry-store.ts:96-97`,
 (`server/atomic.ts:136-148` at `68e42e6e61`). After each write, the
 rows of stage (b) follow in a later turn (section "Changes up to
 `68e42e6e61` (v0.1.198): the thread rows", point 3) (changed in v0.1.198). There are three kinds of
-save (`server/registry-store.ts:20-30`, `server/save-batch.ts`):
+save (`server/registry-store.ts:20-30`, `server/save-batch.ts`). The lines
+of `server/save-batch.ts` and `server/registry-save.ts` at `741b0e8684` are
+in point 5 of the section "Changes up to `741b0e8684`":
 
 1. **Now.** A synchronous write. `commitRegistryChange` keeps a snapshot,
    applies the change, saves, and puts the snapshot back if the save fails.
@@ -1894,6 +2088,12 @@ At `ed8cb7278` they did not change, except one merge of the `vps` section
    empty (`server/config.ts:1135-1137`). So the saved instances of the
    person become the default fleet. A dated copy is made first
    (`server/config.ts:989`).
+   Since `ae6bcd3537` this is narrower. The load drops only the bad values
+   and keeps the valid instances. A `replaceInstances` save still deletes
+   each instance that the load dropped, and writes the default fleet only
+   when the load dropped all of them (`server/config.ts:925-935`,
+   `:1100-1102`, `server/index.ts:11738-11750` at `741b0e8684`) (changed
+   after v0.1.198, point 3).
 
 New in this file: two writers change `config.json` with no dated copy.
 `migrateLegacyFeatureFlags` at each start (`server/legacy-feature-flags.ts:22`)
@@ -1908,7 +2108,7 @@ so they can race a running server.
   keeps its own copies (`:115-119`).
 - The restore compares the application version, not the format. It refuses
   a backup from a newer version: "This backup was made by a newer
-  OpenMausBot version." (`server/workspace-backup.ts:624-630`).
+  <product> version." (`server/workspace-backup.ts:624-630`).
 - A restore uses a journal with the phases `applying`, `committed` and
   `rolled-back`. A crash during `applying` is rolled back at the next start
   (`server/workspace-backup.ts:910-970`).
@@ -2045,12 +2245,12 @@ sees:
   that were fixed and that need a person, never a path
   (`server/routes/status.ts:55-61`, `docs/self-hosting.md:1994-2000`).
 - **On a failed registry save:** "Couldn't save <action>: another program is
-  holding OpenMausBot's bots.json, or its folder is read-only."
+  holding <product>'s bots.json, or its folder is read-only."
   (`shared/registry-save-failure.ts:5-9`).
 - **On a refused settings save:** status 503 and a text that names
-  `openmausbot config restore` and the copy that was kept
+  the CLI command `config restore` and the copy that was kept
   (`server/config-backup.ts:62-79`).
-- **The command line:** `openmausbot doctor --data` prints `ok`, `fixed`,
+- **The command line:** the CLI command `doctor --data` prints `ok`, `fixed`,
   `PROBLEM` or `FAILED` for each check (`server/doctor/command.ts:12-27`).
 
 No window state says "the settings file was ignored" or "running on
@@ -2203,6 +2403,8 @@ Each point has a reason of one of these kinds:
 4. **An unreadable store stops the start with one line, the same as the
    marker.** The reference stops for the marker, but starts empty for a
    corrupt `bots.json` and uses defaults for a schema-invalid `config.json`.
+   Since `ae6bcd3537` it drops only the bad values of `config.json` (changed
+   after v0.1.198, point 3).
    Reason: one rule is less code and the person sees the problem at once.
    The boundary with P22: this point is for a file that is not JSON or that
    the program cannot read. P22 is for one section that fails the schema in
@@ -2263,7 +2465,7 @@ Each point has a reason of one of these kinds:
 |---|---|---|
 | State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`). Since v0.1.198 a save that fails after its rename is written over by the next save, but not when the server stops first (`server/atomic.ts:136-148` at `68e42e6e61`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
 | The same work done or delivered two times, or lost | Message upsert on `(thread_id, id)`. Command receipts in one transaction. Enqueue dedupe (`server/runtime/runtime.ts:236-239`). A rerun can repeat an outward action that the port does not see. A report is at least once, a poll at most once. Parked and woken are two transactions | Points 8, 9, 10 |
-| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22). (batch 23) Of the new files of v0.1.198, `usage.json` refuses to write, and `bot-link-commands.json` writes over a damaged file (`server/bot-link/link-grants.ts:20-22`, `:34-39` at `68e42e6e61`) | Points 3, 4 |
+| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22). Since `ae6bcd3537` it loses only the instances that the load dropped (changed after v0.1.198, point 3). (batch 23) Of the new files of v0.1.198, `usage.json` refuses to write, and `bot-link-commands.json` writes over a damaged file (`server/bot-link/link-grants.ts:20-22`, `:34-39` at `68e42e6e61`) | Points 3, 4 |
 | One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`). Since v0.1.198 the thread rows run their start and repairs in slices of 5 ms, but a lasting failure of a row commit can make a new try in each turn of the event loop (section "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11) | Point 14, P1536 |
 | Tests that fail by chance | The runtime has a fake Clock with `now` and `monotonic`. The store tests use fake timers. Candidates: `setImmediate` waits, inode checks, real-server starts | The `Clock` trait of `changelog.md` section 7. A test of our store opens an in-memory database |
 
@@ -2343,3 +2545,14 @@ Each point has a reason of one of these kinds:
   before v0.1.198 keeps its old mask comes from the code of `appendMessage`
   (the mask runs only at write), not from a run. `redactBotAuthored`
   (`server/message-redaction.ts`) was not read beyond its call.
+- For batch 24: the commit `1796a926ac` was read in the code and its test,
+  not in a run of the workflow. Whether the GitHub list of releases is in
+  order of tag, and whether the merge of its pages can change a tag name,
+  was not checked. The test files `server/bots-text.test.ts` and
+  `server/bot-safety-digest.test.ts` were not read. The `design:NN` cites
+  of this file are at version 4 of `docs/design/threads-in-sqlite.md`
+  (`2bd09a761d`) and are not mapped to version 5 (`2987e6967c`). Version 5
+  was read only at `:11-16`, `:111-112`, `:241-288`, `:1078-1082`,
+  `:1182-1184`, `:1345` and `:1481`. That a thread added to a second owner
+  is missed by the owner index comes from the code of `visit`
+  (`server/thread-lookup.ts:78-104`), not from a test.
