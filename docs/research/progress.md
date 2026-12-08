@@ -1795,3 +1795,117 @@ The next free number is P1669.
     `26a102f16..2bd09a761d`. `engines-and-accounts` sections 6 and 8 were
     read by search only.
 - The worktrees stay until their pull requests are merged.
+
+## Batch 24, started 2026-12-07
+
+The author said "start the next analyzing features". The reference had
+no release after v0.1.198, but upstream main had 141 commits after the
+tag. The author chose to read the unreleased backend commits and to apply
+the "For other files" notes of batch 23 in the same batch, with two
+worktrees at a time. The main session pinned the clone at upstream main
+`741b0e8684` (2026-12-07) with `scripts/reference.sh 741b0e8684`. Upstream
+main moved to `2fcfc4ec9a` during the pin; this batch stops at
+`741b0e8684`. The status line showed 47% of the weekly limit left at the
+start and 27% at the end. `caffeinate -i` kept the computer awake.
+
+The range is `68e42e6e61..741b0e8684`: 141 commits (not merges). The tag
+v0.1.198 is an ancestor of `741b0e8684`, so the range has no copied
+commits. 93 commits change backend files (listed with `--full-history`).
+No commit changes `enterprise/`. `server/data-format-released.json` does
+not change. Two new documents of the reference: `docs/localization-it.md`
+(store) and `docs/verification/self-help.md` (engines; it belongs to
+`app-settings`).
+
+Each research file had one owner worktree, as batch 23. The map of
+commits to research files by citation was not useful, because nearly
+each research file cites `server/index.ts`. The main session gave each
+commit to a worktree by hand. Each worktree also applied the batch 23
+notes for its files, and the notes of the worktrees of this batch that
+finished before it.
+
+| # | Worktree | Research files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-store-b24` | 15: the store, threads, backup, the headless server, file modes, flags, settings and 8 more | 20: the SIGHUP reload, `stored-config.ts`, the mailbox key modes, the thread-owner index, room posts to an archived thread, retention, backup picks, phone push, the Rust relay | 8M to 16M | 4 of 4 match | P1669 to P1679 | #251 |
+| 2 | `update-security-b24` | 15: automations, the bot box, chat apps, connected apps, MCP, memory, skills, security, secrets and 6 more | 26: routines for several bots, a skill for a department, `/refine`, the sentinel, the secret cards, the bot-box egress, the office network, the broker limits, the data tools | 15M to 30M, plus 2 readers for the ranges that the first pass skipped | 4 of 4 match | P1680 to P1707 | #252 |
+| 3 | `update-engines-b24` | 21 (20 changed): engines, ACP, the driver contract, tools, approvals, the turn and process lifecycles, context, chat, limits | 24: MiniMax Code, the paid-plan hold, the Droid catalog, the tool budget, Sonnet 5.5 (1M), keep-warm, the local queue, the browser script, the self-help tool, compaction | 30M to 50M, plus 1 reader for `engines-and-accounts` sections 6 and 8 | 4 of 4 match | P1708 to P1726 | #253 |
+| 4 | `update-team-b24` | 24: team, coordination, attachments, images, avatars, `mascot`, `onboarding` and the backend parts of the UI pages | 13: the archive of a standing work thread, places, the room clock, the checkpoint git queue, 100 images a day, files beside the chat, the mascot look | 25M to 35M | 4 of 4 match | P1727 to P1737 | #254 |
+
+The agents numbered their proposals WS, WX, WE and WT. The main session
+gave the P-numbers in the order in which the worktrees finished. The
+engines agent used the label WE19 only as the end of a range, so its
+numbers were closed up. The next free number is P1738.
+
+- What went wrong, and what to do next time:
+  - **The engines workflow stopped one minute after its start.** An
+    interrupt at 20:59 stopped all its readers. The lead then waited on
+    a workflow that had stopped, and the watcher counted it as busy for
+    an hour. Check the report files of a workflow after about 15 minutes:
+    a report that keeps only its file list is a stop.
+  - **The watcher said "finished" too early three times.** An update
+    batch changes files that exist, so "the file exists" is not a
+    finish. The watcher now needs changed files in `docs/research` or
+    `docs/plan`, and counts as busy: "esc to interrupt", "to stop
+    workflow", "agents · ", "Waiting for N dynamic workflow", "Waiting
+    for N background agent", the progress bar `▱` and the mark `◯`.
+  - **The usage limit stopped engines once** (22:13 to 23:20). The
+    harness restarted its open readers after the reset.
+  - **Two leads read files in ranges.** The author approved extra
+    readers for the security files, `automations.md` and
+    `engines-and-accounts` sections 6 and 8. Tell each reader again that
+    "read completely" covers our research and plan files too.
+  - A send with `orca terminal send` can print "no turn start was
+    observed". Read the screen to confirm the delivery before a second
+    send.
+- Findings that the author can want to see first:
+  - The new slot count of a local server has no effect:
+    `decodeConfig` drops `localConcurrency`
+    (`server/drivers/openai-compat.ts:180-212`).
+  - A "needs a paid plan" refusal of the SDK coding engine counts as a
+    sign-out, so the bots move to their backup with "is signed out"
+    (`server/host/limit-takeover.ts:94-95`, P1712).
+  - A routine for several bots checks the access of the person for its
+    first bot only (`server/host/visibility-host.ts:114-120`,
+    `server/routine-input.ts:118`, P1680).
+  - The config recovery goes one way: start keeps the good part of a
+    partly invalid `config.json`, a reload refuses it, and a save with
+    `replaceInstances` deletes what the load dropped
+    (`server/stored-config.ts:68`, `server/config-reload.ts:129-132`,
+    `server/config.ts:925`, P1669).
+  - `server/bot-cwd.ts:49-53` keeps the old "inside" text rule after
+    `3ecad1cabe`, so a folder `<data folder>/..x` is outside (P1736).
+  - A phone with only the client scope cannot say that it is away
+    (`server/request-auth.ts:375`, P1679).
+- A candidate row for section 6 of `changelog.md`, not checked by the
+  main session: `5fba4afc6a` reverses the rule of v0.1.180 that the
+  standing work thread is never archived. Add it when a release has it.
+- Open points for the author: decision D24 is out of date (the cursor is
+  now drawn by the avatar engine); the reference's `NOTICE` names the
+  avatar engine 0.3.0, but 0.4.0 is bundled; `server/review-signals.ts:1-3`
+  and `server/routine-review-gate.ts:1-3` credit an MIT project, for a
+  later port.
+- Not done:
+  - The batch 24 proposals are not yet in the table "The problems of the
+    reference, and the proposals" of `docs/plan/README.md`, as for the
+    batches after 14. The engines agent asks for a row for P1722 (the slot
+    count of a local endpoint).
+  - Notes for files of a worktree that finished first are not applied:
+    the security, engines and team notes for the store files, and the
+    team notes for the security and engines files. One example: a backup
+    or a restore is refused (HTTP 409) while a sign-in is open
+    (`workspace-backup`). The reports are in `.research/batch-24/` of the
+    main checkout.
+- Commits with a backend file and no reader (10), and why: voice and
+  speech (`18dfea1b26` meetings, `e6141606fd`, `31c6bde7a0`; voice is
+  "not planned"); the phone video (`d03fa2bfc6`); the cloud browser
+  (`3d5bddac84`, `bdcacab067`, `6cd9fd92ae`, the Cloud); screen control
+  (`5255935c18`, "not planned"); moving a bot back (`8b86feb987`, moves
+  are "not planned"); tests only (`c8c97580a9`).
+- Commits with no backend file (48), one group each:
+  - Chat, composer, sidebar, panels and other UI (27): `026a769c0c`, `0b23f7426d`, `240939def2`, `2ba1f5b310`, `2dbe06e48f`, `2f31579d17`, `3141d2472b`, `31b1bb2e6e`, `3886cd751e`, `41bc5d6e63`, `4c437c4428`, `627ce1e9b1`, `6ac39cd91c`, `848c392abe`, `8bf8ae2788`, `8d723000e4`, `8f7eff719d`, `994039a9d4`, `ac64973403`, `beea810585`, `c0950703a3`, `c333b68755`, `c54a6a986b`, `c983ae9873`, `cacc845ed9`, `d3f558aedf`, `d5923bb9bf`.
+  - Desktop, web and phone apps (11): `0bcf8adfe8`, `29eaab7bc6`, `4b7e7be9a1`, `4ba7aecd66`, `5f6808f49b`, `90d2f0256e`, `a7b4a51c4c`, `b2ddb416d0`, `c5cb1140af`, `def1d05541`, `e67019b0e6`.
+  - Translations (3): `3fb2c2e050`, `6f4d34321f`, `80a088049a`.
+  - Tests, CI, build and packaging (4): `0d91419069`, `38e3426094`, `3a0ece2193`, `45bae9b8af`.
+  - Documents and prices (2): `2987e6967c` (Threads in SQLite, version 5 of the design), `a3aaaa548d`.
+  - Repository (1): `f9f4821643`.
+- The worktrees are removed. The branches stay until their pull requests
+  are merged.
