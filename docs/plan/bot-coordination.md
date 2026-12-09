@@ -41,6 +41,10 @@ the reference project.
 - **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
   v0.1.198. The new proposals are P1730 and P1731. The main session gives
   them their P-numbers.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`,
+  after v0.1.199. No proposal is new or overtaken. The section "New facts
+  at `551b3a887f` (v0.1.199 and after)" at the end of this file adds facts
+  to P1666, P1667, P1153, P1287/P1446, P1731 and P820.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -945,3 +949,45 @@ here is at `741b0e8684`. The main session gives the P-numbers.
 - **P1666.** The flag `features.placesWorkTogether` is
   `server/config.ts:215` and `server/index.ts:1402`. `link.ts` and
   `owner-lineage.ts` do not change in the range.
+
+## New facts at `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read `741b0e8684..551b3a887f`. The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)". Each line of the
+reference here is at `551b3a887f`. The rooms, the hand-offs and the
+runtime do not change in the range. No proposal is new: the code read
+shows no new problem that a proposal must answer.
+
+- **P1666.** The rules of what crosses a link now hold also on a server
+  whose owner's app linked My Cloud itself, whatever the flag
+  `features.placesWorkTogether` reads (`heldToOwner`,
+  `server/bot-link/owner-lineage.ts:50-56`; `server/index.ts:1401`;
+  commit `d4b921748a`, in v0.1.199). A link record that cannot be read
+  counts as such a link (`:55`). So "on" is now a fact of each link, not
+  one flag of the place. This agrees with the typed origin of P1666: our
+  link row can store the kind of pairing with the row. The flag is still
+  `server/config.ts:215`. The cites of P1666 move: `owner-lineage.ts:55-74`
+  is `:63-82`. `link.ts:229-259`, `:350-351`, `:586` and `far-side.ts` do
+  not move.
+- **P1667 (Auto routing).** The time of the routing call is now set by the
+  decision model: `decider.timeouts.roomRoutingMs` of `config.json`
+  (50 to 30,000 ms), else 5,000 ms on Workers AI, else 1,500 ms
+  (`server/decider/index.ts:26`, `:28`, `:97-102`, `:388`;
+  `server/decider/config.ts:71`; commit `d7ece5d3b3`, in v0.1.199,
+  "Fixes #8766"). Our router takes its time limit from the decision model
+  setting, with a default for each provider. `server/index.ts:10577` is
+  `:10576`.
+- **P1153 and section 3.21 of the research (files in a hand-off).**
+  `attach_file` can now open any readable file at Full access on an
+  unboxed self-hosted install, but the `files` of `coordinate_bots` cannot
+  (`server/index.ts:10923`, `:13054`, `:13703`; commit `00ad8bb789`, in
+  v0.1.199). When we port the files of a hand-off, one rule decides what a
+  bot may send, for both paths.
+- **P1287 and P1446.** The mask of a hand-off result is
+  `server/index.ts:3920`.
+- **P1731.** The turn start that clears the close is
+  `server/index.ts:7628`, and the reopen is `:13588`.
+  `server/host/finished-work.ts` and `server/store.ts` do not change.
+- **P820.** The turn paths read the image capability at
+  `server/index.ts:7498` and `:9577`. `server/routes/bot-patch.ts:255-257`
+  does not move.

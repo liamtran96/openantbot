@@ -19,6 +19,13 @@ This update read only `68e42e6e61..741b0e8684` (section "Changes up to
 `741b0e8684` (after v0.1.198)"). The four contact cards and the approval
 rules did not change.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, after v0.1.199.
+This update read only `741b0e8684..551b3a887f` (section "Changes up to
+`551b3a887f` (v0.1.199 and after)"). The four contact cards and the
+approval rules did not change. A Disconnect now also leaves the key in one
+more dated copy of `config.json`. This was true before, but it was not
+read.
+
 Read on 2026-11-26 at commit `96ff84455` of the reference project. The HEAD
 of the local clone was `96ff84455`, so the readers read the files directly.
 All paths are in the reference project unless a line says "ours". The
@@ -342,7 +349,9 @@ same.
    requests (`server/drivers/grok-build/driver.ts:73`). So the comment
    is not true for that engine, and a contact-card call below Full access
    still goes out with no card. This is inferred from the code. No test
-   covers it.
+   covers it. Note (batch 25): at `551b3a887f` the mount is at
+   `server/index.ts:7763-7765` and the comment at `:7762`. The facts did
+   not change.
 3. `93a473ee5d` applies a level check in a second place: the settings
    route now refuses This computer on such an engine below Full access
    (`server/routes/bot-patch.ts:670-675`), and the turn skips a sticky
@@ -353,7 +362,8 @@ same.
    elsewhere". A sticky This computer below Full access now sets
    `wants = undefined` (`:8016`), so the turn takes the automatic place.
    The commit message says that the sticky place becomes Auto. This is
-   only about this computer, not about the cards.
+   only about this computer, not about the cards. Note (batch 25): at
+   `551b3a887f` these lines are `server/index.ts:8008` and `:8015`.
 
 **Lines that moved.** Use the new line only where the citation was at
 `68e42e6e61`.
@@ -378,6 +388,90 @@ the auto-compact). The cited lines `:676-680`, `:789-797`, `:858-859`,
 section "Changes up to `26a102f16`": at `26a102f16` and at `741b0e8684`
 the code sets `bypassPermissions` at `claude.ts:678` (the old
 `claude.ts:953-957` at `96ff84455`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, upstream
+`main` of 2026-12-08). The release v0.1.199 (`e096d48b4c`) is in the
+range. Only the backend was read. Each line number in this section is at
+`551b3a887f`.
+
+**What did not change.** These files have no diff in the range:
+`server/auto-approve.ts`, `server/outbound-hold.ts`,
+`server/outbound-requests.ts`, `server/provider-tool-allow.ts`,
+`shared/outbound.ts`, `packages/phone-protocol/src/outbound.ts`,
+`server/drivers/turn-mcp.ts`, `server/drivers/acp/capabilities.ts`,
+`server/drivers/acp/core.ts`, `server/drivers/grok-build/driver.ts`,
+`server/drivers/claude-asks.ts`, `server/contracts.ts`,
+`server/local-routing.ts`, `server/mcp-registry.ts`, `server/mcp-oauth.ts`,
+`server/mcp-probe.ts`, `server/host/mcp-chat.ts`,
+`server/host/team-connections-host.ts`, `server/key-hint.ts`,
+`server/vault/mcp-keys.ts`, `server/routes/mcp-servers.ts`,
+`server/meetings/routes.ts` and `shared/today-outcomes.ts`. So the four
+cards, the outbound rule, the gap of section 3.6 and the path of P1454 are
+the same. The command that shows the commits of the cited files:
+`git log --oneline --no-merges --full-history 741b0e8684..551b3a887f --
+<each path that this file cites>`. It gives 14 commits. Three of them
+change a fact near this feature (the table). The others change only
+`server/index.ts`, `server/drivers/claude.ts` or other code.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| Each save of `config.json` first writes a dated copy of the file as it was (`server/config.ts:953`, before the write at `:954`). The prune keeps the 10 newest copies (`server/config-backup.ts:16`, `:141-153`). The commit adds one rule: the prune also keeps the copy that a restore reads (`:145-146`) | `a0a5de52d4` (#8897) | `server/config-backup.ts:88-110`, `:141-153`; `server/config.ts:953-954` | 3.5 "Disconnect", point 3; section 9 (the rotation) |
+| A Test of a server whose sign-in token the server refused now renews the token once and tests again. It signs the person out only when the renewal fails or the new token is refused too. Before, the Test signed the person out at once. This touches the sign-in cards (AgentMail, AgentPhone), not the key cards | `6dc967dce3` (#8557) | `server/host/mcp-config.ts:285-298` (the renewal at `:292-294`) | 3.2, step 5 (a border fact) |
+| A loopback caller with no session now needs the desktop token to read `GET /api/mcp/servers`. The comment says that the URL or the arguments of a server can hold keys. The listing itself did not change: it still gives header names only | `016ad5873d` (#8626) | `server/request-auth.ts:711-714`, `:805` | 3.5 "Read", point 1 (a border fact) |
+
+**What this means for a key card.**
+
+1. A Disconnect is a save of `config.json` (section 3.5). So the save
+   that removes the key first copies the old file, with the key, into a
+   new dated copy (`server/config.ts:953`). The key then stays on disk
+   until ten later saves push that copy out (`server/config-backup.ts:147`).
+   A restore that reads that copy keeps it one save longer (`:146`). This
+   is read from the code. Which actions save `config.json`, and how often,
+   was not counted.
+2. A sign-in card keeps its sign-in after one early token refusal at a
+   Test, as a real call already did. The Test after a sign-in (3.2, step
+   5) can now pass where it failed before.
+3. The approval path of a contact-card tool did not change on any engine.
+
+**Lines that moved.** Use the new line only where the citation was at
+`741b0e8684`.
+
+| File | At `741b0e8684` | At `551b3a887f` |
+|---|---|---|
+| `server/index.ts` (the comment "User MCP servers' tools are never pre-allowed") | `:7763` | `:7762` |
+| `server/index.ts` (the mount of the person's servers with `customMcp`) | `:7764-7766` | `:7763-7765` |
+| `server/index.ts` (`localComputerAllowed` before a mount) | `:7791` | `:7790` |
+| `server/index.ts` (the same on a room turn) | `:9833` | `:9832` |
+| `server/index.ts` (the comment "An explicit place that cannot be attached fails the turn") | `:8009` | `:8008` |
+| `server/index.ts` (`wants = undefined`) | `:8016` | `:8015` |
+| `server/index.ts` (the hold of the Composio relay, `server/index.ts:14257` at `96ff84455`) | not mapped | `:14270` (`outboundHold.hold`), and `:14306` (`beforeDispatch`) |
+| `server/drivers/claude.ts` | `:676-680`, `:678`, `:789-797`, `:858-859`, `:971-990`, `:1014` | no move (`3da8392808` and `bfefcb28e6` change lines only in place) |
+| `server/host/mcp-config.ts` | `:135-244` | no move (the change is after `:282`) |
+| `server/config-backup.ts` | `:13-16` | no move |
+
+### Notes from other groups and worktrees
+
+- Applied: the prune of `config-backup.ts` keeps the restore source
+  (batch 25, store worktree, reader D-settings, and the engines worktree,
+  reader engines). Checked at `551b3a887f`: `server/config-backup.ts:141-153`,
+  `:146`. The reader D-settings also says that the save caller
+  `server/config.ts:953` passes no `skip`. Checked: true. It is the first
+  row of the table and point 1.
+- Applied: `6dc967dce3` renews a refused sign-in at a Test (batch 25,
+  security worktree, reader mcp). Checked at
+  `server/host/mcp-config.ts:292-297`. It is the second row of the table.
+  The full facts belong to `custom-mcp-servers.md`.
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "A secret or an access right in the wrong place": not fixed for the
+  key cards. Point 1 shows that a Disconnect puts the key into one more
+  copy on disk. P343 answers it.
+- "State lost at a restart or a crash": not touched.
+- "Sign-in to an outside service": better for the sign-in cards (the
+  second row).
 
 ## 2. Files read completely
 
@@ -1146,7 +1240,10 @@ author decides.
 - What the approval card shows for `invoke_api_endpoint` (the method and the
   path that the person sees).
 - How the backups rotate, so how long a key stays on disk after Disconnect
-  (`server/config-backup.ts` read 1-40 only).
+  (`server/config-backup.ts` read 1-40 only). Note (batch 25): answered.
+  Each save writes one copy, and the 10 newest stay. See the section
+  "Changes up to `551b3a887f`", point 1. How often a person saves
+  `config.json` is still not known.
 - If the remote proxy masks the header value in its logs.
 - If a later 401 at a call turns a key card off.
 - If a bot-added server with `Bearer vault:<id>` at a card address lights
@@ -1172,4 +1269,5 @@ author decides.
   `autoVerdict` for a contact-card call (section "Changes up to
   `741b0e8684`" item 2) is inferred from the code. No test was run.
 - Batch 24: where a turn goes when a sticky This computer is skipped
-  (`server/index.ts:8016`) was read only to `:8030`.
+  (`server/index.ts:8016`) was read only to `:8030`. That line is
+  `:8015` at `551b3a887f`. Not read further in batch 25.

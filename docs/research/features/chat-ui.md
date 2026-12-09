@@ -38,6 +38,13 @@ numbers keep their commit.
 `741b0e8684` (after v0.1.198)": comments on files, the Tab suggestion and
 the resume of a paused script run. Its line numbers are at `741b0e8684`.
 
+**Updated on 2026-12-09 to commit `551b3a887f`** (upstream main of
+2026-12-08, after the tag v0.1.199 `e096d48b4c`). Only the range
+`741b0e8684..551b3a887f` was read, in the section "Changes up to
+`551b3a887f` (v0.1.199 and after)". No commit of the range changes the
+backend of this feature. That section has the moved lines and one
+correction of the batch 24 section.
+
 This file adds to three earlier files, which read the reference at `3aec210`:
 
 - [`event-bus-fold.md`](event-bus-fold.md), sections 3.13 to 3.16 and 5. This
@@ -914,7 +921,9 @@ ranges.
      (section 3.14) gets no comments from the server. Whether the window
      keeps them is UI, and was not read.
    - A send that carries `pointed` is never taken as the answer to a
-     parked question (`server/index.ts:7553`).
+     parked question (`server/index.ts:7553`). This is true only for a
+     direct send. A queued send that drains later has no `pointed` at the
+     guard (corrected in batch 25: see the section "Changes up to `551b3a887f`", item 2).
 5. **The Tab suggestion drops a lead-in** (`741b0e8684`).
    `cleanSuggestion` gives null when its line ends with ":" or "："
    (`shared/suggested-reply.ts:76-77`). The comment says: "A line ending in
@@ -969,9 +978,120 @@ Problems of `changelog.md` sections 5, 6 and 7 in this range:
   moment keeps the run, and the route saves it back after the take.
 - The same work done two times: not found. A message with comments is
   never taken as a parked answer, so it is never consumed two times as an
-  answer and a turn (item 4).
+  answer and a turn (item 4). This is not true for a queued message (corrected in batch 25: see the section "Changes up to `551b3a887f`", item 2).
 - A turn or a wait that does not end, and a feature added then removed:
   not found.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25).
+`551b3a887f` is upstream main of 2026-12-08. The tag v0.1.199
+(`e096d48b4c`) is inside the range, and `741b0e8684` is an ancestor of it,
+so the items of the section "Changes up to `741b0e8684`" are in v0.1.199
+too. Each line number in this section is at `551b3a887f`. Only the
+backend was read (`MEMORY.md`, 2026-12-02).
+
+The release note of v0.1.199 has these lines for this file
+(`announcements/releases.json:15`, `:24`): "**Word, spreadsheet, PDF and code
+files open beside the chat.** Select part of one to leave the bot a
+comment." (the file comments, item 1 of the batch 24 section) and "**A
+reply's first words appear solid at once,** the working line arrives in a
+beat, and its sheen glides instead of ticking." (UI, not read).
+
+### 1. No backend change of this feature
+
+No commit of the range changes a server file of the live reply, the live
+step, the queue, the file comments, the Tab suggestion or the Skill
+Burger. This command shows it, for the server files that this file cites:
+
+```
+git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- \
+  server/harness server/step-summary.ts server/steer-queue.ts \
+  server/message-db.ts server/store.ts server/routes/bot-messages.ts \
+  server/pointed.ts shared/file-comment.ts shared/suggested-reply.ts \
+  server/skill-burger shared/skill-burger server/direct-apply.ts \
+  server/tagged-answer.ts server/host/idle-threads.ts \
+  server/host/sse-replay.ts server/turn-watchdog.ts \
+  packages/phone-protocol/src/runtime-events.ts server/config.ts
+```
+
+It gives three commits, and none changes this feature:
+
+- `bfefcb28e6` (in v0.1.199) adds two optional fields to the wire type
+  (`packages/phone-protocol/src/runtime-events.ts:49-50`, `:53-57`). The
+  start event of a session can carry `startup` (the time to start the
+  process and to list the tools of each MCP server). `turn.started` can
+  carry `engineStart`: `"cold"`, `"warm"` or `"prestarted"`. Only the
+  Claude driver sets it (`server/drivers/claude.ts:897`, `:900`, `:1544`).
+  The performance report reads it. The same commit starts the engine of a
+  blank chat while the person types, and changes `src/state/new-chat.ts`
+  and `src/state/turn-status.ts`. Those are UI and were not read. The
+  conversation that the blank chat makes ahead belongs to
+  [`threads.md`](threads.md).
+- `9ad7c8677e` (in v0.1.199) renames the field `blockedAfterReply` of
+  `runtime.error` to `refusedAfterReply` (`runtime-events.ts:215-218`).
+  The routine owners record it.
+- `d7ece5d3b3` (in v0.1.199) adds a `decider` patch to `server/config.ts`.
+  It moves the `skillAuthoring` switch by one line.
+
+### 2. A correction of the batch 24 section
+
+Item 4 of the section "Changes up to `741b0e8684`" says that a send with
+`pointed` is never taken as the answer to a parked question. The guard is
+`!opts?.app?.pointed?.length` (`server/index.ts:7552`). A direct send
+passes `app` to `startTurn`, so the guard sees the comments. A queued send
+does not: when the queue drains, `drainQueuedSendsNow` calls `startTurn`
+with no `app` (`server/index.ts:7015-7020`). The comments are in the
+queue entry (`pointedRefs`, `server/steer-queue.ts:41-42`) and in the
+stored row, but not at the guard. The drained prompt joins the queued
+`prompt` of each item (`server/steer-queue.ts:257`), which holds
+`app.context` before the person's line (`server/index.ts:7145`). When a
+hand-off of the thread waits for an answer, `coordinator.answer` gives
+that whole text to the parked hand-off
+(`server/runtime-coordinator.ts:658-663`). So a queued message with file
+comments can be used up as the answer to a parked question, with its
+comment block, and start no turn of its own. A direct send with comments
+skips the answer check. This was already so at `741b0e8684`. Nobody ran
+it.
+[`queue-and-steer.md`](queue-and-steer.md) owns the queue and has the
+proposal for this (batch 25 engines worktree, `engines/turn-lifecycle.md`
+note L3).
+
+### 3. Moved citations
+
+- `server/index.ts` has 14,915 lines (15,150 at `741b0e8684`). The cites
+  of the batch 24 section are 1 lower: `:7711` is `:7710`, `:7051` is
+  `:7050`, `:7146` is `:7145`, `:7207` is `:7206`, `:7190` is `:7189`, and
+  `:7553` is `:7552`.
+- The cites of the batch 22 section (at `68e42e6e61`), found by content:
+  `:3038-3040` is `:3036-3038`, `:11043-11054` is `:11042-11053`,
+  `:11090` is `:11089`, `:11885` is `:11884`, `:13381` is `:13434`,
+  `:13382` is `:13435`, `:13408-13412` is `:13461-13465`, and
+  `:13414-13416` is `:13467-13469`. `2501e7f04d` moved about 300 lines of
+  routes out of `server/index.ts` (routines, connectors, the soul and the
+  history of a bot). This file cites none of those routes.
+- `server/config.ts`: the `skillAuthoring` switch `:566-567` is
+  `:565-566`.
+- `packages/phone-protocol/src/runtime-events.ts` has 231 lines. Its
+  lines from 47 on are +6 from `741b0e8684` (old `:106` is `:112`): `item.started` with
+  `step?: LiveStep` is `:111-123`, and the two "live only" comments are
+  `:125-129`.
+- `server/skill-burger/runs.ts` did not change. The resume check of item
+  6 of the batch 24 section is `:144-158`, and the run of `run.source` is
+  `:159`.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The resume of a paused script run checks only that the bot still has
+  the skill, then runs the saved `run.source`
+  (`server/skill-burger/runs.ts:144-159`). Item 6 of the batch 24 section
+  already says this. From batch 25 `security/skills-memory.md`. No change.
+- The queue drain passes no `app` (item 2 above). From batch 24
+  `team/lead.md` and batch 25 `engines/turn-lifecycle.md`.
+
+Problems of `changelog.md` sections 5, 6 and 7 in this range: no new one
+in the backend of this feature. Item 2 corrects an older line about "The
+same work done two times, or lost".
 
 ## 2. Files read completely
 

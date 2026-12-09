@@ -17,6 +17,10 @@ the server, and how the window shows the result as a receipt.
 - Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198): the
   section "Changes up to `741b0e8684` (after v0.1.198)" has lines at
   `741b0e8684`.
+- Updated on 2026-12-09 to commit `551b3a887f` (upstream `main` after
+  the tag v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199
+  and after)" has lines at `551b3a887f`. It also corrects some older
+  cites. Each corrected line has a pointer to that section.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - `digests.md`: "Work summaries (digests and receipts) on each reply;
@@ -404,7 +408,7 @@ this file cites, at its own commit. The right column is checked at
 | `server/checkpoints.ts:113`, `:114-117` (`STALE_PACK_TEMP_MS`) | `:133`, `:129-133` |
 | `server/checkpoints.ts:744-758`, `:768`, `:819` (the sweep and its calls) | `:767`, `:789`, `:840` |
 | `server/checkpoints.ts:439-476` (`CACHEDIR.TAG`) | from `:464` |
-| `server/workspace-backup-policy.ts:65-66` (`hook-tokens` left out of backups) | `:82`. The citation was already wrong before this range |
+| `server/workspace-backup-policy.ts:65-66` (`hook-tokens` left out of backups) | `:82`. The citation was already wrong before this range. (`:82` is wrong too: it is `:97` at `741b0e8684`. See "Changes up to `551b3a887f`".) |
 | `server/request-auth.ts:372` (the compact route) | `:412` |
 | `server/mcp-gate.ts:197-221` (`outputSchema`) | `:211-235` |
 | `packages/phone-protocol/src/wire.ts:439-445` (`WireMessage` and `digest`) | the same lines (`:439`, `:445`). They were 2 lines lower at `eb9059671` |
@@ -580,7 +584,9 @@ content.
 `server/drivers/claude.ts` changed only at `:180-190`, so the cites of
 section "Changes up to `26a102f16`" hold. `packages/phone-protocol/src/wire.ts`
 changed only after `:930`, and `server/system-prompt.ts` only at `:324`,
-so `wire.ts:439-445` and `system-prompt.ts:296` hold. `server/message-db.ts:23-99`
+so `wire.ts:439-445` and `system-prompt.ts:296` hold. (`system-prompt.ts:296`
+was already wrong: the constant is at `:305`. See "Changes up to
+`551b3a887f`".) `server/message-db.ts:23-99`
 holds. The lines of `server/index.ts` and `server/store.ts` that this file
 cites at older commits are still not mapped (section 9).
 
@@ -591,6 +597,81 @@ Read for this section: the backend diff of `066e487773` (completely),
 528-561, 767-948), and the `-U0` hunks of `68e42e6e61..741b0e8684` for
 each other cited path. Not verified: what failed when two bots ran git
 in one folder at the same time. The commit message gives no failure.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read the range `741b0e8684..551b3a887f`. The tag v0.1.199
+(`e096d48b4c`) is inside the range. Each line in this section is at
+`551b3a887f`.
+
+1. **No commit changes the digest, the hooks or the checkpoint.** This
+   command gives no output:
+   `git log 741b0e8684..551b3a887f -- server/digest.ts server/hooks server/drivers/claude-hooks.ts server/checkpoints.ts server/checkpoints-worktree.ts server/host/late-tool-results.ts server/host/tool-results-sweep.ts server/tool-result-spill.ts server/message-db.ts server/bot-safety-digest.ts server/shell-timeout-hint.ts`.
+   The diff of `server/index.ts` in the range has no line with "digest",
+   "checkpoint" or "fullResult". Its only lines with "hook" are the
+   `teamMoveIn` and bot-move lines, and there the word is part of
+   `webhooks`. That is not the engine hooks. The release note of v0.1.199 has
+   no item for this feature.
+2. **The chat API driver still gives only previews.** Commit `37e62952ef`
+   ("Pi-style speedups") runs the read-only tool calls of one round at the
+   same time, and runs the agents tools in the server process. All tool
+   rows now end in one function, `recordOutcome`
+   (`server/drivers/openai-chat.ts:789-799`). It emits `item.completed`
+   with `itemId: call.id` at `:792`. The rows start at `:806` (the
+   parallel path), `:821`, `:844` and `:863`. No code of the driver sets
+   `fullResult`. Only the hook route sets it (`server/index.ts:5425-5426`).
+   So a turn of a chat API engine is still `preview`, and P519 holds.
+3. **More prestarted Claude processes.** Commit `bfefcb28e6` starts the
+   engine of a new conversation while the person types its first message.
+   It also keeps the last launch of each bot across a restart, with each
+   bearer replaced by a placeholder. A spare process still does not write
+   the hook token file (`server/drivers/claude.ts:828`). So the open
+   question of section 9 (the token of a spare) now applies to more turns.
+   The same commit marks `turn.started` with `engineStart` (`"cold"`,
+   `"warm"` or `"prestarted"`, `claude.ts:897-900`, `:1544`). The digest
+   does not read this field. Only `server/perf/turn-timings.ts:182` reads
+   it.
+4. **A new name on the sandbox allow list.** `OMB_MCP_CLOCK_DIR` joins
+   the list (`server/bot-box/env.ts:32`, `bfefcb28e6`). The hook names
+   stay at `:34`.
+
+Lines that moved or were wrong. Each row is checked by its content at
+`551b3a887f`.
+
+| Cited as | At `551b3a887f` |
+|---|---|
+| `server/drivers/openai-chat.ts:855`, `:859` (tool rows, at `741b0e8684`) | `:792` (completed), `:806`, `:821`, `:844`, `:863` (started) |
+| `server/mcp-gate.ts:211-235` (`outputSchema`, at `26a102f16`) | `:213-237` |
+| `server/drivers/claude.ts:821-822` (the comment "refreshed every turn") | `:822-823` |
+| `server/system-prompt.ts:296` (`BASH_MAX_TIMEOUT_MS`) | `:305`. It was also `:305` at `741b0e8684`, so the batch 24 line "`system-prompt.ts:296` hold" was wrong |
+| `server/workspace-backup-policy.ts:65-66`, `:82` (`hook-tokens` left out of backups) | `:97`. It was also `:97` at `741b0e8684`, so the cite `:82` was wrong then |
+| `server/index.ts:8152-8154` (the snapshot before dispatch, at `fcce0b6de`) | `:8133` |
+| `server/index.ts:12715-12822` (the hook route, at `fcce0b6de`) | the capability kind `:12751`, the route `:12841-12844` |
+| `server/index.ts:6933` (the digest line in a context rebuild, at `fcce0b6de`) | `:6922` |
+| `server/index.ts:6724-6735` (the fold calls `scheduleTurnDigest`, at `fcce0b6de`) | `:6713`, and the room call at `:6780` |
+| `server/index.ts:5379-5384` (`clearTurnDigestState`) | `:5378` |
+
+The cites of `server/index.ts:5387-5505` at `fcce0b6de`
+(`TOOL_RESULT_SPILL_MAX`, `ingestEngineHook`, `scheduleTurnDigest`) are at
+the same lines at `551b3a887f`: `:5387`, `:5390`, `:5432`. The other cites
+of `server/drivers/claude.ts` in section "Changes up to `26a102f16`" hold
+(`:306`, `:829-830`, `:839-845`, `:1011`, `:1721`). The commits
+`3da8392808` and `bfefcb28e6` change only other lines of that file.
+`server/request-auth.ts:417` holds, because the range changes only lines
+after `:711`.
+
+Problems of section 5 of [`changelog.md`](../changelog.md): none is new
+here. Item 3 makes the open question of P523 about a spare process apply
+to more turns. It is not a fault that a release has seen.
+
+### Notes from other groups and worktrees
+
+- No note of batch 25 names this file. The note of
+  `batch-25/security/bot-box.md:46` refuses a batch 24 note on
+  `server/checkpoints.ts` for `bot-box.md`. It does not change this file.
+- The batch 24 note on the tool rows of the chat API driver
+  (`batch-23/store/notes-for-other-files.md:1627`) is applied again: the
+  rows moved (table above).
 
 ## 2. Files read completely
 
@@ -992,7 +1073,8 @@ The late-result window (`server/host/late-tool-results.ts`):
    `-maxdepth`. Else it names a larger `timeout`, up to the cap
    (`:7-16`, `:18-21`).
 3. The cap is one day: `BASH_MAX_TIMEOUT_MS = 24 * 60 * 60_000`
-   (`server/system-prompt.ts:296`). The document says 600,000 ms
+   (`server/system-prompt.ts:296`; `:305` at `741b0e8684` and at
+   `551b3a887f`, see "Changes up to `551b3a887f`"). The document says 600,000 ms
    (`docs/verification/digests.md:55`). The document is out of date.
 
 ### 3.9 The phase-0 plan against the code
@@ -1099,7 +1181,7 @@ other limits count UTF-8 bytes.
 |---|---|---|---|
 | `<data>/checkpoints/<bot>/<16 hex of sha256(folder)>/` | The shadow git repository | `0700` | Garbage collection (`server/checkpoints.ts:714-741`). Also, each snapshot and each collection delete `tmp_pack_*` files older than 10 minutes (changed after v0.1.187, `:744-758`, `:768`, `:819` at `fa1a92378`) |
 | `<data>/tool-results/<thread>/<sha256(key)>.txt` | One full tool result, redacted | `0600` | Cloud home with the sweep on, else never |
-| `<data>/hook-tokens/<24 hex>/token` | The hook bearer | `0600` | No removal found in `server/drivers/claude.ts`. Left out of backups (`server/workspace-backup-policy.ts:65-66`) |
+| `<data>/hook-tokens/<24 hex>/token` | The hook bearer | `0600` | No removal found in `server/drivers/claude.ts`. Left out of backups (`server/workspace-backup-policy.ts:65-66`; `:97` at `741b0e8684` and `551b3a887f`) |
 
 ### 4.5 What the checkpoint never copies
 
@@ -1274,7 +1356,8 @@ proposals of this file.
    the reference: only the Claude hook sets `fullResult`
    (`server/index.ts:5425-5426`). The chat API driver gives each tool row an
    `itemId` (`server/drivers/openai-chat.ts:816`, `:877`; `:852`, `:856` at
-   `68e42e6e61`), so its turns are
+   `68e42e6e61`; `:792` at `551b3a887f`, see "Changes up to
+   `551b3a887f`", item 2), so its turns are
    always `preview`, and the digest says "from tool previews"
    (`server/digest.ts:120-122`). The server ran those tools itself. Whether
    it keeps each whole result is not verified. A capability flag
@@ -1378,7 +1461,9 @@ The problems of section 5 of `changelog.md` that the reference has here:
 - Whether another limit stops a turn set-up that waits for the snapshot. A
   search of `server/turn-watchdog.ts` found none (P517).
 - What a prestarted spare Claude process uses as its token, because the
-  spare does not write the file (`server/drivers/claude.ts:1089`).
+  spare does not write the file (`server/drivers/claude.ts:1089`). (At
+  `551b3a887f` spares are more common, see "Changes up to `551b3a887f`",
+  item 3. Still not verified.)
 - Whether `tool.summary` and `tool.output` are redacted before they are
   stored. The digest trusts the summary (`server/digest.ts:61`).
 - Whether the automatic retry of a failed turn gets its own digest
@@ -1411,4 +1496,7 @@ The problems of section 5 of `changelog.md` that the reference has here:
   were already off before it. They are not mapped. (Batch 24 mapped most of
   them to `741b0e8684` by content, see "Changes up to `741b0e8684`". `:279-282` and
   `:354-377` are still not mapped.)
-
+- (batch 25) The diff of `server/index.ts` in `741b0e8684..551b3a887f`
+  was searched for the words of this feature and not read line by line.
+  The diff of `server/drivers/openai-chat.ts` was read only at the tool
+  rows. No test was run.

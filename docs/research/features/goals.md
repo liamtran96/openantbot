@@ -48,6 +48,11 @@ and the decision types) and `bot-desktop` (the card and the composer).
   `68e42e6e61..741b0e8684`. The section "Changes up to `741b0e8684`
   (after v0.1.198)" has the border facts of other commits and the line
   moves.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`
+  (upstream `main`, 2026-12-08, after the tag v0.1.199). No goal file
+  changed in `741b0e8684..551b3a887f`. The section "Changes up to
+  `551b3a887f` (v0.1.199 and after)" has the border facts, the line moves
+  and three corrected older cites.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -694,6 +699,110 @@ restart, or a reversal.
   (`shared/suggested-reply.ts:76-77`, `741b0e8684`). The cites `:30-34` and
   `:59` in section 4 keep their numbers.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers `741b0e8684` to `551b3a887f` (upstream `main`,
+2026-12-08). The tag v0.1.199 (`e096d48b4c`) is inside this range. Each
+line in this section is at `551b3a887f`, unless it names another commit.
+
+1. **No goal behaviour changed.** These commands show it:
+   - `git log --oneline --no-merges --full-history 741b0e8684..551b3a887f
+     -- 'server/*goal*' 'server/**/*goal*' 'shared/*goal*'
+     'packages/phone-protocol/src/*goal*' server/turn-context.ts
+     server/team-mentions.ts server/host/team-messages.ts
+     server/message-db-goals.ts server/routes/threads.ts
+     server/routes/channels.ts server/store.ts server/message-db.ts` gives
+     no commit.
+   - `git diff 741b0e8684 551b3a887f -- server shared packages` has no
+     added or removed line that contains "goal". The one hit is a context
+     line of a test of the bot box environment
+     (`server/bot-box/env.test.ts`, `OMB_GOAL_WAIT_MAX_MS`).
+   - `server/routes/bot-messages.ts` and `server/automation-reports.ts`
+     have no commit in the range, so their cites do not move.
+   - The release note of v0.1.199 has no item about goals
+     (`announcements/releases.json:7-72`).
+2. **A refusal beside a reply does not reach a goal routine run.** Commit
+   `9ad7c8677e` (v0.1.199) renames the fact `blockedAfterReply` to
+   `refusedAfterReply` (`server/routine-recovery.ts:40-44`). Now a no of
+   the person on a card also completes a routine run, "partly done"
+   (`server/routines.ts:1292-1293`). A goal routine does not get this
+   rule. `handleRuntimeEvent` returns for a `room-goal` run at each
+   `turn.completed`, before the "partly done" branch
+   (`server/routines.ts:1262-1269`). The goal loop sets the end of a goal
+   routine run through `finishGoalRun` (`:1335-1366`), and that function
+   did not change.
+3. **The account choice of a routine does not reach a goal routine.**
+   Commit `379ab3015c` adds `accounts` to a routine. The input keeps
+   `accounts` only with `checks` (`server/routine-input.ts:116`), and
+   `checks` need the target `bot` (`:113`). A team backup leaves
+   `accounts` out (`server/team-backup.ts:131`). So a `room-goal` routine
+   has no `accounts`.
+4. **The "waiting on you" state of a chat.** Commit `8dfc8b0f8d` changes
+   `server/host/person-waits.ts`. A card now clears only the "waiting on
+   you" state that it set itself (`:85-91`), and a start clears a stale
+   state (`:168-182`). The goal card is still not one of `CARD_ROWS`
+   (`:30`). So item 1 of "Changes up to `eb9059671`" is still true: a
+   goal that ends `needs-input` does not show under Needs you (P1255).
+5. **The goals route and a new bot on an own server.** Commit `b84219e765`
+   (behind a flag) adds a route that makes a new bot on a server of the
+   person's own (`server/places/place-proxy.ts:89-94`). The goals route
+   is still one of the routes that the place proxy forwards (`:78`).
+6. **Line moves.** For a line at `741b0e8684`:
+
+   | Cite at `741b0e8684` | Line at `551b3a887f` |
+   |---|---|
+   | `server/index.ts:7711` (`continuingAfterFold`) | `:7710` |
+   | `server/index.ts:7710` | `:7709` |
+   | `server/index.ts:10651-10653` (the goal lead) | `:10650-10652` |
+   | `server/index.ts:10493` (the in-step retry) | `:10492` |
+   | `server/index.ts:8757` (the repair rule) | `:8756` |
+   | `server/index.ts:2761` (`oneOnOneGoals.stop`), `:8571` | `:2760`, `:8570` |
+   | `server/index.ts:3765`, `:3779` (refusal after a restart) | `:3764`, `:3778` |
+   | `server/index.ts:4104` ("... before the lead reported an outcome.") | `:4103` |
+   | `server/index.ts:3615` (the 409 for a lead of a team-goal routine) | `:3614` |
+   | `server/index.ts:6254`, `:6283` (the lead-turn buffer, `-goal-text`) | `:6253`, `:6282` |
+   | `server/routines.ts:1339-1370` (`finishGoalRun`) | `:1335-1366` |
+   | `server/routines.ts:1340-1345` | `:1336-1341` |
+   | `server/routines.ts:1152-1158` (the task of a goal routine) | `:1148-1154` |
+   | `server/routines.ts:1261-1273`, `:1266-1273` | `:1257-1269`, `:1262-1269` |
+   | `server/routines.ts:1278-1284` (`request.resolved`) | `:1274-1280` |
+   | `server/routines.ts:1064-1079`, `:1067`, `:1146` | `:1060-1075`, `:1063`, `:1142` |
+   | `server/routines.ts:60` (`botIds`) | `:60` (no move) |
+   | `server/routine-input.ts:118-119` (several bots) | `:121-122` |
+   | `server/team-backup.ts:133`, `:170`, `:259-260` | `:134`, `:171`, `:260-261` |
+   | `server/team-backup.test.ts:81-91`, `:95-113` | no move |
+   | `server/places/place-proxy.ts:76` (the goals route) | `:78` |
+   | `server/places/place-proxy.ts:19` | no move |
+   | `server/host/person-waits.ts:28` (`CARD_ROWS`) | `:30` |
+   | `packages/phone-protocol/src/routines.ts:122` (720 minutes) | `:129` |
+   | `announcements/releases.json:165` (the v0.1.186 goal line) | `:232` |
+
+   Three older cites are wrong at `551b3a887f`, and the text now has a
+   note at each one:
+   - Section 3.11, item 7: `server/index.ts:15071-15086` (at `fcce0b6de`)
+     is `:14733-14749`. Commit `2501e7f04d` moved the routes of routines,
+     connectors and the soul and history of a bot out of
+     `server/index.ts`, so the lines after them move by -235. The goal
+     code is not in the moved routes.
+   - Section 3.13, item 3: `server/routine-recovery.ts:166`, `:221` (at
+     `fcce0b6de`) are `:168`, `:223`. They did not move in this range.
+   - Sections 3.7 and 8 (P536): the v0.1.154 line
+     (`announcements/releases.json:1237` at `fcce0b6de`) is not in the
+     file at `741b0e8684` or at `551b3a887f`. The file now keeps 20
+     releases, from v0.1.160 to v0.1.199.
+
+Problems of `changelog.md` section 5: no goal fact of this range is a turn
+or a wait that does not end, work done two times, state lost at a restart,
+or a reversal. The rename of item 2 makes a routine run that a person
+refused on a card end "partly done" and not failed. A goal routine run
+keeps its own end rule.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The note of batch 24 on `cleanSuggestion` is in the section before. It
+  holds: `shared/suggested-reply.ts` has no commit in this range.
+- No report of batch 25 has a note for this file.
+
 ## 2. Files read completely
 
 ### 2.1 The loop and the wire types (reader goal-run-core)
@@ -1119,7 +1228,9 @@ The model can choose only `continue`, `completed`, `needs-input` or
 
 Release v0.1.154 (2026-11-12) has: "Goals: a decision is recovered when its
 closing tag is missing or followed by extra text."
-(`announcements/releases.json:1237`). Before commits `4793c9bce` and
+(`announcements/releases.json:1237` at `fcce0b6de`. At `551b3a887f` the
+file keeps only 20 releases, and this line is not in it. See "Changes up
+to `551b3a887f`", item 6.) Before commits `4793c9bce` and
 `0049316e0` (issue #5209), only an exact close tag worked, and a cut or
 escaped tag ended the run `blocked`.
 
@@ -1301,7 +1412,8 @@ escaped tag ended the run `blocked`.
    [`automations.md`](automations.md).
 7. A goal that the person sent while the room was busy, and that was in
    dispatch at the crash, is shown again for review. It is not sent again
-   (`server/index.ts:15071-15086`).
+   (`server/index.ts:15071-15086`; `:14733-14749` at `551b3a887f`, see
+   "Changes up to `551b3a887f`", item 6).
 8. The goal does not continue. The v2 plan wanted `paused` after a restart,
    with a resume (`docs/plans/2026-09-02-goal-mode-v2.md:71-73`). The
    shipped code closes the card instead (`:186-190`).
@@ -1329,7 +1441,8 @@ escaped tag ended the run `blocked`.
 2. The prompt goes to the goal as it is. It does not go through the prompt
    builder of a bot run (`server/routines.ts:1172-1191`).
 3. A failed room-goal run never runs again by itself
-   (`server/routine-recovery.ts:166`, `:221`).
+   (`server/routine-recovery.ts:166`, `:221`; `:168`, `:223` at
+   `551b3a887f`, see "Changes up to `551b3a887f`", item 6).
 4. An enabled team-goal routine or an open run can need the lead of a
    room. Then a person cannot remove that lead: 409 "pause or reassign this room's
    team-goal routine before removing its lead" (`server/index.ts:3613-3628`).
@@ -1417,7 +1530,7 @@ Wrapped as `<openmaus-goal>{...}</openmaus-goal>` on its own line
 | instruction in a reassign note | 160 characters | `:415` |
 | lost-race retry (one-on-one) | 250 ms | `server/host/one-on-one-goals.ts:50` |
 | lead-turn discard guard | 5 min | `server/host/goal-turns.ts:13` |
-| routine run of a room goal | 720 min of work | `packages/phone-protocol/src/routines.ts:122` |
+| routine run of a room goal | 720 min of work | `packages/phone-protocol/src/routines.ts:122` (`:129` at `551b3a887f`) |
 | card detail on screen | 280 characters, 2 lines | `src/components/GoalRunCard.tsx:17`, `:93` |
 | goal title on screen | 180 characters | `src/components/GoalRunCard.tsx:71` |
 
@@ -1644,7 +1757,9 @@ Each point says what goes wrong in the reference, with the file and line.
   - Problem in the reference: the parser of the text envelope failed when the
     close tag was cut, escaped or followed by text. Each such reply ended the
     goal `blocked` (issue #5209, release v0.1.154,
-    `announcements/releases.json:1237`). Since v0.1.186 the loop asks the
+    `announcements/releases.json:1237` at `fcce0b6de`; not in the file at
+    `551b3a887f`, see "Changes up to `551b3a887f`", item 6). Since
+    v0.1.186 the loop asks the
     lead again, up to 3 replies in a row, before it ends the goal `blocked`
     (`server/group-goal-run.ts:363-377` at `e1cc6a290`). Each re-ask uses a
     turn of the 13 and a paid model turn. The envelope also reached the person
@@ -1764,6 +1879,13 @@ No theme of section 5 names this problem. It is the same problem as issue
 envelope (P536).
 
 ## 9. Not verified
+
+- The update of 2026-12-09: no test of the reference was run. The range
+  diffs of `server shared packages` were searched for "goal", not read
+  line by line. The `server/index.ts` cites were checked by their content
+  at `551b3a887f`. Whether a refusal on a card in a member turn of a goal
+  routine has an effect on the goal loop (item 2 of "Changes up to
+  `551b3a887f`") was not traced past `handleRuntimeEvent`.
 
 - The update of 2026-12-08: no test of the reference was run. Whether the
   card events of a member turn in a room goal carry the thread of the

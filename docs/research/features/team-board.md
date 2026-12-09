@@ -43,6 +43,11 @@ automations), not plan steps. The board has no step of
     batch 24 read `68e42e6e61..741b0e8684`. It is the section "Changes up
     to `741b0e8684` (after v0.1.198)". A line that it corrected in an
     older section has the mark "(changed after v0.1.198)".
+  - `551b3a887f` (2026-12-08, upstream `main` after the tag v0.1.199):
+    batch 25 read `741b0e8684..551b3a887f`. It is the section "Changes up
+    to `551b3a887f` (v0.1.199 and after)". The board files did not
+    change. A line that it corrected in an older section has a pointer to
+    that section.
 - **Method:** six readers read six groups of files completely or in recorded
   ranges. Two verifiers tried to refute the key claims against the code. The
   server verifier confirmed 43 of 46 claims. The tools and UI verifier
@@ -757,6 +762,84 @@ the route opens each thread and saves each item before it answers 201
 local to one call (`:140-145`). This is a reading of the code. No test
 shows it. Plan: a new case for P484 c (decision D17).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers `741b0e8684` to `551b3a887f` (upstream `main`,
+2026-12-08). The tag v0.1.199 (`e096d48b4c`) is inside this range. Each
+line in this section is at `551b3a887f`, unless it names another commit.
+
+1. **The board itself did not change.** `git log --oneline --no-merges
+   --full-history 741b0e8684..551b3a887f -- server/board
+   server/routes/board.ts server/routes/board-tools.ts
+   server/drivers/agents-board-tools.ts shared/board.ts
+   packages/phone-protocol/src/board.ts server/due-timer.ts
+   server/drivers/agents-catalog.ts server/drivers/agents-catalog-goldens
+   server/drivers/agents-client.ts server/drivers/agents-mcp.ts
+   server/drivers/agents-tool-groups.ts server/agents-turn.ts
+   server/host/team-messages.ts server/routes/channels.ts server/store.ts
+   docs/team-board.md docs/verification/team-board.md` gives no commit. So
+   the goldens did not change, and the board part of a tool list is still
+   2,089 bytes. The release note of v0.1.199 has no item about the board
+   (`announcements/releases.json:7-72`).
+2. **`board_list` can run beside other reads on a Chat Completions
+   engine.** Commit `37e62952ef` (v0.1.199) runs two or more read-only
+   tool calls of one round at the same time
+   (`server/drivers/chat-parallel-tools.ts:69-92`). A call is read-only
+   when its MCP tool has `readOnlyHint: true`
+   (`server/drivers/chat-mcp-tools.ts:869-877`). `board_list` is one of
+   the reviewed read-only agents tools (`server/agent-tool-policy.ts:19`),
+   and the catalog gives it that hint (`server/drivers/agents-catalog.ts:839-840`).
+   `board_add` and `board_update` are not read-only, so they still run one
+   at a time, in order. A read does not change the board, so this changes
+   no board state.
+3. **The agents tools of a Chat Completions engine run in the server
+   process.** The same commit calls the handler of the agents MCP in
+   process, with no child process for each turn
+   (`server/drivers/chat-direct-mcp.ts:1-4`). The board tools use the same
+   handler and the same capability check as before, so the routes of the
+   board see the same calls. A Stop now cancels a call that runs in
+   process. The commit message says that the endpoint sees this cancel as
+   it saw a killed proxy process before. An interrupted read gets the text "Tool interrupted; an
+   operation already dispatched may have taken effect. Verify its state
+   before retrying." (`server/drivers/chat-parallel-tools.ts:114-116`).
+4. **Line moves.** For a line at `741b0e8684`:
+
+   | Cite at `741b0e8684` | Line at `551b3a887f` |
+   |---|---|
+   | `server/index.ts:11342` (`createTeamBoard`, the board wiring) | `:11341` |
+   | `server/index.ts:4495` (`settleRoomFloor` on a room change) | `:4494` |
+   | `server/index.ts:4416` (`groupTurnsForBot`), `:4427` (`activeGroupTurnForBot`) | `:4415`, `:4426` |
+   | `server/index.ts:4145`, `:4164`, `:10664` | `:4144`, `:4163`, `:10663` |
+   | `server/request-auth.ts:818-821` (the refusal outside `SERVICE_ALLOW`) | `:820-823` |
+   | `server/request-auth.ts:573-577` (the board entries), `:43-68` (`SERVICE_ALLOW`) | no move |
+   | `server/system-prompt.ts:321-322` (`ROOM_SPLIT_PROMPT`), `:323-324` | no move |
+
+   Older cites of `server/index.ts` in the start-up part of the file move
+   by a larger step. Commit `2501e7f04d` moved the routes of routines,
+   connectors and the soul and history of a bot to `server/routes/`. At
+   `551b3a887f` the board starts inside the move freeze at
+   `server/index.ts:14795` (`:15030` at `741b0e8684`), the wake time of a
+   sleeping Cloud is at `:14776` (`:15011`), and the stop at shutdown is
+   at `:14862` (`:15097`). The maintenance check of idle timers is at
+   `:11860`, and its stop and start are at `:11867-11868`. Section 3.14
+   has a note at its cites of the start, the wake time and the
+   maintenance. Section 3.14 does not cite the stop at shutdown. The
+   board code in those lines did not change.
+
+Problems of `changelog.md` section 5: no fact of this range adds a wait
+that does not end, work done two times, state lost at a restart, or a
+reversal for the board. Item 3 keeps the case of batch 24: a board call
+that is cut can still have saved its items, and the bot can call
+`board_add` again (P484 c, D17).
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The notes of batch 24 for this file (`board_add` `for`, the moves of the
+  catalog lines, the client of the agents tools) are in the sections
+  before. They hold: the files that they cite have no commit in this
+  range.
+- No report of batch 25 has a note for this file.
+
 ## 2. Files read completely
 
 | Group | Report | Files |
@@ -1432,7 +1515,8 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
 ### 3.14 Restart, crash, maintenance and sleep
 
 1. At start, the board starts after the engines are read, inside the move
-   freeze (`server/index.ts:15131-15133`).
+   freeze (`server/index.ts:15131-15133`; `:14795` at `551b3a887f`, see
+   "Changes up to `551b3a887f`", item 4).
 2. The file keeps each item with its state, holder, `attempts`, `later` and
    `laterCount`. The memory of the dispatcher is lost: `skipBot`,
    `holdItem`, `cappedUntil` (`dispatcher.ts:52-61`).
@@ -1451,10 +1535,12 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
 7. `start()` shows "waiting on you" again for each `needs_person` item
    (`wiring.ts:181-185`).
 8. An item set aside keeps its time. A sleeping Cloud wakes for it through
-   `nextDueAt` (`dispatcher.ts:201-207`, `server/index.ts:15114`). A `ready`
+   `nextDueAt` (`dispatcher.ts:201-207`, `server/index.ts:15114`; `:14776`
+   at `551b3a887f`). A `ready`
    item gives no wake time unless a cap holds.
 9. Maintenance stops the board with the other timers, and starts it again
-   (`server/index.ts:11893-11901`).
+   (`server/index.ts:11893-11901`; `:11860-11868` at `551b3a887f`, see
+   "Changes up to `551b3a887f`", item 4).
 
 ### 3.15 Caps and models
 
@@ -2141,6 +2227,16 @@ point names are the releases of its theme in section 5 of
 ## 9. Not verified
 
 No reader ran a test or a server.
+
+**Batch 25 (`551b3a887f`)**
+
+- Whether a model on a Chat Completions engine calls `board_list` two
+  times in one round in practice, and so uses the parallel path of item 2
+  of "Changes up to `551b3a887f`". Only the code was read.
+- The diff of `server/index.ts` was searched for "board" and read at the
+  moved cites. It was not read line by line. The cites of the request
+  handler at `140172d88` (`server/index.ts:12716-12747`, `:12760-12774`,
+  `:13272`) were not mapped to `551b3a887f`.
 
 **Batch 23 (`68e42e6e61`)**
 

@@ -36,6 +36,11 @@ Batch 23 (2026-12-07) read no new range. It applied the notes of batches
 "Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it corrected
 in an older section has the mark "(corrected in batch 23)".
 
+Updated on 2026-12-09 to commit `551b3a887f` (upstream main, 2026-12-08,
+after v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and
+after)" finds no change of a team rule in the range
+`741b0e8684..551b3a887f`, and maps the lines that moved.
+
 Updated on 2026-12-08 to commit `741b0e8684` (upstream main, 2026-12-07,
 after v0.1.198). The section "Changes up to `741b0e8684` (after
 v0.1.198)" reads only the commit `900da38195` of the range
@@ -1234,7 +1239,9 @@ Each line number in this section is at `741b0e8684` (upstream main,
 the range `68e42e6e61..741b0e8684` for this file: `900da38195`
 (2026-12-06, "fix(team-setup): name where a plan is wrong and what that
 level takes"). It changes only the text of a refusal of a bad plan. It
-changes no team rule, no Chief tool and no department rule.
+changes no team rule, no Chief tool and no department rule. The lines of
+`server/index.ts` and `server/tool-schema-profile.ts` in this section
+moved at `551b3a887f`: see "Changes up to `551b3a887f`", items 5 and 6.
 
 1. **A refusal of a bad plan names where the mistake is.** `prepare`
    parses the plan with `planSchema.safeParse` and throws a
@@ -1342,7 +1349,145 @@ changes no team rule, no Chief tool and no department rule.
   (`server/host/visibility-host.ts:114-120`,
   `server/host/team-routines.ts:71-78`, `server/index.ts:14331`). The
   route accepts `botIds` at `server/routine-input.ts:118`. The security
-  worktree owns this finding (`security-model.md`).
+  worktree owns this finding (`security-model.md`). (At `551b3a887f` the
+  check is in `server/routes/routines.ts:66-72`, and the gap holds: see
+  "Changes up to `551b3a887f`", item 4.)
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (upstream main,
+2026-12-08), unless it names another commit. The range
+`741b0e8684..551b3a887f` has 37 backend commits, and the tag v0.1.199
+(`e096d48b4c`) is inside it. Batch 25 read the range for this file,
+backend only. No commit of the range is owned by this file.
+
+1. **No change of a team rule, a Chief tool or a department rule.** This
+   command gives no commit:
+
+   ```
+   git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- \
+     server/peer-roster.ts server/team-setup-requests.ts server/store.ts \
+     server/direct-apply.ts server/chief-level.ts server/chief-of-staff.ts \
+     server/department-grants.ts server/host/chief-rooms.ts \
+     server/host/delegated-level.ts server/host/teammate-skills-host.ts \
+     server/routes/internal-chief-team.ts server/section-context.ts \
+     server/routes/sidebar-sections.ts server/department-access.ts \
+     server/department-wall.ts shared/department-reach.ts \
+     packages/phone-protocol/src/departments.ts \
+     packages/phone-protocol/src/team-setup.ts server/default-groups.ts \
+     server/host/room-access.ts server/host/personal-reach.ts \
+     server/host/bot-access-gate.ts server/inherited-apps.ts \
+     server/routes/bots-create.ts server/department-defaults.ts \
+     server/new-bot-defaults.ts server/host/outside-lineage.ts \
+     server/host/outside-fence.ts server/drivers/agents-catalog.ts \
+     server/drivers/agents-call.ts server/drivers/agents-proposal-result.ts \
+     server/routes/team-owners.ts server/bot-owners.ts \
+     server/routes/bot-patch.ts server/cloud-team-policy.ts \
+     server/team-coordination-rules.ts server/bot-visibility.ts
+   ```
+
+   So the facts and the lines of the older sections for these files hold
+   at `551b3a887f`. No feature of this file is added, removed or reversed
+   in the range.
+2. **The fence of a read-and-draft run is stricter** (`379ab3015c`,
+   v0.1.199). The automations research owns the commit. The fence still
+   lets the run reach only six routes of the server, and no route of a
+   team set-up, a new bot or a deletion is in that list
+   (`server/read-and-draft.ts:35-42`; the check `refusesRoute` is
+   `:190-193`). The commit adds two checks of app calls: a checked run
+   must name the connected account that its checks read
+   (`wrongAccountCall`, `:61-68`, used at `:116`), and a tool name is
+   matched in upper case (`mayRead`, `:70-73`). So the facts of 3.6
+   ("Unattended turns") and of point 9 of section 8 hold. The run is
+   still the only unattended turn that a local server fences.
+3. **The bot link** (`d4b921748a`, `34057b388f`, `a33378df64`, all
+   behind flags). The remote-bots research owns them. They change the
+   pairing of a server of the person's own with My Cloud. They change no
+   cited line of this file except one move:
+   - `server/bot-link/owner-lineage.ts:79-85` (the room line "A bot from
+     another place asked for this ...", item 1 of the section "Changes up
+     to `68e42e6e61` (v0.1.198)") is now `:87-93`. The text is the same.
+     `d4b921748a` adds `heldToOwner` before it (`:50-56`): the rules of
+     what one place sends to another now hold also on a server that the
+     person's app linked to My Cloud, whatever that server's own flag
+     says. A record that cannot be read counts as such a link. The server
+     wires it at `server/index.ts:1401`.
+   - `server/host/bot-link-host.ts:77-86` (the stand-in record) and `:85`
+     (`home.place`), and `server/bot-link/link.ts:419-421` (a hello keeps
+     the name and drops the kind) hold the same text at the same lines.
+     `server/bot-link/both-places.ts`, `server/bot-link/far-side.ts`,
+     `server/host/linked-roster.ts`, `server/places-elsewhere.ts`,
+     `server/routes/places-elsewhere.ts` and `server/own-home.ts` have no
+     diff in the range.
+   - `server/index.ts:3845` (`farSide: speaker.home?.place ?? ""`, at
+     `68e42e6e61`) is now `:3843`.
+4. **The routine access checks moved** (`2501e7f04d`). The note of batch
+   24 (the section "Changes up to `741b0e8684`", "Notes from other groups
+   and worktrees") cites `server/index.ts:14331`. That code is now
+   `routineBodyRefusal` in `server/routes/routines.ts:66-72`. It still
+   reads only `botId` and `groupId`: `hiddenRoutineTarget`
+   (`server/host/visibility-host.ts:114-120`), `teamRoutines.bodyRefusal`
+   (`server/host/team-routines.ts:71-78`) and `standInAmong` with
+   `[botId]` (`server/routes/routines.ts:69`). The route accepts the
+   added bots at `server/routine-input.ts:121` (was `:118`, because
+   `379ab3015c` adds three lines at `:114-116`). So the gap of that note
+   holds. The security worktree owns it.
+5. **Lines that moved in `server/index.ts`** (each checked by its text).
+   The diff removes one line net at `:475-476`, so lines from `:477` to
+   `:12342` move by -1. It adds 54 lines at `:12342`. `2501e7f04d`
+   removes the routes of routines, connectors and a bot's soul and
+   history from `:14324` on.
+   - The section "Changes up to `741b0e8684`": `:2599-2602` (the effort
+     refusal) → `:2598-2601`; `:3832-3842` (`validateModelProposal`) →
+     `:3831-3841`, `:3833` → `:3832`; `:9062` → `:9061`; `:13245-13258`
+     (`POST /api/internal/team-setup-requests`) → `:13298-13311`.
+   - The department rule and the bridge: `:3686` (at `26a102f16` and
+     `68e42e6e61`) is now `:3684`. That line starts the department wall
+     (`startDepartmentWall`) and holds `crossDepartment: (from, target)
+     => canCoordinateAcrossDepartments(...) &&
+     departmentWallHost.allowsByDepartment(...)`.
+   - At `26a102f16`: `coordinateHere` `:13459-13460` → `:13511-13512`;
+     the room tool of a Chief `:13990-13991` → `:14042-14043`; the
+     department defaults wiring `:11939` → `:11937`; the default groups
+     wiring `:12001` → `:11999`; `createTeamOwners` with `audienceOf`
+     `:955` → `:951`; the roster of other places `:8127` → `:8125`.
+   - At `68e42e6e61`: `createRefusedHandoffs` `:2767` → `:2765`; the
+     `coordinate_bots` send `:13651` → `:13704`.
+   - At `238f2c67e`: the profile route
+     `POST /api/internal/profile-requests` `:13211-13239` →
+     `:13237-13265`.
+6. **Lines that moved in other files.**
+   - `server/tool-schema-profile.ts`: `db1507639c` adds
+     `dropNonStringEnums` (9 lines at `:344-352`, one call at `:362`). So
+     `fitToolListForBudget` `:392-399` → `:402-409`, and the collapse step
+     `:428` → `:438` (item 3 of the section "Changes up to `741b0e8684`").
+     `server/tool-list-budget.ts` has no diff.
+   - `server/app-settings/registry-config.ts`: the entry
+     `bots.teammateSkills` (`:104-111` at `b73c43d5e`) is `:117-124`. It
+     is still a `section` entry, so its tier is still `safe`
+     (`server/app-settings/registry.ts` has no diff). So the gap "The
+     guarded bot can lift the guard" of the section "Changes up to
+     `b73c43d5e`" holds.
+   - `server/request-auth.ts`: two lines come in at `:711-714`. No cited
+     line of this file at `741b0e8684` moves.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The batch 24 note on `botIds` and the routine checks: the route moved,
+  and the gap holds (item 4). From the security worktree, batches 24 and
+  25.
+- The collapse step of a nested tool schema is `server/tool-schema-profile.ts:438`
+  (item 6). From the engines worktree, batch 25.
+- The bridge wiring of `server/index.ts` is `:3684` (item 5). From the
+  security worktree, batch 24 (it gave `:3685` at `741b0e8684`).
+
+Files read for this section: the hunks of `server/index.ts`,
+`server/request-auth.ts`, `server/read-and-draft.ts`,
+`server/routine-input.ts`, `server/tool-schema-profile.ts`,
+`server/host/bot-link-host.ts`, `server/bot-link/owner-lineage.ts` and
+`server/bot-link/link.ts` from `741b0e8684` to `551b3a887f`;
+`server/routes/routines.ts:60-80`, `server/read-and-draft.ts:35-73` and
+`:186-193`, and the moved lines by their text.
 
 ## 2. Files read completely
 
@@ -1821,7 +1966,8 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
   (`server/host/outside-lineage.ts:23-24` at `238f2c67e`) (changed in
   v0.1.187). On a
   local server a read-and-draft routine run is still fenced
-  (`server/read-and-draft.ts:34-41`). Another unattended Chief turn, for
+  (`server/read-and-draft.ts:34-41`; `:35-42` at `551b3a887f`, where the
+  fence is stricter: see "Changes up to `551b3a887f`", item 2). Another unattended Chief turn, for
   example a routine with normal access, is not fenced from these routes.
   This was found in the code, and no test covers it.
 
@@ -2624,6 +2770,12 @@ reference has here:**
 
 ## 9. Not verified
 
+- Batch 25 (`551b3a887f`): the commits of the bot link (`d4b921748a`,
+  `34057b388f`, `a33378df64`) and `379ab3015c` were read only in the
+  hunks of the files that this file cites. `heldToOwner` was read, but
+  not run. The cites at commits older than `26a102f16` in
+  `server/index.ts` were not mapped to `551b3a887f`, except the ones in
+  item 5 of that section.
 - Batch 24 (`741b0e8684`): that the route turns a `TeamSetupError` of
   `prepare` into an `error` string that the proxy shows to the Chief. The
   catch of the route in `server/index.ts` was not found. The text of

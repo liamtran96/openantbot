@@ -63,6 +63,12 @@ was last updated at `b73c43d5e`, before `eb9059671`. Only what the range
 `741b0e8684` (after v0.1.198)". That section gives its line numbers at
 `741b0e8684`.
 
+**Updated on 2026-12-09 to commit `551b3a887f`** (upstream main of
+2026-12-08, after the tag v0.1.199 `e096d48b4c`). Only the range
+`741b0e8684..551b3a887f` was read, in the section "Changes up to
+`551b3a887f` (v0.1.199 and after)". That section gives its line numbers at
+`551b3a887f`. One commit changes this feature: `00ad8bb789`.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -872,6 +878,226 @@ at a restart, no work done two times and no reversal was found.
   A folder named `<data folder>/..x` counts as outside. Commit `3ecad1cabe`
   did not change this file.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25).
+`551b3a887f` is upstream main of 2026-12-08. The tag v0.1.199
+(`e096d48b4c`) is inside the range, and `741b0e8684` is an ancestor of it.
+So the four items of the section "Changes up to `741b0e8684`" are in
+v0.1.199 too. Each line number in this section is at `551b3a887f`. Only
+the backend was read (`MEMORY.md`, 2026-12-02). `server/index.ts` was read
+in ranges.
+
+The release note of v0.1.199 has one line for this feature:
+"**Word, spreadsheet, PDF and code files open beside the chat.** Select
+part of one to leave the bot a comment." (`announcements/releases.json:24`).
+That line is about `ed6b3c9b14` and `3f823c0fb7` (batch 24). The note has
+no line for `00ad8bb789` (`announcements/releases.json:6-70`).
+
+### 1. `attach_file` can send a file outside the bot's folders at Full access (`00ad8bb789`, in v0.1.199)
+
+The commit title is "Let attach_file send any readable file at Full access
+on self-hosted installs (#8864)". Before it, a file outside every root
+passed only through the grant "saved this turn" (section 3.3). Now a turn
+at Full access can also send an older file, through the same guarded
+opener that the owner uses for a linked file outside the workspace
+(section 3.8 item 5.3).
+
+Terms:
+
+- **Outside reach.** The new path. The server opens a file outside every
+  root with its own rights and copies it to the store.
+- **Self-hosted.** In the code, this is the capability flag
+  `deliversSavedFiles`. The server sets it only when the engine has host
+  file tools and the server is not a Cloud home and not a hosted team
+  workspace (`server/index.ts:1803`). A Cloud home is a personal or a team
+  Cloud (`server/index.ts:690-691`, `server/cloud-home.ts:89-95`). A hosted
+  workspace has `OMB_ADMIN_URL`, `OMB_ADMIN_WORKSPACE` or
+  `OMB_ADMIN_MEMBERSHIP` (`server/enterprise.ts:98-100`). So the desktop
+  app and a server of your own are self-hosted. "Host file tools" is
+  `supportsWorkspaceFiles(driverKind)`, a list of 9 driver names
+  (`server/index.ts:7768`, `:8115`, `:9569`;
+  `shared/recovery-compatibility.ts:2-4`).
+- **Boxed.** The bot box (bubblewrap) runs the turns, or it must run them
+  and refuses (`botBox.enabled() || botBox.refusing()`,
+  `server/bot-box/box.ts:447`, `:456`). The box is on by default on a Cloud
+  home, tried by default in the server image, and off elsewhere unless
+  `OMB_BOT_BOX=1` (`server/bot-box/detect.ts:1-6`). So the desktop app is
+  not boxed by default.
+
+The flow of one `attach_file` call (`POST /api/internal/attach-file`,
+`server/index.ts:13045-13080`):
+
+1. The route makes a gate for this call with `outsideReachGate`
+   (`server/index.ts:13054`; `server/bot-attachment.ts:322-332`). The gate
+   has two inputs:
+   - **full:** the conversation is not driven by a Cloud guest
+     (`cloudGuestDriven`), it is not a Bot API thread (`botApiThread`), and
+     the level is `"full"`. The level is the cap of a linked conversation
+     for `"attach_file"` when it has one (`linkLimits.held`), else the
+     level of a room turn (`roomTurnLevels.forRequest`), else the level of
+     the bot for this thread (`sourceApprovalMode`,
+     `server/index.ts:3025-3030`).
+   - **boxed:** see the term above.
+2. `saveTurnFile` asks the gate once, when the save starts (`grant`). Only
+   when the capability has `deliversSavedFiles` and the gate says yes does
+   it pass `anyReadable` and `onOutsideRead` to `saveBotAttachment`
+   (`server/index.ts:10923`). `anyReadable` is the list of refused
+   folders: the data folder, and `OMB_USER_DATA` when it is set.
+3. `openSource` tries the places of section 3.2 in the same order: the
+   roots, the inbox, the files of this conversation
+   (`server/bot-attachment.ts:124-136`). Only a 403 `outside_workspace`
+   from the roots goes on. A 404 or a 413 from the roots stops there
+   (`:137`).
+4. With no `anyReadable`, the grant "saved this turn" runs as before
+   (`:139`).
+5. With `anyReadable`, the grant "saved this turn" runs first, if the turn
+   has it. Any error of that grant is dropped (`.catch(() => null)`), and
+   a file that it opens returns at once (`:141-144`). The comment says
+   that such a file "does not depend on Full access, so a later drop to
+   Edits keeps it" (`:138`).
+6. Else `openOutsideWorkspaceMessageFile` opens the file
+   (`server/message-file.ts:504-532`), and `onOutsideRead` marks the call
+   as "came through the reach" (`server/bot-attachment.ts:145-146`).
+7. After the copy, the route asks again if the turn is live. The check now
+   also asks `outsideReach.holds()` (`server/index.ts:13057-13058`). For a
+   file that came through the reach, `holds` reads the level and the box
+   again. If the conversation left Full access, or the box came on, during
+   the copy, the copy is discarded. The bot gets the 409 "This turn ended
+   before the file could be attached, so nothing was posted."
+   (`server/index.ts:13067`). A file from the bot's own folders is posted
+   after a drop of the level (`server/bot-attachment.ts:322-327`; tests
+   `server/bot-attachment.test.ts:475-506`).
+
+What the guarded opener refuses (`server/message-file.ts:504-532`,
+`server/outside-file-guard.ts:20-70`):
+
+- a path that is not absolute, or a UNC path (`message-file.ts:436-441`);
+- a path with any part that starts with `.`;
+- a name that looks like a key or a credential (`id_rsa`, `credentials`,
+  `.pem`, `.key`, `.env` and the others of section 3.8);
+- on macOS, the Keychains, `~/Library/Cookies` and 12 browser profiles; on
+  Windows, the credential stores and any `User Data` folder. Linux has no
+  list of stores (`outside-file-guard.ts:52`);
+- a path inside the data folder or `OMB_USER_DATA`.
+
+The checks run on the path as written and on the realpath before and after
+the open. This is the same opener and the same refused folders as the owner
+open of a linked file (`ownerOutsideFileRefuse`, `server/index.ts:11925`).
+
+What does not get the reach:
+
+- A turn below Full access, a Local VM turn, a turn driven by a Cloud
+  guest, a Bot API thread and a boxed install. A VM turn gets no
+  `anyReadable` (`server/bot-attachment.ts:195`).
+- A Cloud home and a hosted workspace: they have no `deliversSavedFiles`
+  (test `server/index.test.ts:13796-13797`).
+- The files of `coordinate_bots` and the files of the email tools. Only the
+  attach route passes the gate (`server/index.ts:13056`, `:13703`;
+  `readBotFile`, `server/bot-attachment.ts:199-206`).
+- A relative path. It stays inside the roots (test
+  `server/bot-attachment.test.ts:446-448`).
+
+The reason for the box rule, in the doc comment of the gate: "The server
+opens the file with its own rights, which reach what the box hides from
+the bot (/etc, /proc/<pid>/environ, other bots' folders); only an unboxed
+Full-access bot, whose shell already reads as the server does, gains
+nothing from it." (`server/bot-attachment.ts:325-327`).
+
+The tests: `server/bot-attachment.test.ts:392-449` (the reach, the
+refusals, a relative path, a VM turn and other levels), `:475-519` (the
+gate and a change of level during the copy), and
+`server/index.test.ts:13772-13802` (the route: Ask gives 403, a capability
+with no `deliversSavedFiles` gives 403, Full gives 200, `.env` gives 403).
+The old route test of "saved this turn" now sets the bot to Ask first,
+"since new bots start at Full access" (commit message;
+`server/index.test.ts:13736-13737`). The default level of a new bot is
+`"full"` (`DEFAULT_APPROVAL_MODE`,
+`packages/phone-protocol/src/approval-mode.ts:76`).
+
+Facts that the commit does not say:
+
+1. **The two openers refuse different things, and the weaker one runs
+   first.** The grant "saved this turn" refuses only parts that start with
+   `.` and the data folder (`server/index.ts:10920`;
+   `server/message-file.ts:538-567`). It has no check of key names, of
+   secret stores or of `OMB_USER_DATA`. At Full access it runs before the
+   guarded opener (`server/bot-attachment.ts:140-144`). So a file that
+   changed during this turn and that the guarded opener refuses can still
+   be sent: for example a key file with no dot in its path, a browser
+   cookie file that the browser writes all the time, or a file in
+   `OMB_USER_DATA`. The commit message says that "hidden folders, secret
+   files and the app's data stay refused". That is true only for files
+   that did not change in this turn. This is not new: before the commit,
+   the grant "saved this turn" was the only path at every level
+   (`openSource` at `741b0e8684`, `server/bot-attachment.ts:129-130`).
+   Section 3.3 already records it. The commit kept it and added a
+   stronger path behind it.
+2. **The bot is not told about the reach.** The tool text still says "a
+   path inside your computer's /home/cua/workspace ... or a file in your
+   working folder" (`server/drivers/agents-catalog.ts:330`). The commit
+   does not change the catalog.
+3. **The 409 text is the same for two causes.** A drop below Full access
+   during the copy gives "This turn ended before the file could be
+   attached" (`server/index.ts:13067`), but the turn did not end. The bot
+   can try again and get a 403.
+4. **No release line.** The v0.1.199 note does not name this change. It
+   widens what a bot at Full access can send from this computer without a
+   card.
+
+Changelog problems: section 5 "A secret or an access right in the wrong
+place" (6 of 6) and section 6 "The approval model": Full access now also
+widens the file reach of one tool. No wait without an end, no work done
+two times and no state lost at a restart was found. The gate is in
+memory for one call only.
+
+### 2. Moved citations
+
+- `server/bot-attachment.ts` has 332 lines (306 at `741b0e8684`). Lines
+  from 74 on are 5 lower, and lines from 135 on are 14 lower. So the
+  cites of the section "Changes up to `741b0e8684`" are now: `:185-192`
+  is `:199-206`, `:188` is `:202`, `:197-198` is `:211-212`, `:218` is
+  `:232`, `:268-270` is `:282-284`. `attachForTurn` is at `:293`.
+  `:27-31` and `:33` keep their numbers.
+- `server/index.ts` has 14,915 lines (15,150 at `741b0e8684`; `2501e7f04d`
+  moved about 300 lines of routes to `server/routes/`). Found by content:
+  `saveTurnFile` `:10924` is `:10923`, `turnFile` is `:10918`, `:3844` is
+  `:3843`, `:6365-6370` is `:6364-6369`, `:7485` is `:7484`, `:7550` is
+  `:7549`, `:8409` is `:8408`, `:8432-8434` is `:8431-8433`, `:9486` is
+  `:9485`, `:9489` is `:9488`, and `:12507` is `:12560`. The attach route
+  is `:13045-13080`, and the `vm_exec` route starts at `:13082`.
+- `server/bot-link/dial.ts` changed (`34057b388f`: an identity check and a
+  tunnel hold for a server of your own). The fix of section 3.5 (a
+  `stat` before `openAsBlob`, ENOENT is "gone") is now at `:124-128`.
+- `server/container-computer.ts` changed (`affd470475`: the VM bind mount
+  uses `engineHostPath`). `containerExec` did not change.
+- These files that this file cites have no diff in the range:
+  `server/drivers/agents-catalog.ts`, `server/drivers/agents-call.ts`,
+  `server/message-file.ts`, `server/outside-file-guard.ts`,
+  `server/attachments.ts`, `server/host/handoff-files.ts`,
+  `server/attachment-contents.ts`, `server/code-files.ts`,
+  `server/pointed.ts` and `server/drivers/agents-client.ts`.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- Since `442707e6ad` (batch 24, in v0.1.199), the tool text of
+  `attach_file` starts with "Use for a finished thing to keep."
+  (`server/drivers/agents-catalog.ts:330`). The rest of the text is the
+  text of section 3.1. From batch 24 `security/chat-apps.md`.
+- Since `cc7ee66a61` (batch 24), the client of the tool proxy throws on a
+  reply with a 2xx status whose body is not a JSON object
+  (`server/drivers/agents-client.ts:44-49`). Before, `attach_file` then
+  said that it attached a file of 0 bytes. Now the bot gets an error. The
+  attach can have happened before the bad reply, and the error does not
+  say so. From batch 24 `engines/turn-lifecycle.md` and `team/H-goals-board.md`.
+- The file comments of `3f823c0fb7` (item 4 of the section "Changes up to
+  `741b0e8684`"): the schema of one comment is at `server/pointed.ts:28-45`
+  (a `threadId`, a `path`, a quote with its context, an anchor of lines, a
+  page, cells or a passage, and a note). A comment made in another
+  conversation gives 400 (`:50`, `:95`). The block for the model is
+  `fileBlock` (`:60-71`), and the chips are `fileRefs` (`:73-83`). The
+  server does not open the file. From batch 25 `security/chat-apps.md`.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -1076,7 +1302,8 @@ The flow of one call:
    Put the rest in one document or archive summary instead."
    (`server/bot-attachment.ts:263-269`, `server/index.ts:13049-13050`).
 5. `saveTurnFile` calls `saveBotAttachment` (section 3.2) with the roots of
-   the conversation (`server/index.ts:10959-10965`).
+   the conversation (`server/index.ts:10959-10965`). At Full access on a
+   self-hosted install that is not boxed, it also passes `anyReadable` (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1).
 6. After the copy, the route asks again if the turn is live and if the
    conversation still belongs to the bot. If not: 409 "This turn ended
    before the file could be attached, so nothing was posted." The copy is
@@ -1096,9 +1323,9 @@ The error paths (`server/index.ts:13060-13064`):
 | Status | Cause | Text to the model |
 |---|---|---|
 | 400 | An empty path, or a folder | "path is required" or "the link points to a folder, not a file" |
-| 403 | Outside every root | "the linked file is outside this conversation's workspace" |
+| 403 | Outside every root | "the linked file is outside this conversation's workspace". At Full access on a self-hosted install that is not boxed, such a file can now be sent (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1) |
 | 404 | No file | "No file was found at <path>. Save it under /home/cua/workspace (or your working folder) and pass its exact path." |
-| 409 | The turn ended, the file changed during the open, or the VM is lost | Section 3.1 step 6, or "the linked file changed while it was being opened" |
+| 409 | The turn ended, the file changed during the open, or the VM is lost | Section 3.1 step 6, or "the linked file changed while it was being opened". The text of step 6 also comes when the level left Full access during the copy of a file from outside the roots (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1) |
 | 413 | Too large | "image exceeds 10485760 bytes" or "file exceeds 104857600 bytes" |
 | 415 | Type not supported | "<name> is not a supported attachment type. Supported: ..." After v0.1.198 the list has code and config files (see the section "Changes up to `741b0e8684`", item 3) |
 | 429 | 11th file of the turn | Step 4 |
@@ -1153,11 +1380,15 @@ in `openBotFile` (`:168-177`), and `saveBotAttachment` is at `:189-218`.
    `server/conversation-attachments.ts:14-23`). Not for a guest path.
 5. **A file saved this turn outside the roots.** Only with the grant
    `deliversSavedFiles` (section 3.3).
+6. **Any other readable file outside the roots.** Only at Full access, with
+   `deliversSavedFiles`, on an install that is not boxed, and through the
+   guarded opener of the owner open (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1).
 
 Steps 3 and 4 run only after a 403 `outside_workspace` or a 404 from the
 roots. Step 5 runs only after a 403 `outside_workspace`, so a file that is
 missing from the folder gives 404 and not the grant check
-(`server/bot-attachment.ts:111-126`).
+(`server/bot-attachment.ts:111-126`). Step 6 also runs only after a 403
+`outside_workspace`, and after step 5 (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1).
 
 The checks of `openMessageFile` (`server/message-file.ts:384-453`):
 
@@ -1223,6 +1454,8 @@ Then `saveBotAttachment`:
   `~/Downloads/server.pem`) or a file in a browser profile under
   `~/Library/Application Support` can still be attached this way. The owner
   open of a linked file refuses the same file.
+- At Full access the grant still runs first, before the guarded opener of
+  the new outside reach. So the gap above stays also at Full access (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1).
 
 ### 3.4 The `vm_exec` tool
 
@@ -1555,7 +1788,9 @@ pattern (`server/cloud-send-chats.ts:411-413`), so this is a second guard.
         `outside_workspace`, not `secret_file`
         (`server/message-file.test.ts:535-537`).
       - The guard does not run for the grant "saved this turn" of section
-        3.3 (`server/message-file.ts:537-566`).
+        3.3 (`server/message-file.ts:537-566`). Since v0.1.199 the guard
+        also runs for `attach_file` at Full access, but only for a file
+        that the grant did not take first (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1).
    4. A bot link to a file that is now gone falls back to the copy that the
       bot delivered in that reply (`deliveredCopy`,
       `server/bot-attachment.ts:205-244`). It matches by source path, then
@@ -2227,7 +2462,7 @@ The problems of `changelog.md` section 5 that the reference has here:
 | State lost at a restart | Partly: the sweep is safe, but parked files, noted deletes and upload owners are in memory, and files with no user stay | `server/index.ts:2268`, `server/host/delete-leftovers.ts:221-224`, `server/host/member-uploads.ts:27` |
 | Process control on Windows | Handled in most places: busy files are counted, link not rename, separators, 8.3 names, reserved names. Gaps: a case-sensitive compare, no `O_NOFOLLOW` | `server/attachments.ts:213-217`, `:268-271`, `server/message-file.ts:419-421` |
 | Memory and the number of processes | Partly: images read whole on both sides, `GET /api/attachments` reads the whole file, "Save a copy" has no cap, a drop uploads all files at once, one Docker process for each `vm_exec`. The PDF preview reads up to 25 MB into memory (changed in v0.1.187, `src/components/HtmlFilePreview.tsx:154` at `238f2c67e`) | `server/routes/threads.ts:392-417`, `server/attachments.ts:747`, `src/components/AttachmentPreview.tsx:310`, `src/lib/composer-attachments.ts:812` |
-| A secret or an access right in the wrong place: the owner open (new at `e1cc6a290`) | Yes: the owner open of a linked file outside the workspace. The server reads a path that the bot chose, with its own rights, and only a deny list guards it. Linux has no list of stores. The confirmation is a step of the UI only. The grant "saved this turn" does not use the new guard | `server/outside-file-guard.ts:21`, `:52`, `:57-70`; `server/routes/threads.ts:306`; `server/message-file.ts:537-566` (all at `e1cc6a290`) |
+| A secret or an access right in the wrong place: the owner open (new at `e1cc6a290`) | Yes: the owner open of a linked file outside the workspace. The server reads a path that the bot chose, with its own rights, and only a deny list guards it. Linux has no list of stores. The confirmation is a step of the UI only. The grant "saved this turn" does not use the new guard. Since v0.1.199 the same guard also lets a bot at Full access send a file outside its folders, and the grant still runs before it (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1) | `server/outside-file-guard.ts:21`, `:52`, `:57-70`; `server/routes/threads.ts:306`; `server/message-file.ts:537-566` (all at `e1cc6a290`) |
 
 **Problems that v0.1.186 repaired in this feature, and the repairs after it**
 (line numbers at `e1cc6a290`):
@@ -2415,3 +2650,20 @@ From the update to `741b0e8684` (after v0.1.198), batch 24:
 - The UI parts of `ed6b3c9b14` and `3f823c0fb7` (the viewers, the guard of
   Office files, the selection) were not read (`MEMORY.md`, 2026-12-02).
 - `server/index.ts` was read only at the lines that this section names.
+
+From the update to `551b3a887f` (v0.1.199 and after), batch 25:
+
+- Whether every engine with host file tools, at Full access and with no
+  box, can already read all that the server can read. The box-only rule of
+  the outside reach depends on it (`server/bot-attachment.ts:325-327`).
+  On Linux the guarded opener has no list of stores
+  (`server/outside-file-guard.ts:52`), so it can open a file such as
+  `/proc/<pid>/environ` of the server. Whether the copy of such a file
+  (size 0 in `stat`) works was not tested.
+- What `OMB_USER_DATA` holds on each platform, and how often its files
+  change. A file there that changed in this turn passes the grant "saved
+  this turn" (item 1 of the section "Changes up to `551b3a887f`").
+- Whether a person can see that a file came through the outside reach. The
+  chat line is the same as for a file from the bot's folders
+  (`server/bot-attachment.ts:282-284`).
+- The test suites of the reference were not run.

@@ -41,6 +41,11 @@ reads the owned commit of batch 21 in `26a102f16..2bd09a761d`, with lines at
 v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" has
 its lines at that commit. The runtime does not change in the range.
 
+**Update of 2026-12-09 (batch 25).** Checked against `551b3a887f` (after
+v0.1.199; the tag v0.1.199 is `e096d48b4c`). The section "Changes up to
+`551b3a887f` (v0.1.199 and after)" has its lines at that commit. The
+runtime does not change in the range.
+
 **Update of 2026-12-05.** Updated on 2026-12-05 to commit `26a102f16`,
 the tag v0.1.195. This file is correct for the changes in the section
 "Changes up to `26a102f16` (v0.1.195)" at that commit. The update covers
@@ -867,6 +872,90 @@ from `:8079` on (from the `-U0` hunks of the range).
 `server/runtime/runtime.ts`, `server/runtime/store.ts` and
 `server/runtime-coordinator.ts` do not change, so their cites at
 `68e42e6e61` hold.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read the range `741b0e8684..551b3a887f` (37 backend commits).
+The tag v0.1.199 is `e096d48b4c`, inside the range. Each line in this
+section is at `551b3a887f`.
+
+The runtime, its store and the coordinator do not change. This command
+prints nothing:
+
+```
+git diff --stat 741b0e8684 551b3a887f -- server/runtime \
+  server/runtime-coordinator.ts server/coordinator.ts \
+  docs/runtime-contract.md server/routes/jobs.ts server/job-view.ts \
+  server/handoff-ticks.ts server/waits.ts \
+  server/host/continue-after-limit.ts server/host/archived-waits.ts \
+  server/host/finished-work.ts docs/design/threads-in-sqlite.md
+```
+
+Group D owns no commit of the range. So the cites of section 3 to
+`server/runtime/*`, `server/runtime-coordinator.ts` and
+`server/coordinator.ts` hold. No change builds the text that opens a
+delegated turn.
+
+1. **Who owns "waiting on you" of a thread** (`8dfc8b0f8d`, in v0.1.199).
+   The host of person waits now clears `waiting-on-you` only when it set
+   that mark itself and a card wait ended (`ownedActivity`,
+   `server/host/person-waits.ts:58`, `:85-91`). A person's message that
+   waits on the sign-in of its AI keeps the mark (`heldElsewhere`, `:26`,
+   wired at `server/index.ts:4899`). At boot, a mark with no open card and
+   no sign-in wait behind it is cleared (`:171-182`).
+   - This touches item 2 of "Changes up to `741b0e8684`": the host
+     archives a standing work thread only when its `activity` is not
+     `waiting-on-you` (`archivesOnResult`,
+     `server/host/finished-work.ts:32-36`). A thread that waits on a
+     sign-in now keeps the mark, so it is not archived. The open question
+     of that item stays open (section 9).
+2. **The close of a thread by a bot** (`897e11112c`, after v0.1.199). The
+   file of internal thread routes hides a conversation that the app made
+   ahead of its first message (`prepared`,
+   `server/routes/internal-threads.ts:40-41`, `:50-52`). The release of
+   parked waits does not change: `close_thread` still asks
+   `activeDirect(threadId, true)` and then calls `releaseParkedIn`
+   (`:209-210`). Section 3 cites these as `:200-201` at `26a102f16`.
+3. **Problems of section 5 of `changelog.md`.** None is new for the
+   runtime.
+
+Lines of this file that moved (from `741b0e8684`). Each row is checked by
+its content.
+
+| Cite at `741b0e8684` | Line at `551b3a887f` |
+|---|---|
+| `server/index.ts:3921` (the result row of a child) | `:3920` |
+| `server/index.ts:13594` (`assignment_status` returns the stored row) | `:13647` |
+| `server/index.ts:13584` (`notOwners` of a turn) | `:13637` |
+| `server/routes/internal-threads.ts:204-205` (`activeDirect`, `releaseParkedIn`) | `:209-210` |
+
+`server/runtime/capabilities.ts:18-40`, `server/host/finished-work.ts`,
+`server/config.ts:215` and `docs/design/threads-in-sqlite.md` do not move.
+The lines of `server/index.ts` move by -1 from `:477` to `:12342`, and by
++53 from `:12343` to `:14185`. Commit `2501e7f04d` moves the routines,
+connectors and bot soul and history routes out of `server/index.ts` (old
+`:14324-14394`, `:14447-14564`, `:14624-14721`) into `server/routes/`. The
+person's stop of one hand-off is not there: it is in
+`server/routes/jobs.ts`, which has no diff. The cites `:14627` and
+`:14731-14735` of this file are at `eee23ebbe` and `54a74441f` and keep
+that label.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The person waits of `8dfc8b0f8d` (batch 25, engines, `engines.md` and
+  `turn-lifecycle.md`). Applied as item 1, only the part about
+  `waiting-on-you`. The sign-in resume belongs to
+  `recovery-and-pausing.md`.
+- The bot-link commits (batch 25, security lead). `link.ts` and
+  `link-peers.ts` change, but not at the lines that this file cites. The
+  diff of `link.ts` starts at `:508` of `741b0e8684`, and the cites of
+  sections 2.5 and 3.13 are below `:430`. `link-peers.ts` changes two
+  lines (`:30`, `:61`) that this file does not cite.
+- `server/routines.ts` changes by `379ab3015c` and `9ad7c8677e` (a routine
+  run is "partly done" after a refused call, batch 25, engines,
+  `approvals.md`). That belongs to the automations files. The cite
+  `server/routines.ts:763-799` of section 3.13 is at `eee23ebbe` and keeps
+  that label. It was not mapped.
 
 ## 2. Files read completely
 
@@ -2088,3 +2177,7 @@ it. The commit test only checks that the reported history is not copied.
   up again by itself" with no routine
   (`server/routes/limit-resets.ts:76-80` at `eb9059671`). The commits from
   `54a74441f` to `b73c43d5e` were not read for this file.
+- For the update to `551b3a887f`: whether a runtime node can be `waiting`
+  in a standing work thread while its `activity` is not `waiting-on-you`
+  is still not verified. `8dfc8b0f8d` changes only who clears the mark
+  (`server/host/person-waits.ts:85-91`).

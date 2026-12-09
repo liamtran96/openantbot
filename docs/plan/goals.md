@@ -44,6 +44,10 @@ the reference project.
   (upstream `main` after the tag v0.1.198). No goal file changed, so no
   proposal is new or overtaken. The section "New facts for the proposals,
   from the update to `741b0e8684`" has the moved lines.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`
+  (upstream `main` after the tag v0.1.199). No goal file changed, so no
+  proposal is new or overtaken. The section "New facts for the proposals,
+  from the update to `551b3a887f`" has the moved lines.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
@@ -88,7 +92,9 @@ the reference project.
   needs to be hidden from the person.
   - **Problem in the reference:** the parser failed when the close tag was
     cut, escaped or followed by text. Each such reply ended the goal
-    `blocked` (issue #5209, v0.1.154, `announcements/releases.json:1237`).
+    `blocked` (issue #5209, v0.1.154, `announcements/releases.json:1237`
+    at `fcce0b6de`; the file keeps only 20 releases at `551b3a887f`, and
+    this line is not in it).
     The envelope also reached the person from a turn that the result of a
     teammate woke (commit `ec5c9ed0f`). Now three guards hide the envelope
     (`server/host/goal-turns.ts:37-87`, `server/index.ts:6251-6295`,
@@ -509,3 +515,26 @@ Batch 24 read `68e42e6e61..741b0e8684`. The goal code did not change. At
 - **P541:** a routine can now run for several bots, but only with the
   target `bot` (`server/routine-input.ts:118-119`). A goal routine keeps
   one run for each time, so the two stores of P541 did not change.
+
+## New facts for the proposals, from the update to `551b3a887f`
+
+Batch 25 read `741b0e8684..551b3a887f`. The goal code did not change. The
+research file has the facts in its section "Changes up to `551b3a887f`
+(v0.1.199 and after)". At `551b3a887f`:
+
+- **P1139, P538, P541, P821:** each cite of `server/index.ts` moves by -1.
+  The goal lead `:10651-10653` is `:10650-10652`. The in-step retry
+  `:10493` is `:10492`. The repair rule `:8757` is `:8756`.
+  `continuingAfterFold` `:7711` is `:7710`.
+- **P541:** `finishGoalRun` `server/routines.ts:1339-1370` is
+  `:1335-1366`. Commit `9ad7c8677e` makes a routine run that a person
+  refused on a card end "partly done" (`server/routines.ts:1292-1293`).
+  A goal routine run does not get this rule: `handleRuntimeEvent` returns
+  for a `room-goal` run at each `turn.completed` (`:1262-1269`). So the
+  two stores of P541 did not change.
+- **P1255:** still open. The goal card is still not one of `CARD_ROWS`
+  (`server/host/person-waits.ts:30`). Commit `8dfc8b0f8d` changes only who
+  clears the "waiting on you" state of a chat (`:85-91`, `:168-182`).
+  `server/routines.ts:1152-1158` is `:1148-1154`, and `:1340-1345` is
+  `:1336-1341`.
+- **P1140:** the place proxy still forwards the goals route (`server/places/place-proxy.ts:78`).

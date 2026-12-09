@@ -24,6 +24,8 @@ the reference project.
   the tag v0.1.195. No new proposal for this file: the department rule
   of v0.1.194 has its proposals in [`team-structure.md`](team-structure.md)
   (P1442 to P1445). The new facts are at `26a102f16`.
+- **Batch 25 (2026-12-09):** checked at `551b3a887f`. No change, no new
+  proposal: see the section "Changes up to `551b3a887f`" at the end.
 - **The main finding:** one drag of a bot to another department sends two
   writes, and the first one waits 400 ms in memory
   (`src/components/SidebarBotDrag.tsx:84-85`,
@@ -631,3 +633,17 @@ reference here is at `741b0e8684`. No new proposal.
   (`docs/feature-flags.md:63`; `2f31579d17`, `c39e2af3fd`). The code is in
   `src/` and was not read (backend only). Our plan has no other places
   (see `remote-bots.md`), so P709 does not change.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `551b3a887f` (upstream main, 2026-12-08). No new
+proposal, and no proposal changes.
+
+- No commit of the range changes `server/section-context.ts`,
+  `server/routes/sidebar-sections.ts`, the order routes, `server/store.ts`
+  or the department access files. So the server sources of P701 to P709,
+  P1097 to P1100, P1279 and P1280 hold at their last update. Their window
+  sources (`src/`) were not checked, because a batch reads the backend
+  only.
+- `server/request-auth.ts:541-545` (P1279) does not move.

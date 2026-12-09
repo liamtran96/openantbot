@@ -9,6 +9,13 @@ model call that runs outside a turn, and the "helper models" of the
 
 - Reference: several commits of the reference project. Each path below is
   relative to its clone.
+  - `551b3a887f` (2026-12-08, upstream `main` after the tag v0.1.199,
+    `e096d48b4c`): only the section "Changes up to `551b3a887f` (v0.1.199
+    and after)". Updated on 2026-12-09 (batch 25). No commit of the range
+    changes a core file of the helper bot or of the helper model. Two
+    commits of other worktrees change what this file says: `d7ece5d3b3`
+    (the time limit of the effort decision) and `3da8392808` (the Claude
+    CLI's own title call).
   - `741b0e8684` (2026-12-07, upstream `main` after the tag v0.1.198, no
     release yet): only the section "Changes up to `741b0e8684` (after
     v0.1.198)". No commit of the range `68e42e6e61..741b0e8684` changes a
@@ -979,6 +986,114 @@ Problems of `changelog.md` sections 5 to 7 in this range:
   drops a line that ends with `:` or `：`, so the model's lead-in is never
   offered as a Tab suggestion (`shared/suggested-reply.ts:76-77`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25). It is
+backend only. Each line number in this section is at `551b3a887f`. The
+range has the release v0.1.199 (`e096d48b4c`).
+
+The command `git log --oneline --no-merges --full-history
+741b0e8684..551b3a887f -- <the 167 backend paths that this file and its
+plan cite>` gives 15 commits. None of them changes these files:
+`server/side-jobs.ts`, `server/job-slots.ts`, `server/default-bot.ts`,
+`server/chief-level.ts`, `server/skill-review.ts`,
+`server/thread-title-generate.ts`, `server/host/thread-titles.ts`,
+`server/self-help.ts`, `server/self-doctor.ts`,
+`server/drivers/agents-app-settings-tool.ts`,
+`server/drivers/agents-tool-groups.ts`, `server/routes/suggested-reply.ts`
+and `shared/suggested-reply.ts`. The persona paragraph of the helper bot
+did not change (`server/system-prompt.ts:81`, `:84`, `:87`). So the helper
+bot, the side jobs, the queue and the booking are the same. Two commits
+change facts of this file. The other 13 only move lines.
+
+1. **The effort decision has a time limit that a person can set**
+   (`d7ece5d3b3`, #8787, owned by the engines worktree, see
+   [`decision-model.md`](decision-model.md)). Section 3.17 item 10 says
+   that the decide model waits at most 1.5 s before a person's direct
+   turn. That is now only the default.
+   - The fixed `TURN_EFFORT_TIMEOUT_MS = 1_500` is gone. `decideTurnEffort`
+     passes only the signal (`server/decider/turn-effort.ts:54`).
+   - `decisionTimeoutMs` gives the value of
+     `decider.timeouts.turnEffortMs` of `config.json`. With no value it
+     gives 5 s on Workers AI and 1.5 s on the other providers
+     (`server/decider/index.ts:26`, `:28`, `:97-102`). The schema accepts
+     50 to 30,000 ms (`server/decider/config.ts:13`, `:71`;
+     `shared/decider-timeouts.ts:1-2`). The same applies to room routing.
+   - The probability of 0.8 did not change
+     (`server/decider/turn-effort.ts:7`, `:55`). The server still waits
+     for the decision before the turn starts (`server/index.ts:7664`).
+   - Effect on this file: a direct turn can now wait up to 30 s for its
+     effort, when a person or a bot sets that value. Nothing books the
+     call, as before (item 7 of 3.17).
+2. **The Claude CLI makes no title call of its own on a new turn
+   session** (`3da8392808`, #9079, owned by the engines worktree). A new
+   Claude session now starts with the SDK option `title`
+   (`server/drivers/claude.ts:1016`). The comment gives the reason: with
+   no title, the CLI names the session itself with a model call of its
+   own, `generate_session_title` (Claude Code 2.1.337,
+   `server/drivers/claude-sdk.ts:21-23`). That was one more background
+   model call of each turn, beside the ones of section 3.14. It was not a
+   side job, and the helper never wrote it.
+   - The one-shot call of section 3.15 does not set `title`
+     (`server/drivers/claude-background.ts:13-27`). The comment of
+     `runClaudeOnce` says that it serves the titles and reviews
+     (`server/drivers/claude-sdk.ts:131-132`). If the CLI also names a
+     one-shot session, each Claude side job makes a second model call.
+     This is not verified (section 9).
+
+**Lines that moved.** Use the new line only where the citation was at
+`741b0e8684`.
+
+| Cite at `741b0e8684` | At `551b3a887f` | What |
+|---|---|---|
+| `server/index.ts:2762` | `:2761` | the representative |
+| `server/index.ts:3852` | `:3851` | the status reply |
+| `server/index.ts:5053` | `:5052` | `helper: cacheUntilConfigChanges` |
+| `server/index.ts:5055` | `:5054` | the spend check of a title |
+| `server/index.ts:5069` | `:5068` | memory upkeep |
+| `server/index.ts:5280` | `:5279` | skill review |
+| `server/index.ts:7381` | `:7380` | "No available model can generate a title" |
+| `server/index.ts:7665` | `:7664` | `resolveTurnEffort` |
+| `server/index.ts:8126` | `:8125` | the department directory |
+| `server/index.ts:8866` | `:8865` | delete refused for a bot with the mark |
+| `server/index.ts:11893` | `:11892` | the skill burger and `reviewNow` |
+| `server/drivers/claude-sdk.ts:133-219` (`runClaudeOnce`, at `68e42e6e61`) | `:136-222` | 3 lines added at `:21-23` |
+| `server/drivers/claude.ts:1644-1683`, `:1662-1677`, `:1762-1763` | no move | changes in place only (`:15`, `:1016`) |
+| `server/drivers/openai-chat.ts:971-987`, `:223-238`, `:284-299` | no move | the hunks of `37e62952ef` and `9ad7c8677e` cancel out before `:971` |
+| `server/decider/index.ts:165` (the "off" clear) | `:177` | `d7ece5d3b3` |
+| `server/decider/index.ts:339`, `:349` (the log row with `inputTokens`, at `54a74441f`) | `:351`, `:361` | `d7ece5d3b3` |
+| `server/routes/update-check.ts:97-102` (the doctor's update lookup) | `:114-119` | `74723688cc` |
+| `server/cloud-send-kinds.ts` after `:41` | `+2` | `379ab3015c` |
+| `server/team-backup.ts` after `:130` | `+1` | `379ab3015c` |
+
+The commits that only move lines here: `897e11112c`, `a9229c37c4`,
+`016ad5873d`, `2501e7f04d`, `bfefcb28e6`, `d4b921748a`, `379ab3015c`,
+`74723688cc`, `37e62952ef`, `8dfc8b0f8d`, `9ad7c8677e`, `34057b388f` and
+`00ad8bb789`. Their facts belong to other files.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- Applied: `d7ece5d3b3` makes the time limits of room routing and the
+  effort decision settable (batch 25, engines worktree, reader
+  approvals; store worktree, reader C-server). Checked at
+  `server/decider/index.ts:97-102` and `server/decider/turn-effort.ts:54`.
+  It is item 1.
+- Applied: `3da8392808` names each new Claude session (batch 25, engines
+  worktree, readers engines and process). Checked at
+  `server/drivers/claude.ts:1016` and `server/drivers/claude-sdk.ts:21-23`.
+  It is item 2. The gap of the one-shot call is new in this file.
+- The batch-24 note on `cleanSuggestion` (section "Notes from other
+  groups and worktrees (checked at `741b0e8684`)") is still true:
+  `shared/suggested-reply.ts` has no diff in the range.
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "Usage and cost numbers corrected": better. A Claude turn makes one
+  model call less (item 2). The effort decision is still not booked.
+- "A turn or a wait that does not end": a new limit that a person can
+  raise. A direct turn can wait up to 30 s for its effort (item 1). The
+  wait still ends.
+
 ## 2. Files read completely
 
 Each group lists its files with their line counts. "Ranges" means a file
@@ -1928,7 +2043,11 @@ stays here so that the old text can be compared.
    calls when the trial credit is blocked: "Background calls (a title, a
    summary) spend the credit too, and stop with it"
    (`server/cloud-credit-provider.ts:188-200`).
-7. **Not model calls:** step summaries (`server/step-summary.ts`), the turn
+7. **The Claude CLI's own session title** (until `3da8392808`, after
+   v0.1.199). The CLI named each new turn session with a model call of
+   its own. The server now gives the session a title, so the CLI makes no
+   such call on a turn. See "Changes up to `551b3a887f`", item 2.
+8. **Not model calls:** step summaries (`server/step-summary.ts`), the turn
    router (`server/turn-route.ts`), saved steps (`server/saved-steps/`),
    the burst model choice (`server/host/burst-host.ts:147-152`), the
    follow-up of the helper bot (`server/helper-followup.ts`) and work
@@ -2072,7 +2191,10 @@ These are the second meaning of "helper".
     needs a probability of 0.8 or more. Else the turn keeps its own
     effort (`server/decider/turn-effort.ts:7-8`, `:45-61`, `:69`). The
     server waits for it before the turn starts (`server/index.ts:7679`).
-    As item 7 says, nothing books it. Lines at `54a74441f`.
+    As item 7 says, nothing books it. Lines at `54a74441f`. Note (batch
+    25): since `d7ece5d3b3` the 1.5 s is only the default. Workers AI gets
+    5 s, and `decider.timeouts.turnEffortMs` can set 50 ms to 30 s. See
+    "Changes up to `551b3a887f`", item 1.
 
 ### 3.18 What this file adds to the files that are done
 
@@ -2168,7 +2290,7 @@ These are the second meaning of "helper".
 | Suggested reply | 20 s | `server/routes/suggested-reply.ts:11` |
 | Title, regenerated title | 10 s, 30 s. Changed in v0.1.190: 30 s for each title, 10 s for a live-call title, the slot wait counted. A title waits at most 30 s for the first reply | `server/thread-title-generate.ts:5-6` (`:6`, `:16` at `54a74441f`); `server/host/thread-titles.ts:4` |
 | Title output (new in v0.1.190) | 512 tokens | `server/thread-title-generate.ts:28` at `54a74441f` |
-| `turnEffort` decision (new in v0.1.190) | 1.5 s, probability 0.8 | `server/decider/turn-effort.ts:7-8` at `54a74441f` |
+| `turnEffort` decision (new in v0.1.190) | 1.5 s, probability 0.8. Since `d7ece5d3b3`: 1.5 s by default, 5 s on Workers AI, 50 ms to 30 s with `decider.timeouts.turnEffortMs` | `server/decider/turn-effort.ts:7-8` at `54a74441f`; `server/decider/index.ts:97-102` at `551b3a887f` |
 | Claude one-shot | 60 s, 1,000,000 characters out | `server/drivers/claude-background.ts:8`, `server/drivers/claude.ts:1811-1814` |
 | Codex and ACP one-shot | 120 s, 200,000 characters out | `server/drivers/codex-background-text.ts:18-19`, `server/drivers/acp/background-text.ts:8-9` |
 | `decide`, `extract` tools | 20 s | `server/routes/helper-tools.ts:35` |
@@ -2562,6 +2684,17 @@ The proposals are in order of importance.
 | The same work done or delivered two times, or lost | Create, mark and ledger in three writes. Two skill-burger calls for each request with no dedupe (`server/skill-burger/routes.ts:160-163`). One failed email fails the whole triage batch, which runs again (`server/host/inbox-triage.ts:6-7`) | T3 |
 
 ## 9. Not verified
+
+Not verified in the update to `551b3a887f` (batch 25):
+
+- If the Claude CLI makes its own `generate_session_title` call for a
+  one-shot call with `persistSession: false` and no `title`
+  (`server/drivers/claude-background.ts:13-27`). The CLI was not run. If
+  it does, each Claude side job makes two model calls, and the booked
+  cost (`total_cost_usd`) may or may not hold the second one.
+- Which value of `decider.timeouts.turnEffortMs` the settings tool of a
+  bot may set without a card. The engines worktree reads it
+  (`decision-model.md`).
 
 Not verified in the update to `26a102f16` (v0.1.195):
 

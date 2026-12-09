@@ -25,6 +25,11 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   at commit `68e42e6e61`, the tag v0.1.198. There is no new proposal. The
   lines that moved are in the section "Lines at `68e42e6e61` (batch 23)"
   at the end of this file.
+- **Update of 2026-12-09 (batch 25):** the research file has the section
+  "Changes up to `551b3a887f` (v0.1.199 and after)". No core file of the
+  feature changed. There is no new proposal. The new facts are in the
+  section "Update to `551b3a887f` (v0.1.199 and after)" at the end of this
+  file.
 - **The main finding:** the helper bot and the helper model are two parts
   with no relation in the code (`server/side-jobs.ts` does not read
   `defaultBot`).
@@ -710,3 +715,36 @@ The research file has the facts in its section "Changes up to
   `codex.ts`, `agents-catalog-profile.ts` and `claude-background.ts` lines
   of that table did not move.
 
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line here is at `551b3a887f`.
+`server/side-jobs.ts`, `server/job-slots.ts`, `server/default-bot.ts`,
+`server/chief-level.ts` and `server/skill-review.ts` have no diff in the
+range, so P636 to P641, P643, P902, P1178, P1291 and P1292 do not change.
+No new proposal.
+
+- **P642 (decide and extract book usage).** The effort decision now has
+  a time limit that a person can set: 1.5 s by default, 5 s on Workers
+  AI, and 50 ms to 30 s with `decider.timeouts.turnEffortMs`
+  (`server/decider/index.ts:26`, `:28`, `:97-102`;
+  `server/decider/config.ts:13`, `:71`; commit `d7ece5d3b3`). Nothing
+  books it, as before. If we build `turnEffort`, its limit is a field of
+  the typed request of P637, and its call books a row. The log row with
+  `inputTokens` is now `server/decider/index.ts:351`, `:361`.
+- **P251 (each model call books its own usage).** The Claude CLI no
+  longer makes its own title call on a new turn session, because the
+  server gives the session a title (`server/drivers/claude.ts:1016`,
+  `server/drivers/claude-sdk.ts:21-23`; commit `3da8392808`). The
+  one-shot call of the side jobs sets no title
+  (`server/drivers/claude-background.ts:13-27`). If the CLI names that
+  session too, each Claude side job makes a second call. This is not
+  verified. Ours: the one-shot call of a driver states each model call
+  that it makes, and a test with a fake CLI counts them.
+- **Lines that moved** since "Notes from batch 24": the representative
+  `server/index.ts:2762` → `:2761`, the skill review `:5280` → `:5279`,
+  the skill burger `:11893` → `:11892`, `runClaudeOnce`
+  `server/drivers/claude-sdk.ts:133-219` → `:136-222`. The lines of
+  `server/drivers/openai-chat.ts` (`:971-987`, `:223-238`, `:284-299`,
+  `:980`) and of `server/drivers/claude.ts` (`:1644-1683`, `:1762-1763`)
+  did not move.

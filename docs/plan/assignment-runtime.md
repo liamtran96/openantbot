@@ -41,6 +41,9 @@ this file. All paths below are in the reference project.
 - **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
   v0.1.198. The runtime does not change. One engine row and moved lines
   are at the end of this file. No new proposal.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`,
+  after v0.1.199. The runtime does not change. Moved lines are at the end
+  of this file. No new proposal.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -744,3 +747,22 @@ here is at `741b0e8684`.
   [`bot-coordination.md`](bot-coordination.md).
 - **P170 and P1581.** `server/index.ts:3922` is `:3921`. `:13594` does not
   move.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist
+
+Batch 25 read `741b0e8684..551b3a887f`. The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)". Each line of the
+reference here is at `551b3a887f`. The runtime, its store and the
+coordinator do not change, so no proposal is new or overtaken.
+
+- **P167.** `server/runtime/capabilities.ts:18-40` does not move.
+- **P1146 and P1147.** `server/host/finished-work.ts` does not change, so
+  `:83-100` and `:102-112` hold.
+- **P170 and P1581.** `server/index.ts:3921` is `:3920`, and `:13594` is
+  `:13647`.
+- The host now clears `waiting-on-you` only when its own card wait ended,
+  and a wait on a sign-in keeps the mark
+  (`server/host/person-waits.ts:26`, `:58`, `:85-91`; commit `8dfc8b0f8d`,
+  in v0.1.199). This is product state of threads, not runtime state. It
+  changes when a standing work thread can go to the archive
+  (`server/host/finished-work.ts:32-36`).

@@ -4,6 +4,11 @@ Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
 "New proposals from the update to `2bd09a761d` (v0.1.197)" has P1587 to P1591,
 with lines at `2bd09a761d`.
 
+Batch 25 (2026-12-09): the range `741b0e8684..551b3a887f` (v0.1.199 and
+after) was read for this file. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)" is at the end. It narrows P1636 and P1591. No new
+proposal.
+
 Batch 24 (2026-12-08): the range `68e42e6e61..741b0e8684` (after
 v0.1.198) was read for this file. The section "Changes up to `741b0e8684`
 (after v0.1.198)" is at the end. No new proposal.
@@ -725,6 +730,9 @@ brings the link between places into the plan.
 
 ### P1591. An untold end is not forgotten (gap)
 
+Batch 25: since `34057b388f` only a Cloud link writes an untold end. See
+"Changes up to `551b3a887f`" at the end.
+
 - **Problem in the reference:** `writeEnded` keeps the last 10 untold ends
   (`server/bot-link/link-peers.ts:142`, `server/bot-link/link-state.ts:88`).
   A place can hold 10 dialer links (`server/bot-link/protocol.ts:36`), and
@@ -763,6 +771,10 @@ P1636 and P1640. The main session gives the
 P-numbers. The bot link is a gap with no step, as P957 and P958 are.
 
 ### P1636. The kind that a link recorded never frees the work of a far place (gap, with P1587 and P99)
+
+Batch 25: since `34057b388f` a server and a computer refuse a pairing
+with no kind. The problem stays. See "Changes up to `551b3a887f`" at the
+end.
 
 - **Problem in the reference:** on a server or a Cloud, work from a place
   of the kind `computer` runs at the bot's own level, with the shell
@@ -907,3 +919,78 @@ flag `allPlaces` (`c39e2af3fd`; `server/places/place-proxy.ts:19-22`,
   `server/index.ts` move by -1 for other reasons: `:1403` → `:1402`,
   `:3845` → `:3844`, `:860` → `:859`, `:866` → `:865`, `:2744` →
   `:2743`, `:753` → `:752`. The behaviour does not change.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `551b3a887f`. The range changes no file of the remote
+teammate. It changes the bot link in three commits (`34057b388f`,
+`d4b921748a`, `a33378df64`) and the place proxy in one (`b84219e765`).
+
+- **No new proposal.** Each problem that this batch found is already a
+  proposal here or in another plan, or it is not verified. The parts
+  below say where each one goes.
+- **P1636 (the recorded kind).** Narrower, not closed. A server and a
+  computer now refuse a pairing with no `kind` (`server/routes/bot-link.ts:349`).
+  A Cloud still takes one from a caller with no level header as a
+  computer's (test `server/bot-link/multi-link.test.ts:435-459`). The
+  owner's app may pair with any kind, and the desktop pairs with a server
+  as `computer`, so its work runs there at the bot's own level
+  (`server/bot-link/far-side.ts:146`). A missing kind still reads as
+  `computer` (`server/bot-link/link.ts:793`; `link-peers.ts:58`). The
+  switch with `kind: "computer"` still admits a loopback caller
+  (`routes/bot-link.ts:273`; `server/index.ts:3843`). So the problem and
+  the options of P1636 stay. Option (b) now covers a real case: the
+  desktop app makes such a link to each own server.
+- **P1591 (an untold end).** The problem is much smaller. Only a Cloud
+  link writes an untold end now (`routes/bot-link.ts:165-177`), and a
+  server keeps one Cloud link (`:248-250`, `:305-306`). The end of a link
+  to a server or a computer keeps nothing on this side. The far place
+  keeps its acceptor entry until the app tells it or until 30 days pass
+  (`server/bot-link/protocol.ts:36`; `link.ts:468-474`). This side deletes
+  its token, so no one here can use that entry. "Ours" of P1591 stays: a
+  list of untold ends with no count limit, for each kind of link.
+- **P99 (in [`security-model.md`](security-model.md)).** No change. The
+  switch is still `local(auth)` (`routes/bot-link.ts:263`, `:273`). The new
+  dial route of a server takes only the owner's own sign-in, never a
+  loopback caller (`routes/bot-link.ts:179-183`, `:210-215`). That is the
+  shape that P99 asks for the switch too.
+- **The test switch `OMB_TEST_LOOPBACK_CLOUD`.** It lets a server dial My
+  Cloud over plain http to loopback (`routes/bot-link.ts:67-69`). It is in
+  shipped code. VS41 in
+  [`environments-and-flags.md`](environments-and-flags.md) already asks
+  for test switches only in test builds. No proposal here.
+- **The protocol level across a restart.** Fixed in the reference by
+  `a33378df64`: the record keeps the level of each place
+  (`server/bot-link/link-state.ts:25-26`; `link-peers.ts:61`;
+  `link.ts:840-846`). For our step of the bot link: keep the level that a
+  far place reads in its row, in the same write as its `seenAt`. Release
+  problem: "State lost at a restart".
+- **The one-time pairing of a server.** It is spent when it arrives, ends
+  after 10 minutes and does one thing (`routes/bot-link.ts:81-86`,
+  `:325-334`; `protocol.ts:24`). It carries the owner's scopes, and only
+  the prefix of its user id limits it (`server/host/bot-link-host.ts:179`;
+  `server/index.ts:12531`). For our step: give such a sign-in only the
+  one scope that it needs, not the owner's scopes with a deny rule.
+  This is a note for the step, not a proposal: no release problem
+  follows from the reference's form.
+- **A dialed server holds the sending rules.** `heldToOwner` is true
+  when a dialer link is `dialed`, and true when the record cannot be read
+  (`server/bot-link/owner-lineage.ts:50-56`). This is the fail-closed
+  shape that P1587 asks for. No change to P1587.
+- **The place proxy.** `b84219e765` adds `POST /api/places/<key>/bots`,
+  which takes only a name of at most 80 characters and never runs for My
+  Cloud (`server/places/place-proxy.ts:91-94`, `:434-444`, `:510-511`).
+  A time-out after the server made the bot can make a second bot on the
+  next try. That is not verified (research file, section 9). The rule of
+  batch 24 stays: no place-proxy proposal until a step of ours has a
+  proxy to another place.
+- **P669 to P675, P1453 (the remote teammate).** No change. No file of
+  the remote teammate changed in the range.
+- **P957, P958, P1588 to P1590, P1640.** No change of behaviour. The lines
+  of `server/routes/bot-link.ts` move by about +114 and
+  `server/bot-link/protocol.ts` by +4 (`LINK_EXPIRES_MS` `:36`,
+  `PEERS_MAX` `:40`, `CLOUD_PEERS_MAX` `:42`). The cited lines of
+  `server/index.ts` move by -1 up to line 12342: `:752` → `:751`, `:1402`
+  → `:1401`, `:2743` → `:2742`, `:3844` → `:3843`. The full move list is
+  in part 6 of the research section.

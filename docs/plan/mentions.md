@@ -28,6 +28,10 @@ the reference project.
   `main` of 2026-12-07, after v0.1.198), backend only. No new proposal.
   New facts for P326 and P330, and the lines that moved, are at the end
   of this file.
+- **Update of 2026-12-09 (batch 25):** at commit `551b3a887f` (upstream
+  `main` of 2026-12-08, after the tag v0.1.199), backend only. No new
+  proposal. A note for P334 and the lines that moved are at the end of
+  this file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -752,3 +756,29 @@ The research file has the facts in its section "Changes up to
   `server/routes/bot-messages.ts:371-383` (it was `:345-357` at
   `68e42e6e61`). Its rules did not change.
 
+## Notes from batch 25 (at `551b3a887f`, v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`.
+
+- **P334 (who answers a room line).** The time limit of the decision
+  model of an Auto room is no longer fixed at 1,500 ms (`d7ece5d3b3`,
+  v0.1.199). It is `decider.timeouts.roomRoutingMs` of `config.json`,
+  from 50 to 30,000 ms, else 5,000 ms on Workers AI, else 1,500 ms
+  (`server/decider/index.ts:26-28`, `:97-102`;
+  `shared/decider-timeouts.ts:1-2`). The round waits for the answer at
+  `server/index.ts:10733`. P334 follows the reference, so the limit is a
+  setting of the decision model, not of the mention rules. The engines
+  worktree raised the proposal about this setting for
+  [`decision-model.md`](decision-model.md) (VE-appr1 in its report). No
+  new proposal here.
+- **The lines of P1137, P1663 and P336** moved one line up:
+  `server/index.ts:3904-3924` → `:3903-3923`, `:3910-3913` →
+  `:3909-3912`, `:3911` → `:3910`, `:3921` → `:3920`, `:3844` →
+  `:3843`, `:9477` → `:9476`, `:10333-10352` → `:10332-10351`,
+  `:4220` → `:4219` (`noteHeldSkip`). P1663: the room text of
+  `LINK_NOT_PASSED_ON` moved from `server/bot-link/owner-lineage.ts:83`
+  to `:91`. The constant is still `:23`.
+- **P1282:** the people-only check of a shared chat is still
+  `server/routes/bot-messages.ts:371-383`. The file did not change.

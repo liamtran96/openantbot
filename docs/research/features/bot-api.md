@@ -9,6 +9,11 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, upstream main
+after the tag v0.1.199. The range `741b0e8684..551b3a887f` does not change
+the Bot API files. See the section "Changes up to `551b3a887f` (v0.1.199
+and after)" for the fence of `attach_file` and the lines that moved.
+
 Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, upstream main
 after the tag v0.1.198. The range `68e42e6e61..741b0e8684` does not change
 the Bot API files. See the section "Changes up to `741b0e8684` (after
@@ -254,6 +259,77 @@ the Bot API.
   "inside the data folder" as text (`:49-53`). A folder
   `<data folder>/..x` passes as a project folder. See
   `chat-and-teams-site.md` and its proposal P1736.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, 37
+backend commits). The tag v0.1.199 is `e096d48b4c`, inside the range.
+Each line number in this section is at `551b3a887f`.
+
+The range does not change the Bot API itself. This command prints
+nothing:
+
+```
+git diff --stat 741b0e8684 551b3a887f -- server/bot-api.ts \
+  server/bot-api-host.ts server/bot-api-fence.ts shared/bot-api.ts \
+  server/webhook-ingress.ts server/provenance-label.ts \
+  server/records-block.ts server/registry-save.ts docs/bot-api.md \
+  server/attachments.ts server/message-file.ts \
+  server/routes/bot-messages.ts server/store.ts
+```
+
+Group D owns no commit of the range. Two commits of other groups change
+what a Bot API turn can meet:
+
+1. **`attach_file` at Full access stays off in a Bot API thread**
+   (`00ad8bb789`, #8864, in v0.1.199). At Full access on a self-hosted
+   install with no bot box, `attach_file` can now open any readable file
+   outside the bot's folders (`server/bot-attachment.ts:73-77`,
+   `:134-145`, `:322-332`). The gate of that reach is false for a Bot API
+   thread (`!botApiThread(threadId)`, `server/index.ts:13054`). A Bot API
+   turn runs in Ask (`server/index.ts:1003`), so the level check refuses it too. This
+   is one more line of the fence list of section 3.
+2. **The prompt of a computer can leave out the sign-in part**
+   (`37e62952ef`, in v0.1.199). `computerPrompt` takes `signIn`
+   (`server/system-prompt.ts:188-191`). A Bot API turn does not get the
+   computer part: its parts are only `memory`, `webhook` and `coordination`
+   (`BOT_API_PARTS`, `server/bot-api-fence.ts:13`). So this does not
+   change a Bot API turn.
+3. **Problems of `changelog.md` sections 5, 6 and 7:** none in this range
+   for the Bot API.
+
+Lines that moved (from `741b0e8684`). Each row is checked by its text.
+
+| File | At `741b0e8684` | At `551b3a887f` |
+|---|---|---|
+| `server/index.ts` | `:1004-1007`, `:1136-1138`, `:1147-1150` | `:1003-1006`, `:1135-1137`, `:1146-1149` |
+| `server/index.ts` | `:2748`, `:3015-3018`, `:3048`, `:3694`, `:5925` | `:2747`, `:3014-3017`, `:3047`, `:3693`, `:5924` |
+| `server/index.ts` | `:6420-6430`, `:6854-6855`, `:6940`, `:7378-7380` | `:6419-6429`, `:6853-6854`, `:6939`, `:7377-7379` |
+| `server/index.ts` | `:7495-7497`, `:7693`, `:7750`, `:7764`, `:7780-7783`, `:7788` | `:7494-7496`, `:7692`, `:7749`, `:7763`, `:7779-7782`, `:7787` |
+| `server/index.ts` | `:8205-8207`, `:8240`, `:8256`, `:8259`, `:8262-8265`, `:8277`, `:8287`, `:8291` | `:8204-8206`, `:8239`, `:8255`, `:8258`, `:8261-8264`, `:8276`, `:8286`, `:8290` |
+| `server/index.ts` | `:9317`, `:9324`, `:9338-9341`, `:9352`, `:10950` | `:9316`, `:9323`, `:9337-9340`, `:9351`, `:10949` |
+| `server/index.ts` | `:12353`, `:12696`, `:12989` | `:12406`, `:12749`, `:13042` |
+| `server/request-auth.ts` | `:803-805`, `:826-831` | `:805-807`, `:828-833` |
+| `server/bot-attachment.ts` | `:218` | `:232` |
+
+`server/request-auth.ts:419` (the `skill-review` client row),
+`server/bot-attachment.ts:33` and `server/store.ts:2129` do not move.
+`server/routes/bot-messages.ts` has no diff, so the cites of the notes of
+batch 24 hold. The lines of `server/index.ts` move by -1 from `:477` to
+`:12342`, and by +53 from `:12343` to `:14185`. Commit `2501e7f04d` moves
+the routines, connectors and bot soul and history routes out of
+`server/index.ts` into `server/routes/`. No cite of this file is in those
+lines.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- `00ad8bb789` had no reader (batch 25, security lead). Applied as item 1,
+  for the fence only.
+- `scripts/mcp-server.ts` changes in `a9229c37c4` (in v0.1.199, it finds
+  the listen port from `listen-url.json` when a token is set) and is now
+  1,295 lines. It is the MCP server for outside apps, not the Bot API. The
+  cites of it in `docs/plan/bot-api.md` stay at `eb9059671`, as that file
+  says.
 
 ## 2. Files read completely
 
@@ -1162,3 +1238,6 @@ Problems of changelog section 5 that the reference has here:
 - (batch 24) The cites of `server/index.ts` outside section 3.4 and outside
   the tables of the batch 23 and batch 24 sections were not mapped to
   `741b0e8684`.
+- (batch 25) The tests of `00ad8bb789` were not read. That a Bot API
+  thread never gets the reach of `attach_file` comes from the code of the
+  gate (`server/index.ts:13054`), not from a test.

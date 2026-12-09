@@ -362,6 +362,7 @@ all agree. The window (`src/`) was not read.
    - A task PATCH accepts only a `pinnedMessageId` of its thread, else 400
      "pinnedMessageId must belong to this thread"
      (`server/routes/tasks.ts:401-404`). This file cites `:370-374`.
+     At `551b3a887f` it is `:422-425`.
    - `pinnedMessageId` on a bot PATCH is at
      `server/routes/bot-patch.ts:247-251`. This file cites `:239-244`.
    - `server/app-settings/registry-window.ts` and
@@ -484,6 +485,80 @@ Problems of `changelog.md` section 5 in this range:
   and of a bot look is still in a memory map (`host.ts:92`, `:298`).
 - The same work two times or lost, a wait that does not end, a feature
   added then removed: not found in this range.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (2026-12-08,
+upstream `main`). The release v0.1.199 (`e096d48b4c`) is in the range.
+Each line number in this section is at `551b3a887f`.
+
+**No commit of the range changes the backend of this feature.** These
+files did not change: `server/themes/`, `shared/theme.ts`,
+`shared/theme-tokens.ts`, `server/app-settings/host.ts`,
+`server/app-settings/registry-window.ts`, `server/app-settings/registry.ts`,
+`server/routes/app-settings.ts`, `server/routes/undo.ts`,
+`server/direct-apply.ts`, `server/workspace-banner.ts`,
+`server/routes/workspace-banner.ts`, `server/routes/bot-patch.ts`,
+`server/drivers/agents-app-settings-tool.ts`, `shared/app-frame/`,
+`shared/settings-places.ts` and `packages/phone-protocol/src/app-settings.ts`.
+The command `git diff --stat 741b0e8684 551b3a887f -- <those paths>` gives
+no output. The window (`src/`, `electron/`) was not read, by the rule of
+`MEMORY.md` (2026-12-02).
+
+What was checked:
+
+1. A log of each backend path that this file and its plan cite:
+   `git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <paths>`.
+   It shows 12 commits. Three cited files changed:
+   - `server/index.ts` (11 commits): only line moves for the cites of this
+     file (list below).
+   - `server/request-auth.ts` (`016ad5873d`, `74723688cc`): two new
+     loopback routes in `mutatingPublicRoute` (`:711-718`). The banner GET
+     did not move (`:546-547`).
+   - `server/routes/tasks.ts` (`897e11112c`, `bfefcb28e6`): a conversation
+     that the server made ahead for a folder. The pin rule of a task PATCH
+     did not change. It moved to `:422-425` (the 400 "pinnedMessageId must
+     belong to this thread" is at `:425`).
+2. A search of the diff of each backend commit of the range for the words
+   theme, look, skin, appearance and picture. No commit changes a theme, a
+   skin, the look history, the window preferences or the banner.
+3. The commit `2501e7f04d` moves the routes of routines, connectors and the
+   soul history of a bot out of `server/index.ts`. This file cites no line
+   in that area.
+
+**Lines that moved** (`server/index.ts`, found by content):
+
+| Cited in this file | At `551b3a887f` |
+|---|---|
+| `server/index.ts:12226` (at `95f3c9f16`; the person of a theme, and the `theme` frame to that person or to the admin windows) | `:12188` (`createThemeRoutes`, `themeChanged`) |
+| `server/index.ts:12035` (at `95f3c9f16`; the route `/api/today`) | `:11997` (`createTodayRoutes`) |
+| `server/index.ts:9284-9330` (at `95f3c9f16`; the server Undo) | `undoAppliedChange` starts at `:9249`, `code: "changed-since"` at `:9290`, the route at `:12137-12139` |
+| `server/index.ts:11953` (at `95f3c9f16`; the kept set of "Clear") | `:11915` |
+| `server/routes/tasks.ts:401-404` (at `26a102f16`) | `:422-425` |
+| `server/request-auth.ts:546-547` (the banner GET) | no move |
+| `server/routes/bot-patch.ts:272-276` (`pinnedMessageId`) | no move |
+
+**An open point of section 9, checked at `551b3a887f`.** The kept set of
+"Clear" names the banner picture that the record names now:
+`workspaceBannerStore.current()?.name` (`server/index.ts:11915`). It does
+not name an older picture. So a picture that a failed record write left
+behind (3.17, point 9) is not in the kept set. Whether "Clear" then
+deletes it also depends on the message references, which this update did
+not trace.
+
+### Notes from other groups and worktrees
+
+- Batch 25 (store group): the theme person and `createAppSettings` line is
+  `server/index.ts:12188` (was `:12189` at `741b0e8684`). Applied in the
+  table above, with the older cite `:12226`.
+- Batch 24 (team group F): with the flag `allPlaces` on, the sidebar groups
+  bots under a header for each place, and the rail of places steps aside.
+  Not applied: the source is `docs/feature-flags.md:63` and two UI commits
+  that nobody read (`2f31579d17`, `e67019b0e6`). This batch reads the
+  backend only (`MEMORY.md`, 2026-12-02).
+- No other note of batch 24 or batch 25 names this file.
+
+Problems of `changelog.md` section 5 in this range: none for the look.
 
 ## 2. Files read completely
 
@@ -735,7 +810,8 @@ This is the path of `set_theme`.
    At `741b0e8684` the refusal also names the reason, except on a shared
    server (`host.ts:207-214`, `:222-223`, see "Changes up to `741b0e8684`").
    On a server of the person, the person is "owner". On a Team Cloud, it is
-   the person who asked (`server/index.ts:12226`).
+   the person who asked (`server/index.ts:12226`;
+   `:12188` at `551b3a887f`, see "Changes up to `551b3a887f`").
 3. The theme passes the zod schema of `shared/theme.ts:58-73`, and
    `themeCssProblem` checks the CSS (`shared/theme.ts:107-118`) (lines at
    `54a74441f`, changed in v0.1.190). A refusal is
@@ -753,7 +829,7 @@ This is the path of `set_theme`.
    writes, not one transaction.
 7. The server pushes a `theme` frame. On a Team Cloud it goes only to the
    windows of that person. On a server of the person it goes to the admin
-   windows (`server/index.ts:12226`). Each window calls `loadTheme()` and
+   windows (`server/index.ts:12226`; `:12188` at `551b3a887f`). Each window calls `loadTheme()` and
    paints the theme (`src/lib/theme/runtime.ts:137-142`).
 8. `add_theme_asset` copies a picture from the folders of the bot, or from
    an attachment of this conversation. A HEIC photo is refused by its bytes.
@@ -909,7 +985,8 @@ The window check is the guard (`shared/theme.ts:103-106`).
    - `GET|HEAD /api/theme-assets/<id>/<file>`.
 3. Each route needs a person. On a server of the person, the owner or an
    admin maps to "owner", so admins share the themes of the owner. On a Team
-   Cloud, it is the person of the session (`server/index.ts:12226`).
+   Cloud, it is the person of the session (`server/index.ts:12226`; `:12188`
+   at `551b3a887f`).
 4. A theme file is served with `nosniff`, `private, no-cache`, a sandbox CSP
    and `Cross-Origin-Resource-Policy: same-origin`. So an SVG with a script
    cannot run as a page (`routes.ts:39-43`, `routes.test.ts:93-96`).
@@ -992,7 +1069,7 @@ The window check is the guard (`shared/theme.ts:103-106`).
 6. Other reversed features of the same kind:
    - The Today page: added in v0.1.120 (`93b4f40dc`), replaced by the brief in
      v0.1.123 (`b7fe18b04`). The route `/api/today` and its test stay, with no
-     caller in the app (`server/index.ts:12035`,
+     caller in the app (`server/index.ts:12035`, `:11997` at `551b3a887f`,
      `server/routes/today.test.ts:42-65`).
    - The inline chip that quotes selected text into the prompt: added in
      v0.1.111 (`17325fc0c`), reverted in v0.1.112 (`0f1d6176e`) with no
@@ -1050,7 +1127,7 @@ The window check is the guard (`shared/theme.ts:103-106`).
    header menu has Jump and Unpin. A new pin replaces the old one. A remote
    client has no Unpin (`PinnedMessagesMenu.tsx:16-23`,
    `ChatView.tsx:328-331`). The task PATCH accepts only an id that is in the
-   thread (`server/routes/tasks.ts:370-374`). The PATCH of a bot accepts any
+   thread (`server/routes/tasks.ts:370-374`; `:422-425` at `551b3a887f`). The PATCH of a bot accepts any
    id that matches `^[\w-]+$` on purpose (`server/routes/bot-patch.ts:239-244`).
    A pin to a message that is not loaded shows no button.
 6. **Undo on the server:** `POST /api/threads/:id/undo {requestId}`, allowed
@@ -1058,7 +1135,9 @@ The window check is the guard (`shared/theme.ts:103-106`).
    routines, webhooks, app triggers, waits, the profile, the model, skills,
    team memory, team setup and app settings. It has no time limit. A stale
    change refuses with `code: "changed-since"` (`server/routes/undo.ts:1-23`,
-   `server/index.ts:9284-9330`, `server/direct-apply.ts:15`).
+   `server/index.ts:9284-9330`, `server/direct-apply.ts:15`; at `551b3a887f`
+   `undoAppliedChange` is `server/index.ts:9249`, see "Changes up to
+   `551b3a887f`").
 7. Each kind keeps its earlier state on the stored card (profile, model,
    routine, webhook, app trigger, team setup), so its Undo works after a
    restart. The app setting kind keeps it in a memory map with no size limit
@@ -1740,7 +1819,7 @@ lacks).**
 
 | Problem | In this feature | Proposal |
 |---|---|---|
-| A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`). The quote chip lasted one release (v0.1.111 to v0.1.112) | T2 |
+| A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`; `:11997` at `551b3a887f`). The quote chip lasted one release (v0.1.111 to v0.1.112) | T2 |
 | A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:107-118`, `:148` at `54a74441f`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | T1 |
 | A file written over after a failed read | Yes. `history.json`, `theme.json`, `profiles.json`, `account-places.json`, the banner record, `environments.json` | P664 |
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not per bot | T3, P291, P296, T11 |
@@ -1788,7 +1867,9 @@ Update to `26a102f16`:
   tile again, `electron/local-profiles.mjs:155-177`). Found by reading the
   code. No test covers it.
 - If the leftovers sweep removes an orphan banner picture
-  (`server/index.ts:11953`).
+  (`server/index.ts:11953`). Partly checked at `551b3a887f`: the kept set
+  names only the banner of the record (`:11915`), see "Changes up to
+  `551b3a887f`".
 - The release notes of v0.1.94 (the release card history starts at
   v0.1.151) and the reason for the revert of the quote chip (`0f1d6176e`).
 - The order of `/api/search` results on the server.

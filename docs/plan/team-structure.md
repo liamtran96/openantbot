@@ -21,6 +21,9 @@ the reference project.
 - **Batch 24 (2026-12-08):** updated to `741b0e8684` (after v0.1.198).
   One new proposal, P1728, in the section "New proposals from the update
   to `741b0e8684`" at the end.
+- **Batch 25 (2026-12-09):** checked at `551b3a887f` (after v0.1.199).
+  No team rule changes and no new proposal. The sources that moved are in
+  the section "Changes up to `551b3a887f`" at the end.
 - **The main finding:** reach is wide and authority is narrow. Any bot
   reaches any visible bot with the same audience, but a Chief changes only
   the bots of its department, of its managed departments or of its person
@@ -1164,3 +1167,47 @@ keys of its level). It changes no team rule.
   already refuses an effort that the engine does not offer
   (`server/index.ts:3832-3833`, `:2599-2602`), so the partial apply that
   `8ca8c84cb8` fixed in `team apply` does not reach a team set-up.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `551b3a887f` (upstream main, 2026-12-08). No commit
+of the range `741b0e8684..551b3a887f` changes a team rule, a Chief tool or
+a department rule, so no proposal changes and no proposal is new. The
+gap of `botIds` in the routine checks still holds, and the security
+worktree owns it.
+
+Sources of proposals that moved (each checked by its text):
+
+- **P273 (the same fence on every host).** The fence of a read-and-draft
+  run is `server/read-and-draft.ts:35-42` (the six routes) and `:190-193`
+  (`refusesRoute`). It is stricter now: a checked run must name the
+  account that its checks read (`:61-68`, `:116`), and tool names match
+  in upper case (`:70-73`, `379ab3015c`). It is still the only unattended
+  turn that a local server fences, so the problem of P273 holds.
+- **P287 (names into prompts as typed data).** The room line of the bot
+  link is `server/bot-link/owner-lineage.ts:87-93` (was `:79-85`).
+  `server/bot-link/link.ts:419-421` does not move. `heldToOwner`
+  (`server/bot-link/owner-lineage.ts:50-56`, `d4b921748a`) keeps the rules
+  of what one place sends on also where the person's app linked a server
+  to My Cloud. It changes no name in a prompt.
+- **P822 option (c).** The profile route `server/index.ts:13211-13239` (at
+  `238f2c67e`) is `:13237-13265`.
+- **P1238 (a guard that the guarded bot can lift).** The entry
+  `bots.teammateSkills` is `server/app-settings/registry-config.ts:117-124`
+  (was `:104-111`). It is still a `section` entry with the tier `safe`, so
+  the problem holds.
+- **P1275 and P1442.** The bridge and the department rule are wired at
+  `server/index.ts:3684` (was `:3686`): `startDepartmentWall` and
+  `crossDepartment: ... canCoordinateAcrossDepartments(...) &&
+  departmentWallHost.allowsByDepartment(...)`.
+- **P1277.** The department defaults are wired at `server/index.ts:11937`
+  (was `:11939` at `26a102f16`).
+- **P1444.** The room tool of a Chief gathers each bot that it reaches at
+  `server/index.ts:14042-14043` (was `:13990-13991`).
+- **P1728.** The collapse step is `server/tool-schema-profile.ts:438` (was
+  `:428`, `db1507639c`). `server/team-setup-requests.ts:46-64` and
+  `server/tool-list-budget.ts` do not change.
+- **The notes from `741b0e8684`.** The model check of a plan is
+  `server/index.ts:3831-3832` and the effort refusal `:2598-2601`. The
+  rule does not change.

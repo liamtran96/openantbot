@@ -33,6 +33,10 @@ this file.
   P1737 (the lead gives the P-number). New facts for P45, P136, P137,
   P1246, P1247, P1406 and P1408 are at the end. No proposal is
   overtaken.
+- **Update of 2026-12-09 (batch 25):** the research file has the section
+  "Changes up to `551b3a887f` (v0.1.199 and after)". No new proposal.
+  New facts for P1250, P1737, P1405 and P1246 are at the end. No proposal
+  is overtaken.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -446,3 +450,30 @@ reference here is at `741b0e8684`. The lead gives the P-number.
   `server/routes/bot-messages.ts:878` (400) and `:882` (200 `late: true`).
 - **P1246.** `server/index.ts:5546` is now `:5545`. `:11998` did not move.
 
+## New facts for proposals that exist (batch 25, at `551b3a887f`)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`.
+
+- **P1250 (what waits on the person comes from the stored rows).**
+  `8dfc8b0f8d` (v0.1.199) gives `person-waits` a second map in memory,
+  `ownedActivity`: the threads where a card set "waiting-on-you"
+  (`server/host/person-waits.ts:58`, `:85-91`). A card clears the mark
+  only in such a thread. At start, `boot` finds the owner of each mark
+  from the stored cards and the sign-in waits, and clears a stale mark
+  (`:168-183`). So the reference now reads the stored rows at start, as
+  P1250 asks, but it still keeps the state in memory between starts. The
+  problem of P1250 (no timer for a card past the 7-day window) did not
+  change.
+- **P1737 (one rule for a parked answer).** The lines moved one up:
+  `server/index.ts:7553` → `:7552`, `:7062` → `:7061`, `:7016-7019` →
+  `:7015-7018`. `server/steer-queue.ts:248` and
+  `server/runtime-coordinator.ts:658-662` did not change. The gap of
+  P1737 is still there.
+- **P1405 (a parked question ends with its thread).** The `close_thread`
+  rule is now `server/routes/internal-threads.ts:209-213`, with no change
+  of the rule (`897e11112c` hides the prepared empty conversations from
+  the thread tools).
+- **P1246.** The Today callers are `server/index.ts:5544` and `:11997`.
+  The unfinished runs of a webhook are `server/routines.ts:831-835`.

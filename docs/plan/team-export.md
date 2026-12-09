@@ -25,6 +25,9 @@ or a choice, and its text leaves this file. A path that starts with
 - Batch 24 (2026-12-08): updated to `741b0e8684` (after v0.1.198). One
   new proposal, P1729, in the section "New proposals from the update to
   `741b0e8684`" at the end.
+- Batch 25 (2026-12-09): updated to `551b3a887f` (after v0.1.199). No new
+  proposal. One fact for P828, and moved lines for P1729, in the section
+  "Changes up to `551b3a887f`" at the end.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -369,3 +372,26 @@ it writes a bot).
 - **P831.** Its cites of `server/headless/team-apply.ts` move: `:74-90` is
   `:75-91`, `:282` is `:289`, `:433-447` is `:440-454`, `:454` is `:461`,
   `:484` is `:491`. The rule does not change.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. One commit of the range changes this feature:
+`379ab3015c`. No new proposal.
+
+- **P828 (a backup holds no access fields).** A new fact that supports
+  option a. A routine can now name the connected mail and calendar
+  account that its checks read (`accounts`). The team backup leaves that
+  field out (`server/team-backup.ts:131-138`), the document has no field
+  for it (`shared/team-backup.ts:165`), and a test checks that the
+  restored routine has none (`server/team-backup.test.ts:215-225`). The
+  move to a Cloud leaves it out too (`server/cloud-send-kinds.ts:42-45`).
+  The reference drops this access field, but by a comment and a list of
+  fields that each new field must stay out of, not by a type. So it
+  supports P827 too: a backup type with no field for an account.
+- **P826 (one import rule).** No change. A restored routine still arrives
+  off (`server/team-backup.ts:261`).
+- **P1729 (a team file is checked whole).** No change in
+  `server/headless/`. The effort check of the server moved:
+  `server/index.ts:2599-2602` is `:2598-2601`.

@@ -36,6 +36,12 @@ into another. It covers these parts:
   2026-12-07, after v0.1.198). It read the commit `8ca8c84cb8` of the
   range `68e42e6e61..741b0e8684` and applied two notes, in the section
   "Changes up to `741b0e8684` (after v0.1.198)".
+- Batch 25 (2026-12-09) updated this file to `551b3a887f` (upstream main,
+  2026-12-08, after the tag v0.1.199 `e096d48b4c`). It read the range
+  `741b0e8684..551b3a887f`. One commit changes this feature: `379ab3015c`
+  (a team backup leaves out the mail and calendar accounts of a routine).
+  The facts and the moved lines are in the section "Changes up to
+  `551b3a887f` (v0.1.199 and after)".
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -390,7 +396,7 @@ applied two notes of other readers (items 6 and 7).
 6. **A team backup import gives a bot only the main model.** The import
    makes each bot with `modelSelection: selection`, the model of the
    importing server, and passes no image model and no backup engines
-   (`server/team-backup.ts:146`, `:186-195`). The backup document has no
+   (`server/team-backup.ts:146`, `:186-195`; (moved at `551b3a887f`: see the section "Changes up to `551b3a887f`", item 3)). The backup document has no
    field for them: `shared/team-backup.ts` names `fallbackBotId` only for
    the responder of a room (`:160`). (A note of batch 23, checked at
    `741b0e8684`.)
@@ -417,7 +423,8 @@ applied two notes of other readers (items 6 and 7).
    `:440-454`, `:454` → `:461`, `:475` → `:482`, `:484` → `:491`. Line 1
    ("Not atomic: a refused step stops the run ...") does not move.
    `server/headless/team-apply.test.ts` has 380 lines (366 in section 2).
-   `server/cloud-send-kinds.ts` has 445 lines (444 at `68e42e6e61`). One
+   `server/cloud-send-kinds.ts` has 445 lines (444 at `68e42e6e61`;
+   (moved at `551b3a887f`: see the section "Changes up to `551b3a887f`", item 3)). One
    import line came at `:28` (`f412c1eb48`, a routine for several bots,
    another group's commit), so each cite of the batch 23 section after
    `:27` moves by +1: `:85` → `:86`, `:152` → `:153`, `:157` → `:158`,
@@ -434,7 +441,7 @@ applied two notes of other readers (items 6 and 7).
    `botIds` entry that names no bot of the file (`:213`). The import maps
    each one to the new bot id (`server/team-backup.ts:259`). The routine
    still arrives off by the rule of section 3.14 (not checked again here).
-   `server/team-backup.ts` grows by 1 line after `:132`.
+   `server/team-backup.ts` grows by 1 line after `:132`. (moved at `551b3a887f`: see the section "Changes up to `551b3a887f`", item 3).
 
 **The problems of `changelog.md` section 5.**
 
@@ -454,6 +461,102 @@ applied two notes of other readers (items 6 and 7).
   the Matte finish (the default of a new bot since `f8d9a1a2b8`) comes
   back flat after an export and an import. See P1732 in
   `docs/plan/mascot.md`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25).
+`551b3a887f` is upstream main of 2026-12-08. The tag v0.1.199
+(`e096d48b4c`) is inside the range, and `741b0e8684` is an ancestor of it,
+so the items of the section "Changes up to `741b0e8684`" are in v0.1.199
+too. Each line number in this section is at `551b3a887f`. Only the
+backend was read.
+
+The citation check:
+
+```
+git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- \
+  shared/team-backup.ts server/team-backup.ts server/team-backup.test.ts \
+  server/team-manifest.ts server/bot-package.ts server/routes/teams.ts \
+  shared/package-format.ts server/package-export.ts server/package-parts.ts \
+  server/package-import.ts server/skill-export.ts shared/skill-files.ts \
+  server/imported-skills.ts shared/skill-import.ts server/routes/bot-skills.ts \
+  server/setup-import.ts server/routes/setup-import.ts shared/setup-import.ts \
+  server/team-templates.ts server/team-library.ts server/share.ts \
+  server/share-publish.ts server/share-allow-list.ts server/routes/share.ts \
+  shared/share-folder.ts shared/publish-scrub.ts server/headless \
+  server/skills.ts server/store.ts server/request-auth.ts \
+  server/routes/bots-create.ts server/cloud-send-kinds.ts \
+  server/cloud-send-files.ts server/workspace-backup-policy.ts \
+  shared/grok-import.ts \
+  packages/phone-protocol/src/approval-mode.ts \
+  packages/phone-protocol/src/effort-levels.ts
+```
+
+It gives five commits. Only `379ab3015c` changes this feature.
+
+1. **A team backup leaves out the mail and calendar accounts of a
+   routine** (`379ab3015c`, in v0.1.199). A routine with checks can now
+   name one connected account for each app (`accounts`). The record of
+   that rule is in [`automations.md`](automations.md). The backup export
+   writes a fixed list of routine fields, and `accounts` is not in it
+   (`server/team-backup.ts:131-138`; the comment at `:131` says that the
+   accounts "name this installation's connected accounts"). The backup
+   document has no `accounts` field (`shared/team-backup.ts:165`), so the
+   import cannot restore one (`server/team-backup.ts:259-261`). The new
+   test makes a routine with `accounts: {gmail: "ca_here"}` and checks
+   that the backup and the restored routine have no `accounts`
+   (`server/team-backup.test.ts:215-225`). The move to a Cloud leaves it
+   out too: `ROUTINE_FIELDS` does not name it
+   (`server/cloud-send-kinds.ts:42-45`). On the other side, the checks of
+   the routine pick an account by themselves. The restored routine still
+   arrives off (`server/team-backup.ts:261`). The release note of v0.1.199
+   has no line for the backup part. Problems of section 5: none added. A
+   routine that reads another person's account after a move would be "A
+   secret or an access right in the wrong place", and this change keeps
+   it out. (A note of the batch 25 security worktree, `security/lead.md`,
+   checked here.)
+2. **Commits of the range that do not change this feature.**
+   - `c03c158aeb` (in v0.1.199): the set-up import gives the new skip
+     reason `conflict-stale` when the old copy of a skill is no longer at
+     its source (`server/setup-import.ts:444`, `shared/setup-import.ts:18`,
+     test `server/setup-import.test.ts:216`). The skill is still skipped.
+     The rule of section 3.18 item 3 does not change, and no line moves.
+     The record is in [`onboarding.md`](onboarding.md).
+   - `13808e49bb`: `registry-history.json` joins the thread-row files of
+     the workspace backup (`server/workspace-backup-policy.ts:56`). It is
+     not a file of this feature. The key of the link stays at `:73`.
+   - `016ad5873d` and `74723688cc` change `server/request-auth.ts` for
+     other routes. Section 3.19 was not checked again (section 9).
+3. **Lines that moved.**
+   - `server/team-backup.ts` has 274 lines. The comment of item 1 came at
+     `:131`, so each cite of the batch 24 section after `:130` moves by
+     +1: `:133` → `:134`, `:146` → `:147`, `:186-195` → `:187-196`,
+     `:259` → `:260`. `:108-109` does not move.
+   - `server/team-backup.test.ts` has 601 lines.
+   - `server/cloud-send-kinds.ts` has 447 lines. Two comment lines came at
+     `:42-43`, so each cite of item 8 of the batch 24 section after `:41`
+     moves by +2: `:86` → `:88`, `:153` → `:155`, `:158` → `:160`,
+     `:160` → `:162`, `:162` → `:164`, `:222` → `:224`, `:331` → `:333`.
+     `finishedRuns` (batch 23 section, `:86-88`, `:223` at `68e42e6e61`)
+     is `:89-91` and its call is `:226`.
+   - `server/index.ts`: the effort check of item 3 of the batch 24
+     section, `:2599-2602`, is `:2598-2601`.
+   - No change in the range: `server/headless/*`,
+     `shared/package-format.ts`, `server/package-import.ts`,
+     `server/share.ts`, `server/routes/share.ts`, `server/routes/teams.ts`
+     and `packages/phone-protocol/src/effort-levels.ts`.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The routine `accounts` (batch 25 `security/lead.md`, from the reader of
+  automations): applied as item 1. The note cites
+  `server/cloud-send-kinds.ts:42-44`. The list itself goes on to `:45`.
+- The finish of a mascot (batch 24 `team/D-bot-look.md`): still true. The
+  package format and the package import have no `mascotMaterial`
+  (`shared/package-format.ts`, `server/package-import.ts`: no hit). A team
+  backup keeps it (`shared/team-backup.ts:140`,
+  `server/team-backup.ts:119`, `:191`). The note of the batch 24 section
+  says this already. No change.
 
 ## 2. Files read completely
 
@@ -724,7 +827,9 @@ The commit diffs of `server/index.ts` for this feature:
    8. Rooms keep only exported members. A deleted member gives the warning
       "Room “<name>” contains deleted bots. ..." (`:87-104`).
    9. Routines keep their schedule (all five types since `24a632800`), but
-      not their on or off state. A routine of a deleted bot is left out
+      not their on or off state. Since v0.1.199 they also leave out the
+      chosen mail and calendar `accounts` (section "Changes up to
+      `551b3a887f`", item 1). A routine of a deleted bot is left out
       with a warning (`:105-110`, `:130-135`).
 6. The document goes through `parseTeamBackup`, then the size check. Over
    50 MiB: "This backup exceeds the 50 MB portable-backup limit. Nothing
@@ -1685,3 +1790,8 @@ main session gives each one its P-number.
   Another record covers them. No file of this feature calls
   `server/workspace-backup-team-private.ts` or
   `server/workspace-backup-policy.ts`.
+- Batch 25 (`551b3a887f`): the cites of `server/request-auth.ts` in
+  sections 3.10 and 3.19. Two commits of the range changed that file for
+  other routes (`016ad5873d`, `74723688cc`). Whether a Cloud check picks
+  the same account after a restore as before it (item 1 of "Changes up to
+  `551b3a887f`") was not run.

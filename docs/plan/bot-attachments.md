@@ -40,6 +40,12 @@ the reference project.
   reference repaired the last part of the problem of P931 (the text
   reader). New proposal: P1727, at the end of this file. The main session
   gives its P-number.
+- Updated on 2026-12-09 (batch 25) to commit `551b3a887f` (upstream main,
+  after v0.1.199). Only the range `741b0e8684..551b3a887f` was read. One
+  commit changes this feature: `00ad8bb789` lets `attach_file` send a file
+  outside the bot's folders at Full access on a self-hosted install that is
+  not boxed. P303, P305 and P768 get new facts. New proposal: P1789, at the
+  end of this file. The main session gives its P-number.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -787,5 +793,96 @@ that the save accepts is in the tool text.
   type. The release problem: none. This is a judgment call: the author
   can keep the reference.
 - Source: `server/drivers/agents-catalog.ts:328-341`;
-  `server/bot-attachment.ts:27-31`, `:203`.
+  `server/bot-attachment.ts:27-31`, `:203` (`:217` at `551b3a887f`).
+- Note (batch 25): the tool text also does not say that a bot at Full
+  access can now send a file outside its folders
+  (`server/drivers/agents-catalog.ts:330` at `551b3a887f`, not changed by
+  `00ad8bb789`). If we port that reach (P1789), the one list of P1727
+  should also give the tool text of the reach.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The research of this update is the section "Changes up to `551b3a887f`
+(v0.1.199 and after)" of
+[`bot-attachments.md`](../research/features/bot-attachments.md). Line
+numbers are at `551b3a887f`. The main session gives the P-number of P1789.
+
+- **P303 (the tool `attach_file`):** a new fact. At Full access, on a
+  self-hosted install that is not boxed, `attach_file` can send a file
+  outside every root (`00ad8bb789`, v0.1.199). The route reads the level
+  when the save starts and again before it posts a file that came from
+  outside the roots. A drop below Full access during the copy discards
+  that file with the 409 "This turn ended before the file could be
+  attached" (`server/index.ts:13054-13058`, `:13067`;
+  `server/bot-attachment.ts:322-332`). That text names a cause that is not
+  true: the turn did not end. If we port the reach, the refusal of P303 is
+  its own typed variant, for example `LevelChanged`, not `TurnEnded`.
+- **P305 (do not port the grant "saved this turn"):** a new reason. At
+  Full access the reference now has two ways to open a file outside the
+  roots, and the weaker way runs first: the grant refuses only hidden
+  parts and the data folder (`server/index.ts:10920`;
+  `server/message-file.ts:538-567`), and its errors are dropped before the
+  guarded opener runs (`server/bot-attachment.ts:140-144`). So the grant
+  lets through, at every level, a changed file that the guarded opener
+  refuses. P305 stays as it is.
+- **P768 (the owner opens a linked file outside the workspace):** a new
+  fact. The guarded opener of the owner open,
+  `openOutsideWorkspaceMessageFile`, now also serves a bot at Full access
+  (`server/message-file.ts:504-532`; `server/index.ts:10923`, `:11925`).
+  The same refused folders are used: the data folder and `OMB_USER_DATA`.
+  If the author picks option a of P768, P1789 decides if the bot gets the
+  same opener.
+- **P930 ("opens files" is a capability flag):** a new fact. The list of
+  9 driver names now also decides which bot gets the outside reach,
+  because `deliversSavedFiles` needs `supportsWorkspaceFiles(driverKind)`
+  (`server/index.ts:1803`, `:7768`, `:8115`, `:9569`).
+
+### P1789 (decision, step 12, with P303, P305 and P768). What `attach_file` may send from outside the bot's folders at Full access
+
+The reference lets a bot at Full access send any readable file outside its
+folders, through the guarded opener of the owner open, on an install that
+is not boxed. The author decides if we do the same.
+
+- **Problem in the reference:** the two openers of a file outside the roots
+  refuse different things, and the weaker one runs first. The grant "saved
+  this turn" refuses only parts that start with `.` and the data folder
+  (`server/index.ts:10920`; `server/message-file.ts:538-567`). The guarded
+  opener also refuses key and credential names, the Keychain, browser
+  profiles, the credential stores of Windows and `OMB_USER_DATA`
+  (`server/outside-file-guard.ts:20-70`; `server/index.ts:10923`). At Full
+  access, `openSource` tries the grant first and drops its error
+  (`server/bot-attachment.ts:140-144`). So a key file with no dot in its
+  path, a browser cookie file or a file in `OMB_USER_DATA` that changed
+  during the turn is sent to the chat, but the commit says that "secret
+  files and the app's data stay refused". The bot also is not told about
+  the reach (`server/drivers/agents-catalog.ts:330`). The release problem:
+  "A secret or an access right in the wrong place" of section 5 of
+  [`changelog.md`](../research/changelog.md) (6 of 6 periods, for example
+  the missed key formats of the owner open in v0.1.186), and the row "The
+  approval model" of section 6: Full access now also widens the file reach
+  of one tool, with no line in the v0.1.199 note.
+- Options:
+  - (a) Follow the reference: at Full access, with no bot box, the tool
+    opens a file outside the roots through the guarded opener. The level
+    is read when the save starts and again before the post.
+  - (b) Better than the reference (recommended if we take the reach): one
+    pure function in `bot-core` decides each open of a file outside the
+    roots, with one deny list and one list of refused folders, for every
+    path (the reach, and the grant "saved this turn" if P305 is refused).
+    No path drops an error of the guard and tries a weaker rule. The tool
+    text says what the level allows.
+  - (c) Do not port the reach. A file outside the folders needs the
+    choice of the person (option b of P768), or the bot copies it into its
+    folder first.
+- Why: our desktop has no bot box (D10: the core runs in the desktop
+  process), so option a gives the reach to each bot at Full access, and
+  new bots start at Full access in the reference (`DEFAULT_APPROVAL_MODE`,
+  `packages/phone-protocol/src/approval-mode.ts:76`). One guard (option b) cannot have two rules for one file.
+- Crates: `bot-core` (the guard as a pure function with tests),
+  `bot-engine` (the tool text and the typed refusal).
+- Source: `server/bot-attachment.ts:73-77`, `:124-147`, `:322-332`;
+  `server/index.ts:1803`, `:10918-10923`, `:13045-13080`;
+  `server/message-file.ts:504-567`; `server/outside-file-guard.ts:20-70`;
+  tests `server/bot-attachment.test.ts:392-519`,
+  `server/index.test.ts:13772-13802`.
 

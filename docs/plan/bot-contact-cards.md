@@ -14,6 +14,11 @@ The contact cards and the approval rules did not change. P1454 stands; the
 new facts and the moved lines are in the section "Notes from batch 24". No
 new proposal.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, after v0.1.199.
+The cards and the approval rules did not change. P343 gets a new fact, in
+the section "Update to `551b3a887f` (v0.1.199 and after)". No new
+proposal.
+
 The proposals from the research file
 [`../research/features/bot-contact-cards.md`](../research/features/bot-contact-cards.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -288,3 +293,31 @@ research file. Each line of the reference here is at `741b0e8684`.
   `claude.ts:676-680`, `:858-859` and `:1014` did not move.
 - **P344.** No change. `server/routes/bot-patch.ts:424-426` at
   `68e42e6e61` is now `:425-427` (one import line).
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+From the section "Changes up to `551b3a887f` (v0.1.199 and after)" of the
+research file. Each line of the reference here is at `551b3a887f`. The
+approval files have no diff in the range, so P341, P342, P344 to P350,
+P1167 to P1169 and P1454 do not change.
+
+- **P343 (test a key before the save, and keep it in the keychain).**
+  Stronger. Each save of `config.json` first writes a dated copy of the
+  file as it was (`server/config.ts:953`). So the Disconnect of a key card
+  puts the key into one more copy, and the key stays on disk until ten
+  later saves push that copy out (`server/config-backup.ts:16`,
+  `:141-153`). Since `a0a5de52d4` the prune also keeps the copy that a
+  restore reads (`:145-146`). With P343 no copy holds a key, so this does
+  not apply to ours.
+- **P1454.** Not overtaken. The cited lines moved:
+  `server/index.ts:7764-7766` → `:7763-7765`, `:7763` → `:7762`,
+  `:8013-8016` → `:8012-8015`. The files
+  `server/drivers/grok-build/driver.ts`, `server/contracts.ts`,
+  `server/local-routing.ts` and `server/drivers/acp/capabilities.ts` have
+  no diff in the range.
+- **P341.** No change. The Claude lines `server/drivers/claude.ts:676-680`,
+  `:858-859` and `:1014` did not move.
+- **P244 (OAuth, border).** A Test of a sign-in card now renews a refused
+  token once before it signs the person out
+  (`server/host/mcp-config.ts:292-297`, `6dc967dce3`). The facts belong to
+  `custom-mcp-servers.md`.

@@ -32,6 +32,9 @@ files. For each of them this file gives only the dialog part (the UI, the
 states and the save path) and links the file.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+Updated on 2026-12-09 to commit `551b3a887f` (after the tag v0.1.199):
+no fact of the dialog changes, and cited lines move. See the section
+"Changes up to `551b3a887f` (v0.1.199 and after)".
 
 - **Reference commit:** four commits.
   - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
@@ -683,10 +686,10 @@ have no change.
    | `server/routes/bots-create.ts:135-141`, `:146`, `:181`, `:285-288` | no move | no commit in the range |
    | `server/workspace.ts:136-149` | no move | no commit in the range |
    | `server/store.ts` (each cite valid at `68e42e6e61`) | no move | `6d20303b69` and `5fba4afc6a` change lines only in place (each hunk of `git diff -U0` replaces lines one for one) |
-   | `server/index.ts:2614` (`checkedTaskModelSwitch`) | `:2613` | one import line removed at `:452` |
-   | `server/index.ts:3384-3385` (`switchTaskModel` of the desktop channel) | `:3383-3384`; the error text is `:3389` | the same |
-   | `server/index.ts:4035` (task `cwd`) | `:4034` | the same |
-   | `server/index.ts:8215`, `:9985` ("File locations") | no move | a line added at `:8078` makes the shift zero after it |
+   | `server/index.ts:2614` (`checkedTaskModelSwitch`) | `:2613` (`:2612` at `551b3a887f`) | one import line removed at `:452` |
+   | `server/index.ts:3384-3385` (`switchTaskModel` of the desktop channel) | `:3383-3384`; the error text is `:3389` (`:3382-3383` and `:3388` at `551b3a887f`) | the same |
+   | `server/index.ts:4035` (task `cwd`) | `:4034` (`:4033` at `551b3a887f`) | the same |
+   | `server/index.ts:8215`, `:9985` ("File locations") | no move (`:8214`, `:9984` at `551b3a887f`) | a line added at `:8078` makes the shift zero after it |
 
    The cites of `server/store.ts` and `server/index.ts` that the section
    "Changes up to `68e42e6e61`" did not map stay at their older commits
@@ -714,9 +717,92 @@ lines), and the diffs of `8da3d5f4e1` and `93a473ee5d` outside `src/`.
 
 - The server refuses an effort that `offeredEffortLevels` does not list:
   400 `effort "<level>" is not offered by this bot's engine`
-  (`server/index.ts:2599-2602`). The model's own levels come first, then
+  (`server/index.ts:2599-2602`; `:2598-2601` at `551b3a887f`). The model's own levels come first, then
   the levels of the engine, then the levels of the adapter
   (`packages/phone-protocol/src/effort-levels.ts:9-16`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, upstream
+`main` of 2026-12-08). The release v0.1.199 (`e096d48b4c`) is in the
+range. It is backend only. Each line number in this section is at
+`551b3a887f`.
+
+No commit of the range changes a fact of the settings dialog. These cited
+files have no change: `server/routes/bot-patch.ts`, `server/store.ts`,
+`server/routes/bots-create.ts`, `server/new-bot-defaults.ts`,
+`server/workspace.ts`, `server/routes/bot-library.ts`,
+`server/bot-folder-files.ts`, `shared/bot-library.ts`,
+`server/routes/thread-models.ts`, `server/host/own-threads.ts`,
+`server/registry-save.ts`, `server/bot-api.ts`,
+`server/app-settings/host.ts`, `server/app-settings/registry-bots.ts` and
+`packages/phone-protocol/src/approval-mode.ts`. The command that shows it:
+`git log --oneline --no-merges --full-history 741b0e8684..551b3a887f --
+<each path that this file cites>`. It gives 13 commits. They change only
+`server/index.ts`, `server/request-auth.ts`, `server/routes/tasks.ts` and
+`server/index.test.ts`.
+
+1. **Lines that moved.**
+
+   | Cite | At `551b3a887f` | Why |
+   |---|---|---|
+   | `server/index.ts:2599-2602` (the effort refusal, "is not offered by this bot's engine") | `:2598-2601` (the refusal text at `:2600`) | other commits of the range |
+   | `server/index.ts:2613` (`checkedTaskModelSwitch`) | `:2612` | the same |
+   | `server/index.ts:2662` (`modelGivesWay`, at `54a74441f`) | `:2656` | the same |
+   | `server/index.ts:2678-2686` (`healThreadModel`, at `26a102f16`) | starts at `:2676` | the same |
+   | `server/index.ts:3383-3384`, `:3389` (the desktop channel and its error text) | `:3382-3383`, `:3388` | the same |
+   | `server/index.ts:4034` (the task `cwd`) | `:4033` | the same |
+   | `server/index.ts:8215`, `:9985` ("File locations") | `:8214`, `:9984` | the same |
+   | `server/index.ts:11914` (the Library route), `:11907` (`liveRoots`), `:12121` (the published-apps route) | `:11913`, `:11906`, `:12120` | the same |
+   | `server/routes/tasks.ts:244-247` (the start of a new thread) | `:264-267` | `897e11112c` and `bfefcb28e6` add the threads made ahead (item 2) |
+   | `server/routes/tasks.ts:310` (`ownsBotModel`), `:311-313` (the 403 for `updateBotDefault`) | `:331`, `:332-334` | the same |
+   | `server/routes/tasks.ts:439-442` (the switch with no `try`) | `:460-463` | the same |
+   | `server/request-auth.ts:606-609`, `:662-666` | no move | `016ad5873d` and `74723688cc` add lines only after `:708` |
+   | `server/request-auth.ts:384` (the Library row of `CLIENT_ALLOW`, at `26a102f16`) | `:389` (the same at `741b0e8684`) | older commits |
+
+   The cites of `server/routes/tasks.ts` at `54a74441f` (`:221-224`,
+   `:287`, `:288-290`, `:416-419`) are older than the `/btw` fork. Their
+   code at `551b3a887f`: the start at Ask is `:265`, `ownsBotModel` is
+   `:331`, the guest refusal is `:332-334`, and the switch with no `try` is
+   `:460-463`.
+
+2. **A new thread can be made before the first message** (`bfefcb28e6`,
+   "Start the first message's engine while it is typed", and
+   `897e11112c`). These commits belong to the research of threads and of
+   the turn lifecycle. One fact touches item 2 of "Changes up to
+   `54a74441f`" (`newThreadModel`).
+   - A blank chat can now call `POST /api/bots/:id/tasks` with
+     `prepare: true` while the person types. The route makes the thread at
+     that moment, with the same start as before: `newThreadStart(bot)`
+     (`server/routes/tasks.ts:264-267`), so the model is
+     `newThreadModel` when its engine can run
+     (`server/host/own-threads.ts:74-80`).
+   - The send then finds that thread by its creation key and uses it
+     (`server/routes/tasks.ts:237-252`). It does not read the start model
+     again.
+   - So when the owner picks a model in another thread while the blank
+     chat waits, `newThreadModel` changes (`server/store.ts:2052-2053`), but
+     the thread made ahead keeps the older model. A thread made ahead lives
+     at most 15 minutes (`server/prepared-threads.ts:9`). This is derived
+     from the code. It was not run, and the window part in `src/` was not
+     read.
+   - A thread made ahead for another folder is discarded, and the send
+     makes a new thread (`server/routes/tasks.ts:239-245`).
+
+### Notes from other groups and worktrees
+
+- Refused again: the `allPlaces` switch of Settings → Plan & billing
+  (batch 24, team worktree, reader F). It comes from UI commits, and this
+  batch reads the backend only (`MEMORY.md`, 2026-12-02).
+- Already present: `memberBotCreateViolation` at `server/request-auth.ts:662`
+  (batch 25, engines worktree, reader tools-context, note T8). Checked at
+  `551b3a887f`: the function starts at `:662`. The table of item 1 says
+  "no move".
+
+Problems of `changelog.md` sections 5 to 7 in this range: none fixed or
+added for the dialog. Item 2 is near "The same work done two times, or
+lost": the send reuses the thread made ahead through its creation key, so
+it does not make a second thread.
 
 ## 2. Files read completely
 

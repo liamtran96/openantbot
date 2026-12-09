@@ -29,6 +29,12 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
   with pointed chips is not a parked answer, a cancelled Claude ask opens
   no card, routine questions leave Needs you in two new ways, and a
   routine run keeps several open asks.
+- **Updated on 2026-12-09 to commit `551b3a887f`** (upstream `main` of
+  2026-12-08, after the tag v0.1.199 `e096d48b4c`), batch 25, backend
+  only. The section "Changes up to `551b3a887f` (v0.1.199 and after)" has
+  the result: no commit of the range belongs to this feature, the
+  "waiting-on-you" mark of a card now clears only when a card set it, and
+  the cited lines that moved.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -673,6 +679,128 @@ change.
 | `server/drivers/grok-build/driver.ts` | `:63` ("The SDK raises no approval requests") | `:73`, and the security comment `:194` |
 | `server/routes/bot-messages.ts` | the late answer of the respond route: 400 "a question answer is required" and 200 `late: true` | `:878`, `:882` (a second copy at `:752`, `:755`) |
 | `server/drivers/openai-chat.ts`, `openai-chat-protocol.ts` | `redactAskQuestions` (section "Changes up to `54a74441f`") | the call `openai-chat.ts:801`, the function `openai-chat-protocol.ts:232` |
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, 37
+backend commits; the tag v0.1.199 is `e096d48b4c`, inside the range),
+backend only. Each line number in this section is at `551b3a887f`. No
+commit of the range was given to this file. The work was a check of each
+citation and of the notes of other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <the 96 cited paths>
+```
+
+It gives 14 commits. Two of them touch the question card a little (items
+1 and 2). The others move lines only (item 3), or change the approval
+card, not the question card (item 4).
+
+1. **The "waiting-on-you" mark of a card clears only when a card set
+   it** (`8dfc8b0f8d`, first in v0.1.199; the engines worktree owns
+   it). Before, `person-waits` set a conversation to "waiting-on-you"
+   when a card or a routine question waited on the person, and set it
+   back to "idle" whenever no card waited. So the answer of a card could
+   clear a mark that a sign-in wait had set. Now:
+   - `person-waits` keeps a set `ownedActivity` of the threads where it
+     set the mark itself (`server/host/person-waits.ts:58`, `:85-87`).
+   - It clears the mark only when a wait ended in that refresh and the
+     thread is in that set (`:88-91`, `:101`). A thread that is deleted
+     leaves the set (`:154`).
+   - At start, `boot` decides the owner of each "waiting-on-you" mark of
+     a thread with cards from the stored data, not from memory
+     (`:168-183`). A sign-in wait owns it when `heldElsewhere` says so
+     (`:179`, the new dependency at `:25-26`). A card that is still open
+     owns it (`:180`). Else the mark is stale, and `boot` sets the thread
+     to "idle" (`:181`).
+   - The wiring is `server/index.ts:4899`.
+   - For a person: when a message waits on the sign-in of its AI and a
+     card in the same thread is answered, the conversation stays under
+     "waiting on you". The card itself settles as before. This is
+     inferred from the code. Only the diff and `person-waits.ts` were
+     read, not the tests of the commit.
+   - Problem of `changelog.md` section 5: "A turn or a wait that does not
+     end" (a mark with no wait behind it). The engines worktree has the
+     sign-in side, in `recovery-and-pausing.md` and its plan.
+2. **The chat engine never runs `ask_user` in parallel** (`37e62952ef`,
+   first in v0.1.199). The chat engine now runs some read-only tool
+   calls of one reply at the same time. `ask_user` is never one of them
+   (`server/drivers/chat-parallel-tools.ts:4`, `:76`). So the chat
+   engine still asks one card at a time, before the permission gate. The
+   call of `redactAskQuestions` is now `server/drivers/openai-chat.ts:827`.
+   The text for a question that nobody answered did not change (`:830`).
+3. **Lines that moved, with no change of a question card.** Each new line
+   was checked by its text. Only the cites that the section "Changes up
+   to `741b0e8684`" pins at `741b0e8684` are in the table.
+
+   | File | At `741b0e8684` | At `551b3a887f` |
+   |---|---|---|
+   | `server/index.ts` | `:4900` (the `person-waits` wiring), `:5545` and `:11998` (the Today callers), `:9373` (the archived-waits wiring) | `:4899`, `:5544`, `:11997`, `:9372` |
+   | `server/index.ts` | `:7553` (the check of a parked answer), `:7711` (`continuingAfterFold`), `:7062` (the direct send), `:7016-7019` (the drain) | `:7552`, `:7710`, `:7061`, `:7015-7018` |
+   | `server/routines.ts` | `:835-839` (the unfinished runs of a webhook), `:1277-1279` (the run stays in its wait) | `:831-835`, `:1273-1275` |
+   | `server/host/person-waits.ts` | `:134` (a refresh on a patched report line), `:176` (`open`), `:38-49` (`restingRoutineAsk`) | `:142`, `:193`, `:40-51` |
+   | `server/routes/internal-threads.ts` | `:204` (other work), `:205` (`releaseParkedIn`), `:206-208` (the 409) | `:209`, `:210`, `:211-213` |
+   | `server/drivers/openai-chat.ts` | `:801` (the call of `redactAskQuestions`) | `:827` |
+   | `server/drivers/claude-sdk.ts` | `:221-222` at `68e42e6e61` ("installs it in every mode on purpose") | `:224-225` |
+
+   `server/routes/internal-threads.ts` changed for another reason
+   (`897e11112c`): a conversation that the server made ahead of a first
+   message, and that is still empty, is hidden from the thread tools of
+   the bots. The rule of `close_thread` for a parked question did not
+   change. `server/routines.ts` changed for the account of a routine
+   (`379ab3015c`) and for the partly done run (`9ad7c8677e`).
+4. **Changes to other cards, not to the question card.**
+   - `9ad7c8677e` (v0.1.199): in the chat engine, a person's "no" on an
+     approval card is now a refusal (`askWithSource`,
+     `server/drivers/chat-tool-approval.ts:41-67`). The `question` method
+     of the same gate did not change (`:78`). The open asks are still the
+     map `pending` (`:36`). See
+     [`approval-cards.md`](approval-cards.md).
+   - `bfefcb28e6` added 6 lines near the top of
+     `packages/phone-protocol/src/runtime-events.ts`. The events
+     `request.opened` and `request.resolved` did not change. The cites of
+     that file in this document are at older commits.
+   - `3da8392808` (after v0.1.199) names each new Claude session. It does
+     not touch `server/drivers/claude-asks.ts`.
+5. **No change in the range.** These cited files have no diff in
+   `741b0e8684..551b3a887f`: `server/drivers/claude-asks.ts`,
+   `server/host/ask-cards.ts`, `server/host/question-routing.ts`,
+   `server/runtime-coordinator.ts`, `server/runtime/runtime.ts`,
+   `server/runtime/envelope.ts`, `server/person-replies.ts`,
+   `server/card-dismissal.ts`, `server/request-card.ts`,
+   `server/today.ts`, `server/reply-habits.ts`,
+   `server/host/archived-waits.ts`, `server/routine-waits.ts`,
+   `server/automation-reports.ts`, `server/host/connect-card-settle.ts`,
+   `server/steer-queue.ts`, `server/routes/bot-messages.ts`,
+   `server/contracts.ts`, `server/drivers/grok-build/driver.ts`,
+   `server/drivers/acp/core.ts`, `server/drivers/acp/grok.ts`,
+   `server/drivers/openai-chat-protocol.ts`, `server/chat-notices.ts` and
+   `packages/phone-protocol/src/ask-question.ts`. In
+   `server/drivers/claude.ts`, Full access is still
+   `bypassPermissions` (`:678`), and the comment "Full access skips
+   approvals, not questions" is still `:814-815`.
+   `server/system-prompt.ts:324` still says "one thing at a time".
+
+### Notes from other groups and worktrees
+
+- Batch 24 notes: the team lead of batch 24 applied or refused each one.
+  None is open.
+- Batch 25 (engines, `approvals.md:57`): the routine waits and the
+  cancelled Claude ask are "already in approval-cards". This file has
+  them too (items 2 and 4 of the section "Changes up to `741b0e8684`").
+  The line move `server/routines.ts:1276-1285` → `:1272-1281` of that
+  note is for `approval-cards.md`. Here the cite `:1277-1279` maps to
+  `:1273-1275` (item 3).
+- Batch 25 (engines `limits.md`, `turn-lifecycle.md`; store
+  `E-shell.md`): the facts of `8dfc8b0f8d` about `person-waits`. Checked
+  at `551b3a887f` and applied in item 1, only for the mark of a card.
+
+Problems of `changelog.md` sections 5 and 6 in this range: "A turn or a
+wait that does not end" (item 1, a stale mark of a card is cleared at
+start). No reversal.
 
 ## 2. Files read completely
 
@@ -1591,6 +1719,16 @@ Where the reference breaks our rules in `AGENTS.md`:
 | State lost at a restart or a crash | The card and the assignment are stored. The request map, the driver maps and the waiting chips are in memory (section 3.9). A live ask cannot be answered after a restart. Its answer becomes a new message. A "Waiting on your answer" chip can stay unsettled (plausible, not tested). Point 5 |
 
 ## 9. Not verified
+
+Not verified in batch 25 (at `551b3a887f`):
+
+- The tests of `8dfc8b0f8d` (`server/host/person-waits.test.ts`). Only
+  the diff of `server/host/person-waits.ts` was read. Whether the store
+  resets the activity of each thread at load, so that the last branch of
+  `boot` (`server/host/person-waits.ts:181`) can run, was not read. The
+  engines worktree reports that it cannot run.
+- The diffs of the commits that change only `server/index.ts` among the
+  cited files. Only the cited lines were checked, by their text.
 
 Not verified in batch 24 (at `741b0e8684`):
 

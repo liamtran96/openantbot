@@ -378,7 +378,9 @@ Read in ranges: `server/index.ts` 2666-2672, 7120-7135, 7455-7560,
    server drops the top-level `additionalProperties: true` of each schema
    (`server/tool-schema-profile.ts:448-458`). The Gemini profile has a
    budget of 56,000 bytes (`:32`). The commit says that the fullest Team
-   Cloud list came to 55,988 and then 55,991 bytes.
+   Cloud list came to 55,988 and then 55,991 bytes. At `551b3a887f` the
+   two steps are `:449-457` and `:458-468` (see "Changes up to
+   `551b3a887f`").
 
 Edge cases:
 
@@ -975,7 +977,9 @@ scope.
 ### 3.15 A bot changes the image settings
 
 The setting `ai.images` of the app settings tools
-(`server/app-settings/registry-config.ts:61-68`):
+(`server/app-settings/registry-config.ts:61-68`). At `551b3a887f` the
+entry is `:74-81`, the strict object `:77` and the card line `:80` (see
+"Changes up to `551b3a887f`"). The rules:
 
 1. A bot can write `primary`, `fallback` (or `null`), `maxPerTurn` (1 to
    10), `complexity` and `customUrl` (at most 2048 characters). The object
@@ -1485,7 +1489,8 @@ a turn with a picture in it. It has nothing to do with `generate_image` or
      to another engine.
    - The import of a team backup builds each bot from a fixed list of
      fields without this field, so the import drops it
-     (`server/team-backup.ts:185-193`).
+     (`server/team-backup.ts:185-193`). At `551b3a887f` it is `:186-194`,
+     still without the field.
 5. Section 5 of `changelog.md`: no release names these gaps. The field is
    not used by a turn yet, so the gaps are latent.
 
@@ -1495,7 +1500,7 @@ The lead checked these claims at `2bd09a761d`:
 |---|---|---|
 | The route checks the engine, the two flags, the backup rule and the approval level | `server/routes/bot-patch.ts:247-268` | Correct |
 | `renameInstances` does not move the field, and `retireInstances` clears it | `server/store.ts:1653-1683`, `:1700` | Correct |
-| A team import builds a bot without the field | `server/team-backup.ts:185-193` | Correct |
+| A team import builds a bot without the field | `server/team-backup.ts:185-193` (`:186-194` at `551b3a887f`) | Correct |
 | No image generation file changes in the range | `git log 26a102f16..2bd09a761d` on the seven files | Correct |
 
 Facts for other research files: the rename gap is for
@@ -1550,7 +1555,8 @@ files of section 3.26 is empty. So no statement about `generate_image` or
      (`:30-31`). This check was in `beginTurn` before, for the main model
      only.
    - A fallback adds one activity row "The image model is unavailable, so
-     this turn used the main model." (`server/index.ts:7551`;
+     this turn used the main model." (`server/index.ts:7551`, `:7549` at
+     `551b3a887f`;
      `server/chat-notices.ts:12`). The reason of the fallback is not in
      the row.
    - The route is not written to the thread. The commit text: "The route
@@ -1756,7 +1762,8 @@ release has these commits yet: the version in `package.json` is still
    small caps (`:22-52`).
 5. The callers do not change. The routes make one cap for the server
    (`server/routes/image-tools.ts:275`). The engine pictures use the same
-   cap (`server/index.ts:2763`, `createEngineImages({ daily:
+   cap (`server/index.ts:2763`, `:2762` at `551b3a887f`,
+   `createEngineImages({ daily:
    imageTools.daily, ... })`). The refusal of a tool call takes the
    number from the cap (`server/routes/image-tools.ts:27`, `:187`). So does
    the line for a dropped engine picture (`server/engine-images.ts:43`,
@@ -1807,6 +1814,128 @@ Read for this section: the diff of `46c0940a3c` (3 files), and at
   (`server/automatic-recovery.ts:36-40`). The tools case says "This backup
   can't continue work: it lacks this AI's tools or attachments."
   (`:41`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25). It is
+backend only. Each line number in this section is at `551b3a887f`. The
+range has the tag v0.1.199 (`e096d48b4c`).
+
+**1. No commit changes image generation, clips or voiceovers.** This
+command gives no commit:
+
+```
+git log --no-merges --full-history 741b0e8684..551b3a887f -- \
+  'server/*image*' 'server/routes/image*' 'server/media*' \
+  'server/engine-images*' 'server/routes/video*' 'server/video*' \
+  'server/routes/speech*' server/host/media-cards.ts \
+  server/host/clip-cost-notice.ts server/turn-images.ts \
+  server/bot-file-save.ts server/higgsfield-mcp.ts server/modelgo-media.ts \
+  shared/image-generation.ts shared/video-generation.ts 'shared/media*' \
+  shared/engine-images.ts packages/phone-protocol/src/media-card.ts \
+  'server/drivers/agents-image*' 'server/drivers/agents-video*' \
+  'server/drivers/agents-speech*' 'server/drivers/acp/grok*' \
+  server/drivers/acp/core.ts server/drivers/acp/tool-items.ts \
+  server/drivers/codex.ts server/drivers/codex-guest.ts 'server/tts/*' \
+  server/image-route.ts server/image-route-turn.ts \
+  server/automatic-recovery.ts server/routes/bot-patch.ts server/store.ts \
+  docs/image-generation.md
+```
+
+So each statement of sections 3.1 to 3.28 about the tools, the routes, the
+providers, the caps, the cards and the image route stays true. Only line
+numbers in other files move.
+
+**2. Commits of the range that change a cited file.** None changes a
+fact of this file.
+
+- `db1507639c` (#8991) adds `dropNonStringEnums` to the Gemini fit
+  (`server/tool-schema-profile.ts:347-351`, called at `:362`). The media
+  tool schemas have only string enums
+  (`server/drivers/agents-image-tools.ts:44-48`,
+  `server/drivers/agents-video-tools.ts:29-30`), so they do not change.
+  The fit of item 9 of section 3.1 is now `:449-457` (short descriptions)
+  and `:458-468` (the drop of `additionalProperties`). The Gemini budget
+  stays at `:32`.
+- `d7ece5d3b3` (#8787) adds `timeouts` to the setting `ai.routing`. The
+  setting `ai.images` does not change, but its lines move. It is now
+  `server/app-settings/registry-config.ts:74-81`. The strict object with
+  `customUrl` is `:77`, and the card line "Image prompts go to the chosen
+  provider, off this computer" is `:80`. The person-only comment of
+  `ai.routing` is `:62`. `server/app-settings/registry.ts:153` (tier
+  "safe") and `:256-257` (a saved key moves only by the person) do not
+  move. So point 1 of section 8 is still true at `551b3a887f`. The
+  `config.ts` change of the same commit is in place (`server/config.ts:389`).
+  The cites `:337`, `:388`, `:718-768` and `:953-954` do not move.
+- `379ab3015c` (#8941) adds one comment line to `server/team-backup.ts`.
+  The import of a bot is now `:186-194`. It still has no
+  `imageModelSelection`, so a team import still drops the image route
+  (section 3.26, point 4).
+- `bfefcb28e6` (#8996) adds `OMB_MCP_CLOCK_DIR` to the bot box list in
+  place (`server/bot-box/env.ts:32`). The four media flags stay at
+  `:30-31`.
+- `2501e7f04d` moves routes out of `server/index.ts`. No image, clip or
+  speech route moves. `createImageToolRoutes` stays in `server/index.ts`.
+
+**3. Lines that moved in `server/index.ts`.** Each line below 12342 moves
+by -1 from `741b0e8684`. Each line after it moves by +53. The table gives
+the place at `551b3a887f` of the anchors that this file cites. The cites
+of the older sections stay at their stated commit.
+
+| What | At `26a102f16` or `68e42e6e61` | At `741b0e8684` | At `551b3a887f` |
+|---|---|---|---|
+| `threadPersonKey`, the person of a clip notice | `:871-878` | `:869-876` | `:868-875` |
+| `turnOrigin` | `:881` | `:879` | `:878` |
+| The host flags of a turn: `speech`, images and clips always on | `:1805` | `:1802` | `:1801` |
+| `turnAttachmentsByTurn` | `:2271` | `:2268` | `:2267` |
+| `imageRouteTurnHost`, `lastSnapshot` | `:2670` | `:2669` | `:2668` |
+| `mediaCards`, `clipNotice`, `createEngineImages`, `threadsReferencing` | `:2764` | `:2763` | `:2762` |
+| `engineImages.land` | `:6369` | `:6368` | `:6367` |
+| The queued send that cannot start | `:7019-7032` | | `:7017-7030` |
+| `acceptDirectSend` waits for the probe | `:7128-7129` | | `:7126-7127` |
+| `chooseImageRoute` in `beginTurn` | `:7486` | `:7485` | `:7484` |
+| The activity row of an image route fallback | `:7551` | `:7550` | `:7549` |
+| `markTaskDispatched` | `:8335-8336` | | `:8334-8335` |
+| The backup after a failed start, from the main model | `:8408-8409` | | `:8407-8408` |
+| The backup check `recoveryCapabilityError` | `:8426-8428` | | `:8425-8427` |
+| `switchTaskModel` with `rewound: true` | `:8432-8434` | | `:8431-8433` |
+| A room turn starts from `bot.modelSelection` | `:9486`, `:9489` | | `:9485`, `:9488` |
+| A room turn reads its pictures | `:9587-9595` | | `:9586-9594` |
+| `toolGroups` with `images` | `:11530` | `:11529` | `:11528` |
+| `configStatus` with `imageGen` and `videoGen` | `:11549` | `:11548` | `:11547` |
+| The kept set of the leftover sweep | `:11917` | `:11916` | `:11915` |
+| `requireActive` of the internal capability | `:12740-12744` | | `:12792-12796` |
+| `mediaToolTurn` with `personTurn`, and the route chain | `:12745-12746` | `:12744-12745` | `:12797-12798` |
+| `mediaCards.shows`, so a clip is not shown two times | `:13005` | `:13006` | `:13059` |
+
+The text of each anchor is the same at `741b0e8684` and `551b3a887f`
+(compared line by line). Only `beginTurn` calls `chooseImageRoute`
+(`server/index.ts:7484`). So a room turn still ignores the image route
+(section 3.27, point 6).
+
+**4. Problems of `changelog.md` section 5.** None new in this range. The
+open points of section 8 stay. Point 1 (a bot moves the custom image key)
+was checked again at the new lines of item 2.
+
+Read for this section: `git log` and `git diff --stat` of the range on
+the cited paths, the diffs of `db1507639c`, `d7ece5d3b3`, `379ab3015c`
+and `bfefcb28e6` on the cited files, and at `551b3a887f`
+`server/app-settings/registry-config.ts:1-81`,
+`server/tool-schema-profile.ts:447-470`, `server/team-backup.ts:184-195`,
+`server/bot-box/env.ts:28-33` and the anchors of the table.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The batch-24 note about the texts of `recoveryCapabilityError` is
+  already above, in "Notes from other groups and worktrees (checked at
+  `741b0e8684`)". `server/automatic-recovery.ts` and
+  `server/routes/bot-patch.ts` do not change in this range, so its lines
+  hold.
+- The fallback row of an image route moves from `server/index.ts:7551` to
+  `:7549` (note of the settings group of batch 25). It is in the table of
+  item 3.
+- The Gemini enum rule of `db1507639c` (note of the tools group of batch
+  25) does not touch the media tools (item 2).
 
 ## 4. The data
 
@@ -2106,11 +2235,13 @@ of [`changelog.md`](../changelog.md) where one applies.
    an access right in the wrong place" (also v0.1.190, "Image endpoints
    refuse cloud metadata addresses"). `ai.images` lets a bot write
    `customUrl` with a "safe" tier (`server/app-settings/registry-config.ts:64`,
+   `:77` at `551b3a887f`,
    `server/app-settings/registry.ts:153`). The key then goes to that host
    (`server/image-generation.ts:219`). No line of this rule changed in
    v0.1.194. The same files make this
    person-only for the routing endpoint and for the provider addresses
-   (`registry-config.ts:55-56`, `registry.ts:256-257`). Better: a bot
+   (`registry-config.ts:55-56`, `:62` at `551b3a887f`, `registry.ts:256-257`).
+   The rule is still the same at `551b3a887f`. Better: a bot
    cannot change the address of a slot that has a saved key. The type of
    the setting leaves out the field.
 2. **The parked images are only in memory.** Theme "State lost at a
@@ -2234,7 +2365,7 @@ The problems of section 5 of `changelog.md` that the reference has here:
 
 - How `turnOrigin` treats work handed on from a person's turn. The page of
   the reference says that such work can make an image
-  (`docs/image-generation.md:27-28`). The code at `server/index.ts:12745`
+  (`docs/image-generation.md:27-28`). The code at `server/index.ts:12745` (`:12797` at `551b3a887f`)
   was read, but `server/peer-provenance.ts` was not.
 - Whether the leftover sweep deletes a parked image file after a restart
   (`server/index.ts:11917`, `attachmentReferences` not read).
@@ -2250,7 +2381,8 @@ The problems of section 5 of `changelog.md` that the reference has here:
 - Whether a DNS name that points to a metadata address is refused when the
   request is sent. The URL check reads only the text.
 - `withoutKeys` in `server/app-settings/registry.ts` was not read line by
-  line. The strict object at `registry-config.ts:64` has no key fields.
+  line. The strict object at `registry-config.ts:64` (`:77` at `551b3a887f`)
+  has no key fields.
 - What `advertisedSchema` changes in the two tool schemas. The sizes come
   from the golden output.
 - What `botFileSource` (`server/pages/bundle.ts`) allows for `edit_image`.
