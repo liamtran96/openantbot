@@ -964,6 +964,78 @@ line of this file):
 | 1172 | 15 adapters after v0.1.194 | 16 at `68e42e6e61` (the xAI CLI is back), 17 at `741b0e8684` (item 1) |
 | 1639, 2076 | `versionAtLeast` is `version-probe.ts:20-31` | `:82-87` |
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the core part of commit `db1507639c` (#8991). The tag
+v0.1.199 (`e096d48b4c`) is between `741b0e8684` and `551b3a887f`. Each line
+number is at `551b3a887f` (upstream main on 2026-12-08). Paths without a
+folder are in `server/drivers/acp/`. The Antigravity adapter part and the
+Kiro discovery part are in
+[`acp-engine-details.md`](acp-engine-details.md), section "Changes up to
+`551b3a887f` (v0.1.199 and after)". The file `core.ts` did not change in
+this range.
+
+1. **The prompt steer has a new hook `supported`** (commit `db1507639c`).
+   - `AcpPromptSteer.supported(initializeResult)` says if this process
+     steers, from the result of `initialize` (`steer.ts:30-32`). It is for
+     an agent that steers from a release on and announces nothing.
+   - `turnSteering` asks `supported` first, then `enabled`, then the
+     capability in `agentCapabilities._meta` (`steer.ts:189-192`). The test
+     `steer.test.ts` checks this order.
+   - Antigravity is the one user (`server/drivers/antigravity.ts:93`). So
+     four adapters now have a prompt steer: Devin (`devin.ts:102`), the xAI
+     CLI (`grok.ts:378`), the SDK coding engine
+     (`server/drivers/grok-build/driver.ts:148`) and Antigravity.
+2. **How the core runs a prompt steer.** The code did not change. These
+   facts now apply to Antigravity too.
+   - The core sends a steer only while the turn's prompt is open and
+     nothing stopped the turn (`core.ts:1026`). A steer with pictures is refused
+     (`core.ts:1475-1476`).
+   - The steer is a second `session/prompt`. It has the idle limit of a
+     prompt and no fixed deadline (`core.ts:1029`). The idle timer starts
+     again on each line from the engine (`host.ts:34`, `:277-297`).
+   - `acpPromptSteering` reports "steered" when the steer is sent
+     (`steer.ts:144-166`). After the turn's own prompt ends, the core calls
+     `promptAnswered`. Then each later steer is "refused", and the turn
+     waits for the open steer prompts (`core.ts:1305-1306`,
+     `steer.ts:160-163`).
+   - A failed steer prompt fails the turn (`core.ts:1311`).
+   - Inferred from the code, not run: Antigravity ends the running prompt
+     at once when a steer arrives (`antigravity.ts:91-92`). So the turn's
+     own prompt ends and `promptAnswered` closes the steer. A second
+     message in the same turn is "refused".
+   - The host puts a "refused" message in the queue
+     (`server/index.ts:7173`, `:7200-7215`). It stores a "steered" message
+     as a user message (`:7174-7192`). When the turn ended before that
+     write, the host returns 409 (`:7175-7179`).
+3. **Usage of a turn with a steer.**
+   - The core sends the usage of each answer: the turn's own, then each
+     steer's (`core.ts:1310-1317`). It skips an answer only when a later
+     answer has the same `run`. Antigravity declares no `run` and no
+     `folded`.
+   - The host keeps the last usage of a thread, not a sum
+     (`server/index.ts:6599-6600`). The usage trace adds tokens only for
+     the engines that it lists, and Antigravity is not one of them
+     (`server/usage-trace/recorder.ts:88-90`, `:252-265`). So a double
+     count was not found.
+   - `promptOutcome` and `promptTokens` read the last answer
+     (`core.ts:1320`). For Antigravity, that is the steer's reply.
+   - Not verified: whether the real CLI puts the usage of the whole run on
+     the last reply. The fake does (`server/testing/fake-acp-cli.ts:135-136`).
+     If the CLI puts part of the run on each reply, the turn shows only the
+     last part.
+4. **Cited lines that move in `steer.ts`.** `steer.ts:16-21` does not
+   change. `steer.ts:52-56` is `:55-59`. `steer.ts:60-137` is `:63-140`.
+   The file `capabilities.ts` is `server/drivers/acp/capabilities.ts`.
+
+Statements of this file that are wrong at `551b3a887f` (the line is the
+line of this file):
+
+| Line | Old text | At `551b3a887f` |
+|---|---|---|
+| 1637 | The prompt steer serves Devin and the xAI CLI | Also Antigravity, from CLI 1.5.0 (item 1). The SDK coding engine also has one (`server/drivers/grok-build/driver.ts:148`), from before this range |
+| 1639 | Steers of one turn go one at a time (`steer.ts:60-137`) | `steer.ts:63-140`. A prompt steer does not wait for an earlier steer (`steer.ts:144-166`) |
+
 ## 2. Files read completely
 
 Nine subagents read the files, one for each group. The usage limit stopped
@@ -1563,13 +1635,13 @@ The watchdog of the host is the outer limit (`index.ts:4925-4927` at
 |---|---|---|---|
 | command | Hermes, custom with `steer: true` | a second `session/prompt` with `/steer <text>`, when the session lists the command | from the answer line: "steered", "refused" or "indeterminate" |
 | request | OpenCode 2.3 | `_session/steering`, 15 s, when `initialize` says `_meta.steering.supported` | `promptRequired` or an RPC error: "refused". A timeout: "indeterminate" |
-| prompt | Devin, the xAI CLI | a second `session/prompt` into the running turn | "steered" when sent |
+| prompt | Devin, the xAI CLI (changed after v0.1.199: also Antigravity from CLI 1.5.0, see the section "Changes up to `551b3a887f` (v0.1.199 and after)") | a second `session/prompt` into the running turn | "steered" when sent |
 
 - Steers of one turn go one at a time (`steer.ts:60-137`).
 - A steer with pictures is refused (`core.ts:1535-1536`).
 - The host stores a "steered" or "indeterminate" text as a user message,
   because "a resend could run them twice" (`index.ts:7194` at `54a74441f`). A "refused" text
-  goes to the queue (`index.ts:7213-7227`).
+  goes to the queue (`index.ts:7213-7227`). (At `551b3a887f`: `index.ts:7173`, `:7200-7215`, see the section of `551b3a887f`, item 2.)
 
 **Settle** (`core.ts:500-521`). Settle runs one time for each turn:
 

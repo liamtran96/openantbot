@@ -1008,3 +1008,117 @@ Each line of the reference here is at `741b0e8684` (upstream main,
   by the capability `computerUse` (`server/drivers/grok.ts:49-50`;
   `server/drivers/openai-chat.ts:936-937`). This follows our rule: a
   capability flag, not a driver name.
+
+## New facts and proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+Each line of the reference here is at `551b3a887f` (upstream main,
+2026-12-08, after the tag v0.1.199). The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)".
+
+- **P1031 (one schema normaliser).** The reference adds one more Gemini
+  rule in two places again (commit `db1507639c`). An `enum` that holds a
+  value that is not a string is removed.
+  - The Gemini fit does it in `dropNonStringEnums`
+    (`server/tool-schema-profile.ts:347-351`, the call at `:362`).
+  - `compactAdvertisedSchema` does it with no Gemini check
+    (`server/advertised-schema.ts:72-73`). It runs on each list that has
+    a share profile (`server/tool-list-budget.ts:166-171`).
+  - So the problem of P1031 is still true. Our normaliser applies the
+    rule only for an engine whose capability names it.
+  - Both comments credit `pingdotgg/t3code@167c6ee632` under the MIT
+    License. If we port the rule from these lines, the credit goes to
+    `NOTICE` (rule of `AGENTS.md`).
+- **P1029 and P846 (the fit).** The new rule changes no byte count of the
+  goldens: no commit of the range changes
+  `server/drivers/agents-catalog-goldens/` (`git log`). The fit steps
+  moved: they are at `server/tool-schema-profile.ts:435-442`, and the log
+  line of item "P1492, the notice" is at `:473-477`.
+- **P1492 (one tool menu for each engine).** The menu of the reference
+  takes two more options (commit `37e62952ef`).
+  - `maxChars` makes the share of one engine smaller. Pi passes 24,000
+    characters (`server/mcp-tool-menu.ts:52-55`;
+    `server/drivers/pi-mcp-servers.ts:19`, `:29`).
+  - `pinned` puts the servers of the last turn first
+    (`server/mcp-tool-menu.ts:67-72`). Only the chat driver passes it
+    (`server/drivers/openai-chat.ts:568`).
+  - So the three engines now call the menu in three ways with three
+    different option sets. The problem of P1492 is still true.
+- **P1493 (the order of a conversation is stored).** The pins of the
+  chat driver are a second order in memory
+  (`server/drivers/openai-chat.ts:181`, `:876`). Their key is the bot,
+  not the conversation (`:472`). P1769 covers them.
+- **P851 (the start budget of the agents server).** On the chat driver,
+  the agents server runs in the process of the server when the mount
+  command is the Node binary of the server
+  (`server/drivers/chat-direct-mcp.ts:180-183`;
+  `server/drivers/chat-mcp-tools.ts:771`). Pi gets a similar in-process
+  client in its extension process (`server/drivers/pi-direct-mcp.ts:173`,
+  `:184`). Then no separate start of the agents server occurs. So P851
+  applies only when the agents server is a separate process.
+
+- **P1769 (plan, step 12, with P1493 and P1492). The listed servers
+  of a conversation are stored with the conversation.** After each turn,
+  our runtime stores the servers whose tools the turn listed, in their
+  order, with the conversation. The menu of the next turn lists them
+  first, while they fit. A restart reads them again. A new conversation
+  starts with none.
+  - **Problem in the reference:** the chat driver keeps these servers in
+    a map in memory, with the key `turn.botId ?? turn.threadId`
+    (`server/drivers/openai-chat.ts:181`, `:472`, `:876`).
+    - So two conversations of one bot share one entry. The last turn of
+      either conversation sets the order of both.
+    - A restart clears the map. The next turn of a running conversation
+      can then get another tool list.
+    - The source comment says that such a change makes the model read the
+      whole prompt again (`server/drivers/chat-mcp-tools.ts:140-142`).
+    - The 3 s grace of a first turn applies when the bot has no entry in
+      the map (`server/drivers/openai-chat.ts:566-568`). So it applies to
+      the first turn after a restart, not to the first turn of each
+      conversation.
+    - The release problem is "State lost at a restart or a crash"
+      (section 5 of `changelog.md`). A judgment call: no release names
+      this case.
+  - Why: the prompt cache of a conversation depends on its own tool
+    list, not on the list of another conversation. A row of the
+    conversation costs little.
+  - Note: a pin sets only the order. A pinned server that no longer fits
+    is not listed (`server/mcp-tool-menu.ts:75`). Our menu tells the bot
+    when a listed server moves to the search (P1492).
+  - Options:
+    - (a) Follow the reference: pins in memory, per bot.
+    - (b) This proposal: pins per conversation, in the store.
+  - Source: `server/mcp-tool-menu.ts:25-29`, `:67-75`;
+    `server/drivers/openai-chat.ts:181`, `:472`, `:566-568`, `:876`;
+    `server/drivers/chat-mcp-tools.ts:93-94`, `:114-118`, `:814`.
+- **P1770 (plan, step 12, `bot-engine`). A saved first tool list for
+  an engine that waits for each server.** A driver capability says that
+  the client of the engine waits for the lists of each MCP server before
+  its first request. For such an engine, our stdio proxy in front of a
+  slow server answers the connect requests from the last answers of the
+  same server. The real server starts at the same time.
+  - The rules follow the reference (`server/mcp-list-front.ts`):
+    - No call reaches the server before its real `tools/list`
+      (`:206-215`).
+    - A call to a tool that only the saved list had gets a refusal
+      (`:211-212`).
+    - A held request ends after a time limit with a reason (`:243-251`,
+      90 s).
+    - A list that changed replaces the saved one, and the client gets
+      `tools/list_changed` (`:316-327`).
+    - The file is per bot and per configuration, mode 0600. It holds no
+      value of a credential (`:93-115`; `server/mcp-list-cache.ts:43-46`).
+    - The list does not include the own apps of a team member
+      (`server/mcp-list-cache.ts:55-59`).
+  - Our additions:
+    - The capability flag chooses the engines, not a driver name (rule of
+      `AGENTS.md`). In the reference, the Claude driver calls the helper
+      in its own code (`server/drivers/claude.ts:812`).
+    - The saved lists of a bot are deleted with the bot. Not verified in
+      the reference: a search finds no delete of the folder `mcp-lists`
+      (only `server/workspace-backup.ts:50`).
+  - Why: one slow server holds the first reply of each new engine
+    process. The change of the list after the first request can cost one
+    cache write (inference).
+  - Options:
+    - (a) No saved list: the first reply waits for the slowest server.
+    - (b) This proposal.

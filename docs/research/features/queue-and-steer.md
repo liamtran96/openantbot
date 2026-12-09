@@ -514,7 +514,9 @@ in the range.
       never stops the running turn. It waits for the end of the turn. On
       an engine that cannot steer, `chose` is empty, and person first
       watches the press. It can stop the turn after 60 s of a running tool
-      call (section 3.4). Inferred from the code, not run.
+      call (section 3.4). Inferred from the code, not run. Changed in
+      v0.1.199: Antigravity is now an engine that can steer, so a press
+      there is a chosen queue (see "Changes up to `551b3a887f`", item 2).
    7. The answer is `202 { ok, queued: true, queueId, threadId, at }`. The
       route settles the press with the `queueId`
       (`server/routes/bot-messages.ts:430`). A delete of the queued press
@@ -548,6 +550,66 @@ in the range.
    wiring stays at `:11885`. The restart hold and its busy count are at
    `:672` (`:673` at `68e42e6e61`), and the hold check of `beginTurn` is
    at `:7434` (`:7435` at `68e42e6e61`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads `db1507639c` (in v0.1.199, `e096d48b4c`) and checks
+one old note and the line moves. All lines are at `551b3a887f`.
+[`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), "Changes up to
+`551b3a887f`", item 1, has the driver details.
+
+1. **Antigravity now takes a steer** (`db1507639c`).
+   - The steer is a second `session/prompt`. Only Antigravity 1.5 or
+     later with the name "Antigravity ACP Server" gets it
+     (`server/drivers/acp/antigravity-acp.ts:834-845`). Its `initialize`
+     result decides, through the `supported` gate
+     (`server/drivers/acp/steer.ts:189-192`).
+   - `queueing` is static and true for each Antigravity instance
+     (`server/drivers/acp/capabilities.ts:20`,
+     `server/drivers/antigravity.ts:231`). So `admit("direct-busy")` sees
+     an engine that can steer (`server/index.ts:7155`).
+   - On the packaged `agy_acp_server` or a CLI older than 1.5, the steer
+     is `refused`. The server then queues the text
+     (`server/index.ts:7173`, `:7202-7212`). It goes to the head only when
+     it is the person's own message (`first: personsOwn`, `:7212`). This is the same case as "a
+     queue that looks like a steer" in section 3.
+   - The prompt steer refuses when the running prompt has already
+     answered (`steer.ts:152`, `:160-163`). Inferred, not run: after the
+     first steer of a run, each later steer is refused and queued.
+   - A refused steer has no `chose`, so person first watches it
+     (`server/index.ts:7159`, `:7214`). Inferred, not run: a second
+     correction in one Antigravity run can stop the run after 60 s of a
+     running tool call (section 3.4).
+   - The steer refuses images (`server/drivers/acp/core.ts:1475-1476`).
+     The adapter sets no `steerImages`, so a message with images is
+     queued.
+   - `server/drivers/acp/hermes-steer.test.ts:196-199` now lists 10
+     drivers that do not steer, and `:206` checks Antigravity.
+2. **A widget press on Antigravity is now a chosen queue**
+   (`db1507639c` with `81a5674fea`). `admit` sets `chose: "queue"` when
+   the engine can steer (`server/admission.ts:106-107`). Antigravity is
+   now such an engine, also where its steer is refused. So person first
+   never watches a press on Antigravity (`server/index.ts:7214`). Before
+   v0.1.199, a press on Antigravity could stop the running turn. This
+   changes item 6 of the section "Changes up to `741b0e8684`".
+3. **A drained line with chips can answer a question** (an old note
+   from `3f823c0fb7`, checked at `551b3a887f`).
+   - A queue item keeps `pointedRefs` (`server/steer-queue.ts:41-42`).
+     The send saves the item and then inserts it (`:164-165`). A restore
+     reads it back (`:76-96`). The snapshot to the client leaves it out
+     (`:105-115`). The drained row gets `pointed` (`:248`,
+     `server/message-db.ts:221`).
+   - The drain starts the turn with no `app` (`server/index.ts:7015-7020`).
+     The guard that keeps a line with chips from answering a parked
+     question reads only `opts.app.pointed` (`:7552`).
+   - Inferred, not run: a queued line with chips can count as the answer
+     to a parked question or a sign-in ask when it drains.
+4. **Lines that moved in `server/index.ts`** since `741b0e8684`.
+   `first: personsOwn` is at `:7212` (`:7213`). The restart hold is at
+   `:671` (`:672`). The hold check of `beginTurn` is at `:7433`
+   (`:7434`). The side wiring is at `:11884` (`:11885`). `:7145` and
+   `:7214` did not move. `server/routes/bot-messages.ts:426` did not
+   move.
 
 ## 2. Files read completely
 
@@ -902,7 +964,7 @@ process.
 | Chat API (`openai-chat.ts:969-974`, checked) | Nothing. The text goes into an in-memory list `asides` of the turn | Always, while the turn takes rounds | No turn, or the turn has stopped taking rounds (`ending`) | Never |
 | ACP, command (Hermes, custom with `steer: true`) | A second `session/prompt` with `/steer <text>` | The agent's answer line accepts it | Empty text, turn not open, command not offered, the answer refuses, an RPC error while open | The prompt ends before a verdict, or the turn's own prompt is answered first |
 | ACP, request (OpenCode) | Extension request `_session/steering`; 15 s timeout | The request resolves | `promptRequired`, an RPC error with a numeric code | Timeout, transport closed |
-| ACP, prompt (Devin, the xAI CLI) | A second `session/prompt` with the text | Once sent | Turn not open, capability absent, prompt already answered | Never |
+| ACP, prompt (Devin, the xAI CLI. Since v0.1.199 also Antigravity 1.5 or later, gated by `supported` on its `initialize` (see "Changes up to `551b3a887f`", item 1)) | A second `session/prompt` with the text | Once sent | Turn not open, capability absent, prompt already answered. Since v0.1.199 also `supported` says no | Never |
 
 Details that matter for our design:
 
@@ -1196,7 +1258,9 @@ What the reference guarantees, by area. The line numbers are the test start.
   goes after the last `tool` message (`openai-chat.test.ts:661`), and a
   failure before the read gives a notice (`:607`). ACP: each strategy has its
   three outcomes (`acp/steer.test.ts`), and twelve agents have no
-  `queueing` (`hermes-steer.test.ts:197`).
+  `queueing` (`hermes-steer.test.ts:197`). Since v0.1.199 the list has
+  10 drivers (`server/drivers/acp/hermes-steer.test.ts:196-199`)
+  (see "Changes up to `551b3a887f`", item 1).
 - **UI** (`ComposerQueuedMessages.test.ts`): the window opens only when the
   count goes up on a busy capable thread (`:57`); the second Enter needs an
   empty composer, a chip and an open window (`:66`); "Stop and send" when
@@ -1496,3 +1560,7 @@ Not verified for the range `eb9059671..26a102f16`:
 - What text the engine gets when a queued press drains with other queued
   messages of the same thread. The coalesce rules of section 3.6 were not
   read again at `741b0e8684`.
+- The update to `551b3a887f` (v0.1.199 and after): nobody ran a real
+  Antigravity CLI. The refusal of a second steer in one run and the
+  person-first stop of the queued text are inferred from the code. The
+  drain of a line with chips as an answer is inferred, not run.

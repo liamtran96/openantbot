@@ -1102,6 +1102,158 @@ this batch, and checked each cited line at `741b0e8684`.
    engine can then grow to its window. [`context.md`](context.md) has the
    details and P1726.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads three commits of the range `741b0e8684..551b3a887f`.
+`db1507639c`, `bfefcb28e6` and `8dfc8b0f8d` are in v0.1.199
+(`e096d48b4c`). The section also records one old note and the line
+moves. All lines are at `551b3a887f`.
+
+1. **Antigravity now steers with a second prompt** (`db1507639c`).
+   - The driver declares a steer of kind `prompt` with only a
+     `supported` gate (`server/drivers/antigravity.ts:91-93`, `:231`).
+     It has no `run` hook and no `folded` flag.
+   - `supported` reads the `initialize` result. It is true only when
+     `agentInfo.name` is "Antigravity ACP Server" and the version parses
+     as 1.5.0 or later
+     (`server/drivers/acp/antigravity-acp.ts:809-811`, `:834-845`).
+   - The packaged `agy_acp_server` does not get the steer. The comment
+     says that it restarts its reply and stops answering Stop (#7069).
+     The code credits T3 Code (MIT) for the method (`:23-25`).
+   - When `supported` is set, it is the only gate
+     (`server/drivers/acp/steer.ts:189-192`). The doc comment says that
+     the core asks it "before `enabled` and `capability`" (`:30-32`).
+     The test shows that a `supported` that says no wins over
+     `capability: midTurn` (`server/drivers/acp/steer.test.ts:163`).
+   - The core sends the steer as a second `session/prompt` with the idle
+     timeout (`server/drivers/acp/core.ts:1025-1031`). The steer method
+     refuses images (`:1475-1476`).
+   - After the running prompt answers, the core waits for each open
+     steer, except after a Stop (`core.ts:1305-1306`). It emits usage for
+     each answer, unless a `run` hook matches (`:1310-1316`). The last
+     answer gives the stop reason (`:1318-1322`).
+   - The prompt steer refuses when the running prompt has already
+     answered (`steer.ts:144-166`, `:152`, `:160-163`). The server then
+     queues the text (`server/index.ts:7177`, `:7214`).
+   - `queueing` is static. It is true for each Antigravity instance
+     (`server/drivers/acp/capabilities.ts:20`). On the packaged server or a
+     CLI older than 1.5, each steer is refused and then queued.
+   - Tests: `server/drivers/acp/hermes-steer.test.ts:196-199` now lists 10 drivers that do
+     not steer, and `:206` checks Antigravity. Also
+     `antigravity-native-cli.test.ts:468`, `:481`. The fake mode
+     `agy-steer` ends the running prompt at once and ends the run on the
+     steer prompt.
+   - Inferred, not run: after the first steer, the running prompt has
+     answered. So each later steer of the same run is refused and
+     queued, not lost.
+   - Open risk, not verified: Antigravity has no `run` hook. If the real
+     CLI reports usage on both answers, the server can count usage two
+     times.
+   - Lead check: the turn usage of the host keeps only the last event,
+     because each event replaces the value (`server/index.ts:6599-6600`).
+     So a double count can occur only where a consumer adds the events,
+     for example the usage trace (`server/usage-trace/recorder.ts:252-262`).
+     Which branch Antigravity takes there is not verified.
+2. **The first message starts its engine while the person types**
+   (`bfefcb28e6`).
+   - A blank chat makes its conversation before the first message. The
+     store for these "prepared" conversations is
+     `server/prepared-threads.ts` (86 lines, read completely).
+   - A prepared conversation that nobody uses goes after 15 min
+     (`:8-9`). At most 8 wait at a time, and a new one past 8 retires the
+     oldest (`:10-11`, `:46-50`).
+   - `retire` keeps a conversation that has a message or is busy
+     (`:32-42`). `restore` at start removes each conversation that a
+     previous run left (`:72-82`). The server sweeps every 60 s
+     (`server/index.ts:12097`).
+   - The list is `prepared-threads.json`, written 0600 with
+     `durable: false`. A write error is ignored (`:28-31`). Inferred, not
+     tested: after a failed write, a restart cannot remove a stale empty
+     conversation.
+   - The routes are in `server/routes/tasks.ts`. A prepare needs a
+     `sendId` (`:237`). It answers 200 `{prepared: null}` when prestart is
+     not allowed (`:213-216`) and 201 when it made one (`:268-271`). The
+     first send lands in it (`:249-251`). DELETE removes it
+     (`:207-208`).
+   - The conversation lists hide a prepared conversation that has no
+     message (`server/index.ts:2864`). After v0.1.199, `897e11112c` also
+     hides it from bot computers and from the internal thread routes
+     (`:12209`, `:13043`, `:13706`). The same commit gives a send to
+     another folder a fresh conversation (`tasks.ts:238-246`).
+   - The engine of a prepared conversation waits only 30 s, because
+     `threadMade` starts with `opened` false
+     (`server/engine-prestart.ts:198-201`,
+     `server/drivers/session-idle.ts:235`). An opened conversation waits
+     3 min (`:241`), at most 2 spares (`:243`). `threadSeen` is
+     desktop only (`engine-prestart.ts:203-217`). Inferred: the
+     conversation waits 15 min, but its engine waits 30 s.
+3. **Prestart now takes the slow servers** (`bfefcb28e6`).
+   - `STARTS_AHEAD` now has `browser`, `composio` and `localComputer`,
+     with the `local-computer` scope only
+     (`server/engine-prestart.ts:79-86`). At `741b0e8684`, the set was
+     `OWN_SERVERS`, and a launch with any `custom` server did not start
+     ahead.
+   - The comment at `:16-22` says why. On Claude each slow server answers
+     from its last answers while it starts.
+   - These do not start ahead: a launch that mounts another computer, a
+     member's own apps, or the person's own Claude Code setup. A guest
+     turn and a tool-scoped turn do not start ahead either.
+4. **The last launch survives a restart** (`bfefcb28e6`,
+   `d29f7bbd14`).
+   - `server/engine-prestart-saved.ts` (104 lines, read completely)
+     keeps at most 32 launches in `engine-launches.json`
+     (`server/index.ts:1652`, `engine-prestart-saved.ts:25`).
+   - Security invariant: no bearer is written. Each bearer becomes a
+     placeholder that the next prestart fills (`:1-4`, `:24`). A launch
+     that still matches a secret pattern is not kept (`:21-23`).
+   - `d29f7bbd14` (also in v0.1.199) adds `KEYED_SERVERS = ["custom"]`. A
+     launch that mounts the bot's own MCP servers is never written,
+     because their keys have names that no pattern knows (`:27-30`).
+     A load drops such a launch from an old file and writes the file
+     again (`:77-86`).
+   - Inferred from the two commits: between them, a launch with the
+     person's custom server keys could go to disk in clear text.
+   - Writes are 0600 and wait 1 s. A write error is ignored (`:67`,
+     `:91-99`).
+5. **Two new timing events** (`bfefcb28e6`). `session.started` can carry
+   `startup`, and `turn.started` can carry `engineStart`
+   (`packages/phone-protocol/src/runtime-events.ts:49-50`, `:54-57`). Only Claude sets
+   `engineStart` (`server/drivers/claude.ts:897`, `:900`, `:1544`).
+   `server/perf/turn-timings.ts:182`, `:249` reads it. The e2e test is
+   `server/first-message-prestart.e2e.test.ts` (79 lines, read completely).
+6. **A signed-out person turn now shows waiting-on-you** (`8dfc8b0f8d`).
+   - `activityAfterSignInBlock` gives `waiting-on-you` or `idle`
+     (`server/host/sign-in-activity.ts:1-4`).
+   - At the end of a turn, a turn with a sign-in resume wait gets
+     `waiting-on-you`, also over `dead` (`server/index.ts:6643`,
+     `:6666-6667`).
+   - A dispatch that `TurnAuthenticationRefusedError` refuses on a person
+     turn also gets `waiting-on-you` (`:8468`). It makes a resume wait
+     only for an own request (`server/quota-switch.ts:94-96`).
+   - Both pass `noTurnRunning`, so `task.busy` stays false
+     (`server/store.ts:1595-1600`, `room-activities.ts:4`).
+   - The person-wait owner does not clear an activity that the sign-in
+     resume holds (`server/host/person-waits.ts:26`, `:58`, `:75-91`,
+     `:171-181`, `server/index.ts:4899`). The wait lasts 24 h
+     (`server/host/sign-in-resume.ts:18`). Details are in
+     [`recovery-and-pausing.md`](recovery-and-pausing.md).
+   - Inferred: a refused person turn that is not an own request shows
+     `waiting-on-you` with no wait behind it. Nothing clears it until
+     the next turn. It is not a turn that hangs, because `busy` is
+     false.
+7. **A turn parked on a computer** (`bb49abefd7`, an old note, checked
+   at `551b3a887f`). `server/host/computer-park.ts:1-11` holds the rule.
+   The turn records the computer at `server/index.ts:2158`. A dispatch
+   writes `parked.computer` at `:8398`, and the turn end writes it at
+   `:6667`. `interruptDirectThread` sets the conversation to `idle`
+   (`:2227-2228`). The routine report path ends a parked root
+   (`:3878`).
+8. **Line moves in `server/index.ts`** since `741b0e8684`. Keep-warm
+   `:5166` is now `:5165`, and its arm `:5200` is `:5199`. Sticky
+   `:8013` is `:8012`, and `:9831` is `:9830`. `assertTurns` `:7434` is
+   `:7433`. `createRestartHold` `:672` is `:671`. The side wiring
+   `:11885` is `:11884`. `:7145` and `:7214` did not move.
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -1643,7 +1795,10 @@ since v0.1.194.
 
 1. **The last launch.** The server keeps the last launch of each bot, at
    most 32. It keeps a launch only when it mounts only our own servers
-   (`server/engine-prestart.ts:76-83`, `:100`).
+   (`server/engine-prestart.ts:76-83`, `:100`). Changed in v0.1.199: a
+   launch with `custom`, `browser`, `composio` or this computer also
+   starts ahead (see "Changes up to `551b3a887f`", item 3). Only a launch with no `custom`
+   server and no text like a secret survives a restart (see "Changes up to `551b3a887f`", item 4).
 2. **When it starts a spare.**
    - A new conversation starts a spare that waits 30 s.
    - A conversation that the person opens (desktop app only) starts one
@@ -1724,9 +1879,14 @@ the CLI relaunches with a fresh system prompt that misses the cache anyway"
 (`cache-keepwarm.ts:7-8`). A restart loses:
 
 - the windows, the contracts, the spares and the parked forks.
-- the bearers and the last launch of each bot.
+- the bearers and the last launch of each bot. Changed in v0.1.199: the
+  last launch, with no bearer, survives in `engine-launches.json`. A
+  launch with `custom` servers or text like a secret does not
+  (see "Changes up to `551b3a887f`", item 4).
 
-Only the cost history file survives (`claude-cost-history.ts:7`). `dispose`
+Only the cost history file survives (`claude-cost-history.ts:7`).
+Changed in v0.1.199: `engine-launches.json` and `prepared-threads.json`
+survive too (see "Changes up to `551b3a887f`", item 2 and 4). `dispose`
 stops every engine tree, because "Engines lead sessions of their own, so
 nothing stops them once this server exits" (`claude.ts:1948-1949`).
 
@@ -1998,7 +2158,7 @@ This section has what the engine does with a steer.
 | Chat API | Nothing on the wire. The text goes in `asides` (`openai-chat.ts:964-969`) | Parked in memory | No signal to the server. The driver knows when it splices the text in (`:623-629`) |
 | ACP, command (Hermes, custom) | A second `session/prompt` with `/steer <text>` | The agent's answer accepts it | No |
 | ACP, request (OpenCode) | `_session/steering`, 15 s (`acp/core.ts:280`) | The request resolved | No |
-| ACP, prompt (Devin, the steering engine. Since v0.1.194, Devin and the SDK coding engine. Since v0.1.196, the steering engine again, `server/drivers/acp/grok.ts:377-385` at `68e42e6e61`) | A second `session/prompt` with the text (`acp/steer.ts:139-156`). The SDK coding engine marks a folded reply with `_meta.<engine>.steered` (`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`) (changed in v0.1.194) | The prompt was sent | No |
+| ACP, prompt (Devin, the steering engine. Since v0.1.194, Devin and the SDK coding engine. Since v0.1.196, the steering engine again, `server/drivers/acp/grok.ts:377-385` at `68e42e6e61`. Since v0.1.199, Antigravity 1.5 or later too, gated by its `initialize` (see "Changes up to `551b3a887f`", item 1)) | A second `session/prompt` with the text (`acp/steer.ts:139-156`). The SDK coding engine marks a folded reply with `_meta.<engine>.steered` (`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`) (changed in v0.1.194) | The prompt was sent | No |
 | Pi (added at `54a74441f`) | A `steer` frame with its own id, 20 s (`server/drivers/pi.ts:537-552`) | Pi answered that `session.steer()` took it. Since `54588180f`, a steer before Pi accepted the turn's own prompt is `refused`, because it "would start its own run" (`pi.ts:442`, `:538`, `:872`) (changed in v0.1.190) | No |
 
 **The Claude steer, step by step** (`claude.ts:1734-1753`).
@@ -2097,7 +2257,9 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
 5. **A queue that looks like a steer.** The capability `queueing` is static,
    so a person who chose "queue" gets the steer path, and the engine
    refuses each steer. The e2e test uses this case as "an engine without
-   live steering" (`steer-e2e.test.ts:123`, `:614`).
+   live steering" (`steer-e2e.test.ts:123`, `:614`). Since v0.1.199 this
+   is also true for Antigravity on the packaged server or a CLI older
+   than 1.5 (see "Changes up to `551b3a887f`", item 1).
 
 **The chat API steer** (`openai-chat.ts`).
 
@@ -2430,7 +2592,9 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
 These are flags on the adapter (`server/contracts.ts:255-310`):
 
 - `queueing` (it takes a steer) and `steerImages` (it takes pictures in a
-  steer).
+  steer). Since v0.1.199 the ACP adapter sets `queueing` for each driver
+  that declares a steer, Antigravity included
+  (`server/drivers/acp/capabilities.ts:20`) (see "Changes up to `551b3a887f`", item 1).
 - `strictResume`. Claude makes it a getter on the version of its CLI
   (`claude.ts:1893-1895`).
 - `nativeCompaction` and `cacheKeepWarm` (with `.compact`).
@@ -2457,6 +2621,8 @@ Native replay is not a flag. It is the kind table
 | `<DATA_DIR>/providers/<id>` | 0700 | The folder of a custom Claude endpoint |
 | `DATA_DIR/tool-list-records/<sha256(botId\0server)[0..40]>.json` | — | The list of a relayed server, for the next session (`session-tool-budget.ts:38-40`, `:70`) |
 | `task.handedMessages[instanceId]` | in the thread record | Written at the first acting event (`index.ts:6965-6971`) |
+| `<DATA_DIR>/engine-launches.json` (added in v0.1.199) | 0600 | At most 32 launches, no bearer, no launch with `custom` servers. Written 1 s after a change, errors ignored (`engine-prestart-saved.ts:25-30`, `:91-99`) (see "Changes up to `551b3a887f`", item 4) |
+| `<DATA_DIR>/prepared-threads.json` (added in v0.1.199) | 0600 | The prepared conversations. `durable: false`, errors ignored (`prepared-threads.ts:28-31`) (see "Changes up to `551b3a887f`", item 2) |
 
 ### 4.4 Settings and environment variables
 
@@ -2498,7 +2664,7 @@ Native replay is not a flag. It is the kind table
 | Claude session close | 5 s, then a kill | `claude.ts:796` (`:604-605` at `26a102f16`, after `input.end()`) |
 | Keep-warm | 50 min ping, 60 min TTL, 50,000 tokens, write ratio 0.1, ping timeout 120 s | `cache-keepwarm.ts:13-20`, `claude-keepwarm.ts:27` |
 | Warm summary | 5 min. Parked forks: 1 h, 200 | `claude-warm-summary.ts:14-18` |
-| Prestart | 2 spares, 30 s or 180 s, 3 s for each reconnect, 32 launches | `session-idle.ts:235-246`, `claude-prestart.ts:15`, `engine-prestart.ts:100` |
+| Prestart | 2 spares, 30 s or 180 s, 3 s for each reconnect, 32 launches. Since v0.1.199 the 32 launches are in `engine-prestart-saved.ts:25`, and a prepared conversation waits 15 min, at most 8 (see "Changes up to `551b3a887f`", item 2) | `session-idle.ts:235-246`, `claude-prestart.ts:15`, `engine-prestart.ts:100` |
 | Byte budget (one ACP CLI) | 55,000 bytes, 8,000 reserved for an unknown list | `tool-list-budget.ts:17`, `session-tool-budget.ts:21-22` |
 | Harness proxy | 1 MiB in, 16 MiB out, 16 in flight, 130 / 550 / 705 s | `harness-mcp-proxy.ts:12`, `harness-budget.ts:2-18` |
 | Chat MCP start | 8 s, 30 s Cloud, 20 s Windows built-in or agents, 32 servers. At `54a74441f`, 120 s for a package-runner server that joins in the background (changed in v0.1.190) | `chat-mcp-tools.ts:77-99`, `:593`; `chat-mcp-tools.ts:826-829`, `server/mcp-start-time.ts:3-8` at `54a74441f` |
@@ -3166,3 +3332,14 @@ All line numbers in this list are at `26a102f16`.
   - `server/drivers/acp/quiet-status.ts`: read only at its header.
   - `server/index.ts` was read only at the moved cites of the section
     "Changes up to `eb9059671`" and at `:9374`.
+- The update to `551b3a887f` (v0.1.199 and after):
+  - Nobody ran a real Antigravity CLI 1.5. The steer facts come from the
+    code, the fake mode `agy-steer` and the tests.
+  - Whether the real CLI reports usage on both answers of a steered run.
+  - These commits change cited files but were not read: `3da8392808`
+    (`claude.ts`, `claude-sdk.ts`), `37e62952ef`, `016ad5873d`,
+    `74723688cc`, `9ad7c8677e`, `d7ece5d3b3`, `a9229c37c4`,
+    `d4b921748a`, `379ab3015c`, `34057b388f`, `00ad8bb789`,
+    `2501e7f04d`, `13808e49bb`, `c4ec7ec5c6` and `4a7269dd54`. Cites in
+    those files outside the new section are at `741b0e8684` or older.
+  - `server/index.ts` was read only at the cites of the new section.

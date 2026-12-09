@@ -442,3 +442,51 @@ The research file has the changes in its section "Changes up to
   timeout of any open approval stops the run (`server/routine-waits.ts:39-71`;
   `server/routines.ts:1276-1285`; commit `ee16de6edc`). Our routine plan
   must keep a set of open asks for each run, not one.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the change in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The main session gives the P-number for P1753.
+
+### New facts for the proposals that exist
+
+- **The routine waits** (the batch 24 fact above). The lines moved:
+  `server/routines.ts:1276-1285` is now `:1272-1281` (commit
+  `379ab3015c`). The rule does not change. A card timeout still stops the
+  run (`server/routine-waits.ts:66`).
+- **P136 (one fail-safe timeout, owned by the core).** The chat gate now
+  gives the source of each answer: "user", "timeout" or "system"
+  (`server/drivers/chat-tool-approval.ts:40-67`; commit `9ad7c8677e`).
+  The 15-minute timer is still in the driver (`:61`).
+
+### New proposals
+
+- **P1753 (steps 10 and 15, `bot-core`, with P136). Each answer of a
+  card carries a typed source, and the runtime reads it the same way for
+  each engine.** The source is one of: the person said no, nobody
+  answered in time, the turn closed the card. The runtime, not the
+  driver, decides what each source does to a routine run.
+  - **Problem in the reference:** the rule for a deny is in one driver.
+    Since `9ad7c8677e` a person's no on a card of a chat engine completes
+    a routine run, partly done, when the reply came first
+    (`server/drivers/openai-chat.ts:849`, `:893-894`;
+    `server/routines.ts:1292-1294`). Only the chat driver sets
+    `refusedAfterReply`. For the other engines, the result depends on how
+    the driver ends its turn after a deny. A turn with no error keeps the
+    deny in `run.denials` and completes the run (`routines.ts:1290`).
+    What Claude, Codex and the ACP engines do after a deny was not
+    checked. So the result of one answer can depend on the engine
+    (derived, not run). The release problem: "The approval model
+    changed" (section 5 of `../research/changelog.md`).
+  - Options:
+    1. Follow the reference: the rule only for the chat engines.
+    2. This proposal: one rule in the runtime for each engine. A no
+       beside a sent reply completes the run, partly done. A timeout or a
+       closed card fails it.
+    3. One rule in the runtime, and a no always fails the run.
+  - Importance: low until a check shows what the other drivers do after
+    a deny.
+  - Done when: a test with a fake driver sends a reply and then a card
+    that the person denies, and the run is "partly done". The same test
+    with a timeout gives a failed run.

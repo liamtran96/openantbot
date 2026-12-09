@@ -423,3 +423,28 @@ Each line of the reference here is at `741b0e8684` (upstream main,
     - (a) Follow the reference: a special rule for each batch tool.
     - (b) This proposal: one rule for each tool that runs other tools,
       and a check on each step.
+
+## New facts from the update to `551b3a887f` (v0.1.199 and after)
+
+Each line of the reference here is at `551b3a887f` (upstream main,
+2026-12-08, after the tag v0.1.199). The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)".
+
+- **P1491 (the scope at each layer).** On the Claude driver, a front of
+  saved lists now sits before the gate (commit `bfefcb28e6`). The rule
+  of P1491 still holds.
+  - The front holds each call until the real server lists its tools
+    (`server/mcp-list-front.ts:206-215`). Then the call goes to the gate,
+    which checks the scope (`server/mcp-gate.ts:352`, `:406`).
+  - The saved list is the list after the scope filter of the gate
+    (`out`, `server/mcp-gate.ts:408`).
+  - A change of the scope gives another file, because the file name
+    hashes the whole mount spec (`server/mcp-list-cache.ts:43-46`;
+    inference).
+  - Our version of this front (P1770 in
+    [`agent-tools.md`](agent-tools.md)) keeps the same order: the scope
+    check comes after the front and before the server.
+- **The person's own server.** The gate removes the two new variables of
+  the reference from the environment of the person's server
+  (`server/mcp-gate.ts:246-247`). Our gate gives the person's server no
+  variable of our own.

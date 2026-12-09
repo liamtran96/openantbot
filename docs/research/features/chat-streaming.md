@@ -44,6 +44,13 @@ two commits: the slot count of a local server, and the join of streamed
 reasoning details. A mark "(Changed after v0.1.198)" in an older section
 points to that section.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, the tag
+v0.1.199 and after). The section "Changes up to `551b3a887f` (v0.1.199
+and after)" has two commits. They add a bounded wait for the tool servers
+and a stable order of the tool list. They rename a field of
+`runtime.error` to `refusedAfterReply`. A mark "(changed in v0.1.199)" in an older section
+points to that section.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -309,7 +316,9 @@ The flow of one turn on an OpenAI-style chat engine:
    points at the last message (`chat.ts:547`).
 10. The tools mount. A local model waits for every MCP server before the
     first request. A hosted model waits for the servers that this bot
-    listed last turn (`chat.ts:554-557`). The tool loop is in
+    listed last turn (`chat.ts:554-557`). (changed in v0.1.199) With no
+    list from last turn, a hosted model waits at most 3 s for the other
+    servers. See "Changes up to `551b3a887f` (v0.1.199 and after)". The tool loop is in
     [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md), "Changes up
     to `54a74441f`".
 11. Each round logs `repeats` to the native log (`chat.ts:576`,
@@ -913,6 +922,76 @@ drops the field:
    `https://github.com/OpenRouterTeam/ai-sdk-provider/issues/519`
    (`:88-89`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read two commits of `741b0e8684..551b3a887f` that change the
+chat driver: `9ad7c8677e` and then `37e62952ef`. `551b3a887f` is the
+upstream `main` of 2026-12-08. The tag v0.1.199 (`e096d48b4c`) contains
+both commits. Each line number in this section is at `551b3a887f`. The
+tool loop parts of both commits are in
+[`chat-driver-tool-calls.md`](chat-driver-tool-calls.md), "Changes up to
+`551b3a887f` (v0.1.199 and after)". This section has the parts that touch
+the start of a request, the end of a turn and the events. It changes only
+the cites that it names.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| On the first turn of a bot, a hosted model waits at most 3 s for the servers that start, before its first request | `37e62952ef` | v0.1.199 | `server/drivers/openai-chat.ts:566-568`, `server/drivers/chat-mcp-tools.ts:94`, `:114-118`, `:814` | Changes up to `54a74441f` step 10 |
+| The servers that the bot listed last turn keep their order in the tool list, so the start of the request stays the same | `37e62952ef` | v0.1.199 | `openai-chat.ts:181`, `:876`, `server/mcp-tool-menu.ts:27-29`, `:67-72` | Changes up to `54a74441f` step 10 |
+| `runtime.error` has `refusedAfterReply` in place of `blockedAfterReply` | `9ad7c8677e` | v0.1.199 | `openai-chat.ts:893-894`, `packages/phone-protocol/src/runtime-events.ts:215-218` | 3.12, 4 |
+| A Stop aborts the in-process tool calls of the built-in servers. The agents server does not get the signal | `37e62952ef` | v0.1.199 | `server/drivers/chat-direct-mcp.ts:66-70`, `:181-183`, `server/drivers/agents-mcp.ts:26` | 3.11 |
+
+**The wait before the first request.** The mount options now have three
+parts (`openai-chat.ts:566-568`):
+
+1. `pinnedServers` is the ordered list of the servers that this key
+   listed last turn. The key is `turn.botId ?? turn.threadId` (`:472`).
+2. With a list, the driver waits for those servers, as before. They are
+   also `pinned`, so the menu lists them first, in that order.
+3. With no list, the driver sets `graceMs` to 3,000. The first request
+   then waits until the other servers settle, or 3 s pass, or the turn
+   stops (`chat-mcp-tools.ts:114-118`, `:814`).
+4. A local model still waits for every server.
+
+The commit message says that this lists "what starts quickly ... from
+step one again". The cost is a wait of at most 3 s before the first
+token on the first turn of a bot. The comments say "a conversation's
+first turn", but the key is the bot. So a second conversation of the
+same bot gets no grace, and it gets the servers and the order of the
+first one. Inferred from the code. Section 5 of `changelog.md`: "One slow
+or stuck part blocks all the others". The wait now has a bound of 3 s.
+
+**The pinned order.** At the end of a turn the driver keeps the servers
+that the turn listed, in order (`openai-chat.ts:876`). The menu sorts
+the servers that are not core first by this order, then by the rank of
+use, then by size (`server/mcp-tool-menu.ts:67-72`). The option comment
+says that this stops a change of use from reordering the tools "and
+invalidate the prompt cache" (`mcp-tool-menu.ts:27-28`). Section 5 of
+`changelog.md`: "The size of the tool list of one turn".
+
+**The end of a turn.** `runtime.error` now has `partial: true` for each
+`tool_error` stop. `refusedAfterReply: true` comes with it only in one
+case. Each failed call was a refusal of the gate, and the reply came in
+the message of the refused call (`openai-chat.ts:893-894`). A refusal of the gate is a
+block of the safety floor, or a person's "no" on a card
+(`openai-chat.ts:849`). The event comment says that such a run
+"completes, partly done" (`runtime-events.ts:215-218`). The routine side
+belongs to the limits reader.
+
+**A Stop.** A Stop aborts the signal of the turn, as before. An
+in-process client aborts each call in flight when it closes
+(`chat-direct-mcp.ts:66-70`). A harness call gets the signal on its fetch
+(`server/harness-mcp-request.ts:66`, `:99`). The agents handler takes no
+signal (`agents-mcp.ts:26`). So the agents work continues after the turn
+ends. See open risk 1 in
+[`chat-driver-tool-calls.md`](chat-driver-tool-calls.md).
+
+**Not in this range.** The commit message of `37e62952ef` names a
+"micro-compaction" of the replay. The same pull request removed it before
+the merge: "replay is append-only again". The replay files did not change
+in this range. The prompt change of the commit (`server/system-prompt.ts`,
+`server/index.ts:8216`) is for the prompt reader.
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -936,7 +1015,9 @@ time:
 **The streaming core** (in `server/drivers/`): `openai-chat.ts` (999, 957
 at `54a74441f`, 956 at `eb9059671`, 992 at `26a102f16`, the diff of the
 range read in full; 995 at `741b0e8684`, the diff of batch 24 and lines
-160-182, 214-240, 296-360 read), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
+160-182, 214-240, 296-360 read, and 995 at `551b3a887f`, the diffs of
+`9ad7c8677e` and `37e62952ef` and lines 176-184, 468-474, 560-572 and
+704-900 read), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
 (188, 230 at `54a74441f`; 243 at `741b0e8684`, lines 1-30 and 80-120
 read),
 `openai-chat-refusals.ts` (119), `chat-text-tool-calls.ts` (164, the diff
@@ -1574,7 +1655,9 @@ Our plan does not have this API (section 7).
 4. The request, the read and the backoff wait all stop at once.
 5. The turn's `catch` sets `stopReason = "interrupted"` (`chat.ts:887-890`).
 6. No `runtime.error` is sent, unless the tools could not be closed
-   (`chat.ts:904`).
+   (`chat.ts:904`). (changed in v0.1.199) Some built-in servers now run in
+   the server process. An agents call there does not stop at a Stop.
+   See "Changes up to `551b3a887f` (v0.1.199 and after)".
 7. No `item.completed` is sent for the partial text. The tail held back for
    secrets is never sent. Update (v0.1.186): this is still true for one
    reply. In a chain of continued pieces (section 3.7), the `finally`
@@ -1611,7 +1694,9 @@ Our plan does not have this API (section 7).
    each failed call of the last tool rounds was a block of the safety
    floor after the bot gave its answer text (`chat.ts:761`, `:904`,
    `events.ts:205-207`). A routine run then ends as partly done
-   (`server/routines.ts:1293`).
+   (`server/routines.ts:1293`). (changed in v0.1.199) The field is now
+   `refusedAfterReply`. A person's "no" on a card counts too, and only a
+   reply in the message of the refused call counts. See "Changes up to `551b3a887f` (v0.1.199 and after)".
 3. When the model-step limit was spent, a handoff file is written and
    `cap.exhausted` is sent (`chat.ts:910-921`). This file is not redacted
    (`server/turn-continuation.ts:42-69`).
@@ -1700,7 +1785,8 @@ The members that this feature sends:
 | `turn.completed` | `ok`, `stopReason?`, `cost?`, `denials?`, `usage?` | `:61-71` |
 
 Update (v0.1.186): `runtime.error` has a new field `blockedAfterReply?`
-(`events.ts:205-207`, section 3.12). `turn.completed` has a new field
+(`events.ts:205-207`, section 3.12). (changed in v0.1.199) It is now
+`refusedAfterReply?` (`runtime-events.ts:215-218` at `551b3a887f`). See "Changes up to `551b3a887f` (v0.1.199 and after)". `turn.completed` has a new field
 `unsent?: true` for `stopReason: "auth_required"`, when the prompt never
 reached the model (`events.ts:65-67`). The chat driver does not set
 `unsent`. `turn.retrying` can now have the reason `stream_cut`.
@@ -2256,3 +2342,17 @@ answer is empty.
 - The cites of `openai-chat.ts` after line 132 and of
   `openai-chat-protocol.ts` after line 88 that this section does not name
   are not mapped to `741b0e8684`.
+
+**Not verified in the update to `551b3a887f`:**
+
+- How long the servers of a real setup take to start, so how often the
+  grace of 3 s is spent in full. The commit gives no numbers.
+- That a second conversation of a bot gets no grace. This is from the
+  key at `openai-chat.ts:472`. No test runs two conversations of one bot.
+- How much of the prompt cache the pinned order saves. Nobody measured
+  it.
+- The cites of `openai-chat.ts` that the new section does not name are
+  not mapped to `551b3a887f`.
+- `server/index.ts` changed in this range by other commits, among them
+  `2501e7f04d`, which moves about 300 lines into `server/routes/`. The
+  cites of `index.ts` in this file are not checked at `551b3a887f`.

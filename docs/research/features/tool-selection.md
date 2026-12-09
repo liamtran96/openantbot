@@ -30,6 +30,9 @@ Access settings, and the table of engine support.
   - `741b0e8684` (2026-12-07, upstream main after v0.1.198): the section
     "Changes up to `741b0e8684` (after v0.1.198)". Only what the range
     `68e42e6e61..741b0e8684` changes was updated.
+  - `551b3a887f` (2026-12-08, upstream main after the tag v0.1.199): the
+    section "Changes up to `551b3a887f` (v0.1.199 and after)". Only what
+    the range `741b0e8684..551b3a887f` changes was updated.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -589,7 +592,91 @@ this batch, and checked each cited line at `741b0e8684`.
    found by the approvals reader). Before an Auto turn picks the VPS, the
    local VM or the host, it calls
    `computerToolsRefusal(toolScope, "works-on", bot.name)`
-   (`server/index.ts:8019`, `:8070`, `:8078`).
+   (`server/index.ts:8019`, `:8070`, `:8078`). (At `551b3a887f` these
+   lines are `:8018`, `:8069` and `:8077`. See item 4 of "Changes up to
+   `551b3a887f` (v0.1.199 and after)".)
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the commits of the range `741b0e8684..551b3a887f`
+(batch 25) that change this feature. The tag v0.1.199 (`e096d48b4c`) is
+in the range. Each line number in this section is at `551b3a887f`. One
+reader read the backend diff of each commit and the changed functions,
+their callers and their tests.
+
+1. **The gate can answer the Claude CLI from a saved list** (commit
+   `bfefcb28e6`, v0.1.199, with #9003).
+   - The source comment says that the Claude CLI waits for every MCP
+     server to answer `initialize` and its lists before its first request
+     (`server/mcp-list-front.ts:1-7`). It names Claude Code 2.1.337 for
+     `notifications/tools/list_changed`.
+   - A new front sits in three stdio proxies of the reference: the MCP
+     gate, the connected-apps proxy and the bridge of this computer
+     (`server/mcp-list-cache.ts:16`). The front answers the connect
+     requests from the last answers of the same server (`server/mcp-list-front.ts:256-281`).
+     It then sends its own `initialize` to the real server (`:269-271`).
+   - Only the Claude driver names a file for the front
+     (`withListCaches`, `server/drivers/claude.ts:812`, its only caller). With no file, the front passes each
+     line through unchanged (`server/mcp-list-front.ts:332-337`).
+   - The covered mounts are the connected apps, this computer (scope
+     `local-computer`) and the bot's own servers. A team member's own
+     apps (`own_apps`) are not covered (`server/mcp-list-cache.ts:55-59`).
+   - In the gate, an MCP app view needs the live handshake. So a gate
+     with an observer gets no file (`server/mcp-gate.ts:403-405`).
+2. **The saved list does not change the scope** (commit `bfefcb28e6`).
+   - The front holds every other request until the real server answers
+     its `tools/list` (`server/mcp-list-front.ts:206-215`, `:280`). Then
+     it sends each held line to `fromClient` of the gate
+     (`server/mcp-gate.ts:406`). The scope check of a call is in that
+     function (`:352`). So a held call meets the scope check as before.
+   - A call to a tool that only the saved list had fails at the front
+     with "<name> is not offered by this tool server now. Use the tools
+     it lists." (`server/mcp-list-front.ts:211-212`, `:292-293`).
+   - The front records what the gate writes to the CLI (`out`,
+     `server/mcp-gate.ts:408`). So the saved list is the list after the
+     scope filter of the gate.
+   - The file name hashes the whole mount spec, its environment included,
+     with each secret value replaced
+     (`server/mcp-list-cache.ts:23-46`). The gate reads the scope from
+     `OMB_GATE_TOOL_SCOPE` (`server/mcp-gate.ts:66-67`). So a change of
+     the scope gives another file (inference from these lines). A new
+     file removes the files of the same server for other configurations
+     (`server/mcp-list-front.ts:107-110`).
+3. **The person's server does not get the new variables** (commit
+   `bfefcb28e6`). The gate removes `OMB_MCP_CLOCK_DIR` and
+   `OMB_MCP_LIST_CACHE` from the environment of the person's server
+   (`server/mcp-gate.ts:246-247`). It already removed each `OMB_GATE_`
+   name (`:242`).
+4. **Line moves in `server/index.ts`.** The Auto place checks of item 2
+   of "Changes up to `741b0e8684`" are at `:8018`, `:8069` and `:8077`.
+5. **The Pi menu has a smaller share** (commit `37e62952ef`). Item 7 of
+   "Changes up to `741b0e8684`" lists the three engines that use
+   `planToolMenu`. Pi now passes `maxChars` 24,000
+   (`server/drivers/pi-mcp-servers.ts:19`, `:29`). This is a trim, not
+   the scope. The details are in
+   [`agent-tools.md`](agent-tools.md), "Changes up to `551b3a887f`",
+   item 3.
+
+The problems in the code of this range:
+
+- A turn or a wait that does not end: not found. A held request ends
+  after 90 s with "<label> did not start within 90 s. Try again in a new
+  conversation." (`server/mcp-list-front.ts:24`, `:243-251`). The
+  variable `OMB_MCP_LIST_WAIT_MS` changes the time (`:22`, `:158-161`).
+  If the server stops first, each held request fails at once
+  (`:216-222`, `:361-363`).
+- The same work done two times or lost: not found. No call reaches the
+  server before its real list (`:206-215`).
+- Engine CLIs that change: the front depends on a behaviour of the Claude
+  CLI, version 2.1.337 (`:1-7`).
+- The size of the tool list of one turn: no change from the scope.
+- The person's own engine config reaches the bots: not found (item 3).
+- One slow part blocks the others: this is the aim of the commit. A slow
+  server no longer holds the first request of the Claude CLI.
+- The approval model changed: not found.
+
+Not verified in batch 25: the code of `server/drivers/claude.ts` around
+`:812` beyond that line, which another reader owns.
 
 ## 2. Files read completely
 
@@ -609,6 +696,7 @@ listed lines of a large file.
 | docs-verify | `docs/tool-selection.md` (133), `docs/verification/tool-selection.md` (201), `docs/superpowers/plans/2026-09-30-per-bot-tool-scoping.md` (172), `docs/superpowers/specs/2026-09-30-per-bot-tool-scoping-design.md` (300), `docs/agents-tool-bridge.md` (225), `scripts/verify-tool-scope.ts` (121), `scripts/verify-local-tool-selection.ts` (157) | `apps/docs/content/docs/getting-started/configuration.mdx` (99) 30-99; `docs/verification/engines.md` (197) 50-75, 176-197 |
 | live-consumers | `server/chat-apps-mcp.ts` (463), `server/host/message-person-bots.ts` (67), `server/host/ask-cards.ts` (391), `server/host/mcp-chat.ts` (152), `server/host/mcp-servers-host.ts` (261), `server/bot-safety-digest.ts` (30) | `server/host/team-connections-host.ts` 255-330; `server/surface.ts` 120-175; `server/engine-prestart.ts` 55-110, 136-176; `server/request-auth.ts` 540-625; `server/admin-activity.ts` 215-245; `server/index.ts` 3995-4025, 5525-5545, 7470-7510, 7780-7845, 8295-8320, 9660-9682, 12716-12720, 12785-12800, 14060-14092 |
 | gate-helpers | `server/drivers/agents-bridge.ts` (228), `src/lib/bot-duplicate.ts` (44) | `server/mcp-gate.ts` 40-70, 205-225, 260-428; `server/mcp-directory.ts` (565) 1-80, 505-565; `server/mcp-remote-proxy.ts` (381) 1-36, 88-120, 150-381; `server/routes/bots-create.ts` 96-316; `server/team-backup.ts` 160-210, 255-271; `server/headless/team-apply.ts` 52-60, 94-102, 185-245 |
+| batch 25 (at `551b3a887f`) | `server/mcp-list-front.ts` (365), `server/mcp-list-cache.ts` (71), `server/mcp-start-clock.ts` (40) | `server/mcp-gate.ts` (the diff of `bfefcb28e6`, lines 45, 66-72, 236-248, 352, 403-409); `server/mcp-bridge.ts`, `server/connector-proxy.ts`, `server/local-computer-proxy.ts`, `server/harness-mcp-proxy.ts`, `server/drivers/agents-proxy.ts`, `server/drivers/phone-proxy.ts` (the diff of `bfefcb28e6`); `server/drivers/claude.ts` 39, 812; `server/index.ts` (partial) 8018, 8069, 8077 |
 
 The `enterprise/` directory was not opened.
 
@@ -1061,6 +1149,11 @@ Cline, Copilot and others.
 ### 3.7 The gate
 
 Section 3.6 of `custom-mcp-servers.md` has the main steps. The new facts:
+
+(Changed after v0.1.198: on the Claude driver, a front of saved lists now
+gets each line from the CLI before these steps. A held call still meets
+the scope check. See items 1 and 2 of "Changes up to `551b3a887f`
+(v0.1.199 and after)".)
 
 **A call** (`server/mcp-gate.ts:310-324`):
 

@@ -50,6 +50,11 @@ The record of three parts of the reference project:
   refusal text of a person's own Claude account, corrects the image hook,
   and adds the engine gate and the pause of script runs. Its lines are at
   `68e42e6e61`.
+- Updated on 2026-12-08 (batch 25) to commit `551b3a887f` (upstream
+  `main`, after the tag v0.1.199). The section "Changes up to
+  `551b3a887f` (v0.1.199 and after)" has the new `waiting-on-you` mark of
+  a signed-out turn, a routine run that completes after a person's no,
+  and moved lines of sign-in resume.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -856,6 +861,151 @@ this batch, and checked each cited line at `741b0e8684`.
    acp reader): `minimaxCodeAgent: { resume: true }`
    (`server/runtime/capabilities.ts:37`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads three commits of the range `741b0e8684..551b3a887f`
+(upstream `main` on 2026-12-08). The tag v0.1.199 (`e096d48b4c`) is in
+this range, and all three commits are in the tag. Each line here is at
+`551b3a887f`. The section reads the backend part of each commit and the
+changed functions with their callers. It does not read the UI.
+
+1. **A signed-out person's turn now waits on the person, not "needs
+   setup"** (`8dfc8b0f8d`). Before, the conversation of such a turn showed
+   `idle`, or `dead` after a setup error. Now:
+   - When a direct turn ends signed out, the turn is unsent, and the turn
+     was the person's own request, the server sets the conversation to
+     `waiting-on-you`. It sets the conversation not busy
+     (`server/index.ts:6643`, `:6666-6667`;
+     `server/host/sign-in-activity.ts:1-4`). This value replaces a `dead`
+     mark from the same turn. Without such a wait, a `dead` mark stays
+     (`index.ts:6666`).
+   - A turn that the engine refuses before it starts
+     (`TurnAuthenticationRefusedError`) on a person's turn also sets
+     `waiting-on-you` (`index.ts:8468`). The server makes a sign-in wait
+     only when the turn is the person's own request and `signInWait`
+     returns a wait (`index.ts:8468`, `server/host/sign-in-resume.ts:68-71`).
+     So the mark can exist with no wait behind it. This path does not
+     call `setupRecovery.failed` (only `index.ts:6597` does), so the mark
+     has no time, and a later successful turn does not clear it
+     (`server/host/setup-recovered.ts:43`). Only a new turn in that
+     conversation or a restart clears it.
+   - The bot shows `waiting-on-you` when one conversation has it. That
+     value comes before `no-signal`, `working` and `dead`
+     (`server/store.ts:1615-1619`). So the whole bot reads
+     `waiting-on-user` to its teammates, not `unavailable`
+     (`server/peer-roster.ts:115-127`).
+     This changes item 1 of "The 'needs setup' mark" in section 3.8 for
+     this case.
+2. **Who clears the mark** (`8dfc8b0f8d`).
+   - Sign-in resume clears it with `releaseWaitActivity`
+     (`sign-in-resume.ts:85-91`). It does nothing when another wait of the
+     same conversation exists, when the conversation is busy, when a card
+     still waits on the person (`personWaiting`), or when the activity is
+     not `waiting-on-you`. Otherwise it sets `idle`.
+   - A pass clears the waits that expired (24 hours) only after the
+     engine reads signed in (`sign-in-resume.ts:186-190`). The prune at
+     load clears nothing (`:123`).
+   - A pass clears the mark of a wait that it does not send again
+     (`:210`). The resend calls `startTurn` (`:301-305`), which places the
+     message and then dispatches it apart (`index.ts:7386`, `:8468-8473`).
+     A refusal during the dispatch goes through the catch at
+     `index.ts:8468` and can make a new wait. When `startTurn` itself
+     throws, the old wait goes and the mark stays (`:199-210`). Which
+     errors throw there was not traced.
+   - A later successful turn on the same engine clears `waiting-on-you`
+     too, but only for a conversation that a setup error marked
+     (`server/host/setup-recovered.ts:41-46`). The file comment still
+     speaks only of `dead` (`:1-9`).
+   - Cards: `person-waits.ts` now owns only the `waiting-on-you` that it
+     set itself (`server/host/person-waits.ts:58`, `:85-91`). A settled
+     card clears only an owned mark. A conversation that sign-in resume
+     holds is not owned (`heldElsewhere`, `:25-26`, `:179`;
+     `index.ts:4899`).
+   - A restart sets every bot and every conversation to `idle`
+     (`server/store.ts:308-310`, `:518-521`). The reset of each task has
+     no condition (`:469-521`). `person-waits` then sets
+     `waiting-on-you` again only for a conversation with an open card
+     (`person-waits.ts:171-183`). Sign-in resume sets nothing at load
+     (`sign-in-resume.ts:105-124`). Inferred: after a restart, a saved
+     sign-in wait shows `idle`, but the message is still sent again at the
+     next sign-in. The branch at `person-waits.ts:181` (a stale mark with
+     no card) cannot run after the reset at load.
+3. **The control script reads such a wait as `needs-user`** (`8dfc8b0f8d`).
+   The end-to-end tests now expect the status `needs-user`, not `failed`
+   (`server/sign-in-resume.e2e.test.ts:88`, `:120`, `:146`;
+   `server/automatic-recovery.e2e.test.ts:361`, `:413`). The script
+   itself was not read.
+4. **A routine run completes "partly done" after a person's no too**
+   (`9ad7c8677e`). Before, only a safety-floor block after the reply
+   completed the run (`blockedAfterReply`). Now the field is
+   `refusedAfterReply`. It is true when every failed call was refused by
+   the turn's own gate (a safety-floor block, or the person's "Deny" on a
+   card), and the reply came in the same message as the refused call
+   (`server/drivers/openai-chat.ts:780-782`, `:793`, `:849`, `:893-894`).
+   A card that times out or closes with the turn does not count
+   (`server/drivers/chat-tool-approval.ts:40-67`). The routine then
+   completes with `partial: true` and keeps the error line
+   (`server/routines.ts:1291-1300`). See
+   [`turn-limits.md`](turn-limits.md), "Changes up to `551b3a887f`", item 1.
+   The failure classes in `routine-recovery.ts` do not change
+   (`server/routine-recovery.ts:104-127`).
+5. **Old note M2 of batch 24.** The texts of `recoveryCapabilityError`
+   are already in item 1 of "Changes up to `741b0e8684`". At
+   `551b3a887f` they are unchanged (`server/automatic-recovery.ts:34-42`).
+   The callers moved: `index.ts:8425` (was `:8426`),
+   `server/routes/bot-patch.ts:260` and `:308`. The others are at
+   `server/host/limit-takeover.ts:191`,
+   `server/host/peer-limit-resend.ts:207`, `server/image-route-turn.ts:23`
+   and `server/quota-switch.ts:150`.
+6. **Problems of section 5 of the changelog.**
+   - A turn or wait that does not end: the mark `waiting-on-you` can stay
+     with no wait behind it (item 2). It does not block a new turn.
+   - The same work done two times, or lost: not changed. A wait is still
+     tried one time and then removed (`sign-in-resume.ts:192-212`).
+   - Sign-in to an engine: changed (items 1 to 3).
+   - The approval model: not changed. Only the source of an answer
+     ("user", "timeout" or "system") now goes to the caller
+     (`chat-tool-approval.ts:40-77`).
+   - Size of the tool list, usage numbers, a person's own config, one slow
+     part that blocks others: not found in these commits.
+
+Lines that moved in `sign-in-resume.ts`, checked by content (old lines at
+`83d18e3af`):
+
+| Old | At `551b3a887f` |
+|---|---|
+| `:83-87` (prune) | `:93-103` |
+| `:89-117` (load) | `:105-124` |
+| `:119-134` (`resumable`), `:121`, `:123` | `:135-150`, `:137`, `:139` |
+| `:152-162` (recheck) | `:168-178` |
+| `:165-167` (rows before the sign-in) | `:182-183` |
+| `:183-194` (one try, then removed) | `:192-212` |
+| `:247-252` (`resumeSaved`) | `:269-274` |
+| `:258-259` (comment) | `:280-281` |
+| `index.ts:6654` (a wait after a signed-out turn) | `index.ts:6643` |
+| `index.ts:8490` (a wait after a refused start) | `index.ts:8468` |
+| `index.ts:6609` (the `dead` mark) | `index.ts:6597` |
+| `:285-295` (host), `:289`, `:290`, `:292-295` | `:282-318`, `:311`, `:312`, `:314-317` |
+
+Other moves: `server/host/setup-recovered.ts:27-43` is now `:28-47`, and
+`:18-20` is now `:19-20`. `server/drivers/antigravity-turn-outcome.ts:48`
+and `:192` are now `:54` and `:200` (`db1507639c`, not read beyond these
+lines).
+
+Files read completely at `551b3a887f` for this section:
+`server/host/sign-in-resume.ts` (319, was 297),
+`server/host/setup-recovered.ts` (52, was 47),
+`server/host/person-waits.ts` (208), `server/host/sign-in-activity.ts`
+(4), `server/drivers/chat-tool-approval.ts` (125),
+`server/drivers/tool-failure.ts` (30) and
+`server/drivers/chat-parallel-tools.ts` (126). The diffs of `8dfc8b0f8d`
+and `9ad7c8677e` were read whole, tests included. Read in part:
+`server/index.ts` (14915) lines 4899, 6597, 6643-6672, 7386, 8452-8480, 8624.
+`server/store.ts` lines 300-312, 469-525, 1595-1620.
+`server/peer-roster.ts:115-127`. `server/routine-recovery.ts` (297)
+lines 75-140. `server/drivers/openai-chat.ts` (995) lines 700-900.
+`server/routines.ts` (1531) lines 1280-1310.
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `83d18e3af`. "Ranges" means that the reader
@@ -1636,7 +1786,10 @@ Sign-in resume (`server/host/sign-in-resume.ts`):
 6. The message goes again as an edit of the same message, like Retry
    (`:279-283`). Each wait is tried one time and then removed, even when the
    send fails (`:183-194`). The notice row changes to "X is signed in
-   again." (`chat.notice.signedInAgain`, `:201-205`).
+   again." (`chat.notice.signedInAgain`, `:201-205`). (Lines moved at
+   `551b3a887f`. Since `8dfc8b0f8d` the conversation also shows
+   `waiting-on-you` while it waits. See "Changes up to `551b3a887f`",
+   items 1 and 2, and its table of moved lines.)
 7. After a restart, the server asks each engine with saved rows one time
    (`resumeSaved`, `:247-252`, `:290`).
 
@@ -1645,6 +1798,9 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
 1. A setup failure (signed out, or out of credits) marks the conversation
    `activity: "dead"` (`index.ts:6609`). One dead conversation makes the whole
    bot show "unavailable — needs setup" to its teammates (`:1-8`).
+   (Changed in `8dfc8b0f8d`: a person's own signed-out turn that waits
+   for sign-in shows `waiting-on-you` instead, and teammates read
+   `waiting-on-user`. See "Changes up to `551b3a887f`", item 1.)
 2. When a later turn on the same engine works, the server clears each dead
    conversation on that engine whose mark is older than the start of that
    turn (`:27-43`).
@@ -1656,7 +1812,10 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
      `26a102f16`, commit `6a9b18bb4f`).
    - a turn answered by saved steps.
    - a turn that the person stopped.
-4. The marks are in memory (`:18-20`).
+4. The marks are in memory (`:18-20`). (At `551b3a887f`: `:19-20`. A
+   restart sets each conversation to `idle`, `server/store.ts:518-521`.
+   Since `8dfc8b0f8d` the step also clears a marked `waiting-on-you`,
+   `:41-46`.)
 
 ### 3.9 Recovery of engines
 
@@ -1764,7 +1923,8 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
        every later message fail."
      - an Antigravity media part that Google cannot decode (commit
        `f44b41d31`, after the tag;
-       `server/drivers/antigravity-turn-outcome.ts:48`, `:192`).
+       `server/drivers/antigravity-turn-outcome.ts:48`, `:192`. At
+       `551b3a887f`: `:54`, `:200`).
 4. A driver does not send the turn again by itself. The server does it
    through the incident path: one automatic retry, written as a new user
    line that starts with `AUTO_RETRY_LEAD` (`acp-recovery.e2e.test.ts:79-91`,
@@ -2710,7 +2870,9 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
 - `quoteInNote` (`peer-provenance.ts`), `canManage`, `chiefLevel` and
   `hasTeamAuthority`: taken from the e2e tests and the earlier research.
 - If `store.ts` resets the `dead` activity at a restart, as
-  `setup-recovered.ts:18` says.
+  `setup-recovered.ts:18` says. (Answered at `551b3a887f`: yes, the load
+  sets each task to `idle`, `server/store.ts:518-521`. See "Changes up to
+  `551b3a887f`", item 2.)
 - After a crash between a successful sign-in resend and its save, whether the
   check at `sign-in-resume.ts:123` sees the new row.
 - What happens to a hand-off already in the coordinator queue when its target

@@ -1021,3 +1021,57 @@ P-numbers. The new proposals P1708 and P1710 are in
   example in the reference of what P107 asks for. The adapter sets the
   mode on each turn and stops the turn unless the reply of the engine
   echoes it (`minimax-code.ts:115-126`).
+
+## Changes from the update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f` (upstream main on 2026-12-08). The main session gives the
+P-numbers. The new proposal P1750 is in [`acp-core.md`](acp-core.md),
+because it changes the core.
+
+### New proposals (v0.1.199 and after)
+
+- **P1749 (step 9, with P621). Discovery keeps a model list that the
+  engine sends after `session/new`.** The one discovery client of P621
+  keeps each `config_option_update` of the discovery session. It reads
+  the session id from the reply of `session/new` before it reads the next
+  line of the same output. An adapter can declare a wait for a larger list,
+  as data with a limit. That wait is part of the limit of the whole read.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the reader keeps an update only when
+    `sessionId` is set (`server/drivers/acp/custom-model-catalog.ts:182`).
+    The code sets it only after the `session/new` request resolves
+    (`:264`). An update in the same output chunk as that reply is read
+    before that, so discovery drops it. Kiro then waits the full 5 s and
+    keeps a list of one model (`:265-268`, `server/drivers/acp/kiro.ts:63`).
+    Inferred from the code, not run. The release problem: "Engine sign-in
+    and engine CLIs that change" (changelog section 5): kiro-cli sends its
+    list late (commit `4a7269dd54`).
+  - Why: the time when the engine writes a line must not change what the
+    picker shows.
+  - Source: `custom-model-catalog.ts:43-45`, `:180-186`, `:200-214`,
+    `:262-269`.
+  - Importance: low. The wait applies only to a list of at most one model.
+
+### Proposals that the range changes (v0.1.199 and after)
+
+- **P1324:** new facts. The Antigravity adapter now has three version
+  gates. The prompt steer starts at 1.5.0
+  (`server/drivers/antigravity-acp.ts:834`, commit `db1507639c`).
+  `servesAcp` also uses 1.5.0 (`server/drivers/antigravity-runtime.ts:201`).
+  The minimum is 1.5.1 (`:284`). A version with no `x.y.z` does not steer
+  (`antigravity-acp.ts:842-843`). The same version passes the minimum
+  check (`antigravity-runtime.ts:288-289`). This supports P1324: one place
+  for the version rules of an engine. The lines
+  `antigravity-acp.ts:540` and `antigravity.ts:280-281` of `741b0e8684`
+  are `:544` and `:287-288`.
+- **P1214:** the cited `antigravity.ts:202-204` is `:208-210`, and
+  `:205` is `:211`. The text did not change.
+- **P621:** the discovery client has a new data option, `lateCatalogMs`
+  (`custom-model-catalog.ts:43-45`). P1749 adds to P621. The cited lines
+  move: `:99-117` is `:102-120`, `:165-171` is `:172-178`, `:221-229` is
+  `:245-253`, `:251-284` is `:279-312` and `:303` is `:331`. `:12-16` does
+  not change.
+- **P107 (in [`acp-core.md`](acp-core.md)):** the cited `kiro.ts:117-125`
+  is `:123-131`. The text did not change.

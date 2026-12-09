@@ -14,8 +14,11 @@ range `eb9059671..26a102f16`. Updated on 2026-12-06 to commit
 `2bd09a761d`. Updated on 2026-12-06 (batch 23) to commit `68e42e6e61`,
 the tag v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198),
 batch 23" reads the range `2bd09a761d..68e42e6e61`, with lines at
-`68e42e6e61`. All paths are in the reference project. Nobody opened its
-`enterprise/` directory.
+`68e42e6e61`. Updated on 2026-12-08 (batch 25) to commit `551b3a887f`,
+the `main` of the reference after v0.1.199. The section "Changes up to
+`551b3a887f` (v0.1.199 and after)" reads the owned commits of the process
+group in `741b0e8684..551b3a887f`, with lines at `551b3a887f`. All paths
+are in the reference project. Nobody opened its `enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
 and 5 of that note (the three layers, and how the server uses the contract),
@@ -511,6 +514,9 @@ OpenAI chat contract, and it is still live.
    Configured servers start 8 at a time (`:88`). The release note of
    v0.1.195 says: tool search on each engine except Antigravity and the
    other ACP engines.
+   (changed in v0.1.199: Pi also gives the menu a limit of 24,000
+   characters, at `server/drivers/pi-mcp-servers.ts:19-31`. See "Changes
+   up to `551b3a887f`", item 4.)
 10. **Credential keys are removed in each letter case** (commit
     `29c1044b86`). `stripCredentialEnv` (`server/credential-env.ts:72-75`)
     runs in Claude (`server/drivers/claude.ts:130`), Codex
@@ -648,6 +654,8 @@ the section of v0.1.195 calls "the removed CLI engine" (`grokAgent`).
      selectable computers (`:6015`), the turn mount (`:7794`), a room turn
      (`:9835`) and the capabilities given to the computer routes
      (`:12212`).
+     (At `551b3a887f` these lines and the lines of this item are at other
+     numbers. See "Changes up to `551b3a887f`", "Lines that moved".)
    - The ACP core checks again in `sendTurn`, before an engine starts. It
      refuses a mount below Full when `fullAuto` or the field is set
      (`server/drivers/acp/core.ts:861-863`).
@@ -927,6 +935,99 @@ this batch, and checked each cited line at `741b0e8684`.
    - Before v0.1.195 this check was in the CLI-flag driver
      (`server/drivers/claude.ts:941-950` at `e1cc6a290`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the owned commits of batch 25 in the range
+`741b0e8684..551b3a887f` (upstream main on 2026-12-08). The tag v0.1.199
+(`e096d48b4c`) is in the range. Each line number is at `551b3a887f`.
+`server/contracts.ts`, `server/harness/registry.ts`,
+`server/drivers/builtIn.ts`, `server/runtime/capabilities.ts`,
+`server/local-routing.ts`, the files of `server/drivers/grok-build/`,
+`server/drivers/acp/core.ts` and `server/drivers/acp/capabilities.ts` do
+not change in the range. So the adapter interface of section 3.1 does not
+change. Other files of `server/drivers/acp/` change in `4a7269dd54` and
+`db1507639c`. This section does not read them. Commit `2501e7f04d` moves about
+300 lines of `server/index.ts` into `server/routes/`. Each `index.ts` line
+here was found again by its text. These are partial reads of `index.ts`.
+
+1. **Two new optional fields on the wire** (`bfefcb28e6`, v0.1.199).
+   `turn.started` has `engineStart?: "cold" | "warm" | "prestarted"`
+   (`packages/phone-protocol/src/runtime-events.ts:57`).
+   `session.started` has `startup?: { initMs, mcp? }` (`:50`). Only the
+   Claude driver sends them (`server/drivers/claude.ts:897`, `:900`,
+   `:1198`, `:1544`). A person's own tool server is named `custom` in
+   `mcp`, never by its own name (`server/drivers/claude-startup.ts:15-20`,
+   `server/perf/engine-start.ts:20-24`). No capability flag tells the host
+   which driver sends them.
+2. **The Claude driver names each new session** (`3da8392808`, after
+   v0.1.199). The SDK options of a new session have `title`. A resume has
+   no title (`server/drivers/claude.ts:1016`). The constant comment says
+   that Claude Code 2.1.337 makes a model call of its own
+   (`generate_session_title`) for each message when no title is given
+   (`server/drivers/claude-sdk.ts:21-23`). The title is the product name.
+   - This is the release problem "Usage and cost numbers corrected": a
+     hidden call that the engine makes and the host does not count.
+3. **The early start of Claude lists more servers through the harness**
+   (`bfefcb28e6`). The servers that list again when a turn takes a
+   started engine add the connected apps (`composio`) and the person's
+   own apps (`LISTED_BY_HARNESS`,
+   `server/drivers/claude-prestart.ts:12`, `:50`). The optional adapter
+   extra `prestart` of section 3.1 does not change its form.
+4. **Pi lists fewer tool schemas at once** (`37e62952ef`, v0.1.199).
+   - The menu of Pi has a size limit of 24,000 characters of schema
+     (`PI_LISTED_CHARS_MAX`, `server/drivers/pi-mcp-servers.ts:19`,
+     `:29`). The comment says about 6,000 tokens. The other tools stay
+     behind the search tool (`:18`).
+   - The core servers of Pi are now `agents`, `computer` and `browser`
+     (`PI_CORE_SERVERS`, `server/drivers/pi-mcp-extension.ts:32`,
+     `:773`). The connected apps and the person's own apps are no longer
+     core, so the size limit can put them behind the search.
+   - Pi sends the system prompt again each 24 turns, not each 8
+     (`PI_PROMPT_RE_ANCHOR_TURNS`, `server/drivers/pi.ts:67`, `:863`).
+   - This is the release problem "The size of the tool list of one turn".
+5. **The chat driver starts two built-in servers on the first call**
+   (`37e62952ef`). The connected apps and the person's own apps start only
+   at the first `tools/call`, from a saved tool list
+   (`LAZY_BUILT_INS`, `server/drivers/chat-mcp-tools.ts:111`, `:772`). The
+   first request of a first turn in the background waits at most 3 s for
+   servers that still start (`FIRST_TURN_START_GRACE_MS`, `:94`). The
+   tool set has a new method `isReadOnly` (`:78`, `:869`).
+6. **Pi and the chat driver call the built-in proxies in process**
+   (`37e62952ef`). `tryCreateDirectPiMcp` and `tryCreateDirectMcpClient`
+   give a client that calls the same handlers as the stdio proxy
+   (`server/drivers/pi-direct-mcp.ts:173-200`,
+   `server/drivers/chat-direct-mcp.ts:176-198`). Each one gives `null` for
+   a person's own server and for this computer, and the driver then
+   starts a stdio child (`server/drivers/pi-direct-mcp.ts:177`,
+   `server/drivers/pi-mcp-extension.ts:715`). The choice reads the shape
+   of the launch (the file name of the proxy), not a capability flag
+   (`server/drivers/pi-direct-mcp.ts:168-169`, `:183`, `:186`). The file
+   [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+   process side.
+
+### Lines that moved (old note R2, checked at `551b3a887f`)
+
+The files of `server/drivers/grok-build/`, `server/contracts.ts` and
+`server/local-routing.ts` have no commit in `741b0e8684..551b3a887f`. The
+cites of item 2 of "Changes in v0.1.196 to v0.1.198" and of item 3 of
+"Changes up to `26a102f16`" are at `68e42e6e61` or older. At
+`551b3a887f` they are:
+
+| Cite at `68e42e6e61` or older | At `551b3a887f` |
+|---|---|
+| `server/drivers/grok-build/driver.ts:62-66` (the policy) | `:72-76` |
+| `server/drivers/grok-build/driver.ts:170-171` (`localComputerFullAccessOnly`) | `:194-195` |
+| `server/drivers/grok-build/driver.ts:197-198` (the driver record) | `:225-226` |
+| `server/contracts.ts:302-304` (`localComputerMcp`) | `:303-305` |
+| `server/local-routing.ts:16-19` (`localComputerAllowed`) | `:17-20` |
+| `server/index.ts:5962`, `:6015`, `:7794`, `:9835`, `:12212` (the calls of the helper) | `:5960`, `:6013`, `:7790`, `:9832`, `:12209` (partial reads) |
+| `server/index.ts:11935` (the saved place of a new bot) | `:11932` (partial read) |
+| `server/drivers/acp/capabilities.ts:17`, `server/drivers/acp/core.ts:99`, `:861-863` | no move |
+
+The cite `server/drivers/grok-build/driver.ts:203-204` of item 3 of
+"Changes up to `26a102f16`" is a patch that v0.1.196 removed. It has no
+line at `551b3a887f`.
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -1041,6 +1142,20 @@ diffs), `server/drivers/codex-errors.ts` (14-18, 90-94, 137-170),
 `src/components/ModelPicker.tsx` (38-72, 446-456). It read the net
 `git diff --stat` of each file that this file cites, except
 `server/index.ts`.
+
+The update to `551b3a887f` (batch 25) read the diffs of `bfefcb28e6`,
+`3da8392808` and `37e62952ef` for the driver files. It read completely at
+`551b3a887f`: `server/drivers/pi-direct-mcp.ts` (200),
+`server/drivers/chat-direct-mcp.ts` (198),
+`server/drivers/claude-startup.ts` (20) and `server/perf/engine-start.ts`
+(85). It read these ranges at `551b3a887f`: `server/drivers/pi-mcp-servers.ts`
+14-32, `server/drivers/chat-mcp-tools.ts` 90-111 and 765-775,
+`server/drivers/pi.ts` 62-67 and 560-575, `server/drivers/claude-sdk.ts`
+18-23, `server/drivers/pi-mcp-extension.ts` 1-14 and 845-853,
+`server/drivers/grok-build/driver.ts` 72-76, 194-195 and 225-226,
+`server/contracts.ts` 303-305, `server/local-routing.ts` 17-20, and the
+`server/index.ts` lines of "Lines that moved". It ran `git log` over the
+cited driver files for the range.
 
 ## 3. How it works
 
@@ -1893,3 +2008,12 @@ or a problem of the reference that we do not copy.
   - The rows marked "by meaning" in the table of moved lines: the code at
     the old line changed, so the new line is the line that does the same
     work.
+- The update to `551b3a887f` (batch 25):
+  - Whether the app reads `engineStart` and `startup`. `src/` was not
+    read.
+  - Whether a Claude session from before `3da8392808`, resumed with no
+    title, still makes a title call for each turn.
+  - How the 24,000-character limit of Pi and the tenth of the context
+    window of `planToolMenu` work together. `server/mcp-tool-menu.ts` was
+    not read again.
+  - The test `server/drivers/pi-direct-mcp.test.ts` was not read.

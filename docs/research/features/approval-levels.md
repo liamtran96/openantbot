@@ -964,6 +964,47 @@ with the same name, item 1).
   changes no level).
 - Section 8, "Ask means a person answers": the same line moves apply.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section lists the changes of the range `741b0e8684..551b3a887f` for
+this file. The tag v0.1.199 (`e096d48b4c`) is in the range. Each line
+number in this section is at `551b3a887f`. No file of the level rule
+changes: `packages/phone-protocol/src/approval-mode.ts`,
+`server/auto-approve.ts`, `server/safety-floor-gate.ts`,
+`server/local-routing.ts`, `server/routes/bot-patch.ts` and
+`server/store.ts` have no commit in the range.
+
+1. **A person's no on a card of a chat engine can complete a routine
+   run, partly done** (commit `9ad7c8677e`). The level does not change,
+   but the result of a deny does. The facts are in
+   [`approval-cards.md`](approval-cards.md), the section with the same
+   name, item 1. In short:
+   - the chat gate now gives the source of each answer
+     (`server/drivers/chat-tool-approval.ts:40-67`).
+   - the chat driver counts a deny with the source "user" as a gate
+     refusal, as it counts a safety floor block. This changes only the
+     result of the run. The driver shows no floor notice for it
+     (`server/drivers/openai-chat.ts:849-850`).
+   - the floor check of the chat gate does not change. `floored` is now
+     at `chat-tool-approval.ts:72-75`. It still applies only at Full or
+     under a session allow, and never to a card that a person answers.
+   - Changelog section 5, "The approval model changed".
+2. **Lines that moved in `server/index.ts`.** Eleven commits of the range
+   change `server/index.ts`. Commit `2501e7f04d` moves the routes of
+   routines, connectors and bot settings to `server/routes/`. No level
+   rule changes.
+   - The skip of a sticky "This computer" in a direct turn,
+     `:8013-8016`, is now one line, `:8012`.
+   - The skip in a room turn, `:9831`, is now `:9830`. It still passes no
+     place source.
+
+**Corrections of older lines.**
+
+- Section 3.12, item 4: `chat-tool-approval.ts:42-47` is the line at
+  `ed8cb7278`. At `551b3a887f` the floor check is at `:72-75` (item 1).
+- "Changes up to `741b0e8684`", item 1: `server/index.ts:8013-8016` is now
+  `:8012`, and `:9831` is now `:9830` (item 2).
+
 ## 2. Files read completely
 
 Paths are in the reference project at `ed8cb7278`. The number is the line
@@ -1717,7 +1758,8 @@ address is not safe for this, because "a bot's shell could curl it"
    - in the central handler, after `autoVerdict` (section 3.5): a never-list
      command is denied, and a command it cannot read gets a card
    - in the chat API gate, at Full or under a session allow
-     (`chat-tool-approval.ts:42-47`): a never-list command and a command it
+     (`chat-tool-approval.ts:42-47`; `:72-75` at `551b3a887f`, see
+     "Changes up to `551b3a887f`"): a never-list command and a command it
      cannot read are both refused, because this gate has no card to show
      (`safety-floor-gate.ts:155-177`)
    - in the drivers that answer alone: Codex, Muse Code and ACP

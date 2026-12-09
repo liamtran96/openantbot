@@ -42,6 +42,12 @@ Batch 23 read the range `26a102f16..2bd09a761d` and the rest of
 `68e42e6e61` (v0.1.198), batch 23" lists what it found, with a table of
 cited lines at `68e42e6e61`.
 
+Updated on 2026-12-08 to commit `551b3a887f` (the `main` of the
+reference after v0.1.199), in batch 25. This update reads only the owned
+commits of the process group (`bfefcb28e6`, `d29f7bbd14`, `3da8392808`,
+`37e62952ef`). The section "Changes up to `551b3a887f` (v0.1.199 and
+after)" has the facts, with lines at `551b3a887f`.
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -681,6 +687,71 @@ readers of batch 24, and checked each cited line at `741b0e8684`.
      [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
      Stop problem of that wait, and P1717.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Range `741b0e8684..551b3a887f` (upstream main on 2026-12-08). The tag
+v0.1.199 (`e096d48b4c`) is in the range. This section reads only the
+owned commits of the process group of batch 25. Each line of the
+reference here is at `551b3a887f`. Commit `2501e7f04d` moves about 300
+lines of `server/index.ts` into `server/routes/`. Each `index.ts` line
+here was found again by its text. These are partial reads.
+`server/drivers/retry.ts`, `server/resume-plan.ts`,
+`server/context-rebuild.ts`, `server/resume-check.ts`,
+`server/turn-context.ts`, `server/store.ts` and `server/bot-cwd.ts` do
+not change in the range.
+
+1. **A conversation can exist before its first message** (`bfefcb28e6`,
+   v0.1.199). The app makes a conversation while the person types in a
+   blank chat (`POST /api/bots/:id/tasks` with `prepare: true`,
+   `server/routes/tasks.ts:213-216`, `:271`). The conversation lists
+   hide it while it has no message (`server/prepared-threads.ts:52-54`,
+   `server/index.ts:2864`). Bots do not see it (`897e11112c`,
+   `server/index.ts:12209`, `:13043`, `:13706`). The send with the same
+   `sendId` takes it (`server/routes/tasks.ts:246-252`). An unused one
+   goes after 15 minutes or at the next start
+   (`server/prepared-threads.ts:9`, `:73-82`).
+   - For the store of section 3.2: a thread with no message is now a
+     normal state, and a thread can be removed with no event of the
+     person. `retire` removes only a thread with no message and no turn
+     (`:32-41`).
+   - [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+     engine side and a finding about the approval level.
+2. **The activity state knows how the engine started** (`bfefcb28e6`).
+   `turn.started` has `engineStart`: `"cold"`, `"warm"` or
+   `"prestarted"` (`packages/phone-protocol/src/runtime-events.ts:57`).
+   Only the Claude driver sends it (`server/drivers/claude.ts:897`,
+   `:900`, `:1544`). The commit text says that the status line follows
+   the engine's own events before the first word. The UI was not read.
+3. **Pi sends its system prompt again less often** (`37e62952ef`,
+   v0.1.199). The Pi driver puts the prompt again each 24 turns, not each
+   8 (`PI_PROMPT_RE_ANCHOR_TURNS`, `server/drivers/pi.ts:67`, `:863`).
+   This is a part of the context that a long Pi conversation keeps.
+4. **The built-in tool servers of Pi and the chat driver run in process**
+   (`37e62952ef`). A Stop or the end of the Pi session aborts each call
+   that runs (`server/drivers/pi-direct-mcp.ts:161-164`,
+   `server/drivers/pi-mcp-extension.ts:850-852`). A harness request ends
+   at its time limit or at that abort, which comes first
+   (`server/harness-mcp-request.ts:66`, `:99`). For the retry of
+   sections 3.10 and 3.11: a tool call that a Stop ends no longer continues
+   in a child process that has not exited yet (from reading).
+5. **Line moves.**
+   - The side fork of item 3 of "Changes up to `26a102f16`" is at
+     `server/routes/tasks.ts:188-201`, not `:185-198`. The code did not
+     change.
+   - Old note R1: the folder check of a bot still uses
+     `!inside.startsWith("..")` (`server/bot-cwd.ts:51`, in `:49-53`). So a
+     folder `<data folder>/..x` counts as outside the data folder and is
+     taken as a working folder. `server/bot-cwd.ts` has no commit in the
+     range. Row "v2 1.4" of section 3.1 has a note.
+
+The problems of the brief in these commits are in the table of
+[`engine-process-lifecycle.md`](engine-process-lifecycle.md), section
+"Changes up to `551b3a887f`". For this file: "The same work done or
+delivered two times, or lost" is not found. The `sendId` makes the
+prepare and the send one task, and a thread with a message is never
+removed (`server/routes/tasks.ts:237-253`,
+`server/prepared-threads.ts:37`).
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,
@@ -881,6 +952,12 @@ Each function that this file describes was read whole inside its range.
 | `chat-streaming.md`: `chat.ts:681-731` | The file is `server/drivers/openai-chat.ts`. The lines did not change |
 | `turn-context.ts`, `resume-plan.ts`, `context-rebuild.ts`, `retry.ts`, `turn-outcome.ts`, `runtime/runtime.ts` | No change since `3aec210` or `ed8cb7278` |
 
+
+The update to `551b3a887f` (batch 25) read the diffs of `bfefcb28e6`
+and `37e62952ef` for this file, `server/prepared-threads.ts` (86)
+completely, and these ranges at `551b3a887f`: `server/routes/tasks.ts`
+179-272, `server/bot-cwd.ts` 45-56, `server/drivers/pi.ts` 62-67, and the
+`server/index.ts` lines that a search found (2864, 12209, 13043, 13706).
 ## 3. How it works
 
 ### 3.1 The status of each upgrade
@@ -909,7 +986,7 @@ record.
 | 15 | A raw event inspector, with the driver generation of each event (v1:457-469) | Partly built: no generation | `server/routes/status.ts:119-134`, `server/thread-events.ts:8-11`, `:140-234`, `src/components/InspectorPanel.tsx:19`, `:195-211` | v2 moved it up to 1.2 (v2:67-72). `turn.progress` shows live and is not logged (`server/harness/bus.ts:105-108`) |
 | 16 | A driver for local models (Ollama, LM Studio, vLLM), with pruning of old tool results (v1:475-505) | Built, by another design | `server/drivers/openai-compat.ts:94-111`, `:190-193`, `server/drivers/ollama.ts:7-12` | One `openai-compat` driver with a `catalog` kind. The pruning was not found |
 | 17 | Steering in the middle of a turn (v1:507-538) | Built | `server/contracts.ts:329`, `:382`, `server/drivers/claude.ts:1787`, `:1796-1815` | The plan feared that stdin closes after the prompt. It stays open now. See `queue-and-steer.md`. At `26a102f16` the prompt goes on the input of the SDK query, which stays open (`claude.ts:1546-1547`) (changed in v0.1.195) |
-| v2 1.4 | A working folder for each bot (v1:611-612, v2:79-87) | Built, and also for each thread | `server/bot-cwd.ts:9-32`, `server/routes/bot-patch.ts:493` | |
+| v2 1.4 | A working folder for each bot (v1:611-612, v2:79-87) | Built, and also for each thread | `server/bot-cwd.ts:9-32`, `server/routes/bot-patch.ts:493` | At `551b3a887f` the check of the data folder still uses `startsWith("..")` (`server/bot-cwd.ts:51`). See "Changes up to `551b3a887f`", item 5 |
 | — | Message branches with a version switcher. v1 says "do not rebuild" (v1:99-105) | Built (commit `aac0cf212`, 2026-08-13). **In full**, 3.2 to 3.5 | `server/store.ts:1109-1120`, `:1199-1234`, `server/routes/bot-messages.ts:527-597` | A tree view was deferred (v1:570-572) |
 
 ### 3.2 Edit a message
@@ -1899,3 +1976,11 @@ These are good, and step 8 can copy them:
 - `server/drivers/codex.ts:393-417` (the transient retry, table of
   section 3.11). At `68e42e6e61` the retry condition is at `:1161`. The
   rest of the old range was not mapped.
+- The update to `551b3a887f` (batch 25):
+  - What the app shows for `engineStart` and for a conversation made
+    ahead. `src/` was not read.
+  - That a Stop no longer leaves a Pi tool call that runs in a child
+    process comes from reading `server/drivers/pi-direct-mcp.ts`. Nobody
+    ran it.
+  - Whether a folder `<data folder>/..x` can be chosen in the app. Only
+    `server/bot-cwd.ts:49-53` was read for note R1.

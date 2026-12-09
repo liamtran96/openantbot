@@ -354,3 +354,43 @@ Each line in this section is at `68e42e6e61`.
     largest tools by a priority, but P1654 and P846 keep each tool
     reachable. So merge P1659 into P1654 as its `Bytes` value, and keep the
     priority order for the tools that P1654 lists first.
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The lead gives the new proposal its P-number.
+
+- **P1761 (plan, step of the chat driver, `bot-engine` and `bot-core`).
+  A stop on a failed tool call reports one typed outcome, and its text
+  comes from that outcome.**
+  - **Problem in the reference:** a judgment call. The driver keeps two
+    flags. `repliedBeforeFailure` is true for any failed call after a
+    reply in the same message, a broken call included
+    (`server/drivers/openai-chat.ts:793`). It changes the stop text to
+    "The reply was already delivered"
+    (`server/drivers/tool-failure.ts:28`). `refusedAfterReply` decides the
+    run (`openai-chat.ts:893`, `server/routines.ts:1293-1294`). The
+    protocol calls a failed run with `partial` and output "partly done"
+    (`packages/phone-protocol/src/routines.ts:262-264`). So a failed run
+    and a completed run can both read as partly done. Only `status`
+    tells them apart.
+  - What: when a turn stops on a failed tool call, the driver returns
+    `ToolStop { reply: ReplyPlace, failures: Vec<ToolFailure> }`.
+    `ReplyPlace` is `None`, `Earlier` or `SameMessage`. Each
+    `ToolFailure` has a cause: `Broke`, `FloorBlocked`, `PersonDenied` or
+    `CardExpired`. The runtime decides from this value whether a routine
+    run completes partly done. The stop text is built from the same value,
+    so the text and the run outcome always agree. A failed run and a
+    completed run have different names.
+  - Follows the reference: a person's "Deny" on a card counts as a
+    refusal, like a safety-floor block (`openai-chat.ts:849`). A card that
+    times out, or that closes with the turn, does not count
+    (`server/drivers/chat-tool-approval.ts:40-67`). Only a reply in the
+    same message as the refused call counts (`openai-chat.ts:780-782`).
+  - Done when: a fake-driver test covers the four causes with each
+    `ReplyPlace`. It checks that the run completes partly done only for
+    `SameMessage` with only `FloorBlocked` or `PersonDenied`, and that the
+    stop text names the outcome.
+  - Importance: low. It changes the words of an error line and the
+    outcome of a routine run in a rare case.

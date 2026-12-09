@@ -1284,6 +1284,153 @@ this batch, and checked each cited line at `741b0e8684`.
    - An `authenticate` failure does not stop the turn
      (`authFailure: "continue"`, `devin.ts:136`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads three commits of `741b0e8684..551b3a887f`:
+`db1507639c` (#8991, Antigravity), `e042fc2031` (#9019, comment text) and
+`4a7269dd54` (#9106, Kiro). The tag v0.1.199 (`e096d48b4c`) is between
+`741b0e8684` and `551b3a887f`. Each line number is at `551b3a887f`
+(upstream main on 2026-12-08). Paths without a folder are in
+`server/drivers/acp/`. The changes of the core are in
+[`acp-core.md`](acp-core.md), section "Changes up to `551b3a887f` (v0.1.199
+and after)".
+
+1. **Antigravity steers into the running turn** (commit `db1507639c`).
+   - The support record has `steer: ANTIGRAVITY_STEER`
+     (`server/drivers/antigravity.ts:231`). The steer is a prompt steer with
+     the new hook `supported` (`antigravity.ts:93`, `steer.ts:30-32`).
+   - So the adapter now reports `queueing: true`
+     (`capabilities.ts:20`). Before this commit, Antigravity had no steer.
+   - `antigravitySteersWithPrompt` (`server/drivers/antigravity-acp.ts:839-845`)
+     reads the result of `initialize`. It returns true only when both of
+     these are true:
+     - the agent name is "Antigravity ACP Server", the native CLI
+       (`:809-811`, `:840`).
+     - the version is `x.y.z` and is 1.5.0 or later (`:834`, `:844`).
+   - The packaged `agy_acp_server` never steers. The comment says that its
+     1.5.2 restarts the reply on a second prompt and stops answering Stop
+     (`:836-838`). The test checks the name "antigravity-acp" at version
+     1.5.2 (`server/drivers/antigravity-native-cli.test.ts`, the case
+     "steers with a second prompt from 1.5.0 on").
+   - A version with no release number does not steer. The comment says
+     that the CLI can queue such a steer and run it as a separate turn
+     after this one (`:836-837`).
+   - The comment of the record (`antigravity.ts:91-92`) says this: the
+     running prompt ends, and the steer's own prompt ends the run.
+   - The fake mode `agy-steer` does this. A steer answers the running
+     prompt `end_turn` at once and becomes the open prompt
+     (`server/testing/fake-acp-cli.ts:972-978`). Only the last reply carries
+     the usage of the run (the comment at `:135-136`).
+   - Tests: a CLI at 1.5.7 steers, and a second steer after the end is
+     "refused". A CLI that reports the version "test" refuses the steer,
+     and the message waits for the next turn.
+   - The header of `antigravity-acp.ts` credits t3code at `167c6ee632`
+     for this method (`:23-25`). The header names the MIT License (`:4-5`).
+   - The version gates of the adapter are now three: 1.5.0 for the steer
+     (`antigravity-acp.ts:834`), 1.5.0 for `servesAcp`
+     (`server/drivers/antigravity-runtime.ts:201`) and 1.5.1 for the minimum
+     (`:284`). See P1324 in
+     [`../../plan/acp-engine-details.md`](../../plan/acp-engine-details.md).
+2. **Antigravity reads newer error formats** (commit `db1507639c`,
+   `server/drivers/antigravity-turn-outcome.ts`).
+   - `API_ERROR` now takes an HTTP status line, for example "502 Bad
+     Gateway", where a gRPC status name stood (`:42-44`).
+   - `QUOTA_EXHAUSTED`, `RESET_TIMESTAMP`, `RESET_DELAY` and `RETRY_DELAY`
+     also match the JSON body form, for example `"reason":
+     "QUOTA_EXHAUSTED"` (`:47-48`, `:55-58`).
+   - `RESETS_IN` reads "Resets in 4m42s." (`:59-60`). `resetAtFrom` tries
+     it after `RESET_DELAY` and `RETRY_DELAY` (`:141`).
+   - An HTTP status of 500 or more is a temporary server failure, not a
+     usage limit (`:204-207`). The test checks a 502 this way.
+   - The header credits t3code at `167c6ee632`
+     (`AntigravityTurnOutcome.ts:24-28`, `:54-67`) for these forms
+     (`:22-25`).
+3. **Commit `e042fc2031`** changes only the comment at
+   `antigravity-acp.ts:838` and a test comment. No line that this file cites
+   changes.
+4. **Kiro waits for its full model list** (commit `4a7269dd54`).
+   - The commit message says this: kiro-cli answers `session/new` with its
+     cached model only. It sends the full list later in a
+     `config_option_update`.
+   - Before this commit, discovery stopped the process before that update.
+     So the picker showed only Auto.
+   - The new option `lateCatalogMs` (`custom-model-catalog.ts:43-45`)
+     applies when `session/new` lists at most one model (`:265-268`).
+     Discovery then waits for the first update with more models.
+   - `largerCatalog` (`:200-214`) ends when such an update arrives, when
+     the time ends, or when discovery fails. With no larger list, discovery
+     uses the reply of `session/new` (`:267`).
+   - The first larger list stays, also when a smaller update follows
+     (`:184`). The variant read of the current model uses that list
+     (`:286`).
+   - Kiro sets 5 s (`kiro.ts:58-64`). No other engine sets it.
+   - Kiro has `resolveModelsOnCreate: false` (`kiro.ts:113`). So no
+     startup read runs, and a turn does not wait for discovery
+     (`core.ts:352`, `:357-365`, `:847`). The wait makes only a picker
+     refresh longer.
+   - Inferred from the code, not run: the reader keeps an update only when
+     `sessionId` is set (`custom-model-catalog.ts:182`). The code sets it
+     after `session/new` resolves (`:264`).
+     An update in the same output chunk as that reply comes before that. So
+     discovery drops it and waits the full 5 s.
+   - Tests: `kiro.test.ts` has two cases. The fake sends the late list
+     after `FAKE_ACP_LATE_MODELS_MS` (`fake-acp-cli.ts:1201-1214`).
+5. **The problems of changelog section 5 in this range.**
+
+   | Problem | Found | Lines |
+   |---|---|---|
+   | A turn or a wait that does not end | Not found. The Kiro wait has a limit of 5 s, inside the 60 s of discovery. The steer prompt has the idle limit of a prompt | `custom-model-catalog.ts:200-214`, `core.ts:1029` |
+   | The same work done twice or lost | Not found. The packaged server, which restarts its reply, does not steer | `antigravity-acp.ts:836-845` |
+   | Engine sign-in and engine CLIs that change | Yes. Antigravity 1.5.0 takes a steer. Newer builds write quota errors as JSON. Kiro sends its list late | items 1, 2 and 4 |
+   | The size of the tool list of one turn | Not found in these files. See "For other files" in the report | none |
+   | Usage and cost numbers | Not verified. The core sends the usage of each reply. The host keeps the last one. See the core section | `core.ts:1313-1317` |
+   | The person's own engine config reaching the bots | Not found | none |
+   | One slow part blocking the others | Not found. A turn does not wait for the Kiro read. With no saved list, Kiro starts from its fixed list. The read runs from the refresh route | `core.ts:847`, `model-catalog.ts:28`, `server/routes/instances.ts:433` |
+   | A change to the approval model | Not found | none |
+
+6. **Cited lines that move.** These lines of this file were right at
+   `741b0e8684`. The new line is checked by its text.
+
+   | Cite | At `551b3a887f` |
+   |---|---|
+   | `antigravity.ts:204` (`restartOnMcpChange`), table 3.1 | `:210` |
+   | `antigravity.ts:280-281` (the version check before a session) | `:287-288` |
+   | `antigravity-acp.ts:540` (the check after `initialize`) | `:544` |
+   | `antigravity-acp.ts:537` (`clientInfo`) | `:541` |
+   | `antigravity-acp.ts:298-301` (`AGY_CLI_DISABLE_AUTO_UPDATE`) | `:302-305` |
+   | `antigravity-acp.ts:336` (`access(R_OK)`) | `:340` |
+   | `custom-model-catalog.ts:128-310` (`discoverAcpModels`) | `:131-338` |
+   | `custom-model-catalog.ts:20-48` (the options) | `:20-51` |
+   | `custom-model-catalog.ts:72-77`, `:103`, `:124` | `:75-80`, `:106`, `:127` |
+   | `custom-model-catalog.ts:251-284` (the survey loop) | `:279-312` |
+   | `custom-model-catalog.ts:279-283` | `:307-311` |
+   | `custom-model-catalog.ts:12-16` (limits) | no change |
+
+7. **The paid plan check of the SDK coding engine** (commit `c432fe4df9`,
+   #8660, before this range). Batch 24 did not read this commit. These
+   lines are checked at `551b3a887f`. The files did not change in this
+   range.
+   - The provider snapshot has two new fields. `paidPlanRequired` is
+     `"login"` or `"api-key"`. `reasonCode` is a code for the desktop app
+     (`server/contracts.ts:409-415`).
+   - `planRefusal` reads a plan refusal from an error
+     (`server/drivers/grok-build/driver.ts:27-34`). The codes are
+     `plan_required`, `PRO_USER_ONLY` and `FREE_TIER_UPGRADE_REQUIRED`
+     (`server/drivers/grok-build/account.ts:15-22`).
+   - The snapshot asks the account of the key for its plan
+     (`driver.ts:200-212`). On "required", it reports
+     `authenticated: false`, with `paidPlanRequired` and a message
+     (`:205-209`).
+   - `PlanVerdicts` keeps an answer for 5 minutes per instance and key
+     (`server/drivers/grok-build/plan.ts:19`, `:37-53`). It keeps a hash of
+     the key, not the key (`:33-35`). An "unknown" answer is not kept.
+   - A model read notes "paid", "required" or "rejected" with no second
+     request (`driver.ts:159-169`). A sign-in that succeeds on a Free
+     account ends as failed with `plan_required` (`driver.ts:255-261`).
+   - Problem: "Engine sign-in and engine CLIs that change". The vendor
+     refuses Free accounts for all apps through its SDK (the comment at
+     `plan.ts:1-3`). Not run.
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -1469,7 +1616,7 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` (changed in v0.1.194: and the SDK coding engine) |
 | `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` (changed in v0.1.194: true for OMP and OpenCode; `advertised` for Antigravity and the SDK coding engine) |
 | `engineTools` | 32 | OpenCode 24 | `core.ts:893` |
-| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back) |
+| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back. Changed after v0.1.199: also Antigravity, a prompt steer from CLI 1.5.0 (`server/drivers/antigravity.ts:231`), see the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1) |
 | `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user. Changed in v0.1.196: the steering engine again, `grok.ts:512`) |
 | `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them. At `741b0e8684` 10 adapters by a grep; MiniMax Code sets none (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `core.ts:338-343` |
 | `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
@@ -1612,6 +1759,9 @@ engine, Copilot, Cursor, Devin, Mistral Vibe, OMP, Kiro and Command Code.
 4. Send `session/new` with no MCP servers (`:237`).
 5. Read the model option (`:241`). No option: "The ACP agent did not
    advertise any models. The previous catalog was kept." (`:242`).
+   (changed after v0.1.199: with `lateCatalogMs`, a list of at most one
+   model waits for a larger `config_option_update`. Only Kiro sets it, to
+   5 s. The function is now `:131-338`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", items 4 and 6.)
 6. For each model, switch to it and read its reasoning option. Use
    `session/set_config_option` when the option has a config id, else
    `session/set_model` (`:251-284`). The response or a later
@@ -1637,6 +1787,8 @@ Per-engine options are mostly data (`:20-48`): the passthrough id,
 `custom`, `variants`, `variantLimit`, `maxModels`, `default`,
 `clientCapabilitiesMeta`, `exitGraceMs` and the time limits. Three are
 hooks: `authMethod` with `authMeta`, `label`, and `forgetSession`.
+(changed after v0.1.199: `lateCatalogMs` is a new data option, and the
+options are `:20-51` at `551b3a887f`.)
 
 A second survey loop, `surveyModelVariants` (`config-options.ts:98-121`),
 serves OpenCode and Antigravity. DeepSeek and OpenCode each have their own
@@ -2330,6 +2482,7 @@ others. The custom engine has no entry. An instance has
 | Value | Number | Lines |
 |---|---|---|
 | Discovery: one request, all, output, one line, models | 8 s, 60 s, 8 MiB, 1 MiB, 128 | `custom-model-catalog.ts:12-16` |
+| Kiro discovery: wait for a larger list after `session/new` (added after v0.1.199) | 5 s | `server/drivers/acp/kiro.ts:63`, `custom-model-catalog.ts:265-268` at `551b3a887f` |
 | Discovery: length of an id or a label | 200 characters | `custom-model-catalog.ts:103`, `:111` |
 | Startup model cache is fresh | 6 hours | `server/startup-model-catalog.ts:14` |
 | OpenCode probe, reasoning survey | 20 s, 8 s | `opencode-probe.ts:13-14` |

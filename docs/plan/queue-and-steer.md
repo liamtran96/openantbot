@@ -252,3 +252,37 @@ Lines are at `741b0e8684`. The research file has the facts in the section
   cannot steer, the same press can stop the turn after 60 s of one tool
   call. So one press acts in two ways by a capability of the engine. If
   P34 adds person first, the rule for a press is the same for each driver.
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`.
+
+- **P1775 (plan, step 8, `bot-core`). The answer check reads the
+  pointed items of the stored message, not the request.** A queued
+  message keeps its pointed items in its row. When it drains, the
+  runtime gives the turn the stored message. The check that keeps a line
+  with pointed items from answering a parked question reads that row.
+  - **Problem in the reference:** a queue item keeps `pointedRefs`, and
+    the drained row gets `pointed` (`server/steer-queue.ts:41-42`,
+    `:248`). But the drain starts the turn with no `app`
+    (`server/index.ts:7015-7020`). The guard reads only
+    `opts.app.pointed` (`:7552`). Inferred, not run: a queued line with
+    pointed items can count as the answer to a parked question when it
+    drains. The release problem: "The same work done two times or lost".
+  - A table test drains a queued message with pointed items while a
+    question waits, and checks that the question still waits.
+  - Importance: low.
+
+### New facts at `551b3a887f` for proposals that exist
+
+- **P34 and P1724 (the press of a card):** since `db1507639c`
+  Antigravity is an engine that can steer, by a static flag
+  (`server/drivers/acp/capabilities.ts:20`). So a press on Antigravity is
+  a chosen queue and never stops the running turn
+  (`server/admission.ts:106-107`, `server/index.ts:7214`). This is true
+  also on the packaged server, where each steer is refused. The two ways
+  of one press now follow a static flag, not what the engine can do.
+  P1772 of [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)
+  removes that gap.

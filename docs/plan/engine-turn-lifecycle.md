@@ -1160,3 +1160,80 @@ The research file has the facts in its section "Changes up to
     "Attached the file (0 bytes)".
   - Importance: low. Our host and runtime are one process, so a bad body
     is a bug of ours, not of a network.
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. The lead gives these proposals their P-numbers.
+
+- **P1772 (plan, step 9, `bot-engine::acp`). The steer capability of
+  a session comes from its `initialize` answer, not from a static flag.**
+  The ACP adapter reads the agent name and version of each session. It
+  reports `can_steer` for that session only. `admit` reads the flag of
+  the session, so an agent that cannot steer gets a plain queue at once.
+  - **Problem in the reference:** since `db1507639c` the Antigravity steer
+    has a `supported` gate on the `initialize` result
+    (`server/drivers/acp/antigravity-acp.ts:834-845`). But `queueing` is
+    static and true for each instance
+    (`server/drivers/acp/capabilities.ts:20`). So on the packaged server
+    or a CLI older than 1.5, each steer is refused and then queued. The
+    refused steer has no `chose`, so person first watches it
+    (`server/index.ts:7159`, `:7214`). Inferred, not run.
+  - Same idea as P605 for the steering engine. P1772 makes it the
+    rule for each ACP agent.
+  - The doc comment of `supported` says that the core asks it "before
+    `enabled` and `capability`" (`server/drivers/acp/steer.ts:30-32`). The
+    code makes it the only gate (`:189-192`). Our enum states the gate in
+    one place, so the two cannot disagree.
+  - Judgment call: no release names this. A person who steers can get a
+    stop of the run in place of a steer.
+  - Importance: medium.
+- **P1773 (plan, later, prestart). A kept launch is a typed record,
+  not JSON text that patterns clean.** We keep only the fields that a
+  prestart needs: the engine instance, the shape key and the names of
+  the tool servers. A server with keys of the person is a variant that
+  cannot be written. The type has no field for a secret, so a new secret
+  cannot reach the file.
+  - **Problem in the reference:** `bfefcb28e6` kept each launch in
+    `engine-launches.json` as the turn input in JSON text. It replaced
+    the bearers and tested the rest with secret patterns. The launch of
+    the bot's own MCP servers carried the person's keys "in names and
+    shapes no pattern can know". `d29f7bbd14` then refused each launch
+    with `custom` servers (`server/engine-prestart-saved.ts:21-30`). The
+    file is 0600. Inferred from the two commits: for some builds the
+    keys went to disk in clear text. The release problem: "A secret or an
+    access right in the wrong place".
+  - Importance: high if we add prestart that survives a restart. Until
+    then, no work.
+- **P1774 (plan, later, `bot-core`). A conversation made ahead is a
+  state of the conversation row in the store.** The row has a
+  `prepared_at` column. Each list query and each tool that names a
+  conversation filters on it. A restart removes the rows in one
+  transaction.
+  - **Problem in the reference:** the prepared conversations are a map in
+    memory and a side file `prepared-threads.json`, written with
+    `durable: false`, errors ignored (`server/prepared-threads.ts:28-31`).
+    Each reader must call `preparedThreads.hidden` itself. The list did at
+    `bfefcb28e6` (`server/index.ts:2864`). The bot computers and the
+    internal thread routes got the call only in `897e11112c`, after
+    v0.1.199 (`:12209`, `:13043`, `:13706`). Inferred: a failed write
+    leaves an empty conversation after a restart.
+  - Importance: low. It follows our rule that each state change writes
+    the row and its event in one transaction.
+
+### New facts at `551b3a887f` for proposals that exist
+
+- **P595 (one `SteerStrategy` enum):** the prompt strategy now has a
+  third input, `supported`, read from the `initialize` result
+  (`server/drivers/acp/steer.ts:30-32`, `:189-192`). Antigravity uses
+  only that gate, with no `run` and no `folded`
+  (`server/drivers/antigravity.ts:91-93`). The prompt steer uses the idle
+  limit at `server/drivers/acp/core.ts:1025-1031`. The turn waits for its
+  steer prompts at `:1305-1306`, and the last answer gives the stop
+  reason at `:1318-1322`. Usage is emitted for each answer unless a `run`
+  hook matches (`:1310-1316`). Open risk, not verified: an agent with no
+  `run` hook can report its usage two times. A test of P595 checks one
+  usage record for each run.
+- **P605 (the steering engine writes only an engine home that we own):**
+  P1772 is the same idea for each ACP agent.

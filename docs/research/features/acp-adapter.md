@@ -343,7 +343,7 @@ saved row, so it is gone with no reason (`server/config.ts:1100-1110`;
 | 3.2 launch, env, home | the Cursor argv is removed | `childEnv` (`core.ts:333-346`): `stripCredentialEnv` at `:342`, now in each letter case; `withEngineTelemetryChoice` at `:345` |
 | 3.3 Windows launch | generic, still live | `server/env-path.ts`: `whichWin` `:277` (was `:281`), `parsePowerShellFileShim` `:350` (was `:354`), `parseCmdShim` `:377`, `resolveWord` `:442`. Each `env-path.ts` line after line 63 at `eb9059671` is 4 lines lower (`cf593b08db`) |
 | 3.4 version check and pinned release | the Cursor pattern and pin are removed | `cliVersion` (`core.ts:105`, read at `:324`), still set by `mistral-vibe.ts:144` and `omp.ts:45`; `version-probe.ts:4-59` (no change); pinned builds only for OpenCode and Mistral Vibe (`server/standalone-releases.ts:7`) |
-| 3.5 model discovery | the Cursor ids and text list are removed | `discoverAcpModels` (`custom-model-catalog.ts:128`, no change); `resolveModels` (`core.ts:119`, `:351`) |
+| 3.5 model discovery | the Cursor ids and text list are removed | `discoverAcpModels` (`custom-model-catalog.ts:128`, no change. Changed after v0.1.199: `:131`, with the new option `lateCatalogMs`, see the section of `551b3a887f`); `resolveModels` (`core.ts:119`, `:351`) |
 | 3.6 model at turn time | the Cursor `configureSession` is removed | the call at `core.ts:1226`; set by Cline, Command Code, Devin, Droid, Hermes, Kimi, Kiro and Mistral Vibe |
 | 3.7 sign-in status | `probeCursorAuth` is removed | `isAuthenticated` read at `core.ts:1419` |
 | 3.8 device sign-in card | `CURSOR_SIGN_IN` is removed | `DeviceAuthController` (`server/drivers/device-auth.ts:94`), made at `core.ts:366`, shown at `:1485`; among the ACP adapters only Kimi sets it. The SDK coding engine uses it too, through its own driver |
@@ -440,6 +440,39 @@ commit changes the version check of the core.
 Cited lines of the section of v0.1.197 that move by `741b0e8684`:
 `version-probe.ts:8-47` is now `:9-52`, and `version-probe.ts:35-38` is
 now `:42-47`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Lines are at `551b3a887f` (upstream main on 2026-12-08, after the tag
+v0.1.199). The file `core.ts` did not change. Two commits of this range
+change what an adapter record can declare. The detail is in
+[`acp-engine-details.md`](acp-engine-details.md) and
+[`acp-core.md`](acp-core.md), each in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)".
+
+- **A new hook of the prompt steer** (commit `db1507639c`).
+  `AcpPromptSteer.supported(initializeResult)` decides the steer from the
+  result of `initialize` (`server/drivers/acp/steer.ts:30-32`). Antigravity
+  uses it (`server/drivers/antigravity.ts:93`, `:231`). The support record
+  of Antigravity now has `steer`, so its capabilities have `queueing`
+  (`server/drivers/acp/capabilities.ts:20`).
+- **A new data option of the shared discovery** (commit `4a7269dd54`).
+  `lateCatalogMs` waits for a larger model list after `session/new`
+  (`custom-model-catalog.ts:43-45`, `:265-268`). Kiro sets 5 s
+  (`server/drivers/acp/kiro.ts:63`). It is data, not a hook.
+- **Cited lines that move.** The new line is checked by its text. The
+  old cite of each row is the text of this file. Two rows note a cite that
+  was already old at `741b0e8684`.
+
+  | Cite | At `551b3a887f` |
+  |---|---|
+  | `custom-model-catalog.ts:128` (`discoverAcpModels`), table of v0.1.195 | `:131` |
+  | `custom-model-catalog.ts:125-300` (the discovery session) | `:128-328` |
+  | `custom-model-catalog.ts:224` (`clientCapabilities`) | `:248` |
+  | `custom-model-catalog.ts:99-114` (id and label checks) | `:102-117` |
+  | `custom-model-catalog.ts:131, 293` (the temporary folder). At `741b0e8684` it was `:134`, `:303` | `:137`, `:331` |
+  | `custom-model-catalog.ts:12-16` (limits) | no change |
+  | `antigravity.ts:251` (`skipsAuthenticate`). At `741b0e8684` it was `:267` | `:274` |
 
 ## 2. Files read completely
 

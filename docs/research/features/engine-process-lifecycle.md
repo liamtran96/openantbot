@@ -44,6 +44,14 @@ it. Two new sections have the facts, with lines at `741b0e8684`:
 with "(changed in v0.1.196)", "(changed in v0.1.198)" or "(changed after
 v0.1.198)".
 
+Updated on 2026-12-08 to commit `551b3a887f` (the `main` of the reference
+after v0.1.199), in batch 25. This update reads only the owned commits of
+the process group: the early start of the first message's engine and its
+timing (`bfefcb28e6`), the kept launches (`d29f7bbd14`), the title of a
+new Claude session (`3da8392808`) and the in-process tool servers of Pi
+(`37e62952ef`). The section "Changes up to `551b3a887f` (v0.1.199 and
+after)" has the facts, with lines at `551b3a887f`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only `eb9059671..26a102f16`. The Claude driver now runs the CLI
 through the official Claude Agent SDK: Stop asks the CLI to interrupt and
@@ -833,6 +841,150 @@ moved since the cites of 3.1 and 3.3 were written.
    CLI and its children stop with `taskkill /T`. Only when that fails does
    the code call `child.kill("SIGKILL")` on the root (`:385`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the owned commits of batch 25 in the range
+`741b0e8684..551b3a887f` (upstream main on 2026-12-08). The tag v0.1.199
+(`e096d48b4c`) is in the range. Each line number is at `551b3a887f`.
+Commit `2501e7f04d` moves about 300 lines of `server/index.ts` into
+`server/routes/`. Each `index.ts` line here was found again at
+`551b3a887f` by its text. These are partial reads of `index.ts`.
+`server/procs.ts`, `server/engine-stop.ts`, `server/engine-records.ts`,
+`server/process-room.ts`, `server/engine-memory.ts`,
+`server/engine-gate.ts`, `server/drivers/session-idle.ts`,
+`server/drivers/claude-keepwarm.ts` and `server/cache-keepwarm.ts` do not
+change in the range.
+
+1. **An engine starts while the person types the first message**
+   (`bfefcb28e6`, v0.1.199).
+   - The app can ask for a conversation before the first message:
+     `POST /api/bots/:id/tasks` with `prepare: true`. The request must have
+     `select: false`, no `cwd`, no `approvalMode` and a `sendId`
+     (`server/routes/tasks.ts:213-216`, `:237`). The reply is
+     `{prepared: <thread id>}` or `{prepared: null}` when the early start
+     is not allowed (`:216`, `:271`).
+   - The send of the first message uses the same `sendId`. It finds the
+     conversation and switches to it (`land`, `:246-252`).
+   - A closed blank chat removes its conversation:
+     `DELETE /api/bots/:id/prepared-tasks/:tid` (`:207-208`).
+   - The list of these conversations is `prepared-threads.ts`. A
+     conversation stays out of each list while it has no message
+     (`server/prepared-threads.ts:52-54`, `server/index.ts:2864`). It goes
+     after 15 minutes (`PREPARED_TTL_MS`, `:9`), when there are more than
+     8 (`:11`, `:48`), or at the next start of the server (`restore`,
+     `:73-82`). A sweep runs each 60 s (`server/index.ts:12097`).
+   - Before it removes a conversation, `retire` checks again that it has
+     no message and no turn (`server/prepared-threads.ts:32-41`).
+   - The list is in `prepared-threads.json`, mode 0600, with no fsync
+     (`:30`, `server/index.ts:1655`).
+   - Sections: 3.11. Problems: 1 and 2 (see the checks below).
+2. **A conversation made ahead serves only the same folder**
+   (`897e11112c`, not an owned commit, read for item 1). When the send
+   has another project or a `cwd`, the route removes the conversation made
+   ahead and makes a new one (`server/routes/tasks.ts:239-245`). Bots do
+   not see a conversation made ahead (`server/index.ts:12209`, `:13043`,
+   `:13706`).
+3. **The early start now starts the slow tool servers too**
+   (`bfefcb28e6`). The set of mounts that may start ahead adds the
+   browser, the connected apps (`composio`) and this computer when its
+   scope is `local-computer` (`STARTS_AHEAD`,
+   `server/engine-prestart.ts:81-82`, `startsAhead`, `:84-88`).
+   - The file comment lists what does not start ahead. This is a bot's
+     first conversation, a launch that mounts another computer, a team
+     member's own apps, the person's own Claude Code setup, a guest or
+     tool-scoped turn, and a host with short memory (`:20-22`). The check
+     of the person's own setup is `!input.mcpFromUserConfig` (`:87`).
+   - The host refuses an early start for a bot that waits for an approval
+     grant, over budget, at its thread limit, or on a closed engine
+     (`server/index.ts:1655`). `prestartAllowed` does not change
+     (`server/drivers/session-idle.ts:251`).
+   - Sections: 3.11. Problem: 12.
+4. **The last launch of each bot is kept across restarts**
+   (`bfefcb28e6`, `d29f7bbd14`, both in v0.1.199).
+   - The file is `engine-launches.json` (`server/index.ts:1652`). It holds
+     at most 32 launches (`server/engine-prestart.ts:105`). It loads at
+     start (`:109-110`) and saves on each change (`:184`, `:195`).
+   - `redactLaunch` changes each bearer to a placeholder. It refuses a
+     launch when a text still looks like a secret: a long hex value, an
+     `sk-` key, a `Bearer` value, or a field whose name looks like a
+     secret (`server/engine-prestart-saved.ts:21-25`, `:44-53`).
+   - `d29f7bbd14` refuses each launch that mounts the bot's own MCP
+     servers (`KEYED_SERVERS`, `:30`, `:45`). Its commit text says that
+     their keys have names and shapes that no pattern can know. On load,
+     such a launch is removed and the file is written again with fsync at
+     once (`:79`, `:85`). A save waits 1 s, has no fsync and never throws
+     (`:66`, `:99`).
+   - Both commits are first in v0.1.199. So the keys reached the disk only
+     on builds of `main` between the two commits, for about 7 hours.
+   - Sections: 3.10 (what a restart reads), 4.3.
+5. **Each Claude start is timed** (`bfefcb28e6`).
+   - `turn.started` has `engineStart`: `"prestarted"`, `"warm"` or
+     `"cold"` (`server/drivers/claude.ts:897`, `:900`, `:1544`,
+     `packages/phone-protocol/src/runtime-events.ts:57`).
+   - The first `init` of a process that did not start ahead sends
+     `session.started.startup` with `initMs` and the time of each tool
+     server (`server/drivers/claude.ts:1198`,
+     `server/drivers/claude-startup.ts:15-20`,
+     `packages/phone-protocol/src/runtime-events.ts:50`). The clock starts
+     at the spawn (`server/drivers/claude.ts:1007`, `:1022`).
+   - The tool servers write their first list time to a folder that the
+     environment name `OMB_MCP_CLOCK_DIR` gives
+     (`server/drivers/claude-startup.ts:8-13`,
+     `server/drivers/claude.ts:935`). The bot box passes that name
+     (`server/bot-box/env.ts:32`). The folder works because Claude Code
+     2.1.337 passes its environment to its stdio servers
+     (`server/mcp-start-clock.ts:2`).
+   - A person's own server is counted as `custom`, never by its name
+     (`server/perf/engine-start.ts:2`, `:20-24`).
+   - `ensureCliVersion` now reads `claude --help` also at the first check
+     (`server/drivers/claude.ts:460`).
+6. **Pi and the chat driver call the built-in tool servers in process**
+   (`37e62952ef`, v0.1.199).
+   - Before, each built-in proxy (`agents-proxy`, `harness-mcp-proxy`)
+     was a stdio child process. The commit comment says: up to six child
+     processes for each turn (`server/drivers/pi-direct-mcp.ts:1-3`,
+     `server/drivers/chat-direct-mcp.ts:1-4`).
+   - Pi's MCP extension runs inside the Pi engine process
+     (`server/drivers/pi-mcp-extension.ts:1-3`). It tries the in-process
+     client first, else it starts a stdio child (`:715`).
+   - The in-process client is not used for a person's own server, for
+     this computer, or when `OMB_HARNESS_URL` is not set
+     (`server/drivers/pi-direct-mcp.ts:177-180`). Its start limit is 8 s
+     (`:50`).
+   - `dispose` aborts each call that still runs (`:161-164`). The
+     extension disposes each client at `session_shutdown`
+     (`server/drivers/pi-mcp-extension.ts:850-852`). A harness request now
+     ends at its time limit or at the abort of the call, which comes
+     first (`server/harness-mcp-request.ts:66`, `:99`).
+   - Sections: 3.1, 3.7. Problem: 12.
+7. **A new Claude session has a title** (`3da8392808`, after v0.1.199).
+   The driver gives the SDK a `title` for a new session only. A resume has
+   no title (`server/drivers/claude.ts:1016`). The constant comment says
+   that, with no title, Claude Code 2.1.337 makes a model call of its own
+   (`generate_session_title`) from each message
+   (`server/drivers/claude-sdk.ts:21-23`). The title is the product name.
+
+Commits that touch a cited file and change no statement here: the
+`server/index.ts` commits of the range other than those above (for
+example `2501e7f04d`, which moves routes).
+
+### The problems of the brief in these commits
+
+| Problem | What the code does | Lines |
+|---|---|---|
+| A turn or a wait that does not end | Not found. A conversation made ahead goes after 15 minutes or at restart. An in-process call ends at its limit or at Stop | `server/prepared-threads.ts:9`, `:73-82`, `server/harness-mcp-request.ts:66` |
+| The same work done or delivered two times, or lost | Not found. The `sendId` makes the prepare and the send one task. `retire` checks for a message and a turn before it removes | `server/routes/tasks.ts:237-253`, `server/prepared-threads.ts:32-41` |
+| Sign-in to an engine, and engine CLIs that change | Two facts of Claude Code 2.1.337: it passes its environment to stdio servers, and it makes a title call when no title is given | `server/mcp-start-clock.ts:2`, `server/drivers/claude-sdk.ts:21-23` |
+| The size of the tool list | Not in this file. See [`driver-contract.md`](driver-contract.md), "Changes up to `551b3a887f`" | |
+| Usage and cost numbers corrected | A title call for each turn is gone for new sessions. A resumed old session was not checked (section 9) | `server/drivers/claude.ts:1016` |
+| The person's own engine config reaches the bots | Not found. A launch with the person's own Claude Code setup never starts ahead | `server/engine-prestart.ts:87` |
+| One slow or stuck part blocks all the others | The slow servers now start before the message. Whether the in-process agents handler blocks the Pi or server loop was not read (section 9) | `server/engine-prestart.ts:16-18` |
+| The approval model changed | A prepare request takes no `approvalMode`. A later send with the same `sendId` gets the conversation made ahead, and its `approvalMode` is not applied | `server/routes/tasks.ts:213`, `:246-252`, `:264-265` |
+
+The last row is a finding for the author. A send that asks for Ask on a
+bot at Full access can get a conversation at the level of the bot. Whether
+the app sends `approvalMode` after a prepare was not read (section 9).
+
 ## 2. Files read completely
 
 Kill the process tree, and Windows (subagent 1):
@@ -943,6 +1095,19 @@ Read in ranges (the large files):
   - `src/components/ChatView.tsx`: 650-660, 808-816, 1010-1028
   - `src/state/store.tsx`: 2022-2028, 2726-2734, 3194-3205
   - `src/locales/en.json`: the keys in section 5
+
+The update to `551b3a887f` (2026-12-08, batch 25) read these files
+completely at `551b3a887f`: `server/engine-prestart-saved.ts` (104),
+`server/prepared-threads.ts` (86), `server/drivers/claude-startup.ts`
+(20), `server/drivers/pi-direct-mcp.ts` (200),
+`server/drivers/chat-direct-mcp.ts` (198) and `server/perf/engine-start.ts`
+(85). It read the diffs of `bfefcb28e6`, `d29f7bbd14`, `3da8392808` and
+`37e62952ef`, and these ranges at `551b3a887f`:
+`server/engine-prestart.ts` 1-30 and 78-92 (and the lines that a search
+found), `server/routes/tasks.ts` 179-272, `server/drivers/claude-sdk.ts`
+18-23, `server/drivers/pi-mcp-extension.ts` 1-14 and 845-853,
+`server/bot-cwd.ts` 45-56, and the `server/index.ts` lines that a search
+found (1652, 1655, 2864, 12082, 12097, 12209, 13043, 13706).
 
 ## 3. How it works
 
@@ -1554,6 +1719,9 @@ own (changed in v0.1.195).
 - Everything else is in memory: the tracked trees (`linuxTrees`), the cached
   stop promises (`stopping`), the broker map `pending`, the process budget,
   the turn gate queue and the Codex slots.
+  (changed in v0.1.199: two more files are on disk,
+  `<data>/engine-launches.json` and `<data>/prepared-threads.json`, both
+  mode 0600. See "Changes up to `551b3a887f`", items 1 and 4.)
 
 ## 5. The UI
 
@@ -1933,3 +2101,20 @@ feature:
   - Whether the plan name of a Claude account shows anywhere when only
     `auth status` runs. The window code was not read.
   - The commit `5cb1bf1b0d` (`withEngineGate`) was not read for this file.
+- The update to `551b3a887f` (2026-12-08):
+  - Whether the app sends `approvalMode` on a send that follows a prepare.
+    The UI (`src/`) was not read.
+  - Whether the `agentsMcp` handler that now runs in the Pi process or in
+    the server can block that event loop. Its code was not read.
+  - Whether a Claude session from before `3da8392808`, resumed with no
+    title, still makes a title call for each turn.
+  - Which keys reached `engine-launches.json` on `main` builds between
+    `bfefcb28e6` and `d29f7bbd14`. This comes from the commit text only.
+  - The tests `server/engine-prestart.test.ts`,
+    `server/engine-prestart-opened.e2e.test.ts`,
+    `server/prepared-threads.test.ts`,
+    `server/prepared-threads.e2e.test.ts` and
+    `server/drivers/pi-direct-mcp.test.ts` exist at `551b3a887f`. They were
+    not read.
+  - The other `server/index.ts` commits of the range were not read for
+    this file.

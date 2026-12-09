@@ -44,6 +44,11 @@ Batch 23 read the range `26a102f16..2bd09a761d` and the rest of
 `2bd09a761d..68e42e6e61` for this file. The section "Changes up to
 `68e42e6e61` (v0.1.198), batch 23" lists what it found.
 
+Batch 25 read the range `741b0e8684..551b3a887f` (2026-12-08, after the
+tag v0.1.199) for this file. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)" has the new refusal rule of a chat turn that
+stops after its reply.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
 
@@ -521,6 +526,84 @@ readers of batch 24, and checked each cited line at `741b0e8684`.
    [`recovery-and-pausing.md`](recovery-and-pausing.md), "Changes up to
    `741b0e8684`", item 2.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Range `741b0e8684..551b3a887f` (upstream `main` on 2026-12-08). The tag
+v0.1.199 (`e096d48b4c`) is in this range. The limits reader read three
+commits for this file. Only `9ad7c8677e` changes it. Each line here is at
+`551b3a887f`.
+
+1. **A refusal beside the reply, not only a floor block**
+   (`9ad7c8677e`, in the tag). The chat driver still marks each
+   `tool_error` stop as `partial: true`. That rule does not change
+   (`server/drivers/openai-chat.ts:892-894`). The field
+   `blockedAfterReply` is now `refusedAfterReply`
+   (`packages/phone-protocol/src/runtime-events.ts:214-218`). The driver
+   sets it when all of these are true:
+   - every failed call of the pending failure was refused by the turn's
+     own gate: a safety-floor block, or the person's "Deny" on a card
+     (`openai-chat.ts:849`, `:893`).
+   - the reply text came in the same model message as the refused call.
+     A preamble from an earlier round does not count. Text after the
+     refusal clears the flag only in a later round that calls tools
+     (`:780-782`, `:793`). A last round with text and no tool call stops
+     with the flag still set (`:736-744`).
+
+   The approval gate now gives the source of each answer: `user`,
+   `timeout` or `system` (`server/drivers/chat-tool-approval.ts:10`,
+   `:40-67`). A card that times out, or a card that closes with the turn,
+   is not a refusal. The rules of the gate do not change: the deadline is
+   still 15 minutes, and "Always allow this session" still adds a grant
+   (`:55`, `:61`). The parallel path of read-only calls takes no floored
+   call and no call that asks (`server/drivers/chat-parallel-tools.ts:90-91`),
+   so it passes `gateRefused` false (`openai-chat.ts:808`).
+2. **The stop text names a reply that came first** (`9ad7c8677e`).
+   `toolFailureMessage` gets `replyFirst`. When the reply came before the
+   failure, the text says "The reply was already delivered" instead of
+   "The bot's reply isn't proof the work was done"
+   (`server/drivers/tool-failure.ts:16-29`). The driver passes
+   `repliedBeforeFailure`, which is true for any failed call after a reply
+   in the same message, a broken call included (`openai-chat.ts:744`,
+   `:793`). A routine run whose step broke after such a reply still
+   fails. The protocol calls a failed run with `partial` and output
+   "partly done" (`packages/phone-protocol/src/routines.ts:262-264`). So
+   a failed run and a completed run can both read as partly done, and
+   only `status` tells them apart.
+3. **A routine run completes on such a refusal** (`9ad7c8677e`). It
+   completes, partly done, when the stop is `tool_error`, `partial` and
+   `refusedAfterReply` are set, and the run has output
+   (`server/routines.ts:1291-1300`). Each other failure still fails it.
+4. **The cap stop of a routine.** The rule of 3.2 item 5 does not change.
+   The old cite `routine-recovery.ts:105` is `:107` (`facts.cause ===
+   "cap"`) and `:109` (`classifyContinuable` gives `cap`) at `551b3a887f`.
+   `index.ts:6666-6668` was not checked again. At `551b3a887f` those lines
+   are the activity step of `settleDirectTurn`.
+5. **Moved lines of the events table** (checked by content). The
+   `runtime.error` event of the chat driver is at `openai-chat.ts:894`
+   and has the new field `refusedAfterReply`. The `turn.retrying` event
+   with `reason: "tool_limit"` is at `:639`. `chat.notice.unreadMessage`
+   is at `:888`.
+6. **Problems of section 5 of the changelog.**
+   - The approval model: not changed (item 1).
+   - The same work done two times, or lost: inferred, not changed. A run
+     that completes on a refusal keeps the refused step in its error line,
+     so nobody runs it again by itself.
+   - A turn or wait that does not end, sign-in, usage numbers, a person's
+     own config, one slow part: not found in `9ad7c8677e`.
+   - Size of the tool list: `37e62952ef` (in the tag, another reader)
+     changes `server/mcp-tool-menu.ts`. Its diff adds `maxChars` and
+     `pinned` to the tool menu. Only that diff was read. The cites of
+     `openai-chat.ts`, `chat-mcp-tools.ts`, `pi-mcp-extension.ts` and
+     `mcp-tool-menu.ts` in the older sections were not checked again.
+
+Read for this section: the diff of `9ad7c8677e`, tests included.
+`server/drivers/chat-tool-approval.ts` (125),
+`server/drivers/tool-failure.ts` (30) and
+`server/drivers/chat-parallel-tools.ts` (126), all completely.
+`server/drivers/openai-chat.ts` (995) lines 530-540 and 700-900.
+`server/routine-recovery.ts` (297) lines 75-140.
+`server/routines.ts` (1531) lines 1280-1310.
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -697,7 +780,9 @@ The order of the last events: `runtime.notice` (if text is unread),
    - after 3 identical errors: "Stopped after 3 identical errors: <text>".
 5. A cap stop does not report a failure incident and does not switch the
    engine (`index.ts:6666-6668`). For a routine run, a cap stop is final
-   (`routine-recovery.ts:105`).
+   (`routine-recovery.ts:105`). (At `551b3a887f` the rule is at
+   `routine-recovery.ts:107` and `:109`. See "Changes up to
+   `551b3a887f`", item 4.)
 6. A person's own chat has no owner. Nothing continues by itself, and the
    window has no Continue control. The person sees the error line, which
    says "ask only for what's left".
@@ -994,7 +1079,7 @@ steps") or `STEP_CAP_NOTE` (`index.ts:1894`).
 |---|---|---|
 | `cap.exhausted` | `handoffPath` (absolute), `reason: "cap"` | `runtime-events.ts:72-80`. The server refuses an empty path or another reason (`thread-events.ts:181-182`). The bus and the window treat it as an end of the turn (`harness/bus.ts:45-49`, `src/state/turn-status.ts:57-60`) |
 | `turn.completed` | `ok`, `stopReason`: `"error"` (200 calls), `"incomplete_action"` (nudges, repeat guard), `"tool_error"` (corrective rounds), `"rpc_error"` (ACP) | `runtime-events.ts:60-70` |
-| `runtime.error` | `message`, `terminal`, `partial` | `openai-chat.ts:904-909` |
+| `runtime.error` | `message`, `terminal`, `partial`. (Changed in `9ad7c8677e`:) `refusedAfterReply` | `openai-chat.ts:904-909`. At `551b3a887f`: `:894` |
 | `turn.retrying` | `reason: "tool_limit"`. (changed in v0.1.194) Also `"context_full"` (a cut reply of a local model) and `"overloaded"` (a full shared cache) | `openai-chat.ts:689`; at `26a102f16` `openai-chat.ts:657-658`, `:714` |
 | `runtime.notice` | the tool-list notices, `chat.notice.unreadMessage` | `openai-chat.ts:617`, `:903` |
 
