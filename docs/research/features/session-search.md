@@ -11,6 +11,10 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the
+  tag v0.1.199) by batch 25. No commit of `741b0e8684..551b3a887f` changes
+  a search file. The section "Changes up to `551b3a887f` (v0.1.199 and
+  after)" maps the lines of `server/index.ts` that moved.
 - Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
   v0.1.198) by batch 24. Only `6d20303b69` (an index of the owner of a
   thread) touches this file: the section "Changes up to `741b0e8684` (after
@@ -127,6 +131,47 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads `741b0e8684..551b3a887f` (upstream main, 2026-12-08; the
+tag v0.1.199 is in the range) for this file. Each line number in this
+section is at `551b3a887f`.
+
+1. **No search code changed.** No commit of the range changes
+   `server/message-db.ts`, `server/message-search-query.ts`,
+   `server/message-search-worker.ts`, `server/message-search.worker.ts`,
+   `server/cjk-search.ts`, `server/thread-bot-index.ts`,
+   `server/thread-lookup.ts` or `server/store.ts`. The one change to a
+   `message-db-` file, `551b3a887f`, is the room feed
+   (`server/message-db-thread-summaries.ts`), not search.
+2. **The lines of `server/index.ts` moved.** `2501e7f04d` moved about 300
+   lines of routes to `server/routes/`, and other commits of the range
+   changed the file. It is now 14,915 lines (15,150 at `741b0e8684`). The
+   cites of this file map as follows:
+
+   | Text | At `741b0e8684` | At `551b3a887f` |
+   |---|---|---|
+   | `GET /api/internal/session-search` | `:13284` | `:13337` |
+   | `recallMessages(q, ownThreads, ...)` in that route | `:13314` | `:13367` |
+   | `function threadBusy` | `:2178` | `:2177` |
+   | `function botAtThreadCapacity` | `:2187` | `:2186` |
+   | `function canAdmitDirectTurn` | `:2197` | `:2196` |
+   | `function unattendedDispatchState` | `:2205` | `:2204` |
+   | the maintenance wait: `await closeMessageSearch()` | `:11873` | `:11872` |
+   | the stop: `() => closeMessageSearch()` | `:15119` | `:14884` |
+
+   The cites `server/index.ts:13313` and `:13343` of this file are from an
+   older commit. At `551b3a887f` the route starts at `:13337` and the
+   search call is at `:13367`. The cites `:2190-2193`, `:2181-2183` and
+   `:2208-2217` are from `26a102f16`; the functions are now at `:2186`,
+   `:2177` and `:2204`. The full table of moved anchors is in point 11 of
+   the section "Changes up to `551b3a887f`" of
+   [`store-and-data-format.md`](store-and-data-format.md).
+3. **The thread rows of stage (c1) do not search.** `registry.db` gets an
+   index of the list order and of `creation_key` (`server/registry-db.ts:54-57`),
+   but nothing reads them before stage (c2). The search of the person and of
+   the bot still read `messages.db` only.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -1396,3 +1441,7 @@ no search row.
   (`server/thread-lookup.ts:85-95` at `741b0e8684`). No test checks it,
   and nobody ran it. The new tests of `server/thread-lookup.test.ts` were
   read in the diff only.
+- For batch 25: the moved lines of `server/index.ts` were mapped by their
+  text for the anchors of the table in the section "Changes up to
+  `551b3a887f`" only. The other `index.ts` cites of this file (for example
+  `:1138-1140`, `:2749`, `:7477`) were not mapped to `551b3a887f`.

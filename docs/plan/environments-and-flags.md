@@ -1,5 +1,7 @@
 # Plan: Feature flags and local environments
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the tag v0.1.199), batch 25: the section "Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)" adds P1745 and new facts for P553, P556, P1083 and P554, with lines at `551b3a887f`.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), batch 24: the section "Batch 24: the changes up to `741b0e8684` (after v0.1.198)" adds P1677 and new facts for P1235 and P554, with lines at `741b0e8684`.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds P1651 and new facts for P553, P556 and P1080, with lines at `68e42e6e61`.
@@ -606,3 +608,86 @@ Each line of the reference here is at `741b0e8684`.
   `:122-128`). The save still writes on a file that fails the schema, so
   the bad value stays in the file (`server/config.ts:846-849`,
   `server/config-backup.ts:43-59`).
+
+## Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)
+
+The source is the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/environments-and-flags.md`](../research/features/environments-and-flags.md).
+Each line of the reference here is at `551b3a887f`. The agent numbered
+the new proposal P1745. The main session gives the P-number.
+
+- **P1745 (plan, step 6, with P556). Each environment variable of the
+  core is declared in one typed list, and a test switch is not in a
+  release build.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** `d4b921748a` added
+    `OMB_TEST_LOOPBACK_CLOUD`, a switch for tests that lets the shipped
+    server ask a Cloud over plain `http` on this computer
+    (`server/routes/bot-link.ts:67-69`,
+    `server/bot-link/protocol.ts:122-126`). The commit gave it no rule for
+    the bot box, so the test that lists every `OMB_` name failed on
+    `main` until `66d931cf01` added it by hand
+    (`server/bot-box/env.test.ts:58`). The list of names is a test file
+    that a person keeps by hand. The code that reads the switch ships in
+    every build, and only a comment says that no install sets it
+    (`server/routes/bot-link.ts:67-68`). The release problem: "Tests that
+    fail by chance, and a red main branch" (v0.1.77, v0.1.99). The plain
+    `http` path is limited to loopback, so the access risk is small; that
+    part is a judgment call.
+  - What:
+    1. One module of the shell crate declares each variable that the core
+       reads: its name, its type, its parser (P556), and whether it may
+       enter an engine process. The reader takes only declared names. A
+       name with no declaration does not compile.
+    2. A switch for tests is read only under `#[cfg(test)]` or a Cargo
+       feature that a release build does not turn on. A test of the
+       release profile checks that the switch has no effect.
+    3. The list of names that may enter an engine process (P61, P550) is
+       made from the same declarations, not kept as a second list.
+  - Why: one list cannot go out of step with the code, and a test switch
+    cannot change the behaviour of a build that a person installs.
+
+### New facts for proposals that exist
+
+- **P553 (one `Features` struct with its defaults):** `GET /api/config`
+  now names `placesWorkTogether` (`server/index.ts:11583`, `34057b388f`).
+  The flag also lets the desktop app link each own server
+  (`docs/feature-flags.md:62`). The schema still has 29 keys. Its
+  defaults are still in several places: the answer line tests
+  `=== true` for it (`server/index.ts:11583`), and the server reads it at
+  each use (`:1401`).
+- **P556 (one parser for environment overrides):** `OMB_THREAD_ROWS`
+  takes `off` or `shadow` and logs and ignores any other word
+  (`server/thread-rows-switch.ts:28`, `:33-34`). On a data folder that is
+  already flipped to rows, `off` is ignored with one log line
+  (`:29-32`). So the state of the data can overrule an operator's
+  variable, and only the log says so. P556 should refuse such a variable
+  at start with a typed reason that the health report shows, not a log
+  line only. Six new variables in the range are not overrides of a flag
+  (research item 3).
+- **P1083 (a switch that adds a wait before each reply):** the wait is
+  no longer fixed. `decider.timeouts.turnEffortMs` and `roomRoutingMs`
+  take 50 to 30,000 ms in `config.json` (`server/decider/config.ts:13`,
+  `:71`, `shared/decider-timeouts.ts:1-2`). The default is 1,500 ms, or
+  5,000 ms on Workers AI (`server/decider/index.ts:26`, `:28`, `:97-99`).
+  The settings window has no field for it (`d7ece5d3b3`). Our port: the
+  default and the bounds sit with the key in the settings type, as P1083
+  says, and the default of each provider is one value of the provider,
+  not a test of its name.
+- **P554 (a bad flag value refuses with its key):** the prune of the
+  dated copies now keeps the copy that a restore reads from
+  (`server/config-backup.ts:141-146`, `a0a5de52d4`). Ten copies are still
+  kept. Our dated copy, if we keep one, must not be pruned while a
+  restore uses it.
+
+### Lines that moved
+
+From `68e42e6e61` and `741b0e8684` to `551b3a887f`:
+
+- `server/index.ts:11584` (P1082, the `features` answer) is now
+  `:11583`.
+- `server/index.ts:1403` (P553, `placesWorkTogether`) is now `:1401`.
+- `server/index.ts:2814-2826` (P1080, the sweeps at start) is now
+  `:2812-2824`.
+- `server/index.ts:12182` (P1677, the SIGHUP install) is now `:12181`.

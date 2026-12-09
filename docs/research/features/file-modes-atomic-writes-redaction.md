@@ -46,6 +46,11 @@ read at two commits:
 - Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
   v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)"
   reads the commit `acc5b71bd6`. Its lines are at `741b0e8684`.
+- Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the
+  release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and
+  after)" reads `a0a5de52d4`, `13808e49bb`, `c4ec7ec5c6`, `bfefcb28e6`
+  and `d29f7bbd14`, applies the notes of batch 24, and maps the cited
+  lines of `server/index.ts`. Its lines are at `551b3a887f`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -824,6 +829,168 @@ worktrees own them, and this file does not record them: `b2881446e3`
     - Whether a card value that goes into a shared MCP server can come
       back in the tool output of another bot, where it is now not masked.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The release v0.1.199 (`e096d48b4c`) is in the range, and each
+commit below is in that release. Each line number in this section is at
+`551b3a887f`. `server/atomic.ts`, `shared/redact.ts`, `server/redact.ts`,
+`server/doctor/checks/secret-modes.ts`, `server/webhooks.ts` and
+`server/email/store.ts` do not change in the range. So the rules of
+sections 3.1, 3.4 and 3.7 do not change. Five commits add or change
+writers of the data folder.
+
+| Change | Commit | Where | Section |
+|---|---|---|---|
+| A config restore no longer prunes the copy that the person chose | `a0a5de52d4` (#8897) | `server/config-backup.ts:86`, `:103`, `:107`, `:141-153`, `:194` | 3.2 |
+| New file `registry-history.json`: atomic, `0o600`, not durable | `13808e49bb` (#8945) | `server/registry-history.ts:4-5`, `:114-130`, `:137-139` | 3.2 |
+| The Cloud backup stage copies the thread-row files as one matched set | `c4ec7ec5c6` (#8943) | `server/cloud-backup-stage.ts:203`, `:212-213`, `:260`, `:273`, `:287` | 3.3 |
+| New file `engine-launches.json`: no bearer, `0o600`. A launch of the bot's own MCP servers is never kept | `bfefcb28e6` (#8996), `d29f7bbd14` (#9022) | `server/engine-prestart-saved.ts:1-4`, `:27-30`, `:77-87`, `:99` | 3.7, 3.8 |
+| Three files of this machine leave the workspace backup | `d29f7bbd14` (#9022) | `server/workspace-backup.ts:50` | 3.8 |
+
+1. **The config backups** (`a0a5de52d4`).
+   1. A save first writes a dated copy `config.json.bak.<date>` with
+      `writeFileAtomic` and mode `0o600` (`server/config-backup.ts:103`).
+      The save calls it at `server/config.ts:953` and refuses the save
+      when the copy fails. Then it writes `config.json` at `0o600`
+      (`:954`). The copies keep the last 10 (`CONFIG_BACKUP_KEEP`,
+      `server/config-backup.ts:16`). An error of the prune is ignored
+      (`:150`).
+   2. The fix: `pruneConfigBackups(dir, justWritten, restoring?)` keeps the
+      copy that a restore reads (`:141-153`, the filter at `:146`).
+      `writeConfigBackup` passes `skip`, "a copy that must not be written
+      over or pruned" (`:86`, `:107`). Only `restoreConfigBackup` passes it
+      (`:186`).
+   3. Before the fix, a restore from the oldest of 10 copies wrote a new
+      rollback copy, and its prune deleted the chosen copy before the write
+      of `config.json` (`:194`). A failed write then lost the copy that
+      the person chose. Test: `server/config-restore-retention.test.ts:32-63`.
+   4. The write at `:194` has no `try`, so a failed restore throws to the
+      command. The theme of `changelog.md` section 5 is "A file written
+      over after a failed read": the fix keeps the source of a restore
+      until the restore ends.
+2. **`registry-history.json`** (`13808e49bb`, the thread rows in SQLite,
+   stage c1).
+   1. The file keeps the history of the load checks at start and of the
+      verifier, and the flag `flipBlocked`. It is kept outside
+      `registry.db` so that it "survives registry.db rebuilds, upgrades,
+      and replacements" (`server/registry-history.ts:1-3`).
+   2. The write: `writeFileAtomic` with mode `0o600` and `durable: false`
+      (`:137`). An error of the write is dropped: "History persistence must
+      never break normal server operation." (`:138-139`).
+   3. The privacy rule: "only fixed codes, counts, UTC dates, timestamps,
+      booleans, and version strings — never any bot name, thread title,
+      file path, or error message text" (`:4-5`). So the file holds no
+      secret. It is not in the doctor list of private files. The workspace
+      backup leaves it out (`server/workspace-backup.ts:41`,
+      `server/workspace-backup-policy.ts:56`).
+   4. The read: a missing file gives the empty history (`:114`). A file
+      that does not parse, or that has a version other than 1, also gives
+      the empty history (`:117`, the `catch` at `:130`). The empty history
+      has `flipBlocked: false`, `cleanStartsSinceWrong: 0` and no last
+      failure (`:95-105`).
+   5. The writers read, change and write again: each start
+      (`recordRegistryStart`, called at `server/registry-dual.ts:75`), each
+      verifier pass, every 30 minutes (`server/registry-verify.ts:84`,
+      `:294`), and a clean stop (`server/registry-dual.ts:168`).
+   6. So a damaged file is a case of "A file written over after a failed
+      read". The next start reads it as empty and writes the empty history
+      with one new start over it. A past block is forgotten, and the count
+      of clean starts begins again at 0. The flag can come back only from a
+      new failure. With `durable: false`, a power loss can leave a file
+      that does not parse (inferred from the option, not tested). The
+      comment calls the flag "authoritative" (`server/registry-verify.ts:291`).
+      No code outside `registry-history.ts` reads `flipBlocked` at
+      `551b3a887f`: the switch to the rows is stage d. So the loss has no
+      effect yet.
+3. **The Cloud backup stage** (`c4ec7ec5c6`).
+   1. The stage folder is made with mode `0o700` (`server/cloud-backup-stage.ts:287`).
+   2. On a folder whose threads are in `registry.db`, the stage copies
+      `registry.db`, `bots.json`, `groups.json` and `registry.generation`
+      as one matched set (`:290`, the comment at `:14-19`). Each copy goes
+      to `<name>.partial`. The database snapshot gets the mode of the live
+      file (`:203`). Each other file is copied with `copyFileSync` and gets
+      the mode of its source (`:212-213`). The copies are renamed only when
+      the stamps and the generations match (`:260`). After 5 tries, 1 s
+      apart, the stage throws (`:273`). So a backup never packs a set that
+      does not match. The stage does not call `fsync` on the copies
+      (inferred from the code: no sync call in the function).
+   3. The workspace backup now writes `bots.json` and `groups.json` from
+      the records in memory or the rows (`server/workspace-backup.ts:415`).
+      The webhook secrets are still removed (`:422`).
+4. **The launch kept for a fast first message** (`bfefcb28e6`,
+   `d29f7bbd14`).
+   1. Each bot's last launch is kept in `engine-launches.json` so that the
+      first conversation after a start can start its engine ahead. The
+      rule: "no bearer is ever written". Each bearer becomes a placeholder,
+      and a launch that still holds anything shaped like a secret is not
+      kept (`server/engine-prestart-saved.ts:1-4`, the shapes at `:21-24`).
+      The save is atomic at `0o600`, not durable, and ignores errors (`:99`).
+   2. The shape check missed real keys. The launch of the bot's own MCP
+      servers carries the person's keys after the Vault lookup, "in names
+      and shapes no pattern can know (NOTION_KEY, a database URL with its
+      password, an x-api-key header)" (`:27-29`). `d29f7bbd14` never keeps
+      such a launch (`KEYED_SERVERS`, `:30`). On load, a file of an earlier
+      build that holds one is written again at once without it, durable
+      (`:77-85`).
+   3. Both commits are in v0.1.199, so no release wrote those keys. Builds
+      from main between them did (the commit message of `d29f7bbd14`).
+   4. A load that fails gives an empty map (the empty `catch` at `:87`),
+      and the next save writes over the file. The file is a cache,
+      so the loss costs one slower first start.
+   5. The workspace backup leaves out `engine-launches.json`,
+      `prepared-threads.json` and `mcp-lists`: "This machine's own, made
+      again as it is used" (`server/workspace-backup.ts:49-50`).
+5. **Engine config files with a key** (from the notes of batch 24. This
+   is not a change of this range.) `9d238a0a2b` (2026-11-28, before `68e42e6e61`)
+   writes the config of two engines at `0o600` and then calls `chmod`:
+   `config.yaml` of the Hermes engine (`server/drivers/acp/hermes.ts:86`,
+   `:88`) and `~/.factory/settings.json` (`server/drivers/acp/droid.ts:52`,
+   `:54`). Section 3.5 still said "with no mode" for both. The writer of
+   `config.toml` with no mode stays (`server/drivers/acp/grok.ts:252`).
+   1. The Hermes write is not atomic: a plain `writeFileSync`.
+   2. A read of `config.yaml` that fails for any reason gives empty text
+      (`hermes.ts:77-81`). The next write then puts only the
+      `providers:` block in a new file over the old one. That is "A file
+      written over after a failed read" for a file of another program that
+      holds the person's own settings. Derived from the code, not tested.
+   3. `33d60c78b6` (#8826) limits the change to the `providers:` section
+      (`:39-62`). It finds that section only as a line that is exactly
+      `providers:` (`:42`). A file that writes the section in another form
+      gets a second `providers:` key at the end (`:43-45`). Derived from
+      the code, not tested.
+6. **Lines that moved.** The live cites of this file are corrected in
+   place where the text says "now". The table maps the others from the
+   commit where the cite was made to `551b3a887f` (by content).
+   `server/index.ts` has 14,915 lines at `551b3a887f`: about 300 lines went
+   to `server/routes/` (`2501e7f04d`), and `897e11112c` also changes it.
+
+   | Cite (commit) | Content | At `551b3a887f` |
+   |---|---|---|
+   | `server/index.ts:728-730`, `:731` (`3aec210`, `fa1a92378`) | the mailbox service in the data folder, the held scrubbers | `:733-735` (`emailService` `:733`) |
+   | `server/index.ts:735`, `:737` (`68e42e6e61`) | `emailService`, the Vault scrubber | `:733`, `:735` |
+   | `server/index.ts:1359` | `mcp-oauth.json` in the data folder | `:1358` |
+   | `server/index.ts:2740` | `setHeldSecretMates` | `:2738` |
+   | `server/index.ts:3914-3922`, `:3922` | the hand-off result, masked for the child | `:3912-3920`, `:3920` |
+   | `server/index.ts:5431` | the spilled full tool result | `:5425` |
+   | `server/index.ts:6237` | `eventBotId` | `:6235` |
+   | `server/index.ts:6287`, `:6294`, `:6338` | the coordinator text, the live reply, the parked files | `:6285`, `:6292`, `:6336` |
+   | `server/index.ts:6313` | "the bus's persistence redactor does not scrub the live event" | `:6291` |
+   | `server/index.ts:6391`, `:6408` (and `:6412`, `:6432` at `3aec210`) | the held scrub of the tool output and input | `:6389`, `:6406` |
+   | `server/index.ts:6352`, `:6661`, `:6769` | the "done" notification chain | `:6350`, `:6659`, `:6767`; the notification at `:6732` |
+   | `server/index.ts:7910`, `:8465` | the "turn-failed" notification | `:7908`, `:8464` |
+   | `server/index.ts:8168`, `:9789` | the browser log lines | `:8167`, `:9788` |
+   | `server/index.ts:14928-14933` (`eb9059671`) | the top-level handler that sends `e.message` | `:14692-14698`, `e.message` at `:14697` |
+   | `server/config.ts:990` (section 3.2) | the call of `writeConfigBackup` | `:953` |
+   | `server/drivers/acp/hermes.ts:84` (section 3.5) | the write of `config.yaml` | `:86` |
+   | `server/drivers/acp/droid.ts:75`, `:84` (section 3.5) | the write of `settings.json` | `:52`, `:54` |
+
+7. **Problems of `changelog.md` section 5.** Fixed: one case of "A file
+   written over after a failed read" (item 1). New: the same theme in
+   `registry-history.json` (item 2) and in the launch cache (item 4.4).
+   New: one case of "A secret or an access right in the wrong place",
+   found and fixed before the release (item 4.2).
+
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 This section reads the range `68e42e6e61..741b0e8684` (upstream main on
@@ -1159,7 +1326,7 @@ Two more exports build on it:
 | File in the data folder | How it is written | Mode | Redaction before the write |
 |---|---|---|---|
 | `config.json` (keys, engines, settings) | `writeFileAtomic(p, JSON.stringify(disk, null, 2), { mode: 0o600 })` (`server/config.ts:991`) | `0o600` | None. It holds the keys in plain text (`SECURITY.md:35-42`) |
-| `config.json.bak.<date>` | A copy before each save (`server/config-backup.ts:103`, called at `server/config.ts:990`). If the copy fails, the save is refused | `0o600` | None |
+| `config.json.bak.<date>` | A copy before each save (`server/config-backup.ts:103`, called at `server/config.ts:990`, `:953` at `551b3a887f`). If the copy fails, the save is refused. The last 10 copies stay, and since `a0a5de52d4` a restore never prunes the copy it reads | `0o600` | None |
 | `bots.json`, `groups.json` | `OwnedFile.write` (`server/registry-store.ts:129`, `:143`) | `0o600` | None |
 | `bots/<id>/SOUL.md` | `writeSoulMirror` → `writeFileAtomic` (`server/bot-folder.ts:28-31`) | `0o600`, folder `0o700` | None |
 | `messages.db` (transcripts, SQLite) | SQLite. The file is made first with `closeSync(openSync(file, "a", 0o600))`, then `chmodSync(file, 0o600)` repairs an old file (`server/message-db.ts:42-46`) | `0o600`, folder `0o700` (`:40`) | `redactBotAuthored` in the store, before the row (`server/store.ts:1133`, `:1155`) |
@@ -1303,7 +1470,11 @@ and the desktop `server.log` (`electron/main.mjs:498`).
 config that holds an API key, with no mode:
 `~/.factory/settings.json` (`server/drivers/acp/droid.ts:75`, `:84`), a
 `config.toml` (`server/drivers/acp/grok.ts:250`, key at `:246`) and a
-`config.yaml` (`server/drivers/acp/hermes.ts:84`). The same `config.toml`
+`config.yaml` (`server/drivers/acp/hermes.ts:84`). (Wrong at `551b3a887f` for two of them:
+`9d238a0a2b`, before `68e42e6e61`, writes `settings.json` and
+`config.yaml` at `0o600` with a `chmod`, `droid.ts:52`, `:54` and
+`hermes.ts:86`, `:88`. Only the `config.toml` writer has no mode. See item
+5 of the section "Changes up to `551b3a887f` (v0.1.199 and after)".) The same `config.toml`
 is written in another function with `0o600` "from its first byte"
 (`server/drivers/acp/grok.ts:404-408`). Both `grok.ts` writers are removed
 at `26a102f16`: the file is deleted (`08555d2757`, v0.1.194). They are back
@@ -1897,4 +2068,12 @@ files). No code writes a file, sets a mode or redacts.
   its source.
 - At `26a102f16`: the whole of `server/drivers/grok-build/`. Only its file
   writes were read, for this file.
-
+- At `551b3a887f`: what `writeFileAtomic` with `durable: false` leaves
+  after a power loss (`registry-history.json`, the launch cache). The
+  options of `server/atomic.ts` were read at `3aec210`, and the file does
+  not change in the range. The effect on a real disk was not tested.
+- At `551b3a887f`: the rest of `server/cloud-backup-stage.ts` (the part
+  before the matched set) and the boot script that reads the stage were
+  not read again for this update.
+- At `551b3a887f`: the Hermes `config.yaml` cases (a failed read, a second
+  `providers:` key) are derived from the code. No test covers them.

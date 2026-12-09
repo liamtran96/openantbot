@@ -1,6 +1,6 @@
 # Localization
 
-Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)", with the Italian guide `docs/localization-it.md`. Its lines are at `741b0e8684`. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and after)", with the hashes that the release recorded, a count of each pack, the notes of batch 24 and a map of the cited lines of `server/index.ts`. Its lines are at `551b3a887f`. Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)", with the Italian guide `docs/localization-it.md`. Its lines are at `741b0e8684`. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
 
 The reference project at commit `e1cc6a290` (2026-11-28). v0.1.186 is its
 latest release. This record covers one row of
@@ -549,6 +549,131 @@ is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
 4. **Problems of section 5:** "A feature added, then removed or
    reversed" for the shared sign-in text (changed on the day it came).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The release v0.1.199 (`e096d48b4c`, #9094) is in the range.
+Each line number in this section is at `551b3a887f`. The packs and
+`source-hashes.json` were compared by a script, key by key, at
+`741b0e8684`, `e096d48b4c` and `551b3a887f`. `scripts/generate-locale.mjs`,
+`server/server-lines.ts`, `server/server-line-packs.ts`,
+`server/language.ts`, `server/user-errors.ts`, `server/chat-notices.ts`,
+`server/person-languages.ts`, `server/host/first-hour-words.ts`,
+`server/brief-words.ts`, `server/screen-words.ts`, `server/thread-title.ts`
+and `docs/localization*.md` do not change in the range. So the rules of
+sections 3.5 to 3.8 do not change.
+
+| Change | Commit | Where |
+|---|---|---|
+| The release records the hashes of the translations | `e096d48b4c` (#9094) | `src/locales/source-hashes.json`, `.github/workflows/prepare-release.yml:112` |
+| 22 new `media.*` keys in all 18 packs, with no hash | `97f8ff548c` (after v0.1.199) | `src/locales/*.json` |
+| `en.json` grows from 13,550 to 13,613 keys | the commits of the range | `src/locales/en.json` (13,615 lines) |
+
+1. **The release recorded the hashes** (`e096d48b4c`).
+   1. The release workflow runs `node scripts/generate-locale.mjs
+      --record-hashes` (`.github/workflows/prepare-release.yml:112`) and
+      adds `src/locales/source-hashes.json` to the release commit (`:113`).
+   2. `--record-hashes` keeps a recorded hash. It adds the hash of the
+      English that a new translation was made from, and it drops the
+      hashes of keys and languages that are gone
+      (`scripts/generate-locale.mjs:345-400`). The stale check compares
+      each recorded hash with the hash of the English now
+      (`validateTranslationHashes`, `:103-114`; `recordedTranslationHashes`,
+      `:126-133`).
+   3. The release commit added 2,700 hashes and dropped 25: 18 of
+      `native.placeMove.open` and 7 of `devicesPage.updateAll.body`. The
+      new hashes for each language: de 82, es 88, fr 87, hi 87, ja 106,
+      pt-br 190, zh 105, zh-tw 722, uk 87, vi 87, tr 87, pl 88, ru 88,
+      it 440, ko 92, th 106, fa 72, id 86.
+   4. At `e096d48b4c`, each translated key has a hash, and no hash is
+      stale. So the release did what section 3.5 says: it closed the gap of
+      translations with no hash, one time for each release.
+   5. This answers item 4 of the section "Changes up to `741b0e8684`". At
+      `741b0e8684` no Italian hash was stale. 422 Italian keys had a
+      translation and no hash. The release recorded 440 Italian hashes,
+      and none is stale.
+2. **The gap opens again after the release** (`97f8ff548c`, not in
+   v0.1.199). The commit adds 22 `media.*` keys to `en.json` and to each of
+   the 18 packs, with no hash. A key with no hash is never stale
+   (section 3.5). So for these keys the check sees no change of the
+   English until the next release records them. No hash is stale at
+   `551b3a887f`.
+3. **The keys at `551b3a887f`.** `en.json` has 13,613 keys (13,591 at
+   `e096d48b4c`). The server lines are 527 `server.*` keys, the shell has
+   437 `native.*` keys, and the error texts are 283 `serverError.*` keys.
+   From `741b0e8684` to `e096d48b4c`, 45 keys came in (4 of them
+   `native.placeMove.*Here`), 4 left, and `native.placeMove.back.failed`
+   changed its English. The hash file has 18 languages.
+
+   | Pack | Keys | Of English | Missing | Hashes | No hash |
+   |---|---|---|---|---|---|
+   | de | 5,230 | 38.4% | 8,383 | 5,208 | 22 |
+   | es | 7,370 | 54.1% | 6,243 | 7,348 | 22 |
+   | fa | 2,500 | 18.4% | 11,113 | 2,478 | 22 |
+   | fr | 4,789 | 35.2% | 8,824 | 4,767 | 22 |
+   | hi | 4,647 | 34.1% | 8,966 | 4,625 | 22 |
+   | id | 13,181 | 96.8% | 432 | 13,159 | 22 |
+   | it | 13,529 | 99.4% | 84 | 13,507 | 22 |
+   | ja | 13,351 | 98.1% | 262 | 13,329 | 22 |
+   | ko | 8,585 | 63.1% | 5,028 | 8,563 | 22 |
+   | pl | 8,061 | 59.2% | 5,552 | 8,039 | 22 |
+   | pt-br | 13,613 | 100% | 0 | 13,591 | 22 |
+   | ru | 8,115 | 59.6% | 5,498 | 8,093 | 22 |
+   | th | 12,888 | 94.7% | 725 | 12,866 | 22 |
+   | tr | 6,861 | 50.4% | 6,752 | 6,839 | 22 |
+   | uk | 5,061 | 37.2% | 8,552 | 5,039 | 22 |
+   | vi | 7,041 | 51.7% | 6,572 | 7,019 | 22 |
+   | zh | 12,869 | 94.5% | 744 | 12,847 | 22 |
+   | zh-tw | 13,590 | 99.8% | 23 | 13,568 | 22 |
+
+   In each pack, the 22 keys with no hash are the `media.*` keys of item 2.
+4. **The role name still has three Italian forms.** The pack says
+   "Assistente principale" (`src/locales/it.json:2435`, `:2937`). The
+   first-hour table says "capo di gabinetto"
+   (`server/host/first-hour-words.ts:152`, `:156`). The guide says "Chief
+   of Staff" (`docs/localization-it.md:254`). No commit of the range
+   changes them.
+5. **Notes of batch 24** (checked at `551b3a887f`):
+   1. A server line for a compaction that fills the conversation again at
+      once: `server.compaction.thrashing` (`src/locales/en.json:260`). The
+      compaction host sends it in the language of the conversation
+      (`server/host/conversation-compaction.ts:119`). Only four packs have
+      it: en, de (`de.json:5187`), pt-br (`pt-br.json:286`) and zh-tw.
+      Each other language gets the English line.
+   2. An English text with no key: the card refusal "Only a workspace
+      admin can enter this secret." (`server/routes/secret-cards.ts:32`).
+      The window shows it as the server wrote it. P738 of the plan covers
+      this case.
+   3. The three texts of a place with a name,
+      `serverError.place.unsupportedAt`, `offlineAt` and `signInAt`
+      (`server/user-errors.ts:128-130`, item 6 of the section "Changes up
+      to `741b0e8684`"), are in all 18 packs, each with a hash.
+6. **Lines that moved in `server/index.ts`.** The file has 14,915 lines at
+   `551b3a887f`: about 300 lines went to `server/routes/` (`2501e7f04d`),
+   and `897e11112c` also changes it. The cites of sections 3.6 to 3.8 are
+   at older commits. The text gives the line at `551b3a887f` beside each
+   live cite. This table maps all of them (by content).
+
+   | Cite | Content | At `551b3a887f` |
+   |---|---|---|
+   | `server/index.ts:50` | the import of `server-line-packs.ts` | `:50` (no move) |
+   | `server/index.ts:693` | `appLanguage` | `:693` (no move) |
+   | `server/index.ts:1346` | the cap gate with a server line | `:1344` |
+   | `server/index.ts:2767` | the no-AI notice | `:2763` |
+   | `server/index.ts:5071` | the setup suggestions | `:5062` |
+   | `server/index.ts:7077` | the 409 of a one-to-one send while the server restarts | `:7075` |
+   | `server/index.ts:7551` | the image route that falls back to the main model | `:7549` |
+   | `server/index.ts:9458-9459` | the restart refusal of a room | `:9457-9458` |
+   | `server/index.ts:11564` | `language: appLanguage() ?? ""` | `:11552` |
+   | `server/index.ts:12008` | the presence routes with `THIS_COMPUTER` | `:11999` |
+   | `server/index.ts:12507` | the caller of `sessionExpired` | `:12560` |
+
+7. **Problems of section 5 of `changelog.md`.** None is new. The hash gap
+   between two releases (item 2) is the case of "Tests that fail by
+   chance, and a red main branch" that section 8 already names for this
+   feature: the check cannot see a change of the English for a key with
+   no hash.
+
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 This section reads the range `68e42e6e61..741b0e8684` (upstream main on
@@ -609,7 +734,10 @@ This section reads the range `68e42e6e61..741b0e8684` (upstream main on
    The test checks four of the new terms (`scripts/generate-locale.test.mjs:156-166`).
 4. **The commit records no hash.** `80a088049a` does not change
    `src/locales/source-hashes.json` (`git show --stat`). Whether the hashes
-   of the changed keys were already right is not verified.
+   of the changed keys were already right is not verified. (Answered at
+   `551b3a887f`: no Italian hash was stale at `741b0e8684`, and 422
+   Italian keys had no hash. See item 1.5 of the section "Changes up to
+   `551b3a887f` (v0.1.199 and after)".)
 5. **A reason code next to an English reason** (`1257c5152e`, another
    owner). `cliVersionReader` returns `reason` (English) and now also
    `reasonCode: { code, params }` (`server/procs.ts:570-590`). The codes
@@ -924,7 +1052,8 @@ count a pack as a full read.
      (`src/lib/language-preference.ts:18-20`, `electron/desktop-prefs.mjs:34-36`,
      `:74`). `null` means "no pick". `""` means "follow the system".
    - The server default `config.language`, which the server sends as
-     `language: appLanguage() ?? ""` (`server/index.ts:11564`).
+     `language: appLanguage() ?? ""` (`server/index.ts:11564`; `:11552` at
+     `551b3a887f`).
    - The system language, `navigator.language`.
 2. `effectiveLanguage(choice, serverDefault)` is `choice ?? serverDefault ??
    ""` (`src/lib/language-preference.ts:46-48`). An empty result means the
@@ -964,7 +1093,7 @@ count a pack as a full read.
    (`server/routes/presence.ts:20`, `:28`, `:32`). It records only the owner
    or a Team member, never a guest (`:33-38`). A ping with no session is kept
    under `this-computer` (`server/host/person-languages.ts:16`,
-   `server/index.ts:12008`).
+   `server/index.ts:12008`; `:11999` at `551b3a887f`).
 3. `heard(person, language)` (`server/host/person-languages.ts:62-74`):
    - A bad tag or an empty person is ignored.
    - The same language as before changes only the time in memory. It is not
@@ -1175,11 +1304,11 @@ count a pack as a full read.
      (`server/server-lines.ts:48-55`, `server/index.ts:693`). Before that,
      and in tests, it is English.
    - the person: `forLine(person)`, for example for the team-away line and
-     the no-AI notice (`server/index.ts:2767`).
+     the no-AI notice (`server/index.ts:2767`; `:2763` at `551b3a887f`).
    - the place: `forPlace()`, for example for setup suggestions
-     (`server/index.ts:5071`).
+     (`server/index.ts:5071`; `:5062` at `551b3a887f`).
    - the server setting: `appLanguage()` directly, for example for the usage
-     cap gate (`server/index.ts:1346`).
+     cap gate (`server/index.ts:1346`; `:1344` at `551b3a887f`).
 7. 27 server files use `conversationLanguage`, and 75 files use
    `serverLine(` on 262 lines. Examples:
    - a notification title in `server.notify.*`. The body is the bot's own
@@ -1881,3 +2010,12 @@ for the language of the request text (`server/thread-title.ts:51`, commit
   `26a102f16`" are at the tag.
 - At `26a102f16`: the 1.1 MB cap of the server line bundle, and the
   Indonesian and Persian packs themselves (not backend).
+- At `551b3a887f`: the counts of item 3 of the section "Changes up to
+  `551b3a887f`" come from a script that compares the keys of each pack
+  with `en.json` and `source-hashes.json`. The script was not a test of the
+  reference. The hash values were checked by the same SHA-256 rule as
+  `validateTranslationHashes`, not by a run of
+  `scripts/generate-locale.mjs --check`.
+- At `551b3a887f`: that `server.compaction.thrashing` comes in English for
+  the 15 languages with no line follows from the fallback rule of section
+  3.7. No turn was run.

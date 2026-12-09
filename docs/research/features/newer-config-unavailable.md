@@ -17,6 +17,8 @@ Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
 v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
 at `b73c43d5e`.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the tag v0.1.199) by batch 25: the section "Changes up to `551b3a887f` (v0.1.199 and after)" says that v0.1.199 ships the recovery of `ae6bcd3537`, reads the new field `decider.timeouts` (`d7ece5d3b3`), and maps the lines of `server/index.ts` that moved. A mark "(changed in v0.1.199)" points to it.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main, after v0.1.198, no release yet) by batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" reads `ae6bcd3537`, the load that keeps the rest of an invalid file. A mark "(changed after v0.1.198)" points to it.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", with lines at `68e42e6e61`. The commits from `26a102f16` to `68e42e6e61` are not read one by one for this file.
@@ -74,7 +76,9 @@ and keeps the rest of the file (`server/stored-config.ts:130-144`). That
 helps only a release that has this code. v0.1.198 and each older release
 still ignore the whole file, so the main finding still holds for a person
 who goes back to one of them. See the section "Changes up to `741b0e8684`
-(after v0.1.198)".
+(after v0.1.198)". (changed in v0.1.199) The tag v0.1.199 has this code,
+so a person who goes back to v0.1.199 or later gets the recovery (item 1 of
+the section "Changes up to `551b3a887f`").
 
 ## Changes up to `54a74441f` (v0.1.190)
 
@@ -355,7 +359,8 @@ v0.1.198).
 Batch 24 reads the commit `ae6bcd3537` (#8587, 2026-12-07, "Fish Audio:
 accept s3-pro-free, and keep the rest of an invalid config"). It is in
 `68e42e6e61..741b0e8684`, after the tag v0.1.198, and no release has it
-yet. Each line number in this section is at `741b0e8684`. A mark "(changed
+yet. (changed in v0.1.199: the tag v0.1.199 has it, item 1 of the section
+"Changes up to `551b3a887f`".) Each line number in this section is at `741b0e8684`. A mark "(changed
 after v0.1.198)" in sections 1 to 8 points to this section.
 
 **The main finding changes in one direction only.** A release after
@@ -493,6 +498,100 @@ The commit itself gives an example (item 6).
      switch whose value is not a boolean is dropped, and an absent
      `usageData` or `dailyCheckin` means on (`shared/privacy.ts:62-63`). So
      one bad value of a switch still turns sending on.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads `741b0e8684..551b3a887f` (upstream main, 2026-12-08) for
+this file. The tag v0.1.199 (`e096d48b4c`) is in the range. Each line
+number in this section is at `551b3a887f`, unless a line names another
+commit. A mark "(changed in v0.1.199)" in sections 1 to 8 points to this
+section.
+
+1. **v0.1.199 ships the recovery of `ae6bcd3537`.** The tag v0.1.199
+   holds `ae6bcd3537` (`git tag --contains`). So the section "Changes up
+   to `741b0e8684`" now describes a release, not only upstream main. The
+   main finding of that section changes in this way:
+   - A person who goes back from a later release to v0.1.199 gets the
+     recovery: one bad value is dropped and the rest of the file is kept
+     (`server/stored-config.ts:68-113`).
+   - A person who goes back to v0.1.198 or older still loses the whole file
+     for that run. Item 6 of that section still holds: v0.1.199 can save
+     `tts.fishModel: "s3-pro-free"`, and v0.1.198 refuses that value.
+   - The data format stays at `writes` 2 and `reads` 2
+     (`server/data-format.ts:13`), and the record of v0.1.199 names
+     v0.1.198 as the last published release
+     (`server/data-format-released.json`). So the marker does not stop a
+     start of v0.1.198 on a folder of v0.1.199. The facts are in point 1 of
+     the section "Changes up to `551b3a887f`" of
+     [`store-and-data-format.md`](store-and-data-format.md).
+2. **A new nested field: `decider.timeouts`** (`d7ece5d3b3`, in v0.1.199).
+   - `decider.timeouts` has `roomRoutingMs` and `turnEffortMs`. Each is a
+     whole number from 50 to 30,000 ms
+     (`shared/decider-timeouts.ts:1-2`, `server/decider/config.ts:13`,
+     `:71`). With no value, the decider uses its default timeout, or the
+     Workers AI timeout (`server/decider/index.ts:99`).
+   - A save merges the patch into the timeouts in memory, unless the patch
+     has `replaceTimeouts` (`server/decider/index.ts:155`, `:165`;
+     `deciderPatchSchema` at `server/decider/config.ts:74`, used in the
+     patch schema at `server/config.ts:389`).
+   - **`deciderConfigSchema` is not strict.** It is a plain `z.object`
+     (`server/decider/config.ts:29-72`), and it was one at v0.1.198 too
+     (`:27-69` at `v0.1.198`). The stored schema uses it as it is
+     (`server/config.ts:336`). This closes one item of section 9.
+   - **Going back to v0.1.198 keeps the timeouts in the file.** v0.1.198
+     strips the unknown key `timeouts` at load, with no warning, because the
+     section is not strict. Its save merges each section of the patch over
+     the raw section on disk (`Object.assign(merged, section)`,
+     `server/config.ts:861` at `v0.1.198`, `:855-865` at `551b3a887f`). A
+     decider patch of v0.1.198 cannot name `timeouts`, so the field stays on
+     disk and works again on v0.1.199. Read in the code, and nobody ran it.
+   - **A value out of range is dropped alone.** If a later release widens
+     the range and saves, for example, 60,000 ms, v0.1.199 drops only that
+     value at load, because "a value that is present is dropped alone"
+     (`server/stored-config.ts:47-55`). The warning names
+     `decider.timeouts.roomRoutingMs`, and the decider uses its default. The
+     next decider save that carries `timeouts` writes the whole
+     `timeouts` object from memory and the patch, so the dropped value goes
+     from the file (`server/decider/index.ts:165`,
+     `server/config.ts:861`). A save that does not carry `timeouts` keeps
+     it on disk.
+3. **The lines of `server/index.ts` moved.** `2501e7f04d` moved about 300
+   lines of routes to `server/routes/`, and other commits changed the file.
+   The cites of this file map as follows. The full table is in point 11 of
+   the section "Changes up to `551b3a887f`" of
+   [`store-and-data-format.md`](store-and-data-format.md).
+
+   | Text | Cite in this file | At `551b3a887f` |
+   |---|---|---|
+   | `const cfg = loadConfig()` | `index.ts:771` | `:776` |
+   | `await registry.load(providerConfigs(), ...)` | `index.ts:1393` | `:1395` |
+   | `async function refreshUnsetModelSelections` | `index.ts:2491-2493` | `:2481` |
+   | `healThreadModel` and `followBotModel` | `index.ts:2680-2684` | `:2676-2684` |
+   | `... is unavailable — pick another model` in `beginTurn` | `index.ts:7519-7523` | `:7488` |
+   | "The backup AI is unavailable." | `index.ts:8455`, `:8469` | `:8423` |
+   | `` `${bot.name}'s model is unavailable` `` | `index.ts:9551-9552` | `:9499` |
+   | `persistProviderInstance` | `index.ts:11797-11810`, `:11738-11750` at `741b0e8684` | `:11737-11749` |
+   | `replaceInstances: true` | `index.ts:11799`, `:11740` at `741b0e8684` | `:11739` |
+   | `reloadProviders` with `changedInstanceIds` | `index.ts:11830-11896` | starts at `:11769` |
+
+   So item 5 of the section "Changes up to `741b0e8684`" cites
+   `server/index.ts:11740`; that line is `:11739` at `551b3a887f`.
+4. **Thread rows and the newer-config rule.** `registry.db` has schema
+   version 2 since v0.1.199 (`server/registry-db.ts:20`). v0.1.198 sees
+   the higher version, keeps the file, and runs with the rows off
+   (`server/registry-db.ts:72` and `server/registry-rows.ts:257`, both at
+   `v0.1.198`). So for this file, the rows follow the rule "a newer
+   format must not break an older build". The facts are in point 5 of the
+   section "Changes up to `551b3a887f`" of
+   [`store-and-data-format.md`](store-and-data-format.md).
+5. Section 5 of `changelog.md`:
+   - "A file written over after a failed read" (v0.1.103, v0.1.107,
+     v0.1.151, v0.1.190): the recovery is now in a release (item 1). A
+     dropped instance is still deleted at the next instance save
+     (`server/index.ts:11739`).
+   - "State lost at a restart or a crash": going back to v0.1.198 or older
+     still ignores the whole file for a value that only a later release
+     accepts (item 1). `decider.timeouts` is not such a value (item 2).
 
 ## 2. Files read completely
 
@@ -1149,8 +1248,10 @@ Where we differ, or where the plan is silent:
   `imageGenConfigSchema`: whether they are strict. Resolved at `54a74441f`
   for `liveConfigSchema`: it is not strict (`server/live-config.ts:13-37`).
   `browserEngineConfigSchema` is not strict either
-  (`server/browser/config.ts:46-60`). The other two are still not
-  verified.
+  (`server/browser/config.ts:46-60`). Resolved at `551b3a887f` for
+  `deciderConfigSchema`: it is not strict
+  (`server/decider/config.ts:29-72`, item 2 of the section "Changes up to
+  `551b3a887f`"). `imageGenConfigSchema` is still not verified.
 - Where `engineHomes.start()` is called relative to `registry.load`. If it
   runs later, the instances of the first load are not wrapped by
   `withEngineHomes`.
@@ -1182,3 +1283,9 @@ Where we differ, or where the plan is silent:
   `server/workspace-backup.ts` 405-425, 605-615, `server/index.ts`
   11738-11750, `server/config.test.ts` 2400-2563, `shared/privacy.ts`
   60-63, the whole diff of `ae6bcd3537`.
+- For batch 25: the downgrade of `decider.timeouts` to v0.1.198 and the
+  drop of a value out of range are read in the code, and nobody ran them.
+  The other changes of `d7ece5d3b3` (the room routing and the turn effort
+  that use the timeouts) were not read. The `index.ts` cites of this file
+  that are not in the table of the section "Changes up to `551b3a887f`"
+  (for example `:7433-7482` of section 9) were not mapped.

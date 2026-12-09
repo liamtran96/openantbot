@@ -6,6 +6,13 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the
+tag v0.1.199), for batch 25. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)" has the three route modules that leave
+`server/index.ts`, the port record at listen, the timer of prepared
+conversations, the new order of the thread-rows switch, a clean-stop mark
+outside the stop and a table of the anchors, with lines at `551b3a887f`.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
 v0.1.198), for batch 24. The section "Changes up to `741b0e8684` (after
 v0.1.198)" has the SIGHUP reload and the decode of a path segment, with
@@ -472,7 +479,9 @@ anchors above name.
    - `createRegistry` reads a switch: `OMB_THREAD_ROWS=off|shadow` from the
      environment, else a remote flag that can only turn the rows off, else
      the release default `shadow` (`server/thread-rows-switch.ts:17-25`,
-     `server/registry-dual.ts:248-255`).
+     `server/registry-dual.ts:248-255`). (At `551b3a887f` the state of the
+     folder comes first, and a flipped folder ignores `off`: see "Changes
+     up to `551b3a887f`", item 5.)
    - It keeps the newest registry in a module variable `active`
      (`server/registry-dual.ts:244`). A newer `Store` retires the older
      one (`:251`).
@@ -532,7 +541,8 @@ number in this section is at `741b0e8684`. The commits read completely are
 `4632e41b01` and `235ac17c1a`. `server/index.ts` is read only in ranges
 (see the report of batch 24).
 
-1. **A third signal.** `server/index.ts:12182` installs a SIGHUP listener
+1. **A third signal.** `server/index.ts:12182` (`:12181` at `551b3a887f`)
+   installs a SIGHUP listener
    (`installConfigReloadSignal`, `server/config-reload.ts:182-204`) when
    the server is not a Cloud home and not a hosted workspace. The listener
    reloads `config.json` and does not stop the server. It is off on
@@ -563,7 +573,8 @@ number in this section is at `741b0e8684`. The commits read completely are
 5. **A bad escape in a path segment.** `dispatchRoutes` still has no
    `try` (`server/routes/pass.ts:24-30`). The last catch of
    `handleRequest` answers with `e.status` or 500 and the raw
-   `e.message` (`server/index.ts:14927-14933`). Before `235ac17c1a`, a
+   `e.message` (`server/index.ts:14927-14933`; `:14692-14698` at
+   `551b3a887f`). Before `235ac17c1a`, a
    bad escape such as `%E0%A4%A` made three routes throw a `URIError` into
    that catch. Now each route catches it and answers its own 404
    (`server/routes/phones.ts:95`, `server/routes/team-connections.ts:138`,
@@ -583,11 +594,144 @@ number in this section is at `741b0e8684`. The commits read completely are
 7. **Lines that moved.** `beginTurn` and its `restartHold.assertTurns()`
    are at `server/index.ts:7434`. The last catch of `handleRequest` is at
    `:14927-14933`. The HTTP server is made at `:14938`. The signal handlers
-   are at `:15149` (no change).
+   are at `:15149` (no change). The section "Changes up to `551b3a887f`",
+   item 8, maps them to `551b3a887f`.
 8. **Other commits of the range on `server/index.ts`** change 1 to 12
    lines each for another subject. They are listed in
    [`headless-server.md`](headless-server.md), the same section, item 6.
 9. **Notes of batch 23.** No note of batch 23 names this file.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the backend commits of the range
+`741b0e8684..551b3a887f` (2026-12-08, upstream `main`) that change how the
+server starts, stops and routes a request. The tag v0.1.199
+(`e096d48b4c`) is in the range. Each line number in this section is at
+`551b3a887f`. The commits read are `2501e7f04d` (completely), the index
+and route parts of `897e11112c`, and the start and stop wiring of
+`aa5a77820f`, `c4ec7ec5c6`, `13808e49bb` and `a9229c37c4`.
+`server/index.ts` is read only in ranges.
+
+1. **`server/index.ts` is 14,915 lines** (15,150 at `741b0e8684`). The
+   release commit lowers its cap to the same number
+   (`scripts/testing/file-size-ratchet.test.ts:19`). The route ratchet
+   now allows 73 `path === "/` and 8 `path.match(`, not 79 and 22
+   (`scripts/testing/index-route-ratchet.test.ts:11-12`). The counts at
+   `551b3a887f` are 73, 8, and 6 `path.startsWith(`. Most of the 235
+   lines go because 23 routes move to modules (item 2). One commit of the
+   range still folds lines to stay under the cap: `a9229c37c4` puts its
+   import on the existing line `:516` and its call on the listen line
+   `:14782`, and its message says so ("fold the listen-url write/clear
+   into existing index.ts lines so the ratchet stays green").
+2. **Three route modules take 23 routes** (`2501e7f04d`):
+   `server/routes/routines.ts` (137 lines), `server/routes/connectors.ts`
+   (179) and `server/routes/bot-soul-history.ts` (146). Each is a factory
+   with a deps interface, as rule 2 of `server/routes/README.md` says. One
+   `ROUTES.push` adds the three (`server/index.ts:12342-12396`). There are
+   161 route source files, 158 at `741b0e8684` (a `git ls-tree` count
+   with the tests left out).
+   - **The order did not change in effect.** Before, the same code was
+     `if` blocks after the table (at `741b0e8684:14323`, `:14446`,
+     `:14623`). Now it runs inside the table
+     (`server/index.ts:12577-12578`). Both places are after the sign-in
+     check, the visibility refusal, the bot access check, the admin
+     audit, the backup routes and the stand-in write refusal
+     (`:12540-12578`). The route modules that also answer under
+     `/api/connectors/` are pushed before the three
+     (`server/index.ts:12000-12001`), and no other module matches the
+     moved paths. So no request changes its handler. The comment of the
+     table says the same rule: "server/index.ts runs this right after the
+     auth gate" (`server/routes/table.ts:1`).
+   - **Work before the path match.** The routines handler calls
+     `deps.visibleFor(auth)` and `deps.routines()` for each request that
+     reaches it, before it reads the path
+     (`server/routes/routines.ts:56-57`). `visibleTo` is kept for each
+     viewer (`server/host/visibility-host.ts:48-56`), so the cost is
+     small. Rule 4 of the README asks only for `PASS` on a path that is
+     not its own.
+   - **Casts.** `server/routes/routines.ts:71`, `:78` and `:110` use
+     `as never`, so the type check is off at those calls.
+   - **The deps got stricter.** The cloud author functions `wrote`,
+     `writer`, `recorded` and `forget` are now required
+     (`server/routes/routines.ts:12-23`). The commit says that an optional
+     one "let a missing one silently skip authorship recording".
+3. **The listen line writes a port record** (`a9229c37c4`). The line is
+   now `publishListenUrl(server, DATA_DIR); launchListening();
+   startThreadRows();` (`server/index.ts:14782`). The record removes
+   itself in a `process.once("exit")` hook, not in a stop job
+   (`server/listen-url.ts:32`). So it goes on a graceful stop and on the
+   crash exit, and stays after a kill. [`headless-server.md`](headless-server.md)
+   has the reader.
+4. **Prepared conversations get a timer** (`897e11112c`). The root builds
+   `preparedThreads` in the long line `server/index.ts:1655`. It passes
+   `preparedThreads.hidden` to three route modules (`:12209`, `:13043`,
+   `:13706`). After the task routes it calls `preparedThreads.restore()`
+   and starts a 60 s sweep with `setInterval(...).unref()` (`:12097`). The
+   sweep is not a stop job. A record of a prepared conversation that a
+   stop leaves is removed at the next start by `restore()`
+   (`server/prepared-threads.ts:3`, `:73`). At most 8 wait, each for at
+   most 15 minutes (`:9`, `:11`).
+5. **The store chooses its registry from the folder first**
+   (`aa5a77820f`). `createRegistry` reads the state of the folder, then
+   the switch (`server/registry-dual.ts:285-293`). A folder that is
+   already flipped (rows in `registry.db`) ignores `OMB_THREAD_ROWS=off`
+   with one log line, and ignores the remote flag
+   (`server/thread-rows-switch.ts:29-32`). The order is now: flipped
+   folder, environment, remote flag, release default (`:2-9`). A later
+   refresh of the remote flag never retires a flipped folder
+   (`server/registry-dual.ts:311-319`). The rows start 5 s after the
+   listen, on an `unref` timer (`:303`, `:307`). This corrects item 5 of
+   the section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+6. **A clean-stop mark outside the stop** (`13808e49bb`). The store keeps
+   `registry-history.json` beside `registry.db`
+   (`server/registry-history.ts:11`). At the first load compare of a run
+   it records the start with `lastCleanStop: false`
+   (`server/registry-dual.ts:74-76`, `server/registry-history.ts:157-200`).
+   `close()` marks a clean stop (`server/registry-dual.ts:168`,
+   `server/registry-history.ts:228`). The root calls `closeThreadRows()`
+   in the stop (`server/index.ts:14898`) and also in the maintenance
+   flush of a backup (`:11873`), while the server keeps running. The load
+   compare runs one time for each registry object
+   (`server/registry-rows.ts:531-552`). So after a backup the file says
+   "clean stop" until the next start, and a crash in that time is
+   recorded as clean (`server/registry-history.ts:163-170`). This is an
+   inference from the code. It was not run.
+   [`store-and-data-format.md`](store-and-data-format.md) owns the file.
+7. **SIGHUP on the desktop.** The reload signal of the section "Changes
+   up to `741b0e8684`" is installed when the server is not a Cloud home
+   and not a hosted workspace (`server/index.ts:12181`). So the server
+   child of the desktop app listens for it too (a note of batch 24).
+8. **Lines that moved.** All anchors keep their order.
+
+   | Anchor | At `741b0e8684` | At `551b3a887f` |
+   |---|---|---|
+   | `doctorAtStart(` | `:671` | `:670` |
+   | `createLanShare`, and its import | `:776`, `:527` | `:775`, `:526` |
+   | `on: () => cfg.features?.placesWorkTogether === true` | `:1402` | `:1401` |
+   | `beginTurn` and `restartHold.assertTurns()` | `:7434` | `:7433` |
+   | `closeThreadRows()` in the backup flush | `:11874` | `:11873` |
+   | `createShareComputerRoutes` | `:12000` | `:11999` |
+   | `installConfigReloadSignal(` | `:12182` | `:12181` |
+   | The public app name of `/api/health` | `:12490` | `:12543` |
+   | `dispatchRoutes(ROUTES` | `:12525` | `:12578` |
+   | The last catch of `handleRequest` | `:14927-14933` | `:14692-14698` |
+   | The HTTP server object | `:14938` | `:14703` |
+   | `server.listen(PORT`; `seal()` and `lanShare.start()` | `:15015`, `:15016` | `:14780`, `:14781` |
+   | The listen line with `startThreadRows()` | `:15017` | `:14782` |
+   | `followupsReady = true`, `await enginesRead` | `:15020`, `:15026` | `:14785`, `:14791` |
+   | `createGracefulShutdown({` | `:15074` | `:14839` |
+   | `lanShare.close()` | `:15102` | `:14867` |
+   | `closeThreadRows()`, `markEngineRunClean()`, `bus.flushWithin(1_000)` | `:15133`, `:15135`, `:15139` | `:14898`, `:14900`, `:14904` |
+   | The SIGINT and SIGTERM handlers, the crash guard | `:15149`, `:15150` | `:14914`, `:14915` |
+
+   `server/routes/pass.ts`, `server/routes/table.ts`,
+   `server/routes/README.md`, `server/host/README.md`,
+   `server/graceful-shutdown.ts`, `server/crash-guard.ts`,
+   `server/harness/registry.ts` and `server/parent-port.ts` have no diff
+   in the range, so their cites hold.
+9. **Notes of batch 24.** The SIGHUP note is item 7. The note on
+   `PUT /api/push/presence` is refused here:
+   [`security-model.md`](security-model.md) owns the access rows.
 
 ## 2. Files read completely
 
@@ -1009,7 +1153,9 @@ Edge cases:
 The callback runs these steps in order (checked: `index.ts:15142-15160`):
 
 1. `companyRuntimeReady()`, the speed probe, the tailnet share, the log line
-   "server on http://127.0.0.1:PORT", the launch probe.
+   "server on http://127.0.0.1:PORT", the launch probe. (At `551b3a887f`
+   the log line also writes `listen-url.json`: see "Changes up to
+   `551b3a887f`", item 3.)
 2. Person waits, hand-off requests, the browser sweep, the Cloud team policy
    and roster, app triggers.
 3. After the first engine read: the Chrome launcher and the checkpoint
@@ -1066,6 +1212,9 @@ the last step):
 7. **`dispatchRoutes(ROUTES, ...)`** (checked: `:12583-12584`), with the
    comment "do not add route `if`s below".
 8. About 69 older route `if` blocks after the table (`:12586-15052`).
+   (At `551b3a887f` the ratchet allows 73 `path === "/` and 8
+   `path.match(` in the whole file, and 23 routes left for modules: see
+   "Changes up to `551b3a887f`", items 1 and 2.)
 9. `404` (`:15054`). An error becomes `{status, error, code}`
    (`:15055-15060`).
 
@@ -1482,7 +1631,7 @@ error page (`main.mjs:312-319`).
 | `acp-shutdown.e2e.test.ts:11-72` | SIGTERM during a stalled turn: exit 0, and the partial reply is stored and still there after a restart |
 | `browser-shutdown.e2e.test.ts:107-163` | SIGTERM closes the browsers of the bots. After SIGKILL, the next start closes only the browsers of the crashed server |
 | `file-size-ratchet.test.ts` | A listed file does not grow. A file that is not listed stays under 1,000 lines, or 2,000 |
-| `index-route-ratchet.test.ts` | The counts of six path-check strings in `index.ts` do not go up |
+| `index-route-ratchet.test.ts` | The counts of six path-check strings in `index.ts` do not go up (at `551b3a887f`: 73 `path === "/`, 8 `path.match(`, `index-route-ratchet.test.ts:11-12`) |
 | `server-supervisor.node-test.mjs` | A child that dies in its first boot is not started again. A shutdown also stops a child whose probe is in progress |
 | `window-all-closed.node-test.mjs:17-61` | The app does not quit before start-up ends |
 | `updater-coordinator.node-test.mjs:211-231` | A slow install shows the message and does not try again |
@@ -1744,3 +1893,14 @@ or a known problem of the reference.
 - At `741b0e8684` (batch 24): which other routes branch on a decoded path
   while an allow row of `CLIENT_ALLOW` reads the path with its escapes.
   Only the Skill Burger routes were read.
+- At `551b3a887f` (batch 25): that a crash after a backup is recorded as
+  a clean stop (item 6 of the section "Changes up to `551b3a887f`"). It
+  comes from the code of `server/registry-dual.ts`,
+  `server/registry-rows.ts` and `server/registry-history.ts`. No test was
+  found for it and nothing was run.
+- At `551b3a887f` (batch 25): the new route modules were read for their
+  paths, deps and order only. The tests of the three modules were not
+  read.
+- At `551b3a887f` (batch 25): the cites of sections 3 to 8 at
+  `ed8cb7278`, `54a74441f` and `b73c43d5e` are not mapped. Only the
+  anchors in the table of item 8 are mapped.

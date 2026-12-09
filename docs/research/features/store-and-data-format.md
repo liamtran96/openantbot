@@ -6,6 +6,14 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the
+tag v0.1.199) by batch 25. It reads stage (c1) of Threads in SQLite
+(`aa5a77820f`, `13808e49bb`), the release commit `e096d48b4c` and the
+materialized readers of `c4ec7ec5c6`, and it checks the notes of batch 24
+again. The section "Changes up to `551b3a887f` (v0.1.199 and after)" has
+them, and a mark "(changed in v0.1.199)" points to it. Its point 11 maps
+the lines of `server/index.ts` that moved.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
 v0.1.198) by batch 24. It reads three commits and the notes of batch 23.
 The section "Changes up to `741b0e8684` (after v0.1.198)" has them, and a
@@ -830,7 +838,8 @@ This section reads two commits of batch 22 in the range
    0.1.197, is in 0.1.198 and is on by default.
    - The file: `<data>/registry.db`, mode 0600, made at the first open
      (`server/registry-db.ts:11`, `:63-67`). Schema version 1 in
-     `user_version` (`:14`, `:71-83`).
+     `user_version` (`:14`, `:71-83`). Version 2 since 0.1.199 (changed in
+     v0.1.199, point 2 of the section "Changes up to `551b3a887f`").
    - The pragmas: `busy_timeout = 100`, WAL, `synchronous = NORMAL`,
      `fullfsync`, `checkpoint_fullfsync`, `journal_size_limit` 16 MiB,
      `wal_autocheckpoint = 0` (`server/registry-db.ts:18-26`).
@@ -842,7 +851,9 @@ This section reads two commits of batch 22 in the range
    - Table `registry_meta (key, value)`. The keys are `identity.bots`,
      `identity.groups`, `backfill`, `written_by`, `layout` (`"json"`)
      (`server/registry-rows.ts:295`, `:542-543`), `verify` and
-     `flip_blocked` (`server/registry-verify.ts:289-290`).
+     `flip_blocked` (`server/registry-verify.ts:289-290`). Since 0.1.199
+     `flip_blocked` is in `registry-history.json` (changed in v0.1.199,
+     point 7 of the section "Changes up to `551b3a887f`").
    - Table `tombstones`: made, and not used until stage (c)
      (`server/registry-db.ts:28-29`, `:42-47`).
    - One row for each thread of each bot in `bots.json` and of each room
@@ -912,15 +923,17 @@ This section reads two commits of batch 22 in the range
      failures (`server/registry-rows.ts:297-304`, `:643-654`).
    - A damaged file (SQLite codes 11 and 26) is removed and made again
      from the JSON in a later turn (`server/registry-db.ts:102-108`,
-     `server/registry-rows.ts:470-480`, `:637-648`).
+     `server/registry-rows.ts:470-480`, `:637-648`). Since 0.1.199 it is
+     moved aside and kept (changed in v0.1.199, point 3 of the section
+     "Changes up to `551b3a887f`").
    - A file that is deleted or replaced under the server: a flush looks at
      the inode at most once a second, then builds the file again
      (`server/registry-rows.ts:59-60`, `:617-627`).
    - An open or a start that fails: the state is `failed`, and it tries
      again after 1 minute, then after two times as long each time, up to
      6 hours (`server/registry-rows.ts:663-683`).
-   - A file of a later release (`user_version` above 1): the rows stay off
-     for this run, and the file is not touched
+   - A file of a later release (`user_version` above 1, above 2 since
+     0.1.199): the rows stay off for this run, and the file is not touched
      (`server/registry-db.ts:50-57`, `server/registry-rows.ts:257`).
    - Checkpoints: PASSIVE each 30 s when the WAL is above 1 MB and no
      commit came in the last second, forced at 16 MB, and PASSIVE at close
@@ -946,6 +959,9 @@ This section reads two commits of batch 22 in the range
      (`server/registry-verify.ts:259-269`, `:286-292`). After the repair of
      a bot it queues a whole save of `bots.json` (`:282`,
      `server/registry-dual.ts:61`).
+     Since 0.1.199 the block and the counts go to `registry-history.json`
+     (changed in v0.1.199, point 7 of the section "Changes up to
+     `551b3a887f`").
    - It does not turn the rows off, does not fall back and does not tell
      the doctor. Its counts go to the Cloud health report
      (`server/registry-dual.ts:158-163`, `:287-291`,
@@ -1269,7 +1285,9 @@ One note was not applied: the no-downgrade rule of the server install is in
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 Batch 24 reads three commits of `68e42e6e61..741b0e8684` (upstream main,
-2026-12-07, after the tag v0.1.198, no release yet): `1796a926ac` (the step
+2026-12-07, after the tag v0.1.198, no release yet; (changed in v0.1.199)
+the tag v0.1.199 has all three, see the section "Changes up to
+`551b3a887f`"): `1796a926ac` (the step
 rule against the last published release), `ae6bcd3537` (the load of a
 `config.json` with bad values) and `6d20303b69` (an index of the owner of a
 thread). It also applies the notes that batch 23 left for this file. Each
@@ -1305,7 +1323,8 @@ v0.1.198)" in sections 1 to 9 points to this section.
       `record-data-format.mjs:75-81`). When the field is there,
       `server/data-format.test.ts:37-39` checks the record against it. At
       `741b0e8684` the record has no `published` field, because no version
-      bump came after the commit.
+      bump came after the commit. Since `e096d48b4c` (v0.1.199) it has one
+      (point 1 of the section "Changes up to `551b3a887f`").
    - The step rule is now in two copies: `dataFormatStepProblem` in
      `server/data-format.ts:120-129`, and a copy in the script, "so
      prepare-release.yml runs without installing dependencies"
@@ -1444,6 +1463,276 @@ v0.1.198)" in sections 1 to 9 points to this section.
    - "State lost at a restart or a crash": the index of point 4 holds no
      state, so a restart cannot leave it wrong. Point 2 closes a path to a
      rollback onto a release that cannot read the data.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads the commits of `741b0e8684..551b3a887f` (upstream main,
+2026-12-08) that change this file: `aa5a77820f` and `13808e49bb` (stage
+(c1) of Threads in SQLite), `e096d48b4c` (the release v0.1.199: the
+`published` block and the ratchet tests), and the materialized readers of
+`c4ec7ec5c6`. The tag v0.1.199 holds `aa5a77820f`, `13808e49bb` and
+`c4ec7ec5c6`. It does not hold `551b3a887f`, which changes only the room
+feed (`server/message-db-thread-summaries.ts`). All lines in this section
+are at `551b3a887f`, unless a line says another commit.
+
+1. **The data format stays 2/2, and the record now names the published
+   release** (`e096d48b4c`).
+   - `server/data-format-released.json` is now `{"version": "0.1.199",
+     "writes": 2, "reads": 2, "published": {"version": "0.1.198",
+     "writes": 2, "reads": 2}}`. This is the first record with the
+     `published` field (point 2 of the section "Changes up to
+     `741b0e8684`" said that no record had it).
+   - `DATA_FORMAT` is still `{ writes: 2, reads: 2 }`
+     (`server/data-format.ts:13`). The type of the field is at `:112-113`.
+     `server/data-format.test.ts:36-39` checks the record against
+     `published`. The test also looks for the strings
+     `--select-published` and `--published` in the release workflow.
+   - So stage (c1) needs no new format. A person can go back from 0.1.199
+     to 0.1.198 and the marker does not stop the start. Point 5 says what
+     0.1.198 then does with `registry.db`.
+   - The file-size ratchet of the release
+     (`scripts/testing/file-size-ratchet.test.ts`): `server/index.ts`
+     goes from 15,150 to 14,915 lines. `server/store.ts` stays at 2,246
+     and `server/config.ts` at 1,191. The route ratchet of `index.ts` goes
+     from 79 to 73 for `path === "/` and from 22 to 8 for `path.match(`.
+2. **`registry.db` has schema version 2** (`aa5a77820f`). This corrects
+   point 2 of the section "Changes up to `68e42e6e61` (v0.1.198): the
+   thread rows" (version 1) and the tables of 4.2 and 4.5.
+   - `REGISTRY_DB_VERSION = 2` (`server/registry-db.ts:20`). The comment
+     at `:19` gives the ladder: 1 is stage (b), 2 is stage (c1), 3 is a
+     flipped folder.
+   - The pragmas do not change (`server/registry-db.ts:24-32`):
+     `busy_timeout` is still 100 ms.
+   - The table `threads` gets seven virtual columns from the record:
+     `order_at`, `archived_at`, `closed_at`, `deleted_at`, `pinned`,
+     `opened_by` and `creation_key` (`server/registry-db.ts:43-50`). They
+     have no type, and the table is not STRICT, "so an odd value inside a
+     JSON record never refuses a row commit that the JSON file accepts"
+     (`:34-35`).
+   - Three new indexes (`server/registry-db.ts:54-57`): `threads_list`
+     on `(owner_kind, owner_id, order_at DESC, seq)` for the rows that are
+     not deleted, not archived and not from a routine run; `threads_opened_by`;
+     and `threads_creation_key` on `(owner_kind, owner_id, creation_key)`.
+     The last one is not UNIQUE, so two threads of one owner can have the
+     same creation key in the rows.
+   - Nothing reads the new columns yet. The reader is stage (c2), at
+     `reads` 3.
+   - **The upgrade from version 1 drops all the rows.** A version-1 file
+     is upgraded in one transaction: `DROP TABLE threads`, then the keys
+     `backfill`, `identity.bots` and `identity.groups` are deleted from
+     `registry_meta` (`server/registry-db.ts:102-116`). So the first start
+     of 0.1.199 writes every row again, as a first backfill does. Before
+     the upgrade, `openRegistryDb` refuses when the folder is flipped or
+     when `bots.json` or `groups.json` cannot be read (`:92-101`). That
+     refusal is a plain `Error`, so the rows go to `failed` and try again
+     with the backoff of point 6.
+   - A file with a higher version still throws `RegistryDbVersionError`,
+     and the rows stay off for the run (`server/registry-db.ts:68-74`,
+     `:90`, `server/registry-rows.ts:263`).
+3. **A damaged `registry.db` is moved aside, not deleted.** This corrects
+   point 6 of the section "the thread rows" ("removed and made again") and
+   the 4.2 table.
+   - `moveDamagedRegistryDb` renames the file to
+     `registry.db.damaged-<ms>`, with `-<n>` when that name is taken, and
+     removes the WAL and SHM sidecars (`server/registry-db.ts:136-150`).
+     Its doc comment says "never deleting it". The detection is unchanged:
+     SQLite codes 11 and 26 (`:154-158`).
+   - Nothing prunes the `registry.db.damaged-*` copies. Each damage leaves
+     one more full copy of the threads in the data folder. The workspace
+     backup sets them aside (`server/workspace-backup-policy.ts:61`).
+   - The doctor check: when the file is damaged and `mayDiscardRows` is
+     false, the finding is a problem with `fixable: false`, and the fix
+     refuses with "Left registry.db alone..."
+     (`server/doctor/checks/registry-db.ts`).
+4. **The state of the folder fences every path that can discard rows**
+   (`13808e49bb`, new file `server/registry-state.ts`, 133 lines).
+   - `inspectRegistryDb` opens `registry.db` read-only, with a timeout of
+     100 ms, and reads `user_version` and `layout`
+     (`server/registry-state.ts:36-63`). A file that it cannot read gives
+     "unreadable".
+   - `inspectRegistryFiles` reads `bots.json` and `groups.json` whole with
+     `readFileSync` and gives each to `JSON.parse`. It looks for a record
+     with `threadsIn` (`server/registry-state.ts:66-99`). A DM room does
+     not count.
+   - `folderState` says that the folder is flipped when `user_version` is
+     3 or more, when `layout` is not `"json"`, or when a record has
+     `threadsIn` (`server/registry-state.ts:103-115`). `mayDiscardRows`
+     is false for a flipped folder and for files that cannot be read
+     (`:121-133`).
+   - The fences in `server/registry-rows.ts`: the delete of an owner in a
+     flush (`:298-299`), the open (`:486-493`), the check of `layout` in a
+     rebuild (`:523-524`), the clear of a fresh backfill (`:554-555`), the
+     delete of owners that are in neither file (`:580`, which now also
+     needs `held.size > 0`), the repair (`:611-612`), the same-file check
+     (`:676-678`), the reset (`:694-702`) and the failure path
+     (`:711-716`). Each one leaves the rows in place: it skips the delete, or
+     it stops the rows with a reason.
+   - The switch of the rows reads the folder state first. In a flipped
+     folder it always gives `shadow`, with the source "flipped folder". It
+     ignores `OMB_THREAD_ROWS=off` with one log line and ignores the remote
+     `rowsOff` flag (`server/thread-rows-switch.ts`).
+   - **`folderState` parses both JSON files in full each time it runs,
+     on the event loop.** It runs at the start (`server/registry-dual.ts:287`),
+     at each refresh of the hourly flag (`:313`), at each Cloud health
+     report (`:340`, called from `server/cloud-health.ts:372`), and in a
+     flush that deletes an owner (`server/registry-rows.ts:299`). On a
+     large `bots.json` each of these calls blocks the server for the time
+     of one full parse. Stage (b) took care to never give the whole file to
+     one `JSON.parse` (point 4 of the section "the thread rows").
+5. **What 0.1.198 does with a version-2 file** (read at `v0.1.198`).
+   0.1.198 has `REGISTRY_DB_VERSION = 1`. It throws
+   `RegistryDbVersionError` for a higher version, and the rows stay `off`
+   for the run. The file is not touched (`server/registry-db.ts:3-4`,
+   `:72` and `server/registry-rows.ts:257`, both at `v0.1.198`). Its doctor
+   check does not remove a file of a higher version. So a person who goes
+   back to 0.1.198 keeps `registry.db`. When 0.1.199 starts again, the
+   stored identity of each file that 0.1.198 wrote does not match, and
+   those owners are compared and written again. The design names this
+   rollback (`docs/design/threads-in-sqlite.md:722`).
+6. **The load-compare at start** (`aa5a77820f`, new file
+   `server/registry-load-compare.ts`, 219 lines).
+   - It runs once, before the first rebuild, on the text that the server
+     loaded (`server/registry-rows.ts:531-552`,
+     `server/registry-load-compare.ts:88-219`). Its result is `clean`,
+     `behind`, `wrong` or `skipped`. `behind` is given only when no file
+     matched its stored identity (`:110-111`).
+   - A file that is `wrong` is not trusted, and its owners are written
+     again (`server/registry-rows.ts:558`).
+   - It yields once for each owner (`server/registry-load-compare.ts:199`),
+     not each 5 ms as the rest of the rows do (`server/registry-rows.ts:198`).
+     It also gives each task to `JSON.parse` (`:42`). So one bot with ten
+     thousand threads is one step that the event loop cannot break.
+   - It compares the list order with the JSON as it was read
+     (`server/registry-load-compare.ts:187-197`), not with memory as the
+     design says. It skips a thread id that two owners hold
+     (`:122-130`, `:181`, `:189`).
+   - The loop of a non-damaged failure is still there: the failure path
+     calls `onSettled`, which queues the next flush
+     (`server/registry-rows.ts:708-724`, the call at `:723`). The stop with
+     the retry backoff starts at `:733`, and its delay is at `:750`.
+7. **`registry-history.json` holds what the flip needs** (`aa5a77820f`,
+   new file `server/registry-history.ts`, 277 lines). This corrects point 7
+   of the section "the thread rows": `flip_blocked` is no longer written to
+   `registry_meta`. The verifier now records its pass in the history file
+   (`server/registry-verify.ts`).
+   - The limits (`server/registry-history.ts:11-15`): 30 starts, 14 days of
+     verifier passes, 3 clean starts and 7 days before a block ends.
+   - `recordRegistryStart` adds the start and its load-compare counts. A
+     `wrong` result sets `flipBlocked` and sets the clean count to 0. A
+     `clean` result adds 1 and ends the block after 3 clean starts and 7
+     days (`server/registry-history.ts:157-196`). A `behind` or `skipped`
+     start does not set the count to 0. So the 3 clean starts need not be
+     "in a row", as the design says (`docs/design/threads-in-sqlite.md:973`).
+   - `recordRegistryVerifyPass` reads, changes and writes the file for each
+     pass (`server/registry-history.ts:199-225`). `markRegistryCleanStop`
+     marks a clean stop (`:228-233`, called at close from
+     `server/registry-dual.ts:168`). `summarizeRegistryHistory` gives the
+     counts to the health report (`:244-277`).
+   - **A backup marks a clean stop while the server runs.** The
+     maintenance flush of a workspace backup calls `closeThreadRows()`
+     (`server/index.ts:11873`). That calls `close()` of the registry, and
+     `close()` calls `markRegistryCleanStop` when `started` is true
+     (`server/registry-dual.ts:161-169`, `:322-324`). `close()` does not set
+     `started` to false. The next save opens the rows again, but the
+     load-compare and its start record run only once for each registry
+     object (`loadCompareRan`, `server/registry-rows.ts:531-532`,
+     `recordRegistryStart` from `server/registry-dual.ts:74-75`). So
+     `lastCleanStop` stays true. If the server crashes later in the same
+     run, the next start records `cleanStop: true`
+     (`server/registry-history.ts:163-170`). This is an inference from the
+     code: no test covers it. The C-server reader of batch 25 found it
+     (proposal P1744 in [`composition-root`](../../plan/composition-root.md)).
+   - The write is atomic, mode 0600, not durable, and a failure is ignored
+     (`server/registry-history.ts:135-141`).
+   - **A history file that cannot be read is written over.**
+     `readRegistryHistory` gives an empty history (`flipBlocked` false) when
+     the file is not valid JSON, cannot be read, or has a `v` that is not 1.
+     It writes no log line (`server/registry-history.ts:112-133`). The next
+     start or verifier pass writes that empty history over the file. So a
+     damaged file loses the block that a `wrong` result set, and the 7-day
+     wait. The flip (stage d) is not built, so no flip can follow yet.
+   - The workspace backup leaves the file out
+     (`server/workspace-backup-policy.ts:56`).
+   - The health report gets the layout and a summary of the history
+     (`server/registry-dual.ts:340`).
+8. **The raw text of `bots.json` stays in memory for the whole run.**
+   `DualRegistry` keeps `initialLoadedRaw` and `initialLoadedTexts`
+   (`server/registry-dual.ts:47-48`). The raw text is set at `:86` and
+   `:98`, and the split text at `:249`, for the load-compare. Nothing
+   clears them after the compare. `JsonRegistry` lets go of its own
+   `loaded` text after the first write
+   (`server/registry-store.ts:169`), and the design says that the text is
+   let go of (`docs/design/threads-in-sqlite.md:675-677`).
+9. **The readers of a flipped folder materialize the threads from the
+   rows** (`c4ec7ec5c6`, `server/registry-folder.ts`, 187 lines; only this
+   part was read).
+   - `readRegistryFolder` fills the threads of a record from `registry.db`
+     only when a record has `threadsIn` or the database is flipped, and it
+     removes `threadsIn` from the result. `loadRowsByOwner` opens the
+     database read-only with a timeout of 5,000 ms and reads
+     `ORDER BY owner_id, seq`. `dbIsFlipped` gives false when it cannot
+     read the file.
+   - The fast path of `text()` opens `registry.db` again for each part
+     that is not cached.
+   - New: `materialized()` and `materializedRegistryRecords`. The
+     workspace backup writes the threads inline through `inlineRegistry`.
+   - The rest of `c4ec7ec5c6` (the Cloud backup stage,
+     `server/cloud-backup-stage.ts`) was not read.
+10. **The design does not change in the range.** Its release table still
+    gives (c1) as "next" at 2/2 and A3 and A4 as "not built"
+    (`docs/design/threads-in-sqlite.md:104-112`). A3 shipped in
+    `1796a926ac` (point 2 of the section "Changes up to `741b0e8684`").
+11. **The lines of `server/index.ts` moved.** `2501e7f04d` moved about 300
+    lines of routes to `server/routes/`, and `897e11112c`, `bfefcb28e6`
+    and others changed the file. A cite labelled at `741b0e8684` maps as
+    follows: lines 477 to 12,342 move up 1; lines 12,343 to about 14,184
+    move down 53; after that, map by the text. A cite labelled at an older
+    commit was checked by its text. The anchors at `551b3a887f`:
+
+    | Text | At `741b0e8684` | At `551b3a887f` |
+    |---|---|---|
+    | `dataFormatAtStart("check", ...)` | `:659` | `:658` |
+    | the data-folder lease | `:661` | `:660` |
+    | `dataFormatAtStart("stamp", ...)`, `doctorAtStart` | `:671` | `:670` |
+    | `const cfg = loadConfig()` | `:777` | `:776` |
+    | `await registry.load(providerConfigs(), ...)` | `:1396` | `:1395` |
+    | `function threadBusy` | `:2178` | `:2177` |
+    | `function botAtThreadCapacity` | `:2187` | `:2186` |
+    | `function canAdmitDirectTurn` | `:2197` | `:2196` |
+    | the data tools of a turn (`dataEngine.installed()`) | `:2370` | `:2369` |
+    | `async function refreshUnsetModelSelections` | `:2482` | `:2481` |
+    | `const testedAi = createTestedAi` | `:2727` | `:2726` |
+    | `const store = new Store(` | `:2732` | `:2731` |
+    | `testedAi.seed(` | `:2811` | `:2810` |
+    | `const handedLines` | `:3844` | `:3843` |
+    | `function startTurn` (`batchSaves`) | `:7387` | `:7386` |
+    | `... is unavailable — pick another model` | `:7489` | `:7488` |
+    | "The backup AI is unavailable." | `:8424` | `:8423` |
+    | `` `${bot.name}'s model is unavailable` `` | `:9500` | `:9499` |
+    | `persistProviderInstance` (`replaceInstances: true` at `:11739` at `551b3a887f`) | `:11738-11750` | `:11737-11749` (`:11739`) |
+    | `changedInstanceIds` in the reload of instances | `:11772` | `:11771` |
+    | the maintenance flush: `closeMessageDb(); closeThreadRows()` | `:11874` | `:11873` |
+    | the attachment-name wait (`attachmentNamesReady()`) | `:12507` | `:12560` |
+    | the data tools list (`isDataToolsList`) | `:12914` | `:12967` |
+    | `GET /api/internal/session-search` | `:13284` | `:13337` |
+    | `startThreadRows()` at the listen line | `:15017` | `:14782` |
+    | the stop: `flushLaterSaves(); closeMessageDb(); closeThreadRows()` | `:15133` | `:14898` |
+
+    `replaceInstances: true` is now at one place only (`:11739`). Each cite
+    of this file that names `replaceInstances` at `server/index.ts:11799`
+    or `:11738-11750` points there.
+12. Section 5 of `changelog.md`:
+    - "A file written over after a failed read": point 7. A damaged
+      `registry-history.json` reads as empty and the next write puts the
+      empty history over it.
+    - "One slow or stuck part blocks all the others": the full parse of
+      point 4 at each health report and flag refresh, and the steps of one
+      owner of point 6.
+    - "Memory and the number of processes": the raw text of point 8, and
+      the copies of point 3 that are never pruned.
+    - "State lost at a restart or a crash": point 2. The first start of
+      0.1.199 writes all rows again. The JSON is still the truth, so no
+      thread is lost.
 
 ## 2. Files read completely
 
@@ -2092,8 +2381,8 @@ At `ed8cb7278` they did not change, except one merge of the `vps` section
    and keeps the valid instances. A `replaceInstances` save still deletes
    each instance that the load dropped, and writes the default fleet only
    when the load dropped all of them (`server/config.ts:925-935`,
-   `:1100-1102`, `server/index.ts:11738-11750` at `741b0e8684`) (changed
-   after v0.1.198, point 3).
+   `:1100-1102`, `server/index.ts:11738-11750` at `741b0e8684`,
+   `:11737-11749` at `551b3a887f`) (changed after v0.1.198, point 3).
 
 New in this file: two writers change `config.json` with no dated copy.
 `migrateLegacyFeatureFlags` at each start (`server/legacy-feature-flags.ts:22`)
@@ -2136,7 +2425,7 @@ so they can race a running server.
 | `bots.json`, `groups.json` | JSON arrays | none | many field repairs, section 3.6 |
 | `messages.db` | SQLite, WAL | none (no `user_version`) | `ADD COLUMN`, `IF NOT EXISTS`, full-text rebuild, legacy JSON import |
 | `runtime.db` | SQLite, WAL | `version: 1` inside each row (`server/runtime/store.ts:86`) | `IF NOT EXISTS`, legacy JSON import |
-| `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`) |
+| `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`). Since 0.1.199: `user_version = 2`, a v1 file is upgraded by a drop of all rows, and a damaged file is moved aside to `registry.db.damaged-<ms>` (changed in v0.1.199, points 2 and 3 of the section "Changes up to `551b3a887f`") |
 | `events/<threadId>.ndjson` | one JSON event on each line | none | see `event-bus-fold.md` |
 | Other JSON stores | `server/command-allowlist.ts`, `server/fleet.ts` and others | `"version": 1`, and a higher one throws or loads empty (`CONTRIBUTING.md:183-188`) | not read |
 | `bot-link-commands.json`, `skills-library/usage.json`, `routines.json` (batch 23, lines at `68e42e6e61`) | JSON, mode 0600 | `v: 1` or `version: 1` (`server/bot-link/link-grants.ts:16`, `server/skill-usage.ts:17-20`) | a damaged `bot-link-commands.json` reads as no grants, and the next change writes over it. `usage.json` and `routines.json` refuse to write while they cannot be read (`server/skill-usage.ts:51`, `server/routines.ts:1493-1495`) |
@@ -2212,7 +2501,7 @@ two databases set no `cache_size`.
 | `messages.db` | WAL (`server/message-db.ts:51`) | `NORMAL`, `FULL` for follow-ups and deletes (`:51`, `:230-239`) | 5000 ms (`:51`) | 64 MiB (`:51`) | `MEMORY` (`:51`) | not set | not set |
 | `runtime.db` | WAL (`server/runtime/store.ts:237`) | `NORMAL` (`:238`) | 5000 ms (`:236`) | 64 MiB (`:239`) | `MEMORY` (`:240`) | not set | not set |
 | `bursts.db` | WAL (`server/burst/store.ts:81`) | `NORMAL` (`:82`), new in v0.1.190 | 5000 ms (`:80`) | 64 MiB (`:83`) | `MEMORY` (`:84`) | not read | not read |
-| `registry.db` (new in v0.1.198, lines at `68e42e6e61`) | WAL (`server/registry-db.ts:20`) | `NORMAL`, with `fullfsync` and `checkpoint_fullfsync` (`:21-23`) | 100 ms (`:19`). The design says 5000 ms after the flip | 16 MiB (`:24`) | not set | not set | 1 (`:14`, `:77`) |
+| `registry.db` (new in v0.1.198, lines at `68e42e6e61`) | WAL (`server/registry-db.ts:20`) | `NORMAL`, with `fullfsync` and `checkpoint_fullfsync` (`:21-23`) | 100 ms (`:19`). The design says 5000 ms after the flip | 16 MiB (`:24`) | not set | not set | 1 (`:14`, `:77`). 2 since 0.1.199 (`server/registry-db.ts:20` at `551b3a887f`) |
 
 `registry.db` also sets `wal_autocheckpoint = 0` (`server/registry-db.ts:25`
 at `68e42e6e61`). A timer of the row writer runs PASSIVE checkpoints
@@ -2465,8 +2754,8 @@ Each point has a reason of one of these kinds:
 |---|---|---|
 | State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`). Since v0.1.198 a save that fails after its rename is written over by the next save, but not when the server stops first (`server/atomic.ts:136-148` at `68e42e6e61`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
 | The same work done or delivered two times, or lost | Message upsert on `(thread_id, id)`. Command receipts in one transaction. Enqueue dedupe (`server/runtime/runtime.ts:236-239`). A rerun can repeat an outward action that the port does not see. A report is at least once, a poll at most once. Parked and woken are two transactions | Points 8, 9, 10 |
-| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22). Since `ae6bcd3537` it loses only the instances that the load dropped (changed after v0.1.198, point 3). (batch 23) Of the new files of v0.1.198, `usage.json` refuses to write, and `bot-link-commands.json` writes over a damaged file (`server/bot-link/link-grants.ts:20-22`, `:34-39` at `68e42e6e61`) | Points 3, 4 |
-| One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`). Since v0.1.198 the thread rows run their start and repairs in slices of 5 ms, but a lasting failure of a row commit can make a new try in each turn of the event loop (section "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11) | Point 14, P1536 |
+| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22). Since `ae6bcd3537` it loses only the instances that the load dropped (changed after v0.1.198, point 3). (batch 23) Of the new files of v0.1.198, `usage.json` refuses to write, and `bot-link-commands.json` writes over a damaged file (`server/bot-link/link-grants.ts:20-22`, `:34-39` at `68e42e6e61`). Since v0.1.199 a damaged `registry-history.json` reads as empty and is written over, which drops the flip block (section "Changes up to `551b3a887f`", point 7) | Points 3, 4 |
+| One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`). Since v0.1.198 the thread rows run their start and repairs in slices of 5 ms, but a lasting failure of a row commit can make a new try in each turn of the event loop (section "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11). Since v0.1.199 the folder state parses both JSON files in full at each Cloud health report and flag refresh, and the load-compare yields only between owners (section "Changes up to `551b3a887f`", points 4 and 6) | Point 14, P1536 |
 | Tests that fail by chance | The runtime has a fake Clock with `now` and `monotonic`. The store tests use fake timers. Candidates: `setImmediate` waits, inode checks, real-server starts | The `Clock` trait of `changelog.md` section 7. A test of our store opens an in-memory database |
 
 ## 9. Not verified
@@ -2556,3 +2845,20 @@ Each point has a reason of one of these kinds:
   `:1182-1184`, `:1345` and `:1481`. That a thread added to a second owner
   is missed by the owner index comes from the code of `visit`
   (`server/thread-lookup.ts:78-104`), not from a test.
+- For batch 25 (section "Changes up to `551b3a887f`"): the cost of
+  `folderState` on a large `bots.json`, and the length of one load-compare
+  step for a bot with ten thousand threads, come from the code, not from a
+  run. `aa5a77820f` and `13808e49bb` were read in their code. Of their
+  tests, `server/registry-c1-fences.test.ts`,
+  `server/registry-c1-history.test.ts` and
+  `server/registry-c1-backups.test.ts` were read only for test names and
+  for the duplicate creation key. Of `c4ec7ec5c6`, only
+  `server/registry-folder.ts` was read; `server/cloud-backup-stage.ts` and
+  the Cloud backup stage were not. That 0.1.198 keeps a version-2
+  `registry.db` comes from its code at the tag `v0.1.198`, not from a run.
+  Whether some writer deletes `registry-history.json` (other than a
+  restore of a workspace backup, which leaves it out) was not searched.
+  The cites of `server/index.ts` in this file that are labelled at a
+  commit older than `741b0e8684` were mapped by the text for the anchors of
+  the table in point 11 of that section only; the other old cites were not
+  mapped.

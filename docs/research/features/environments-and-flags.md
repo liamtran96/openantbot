@@ -1,5 +1,7 @@
 # Feature flags and local environments
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the tag v0.1.199), for batch 25: the section "Changes up to `551b3a887f` (v0.1.199 and after)" has `placesWorkTogether` in the config answer, the Auto effort wait as a setting of the file, six new variables, `OMB_THREAD_ROWS` that the data can overrule, and the notes of batch 24. Its line numbers are at `551b3a887f`.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), for batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" has the SIGHUP reload, the MCP token revoke on reload and the start that keeps the good values of a bad file. Its line numbers are at `741b0e8684`.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`.
@@ -185,6 +187,121 @@ What this file adds to the finished research:
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the backend commits of the range
+`741b0e8684..551b3a887f` (2026-12-08, upstream `main`) that add a flag,
+an environment variable or a settings key, or that change a line that
+this file cites. The tag v0.1.199 (`e096d48b4c`) is in the range. Each
+line number in this section is at `551b3a887f`. The commits read for
+this file are `aa5a77820f`, `c4ec7ec5c6`, `13808e49bb` (their variables
+and their start wiring), `34057b388f` (its `server/index.ts` line and
+`docs/feature-flags.md`), `d7ece5d3b3` (its server diff), `a9229c37c4`,
+`a0a5de52d4` and `66d931cf01`. A `git grep` of `process.env.OMB_` and of
+the new `OMB_` names in the code that is not a test gives the variables
+of item 3.
+
+`features` still has 29 keys: `server/config.ts` changes two lines in
+the range, and neither touches the schema of `features`.
+`server/config-reload.ts`, `server/stored-config.ts`,
+`electron/environments.cjs`, `electron/environments-file.mjs`,
+`electron/local-profiles.mjs` and `electron/environment-switch.mjs` have
+no diff in the range, so the section "Changes up to `741b0e8684`" and
+sections 3 and 4 hold for them. `electron/main.mjs` changes three lines,
+each for one other line.
+
+1. **`placesWorkTogether` is now in the answer of `GET /api/config`**
+   (`34057b388f`). The `features` answer names `allPlaces`,
+   `placesWorkTogether` and `moveBetweenPlaces`
+   (`server/index.ts:11583`). The server still reads the flag at each use
+   (`:1401`). The flag now also lets the desktop app link each server
+   that is the person's own, when `allPlaces` is on too. Each such server
+   then links My Cloud itself, with a one-time pairing that the app gets
+   from My Cloud (`docs/feature-flags.md:62`). The desktop code of this
+   was not read. This corrects item 1 of the section "Changes up to
+   `68e42e6e61` (v0.1.198), batch 23", which says that the answer does
+   not name the flag.
+2. **The wait of Auto effort is a setting of the file** (`d7ece5d3b3`).
+   `decider.timeouts.roomRoutingMs` and `decider.timeouts.turnEffortMs`
+   take a whole number of milliseconds from 50 to 30,000
+   (`server/decider/config.ts:13`, `:71`, `shared/decider-timeouts.ts:1-2`).
+   With no value, the wait is 1,500 ms, or 5,000 ms when the decision
+   model runs on Workers AI (`server/decider/index.ts:26`, `:28`,
+   `:97-99`). The fixed `TURN_EFFORT_TIMEOUT_MS` is gone from
+   `server/decider/turn-effort.ts`. The settings window has no field for
+   it: the commit removed the two fields again and says that "the owner
+   prefers smart defaults over toggles". A patch can set the values
+   (`decider: deciderPatchSchema` in `server/config.ts:389`). This
+   corrects the row "A turn or a wait that does not end" of section 8,
+   which cites `server/decider/turn-effort.ts:7` for the 1,500 ms.
+3. **Six new variables, and none is a flag override.**
+
+   | Variable | Commit | What it does | Source |
+   |---|---|---|---|
+   | `OMB_LOCAL_VM_PATH_MAP` | `affd470475` | `<path here>:<path on the host>` for a server in a Podman container. A value that is not two absolute paths is ignored | `server/container-host-path.ts:1-12` |
+   | `OMB_MCP_CLOCK_DIR` | `bfefcb28e6` | a folder that the server gives to an engine process, so each MCP server notes when it first listed its tools | `server/mcp-start-clock.ts:9`, `server/bot-box/env.ts:32` |
+   | `OMB_MCP_LIST_CACHE`, `OMB_MCP_LIST_WAIT_MS` | `bfefcb28e6` | the file of saved tool lists of one MCP mount, which the server sets for the mounts it serves this way; and the wait for the real server, 90 s by default, which tests shorten | `server/mcp-list-front.ts:19-22`, `:24` |
+   | `OMB_TEST_LOOPBACK_CLOUD` | `d4b921748a` | with `1`, a server may ask a Cloud on this computer over plain `http` | `server/routes/bot-link.ts:67-69`, `scripts/control-omb.ts:180-181` |
+   | `OMB_TEST_WORKER_BASE` | `da215c747c` | the first port of a lane of test workers | `server/testing/worker-port.ts:15` |
+
+   - **A test switch in the shipped server.** `dialOriginAllowed` allows
+     plain `http` only when `OMB_TEST_LOOPBACK_CLOUD` is `1`, and then
+     only to `localhost`, `127.0.0.1` or `[::1]`
+     (`server/routes/bot-link.ts:69`, `server/bot-link/protocol.ts:122-126`).
+     The comment says that no install sets it (`:67-68`). The code that
+     reads it ships in every build.
+   - **A red main branch.** `d4b921748a` added that variable with no
+     decision for the bot box, so the test that lists each `OMB_` name
+     failed on `main`. `66d931cf01` adds it to the server-only names
+     (`server/bot-box/env.test.ts:58`). The theme of section 5 of
+     `changelog.md` is "Tests that fail by chance, and a red main branch".
+     The two MCP list variables are server-only too (`:12`).
+4. **`OMB_THREAD_ROWS` can be overruled by the data** (`aa5a77820f`).
+   The variable takes `off` or `shadow` (`server/thread-rows-switch.ts:28`,
+   `:33`). Another word is logged and ignored (`:34`). When the data folder
+   is already flipped to rows, `off` is ignored with one log line, and the
+   remote flag is ignored too (`:29-32`). So an operator who sets `off`
+   gets rows, and only the log says so. The comment gives the reason: a
+   flipped folder cannot go back (`:2-9`). This is one more parse style
+   for section 3.3 (P556). [`store-and-data-format.md`](store-and-data-format.md)
+   owns the rows.
+5. **The MCP client of a named environment** (`a9229c37c4`). The server
+   writes `listen-url.json` in its own data folder. The MCP client with a
+   token reads it from the default folder, or from `OMB_DATA_DIR`
+   (`scripts/mcp-base-url.ts:122`, `server/data-dir.ts:45-46`). So for a
+   named local environment the person must set `OMB_DATA_DIR` or the
+   port (`docs/mcp-server.md:69-72`). [`headless-server.md`](headless-server.md)
+   has the record.
+6. **A restore keeps its source copy** (`a0a5de52d4`). The prune of the
+   dated copies of `config.json` no longer removes the copy that a
+   restore reads from, because "writing the target may still fail"
+   (`server/config-backup.ts:141-146`). Ten copies are still kept (P554).
+7. **The restore of `features` did not change.** `server/workspace-backup-policy.ts`
+   changes one line for the thread rows (`:56`). The lines of the batch
+   23 item 1 hold: `:7-10`, `:21-22`, `:32-39`.
+8. **Notes of batch 24.** `docs/feature-flags.md` has the paragraph on
+   the use count of `skillsLibrary` two times, at `:66-70` and again at
+   `:72-76`. It is an error of the document of the reference. The batch
+   23 item 2 cites the first copy.
+   A note of batch 21 names this file for `launch-fallback.json`. Batch
+   23 put one line about it in
+   [`newer-config-unavailable.md`](newer-config-unavailable.md) only. The desktop app keeps it at
+   `userData/ssh-servers/launch-fallback.json`
+   (`electron/server-install-main.mjs:55`). It holds `{ id, chose, at }`
+   of a server set up over SSH whose tunnel did not open at launch, so
+   the app opened This computer in its place. A file that cannot be read
+   counts as none, and the write uses the default mode, with no temporary
+   file and no error (`electron/ssh-launch.mjs:51-66`). The file holds no
+   secret. It is one more file of the desktop shell that P547 covers.
+9. **Lines that moved.**
+
+   | Cite | At `551b3a887f` |
+   |---|---|
+   | `server/index.ts:12182` (the SIGHUP install, at `741b0e8684`) | `:12181` |
+   | `server/index.ts:11584` (the `features` answer, at `68e42e6e61`) | `:11583` |
+   | `server/index.ts:1403` (`placesWorkTogether`, at `68e42e6e61`) | `:1401` |
+   | `server/index.ts:2814-2826` (the library sweeps at start, at `68e42e6e61`) | `:2812-2824` |
+
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 This section reads the backend commits of the range
@@ -195,7 +312,8 @@ backend diff and in `server/stored-config.ts`, for this file only.
 
 1. **A hangup signal reloads the file** (`4632e41b01`). On a server that
    is not a Cloud home and not a hosted workspace, SIGHUP runs the same
-   reload as the desktop menu (`server/index.ts:12182`,
+   reload as the desktop menu (`server/index.ts:12182`, `:12181` at
+   `551b3a887f`,
    `server/config-reload.ts:182-204`). It is off on Windows (`:190`). The
    steps of the section "Changes up to `b73c43d5e`", item 1, did not
    change; their lines moved to `server/config-reload.ts:113-155`.
@@ -284,7 +402,9 @@ only the notes and the lines that they name were read.
    - The `features` answer of `GET /api/config` names `allPlaces` and
      `moveBetweenPlaces` (`server/index.ts:11584`). It does not name
      `placesWorkTogether`: a search of `server/index.ts` finds that name
-     only at `:1403`.
+     only at `:1403`. (Wrong at `551b3a887f`: `34057b388f` adds it to the
+     answer at `server/index.ts:11583`. See "Changes up to `551b3a887f`",
+     item 1.)
    - The desktop flags are read "from this computer's own `config.json`
      only" (`docs/feature-flags.md:63-64`). The desktop app and the window
      are not read in this batch (`MEMORY.md`, 2026-12-02).
@@ -772,8 +892,9 @@ The changes:
      behind the switch.
    - This file covers only `features`, so this is a note. Section 5: it
      answers "A turn or a wait that does not end" in part. The decision
-     waits up to 1,500 ms before a reply (`server/decider/turn-effort.ts:7`),
-     and now only when the person chooses it. "A feature added, then
+     waits up to 1,500 ms before a reply (`server/decider/turn-effort.ts:7`;
+     at `551b3a887f` a setting of the file, see "Changes up to
+     `551b3a887f`", item 2), and now only when the person chooses it. "A feature added, then
      removed or reversed": on for each person, then off by default, in the
      same range.
 6. **Phone push adds no flag and no variable.** A phone can now mute
@@ -2082,7 +2203,7 @@ changes the key.
 | `promotions` (changed in v0.1.190) | boolean | on | no server gate. `index.ts:11595` and `src/lib/feature-flags.ts:105-108` at `54a74441f` | - | Features page |
 | `continueAfterLimit` (changed in v0.1.193) | boolean | off | `host/continue-after-limit.ts:9` at `eb9059671` | - | Settings → AI, Advanced mode only (`shared/settings-places.ts:56`) |
 | `allPlaces` (v0.1.196) | boolean | off | the desktop app only (`electron/own-places.mjs:168`) at `68e42e6e61` | - | not read (UI) |
-| `placesWorkTogether` (v0.1.198) | boolean | off | `index.ts:1403` at `68e42e6e61` | - | not read (UI) |
+| `placesWorkTogether` (v0.1.198) | boolean | off | `index.ts:1403` at `68e42e6e61` (`:1401` at `551b3a887f`, and in the `GET /api/config` answer at `:11583`) | - | not read (UI) |
 | `moveBetweenPlaces` (v0.1.198) | boolean | off | the desktop app only (`electron/place-move-main.mjs:106`) at `68e42e6e61` | - | not read (UI) |
 
 `docs/feature-flags.md` documents 18 of the 25 keys (18 of 24 at
@@ -2672,7 +2793,7 @@ The numbers P545 to P558 are the proposals of this file.
 |---|---|---|
 | Process control on Windows (lease after a reused pid, v0.1.83, v0.1.138) | Yes, in the lease that the switch moves | Section 3.18. Also: a switch stops the server with a kill on Windows, and a kill writes no deferred save (`store-and-data-format.md:459-463`, `electron/main.mjs:346`) |
 | State lost at a restart or a crash | Yes | A failed rollback "left no lease and no server until a relaunch" (`0b2c12707`, v0.1.145). The active identifier and the running folder can differ after a background swap or a newer click (`electron/main.mjs:270-271`, `:1616`). No `fsync` in the registry write (`electron/environments-file.mjs:29-31`). One bad flag value sends all flags to their defaults at start (`server/config.ts:699-714`). Against: the active identifier is saved last, so a crash in a switch keeps the old folder (`electron/environment-switch.mjs:76-82`) |
-| A turn or a wait that does not end | Yes | The switch has no overall limit (section 3.12). The wait of a profile switch has no limit (`electron/local-profiles.mjs:152-165`). In v0.1.190 the decision of Auto effort, which waits up to 1,500 ms before a reply, is off unless the person chooses it (`server/decider/turn-effort.ts:7`, `server/decider/index.ts:77-81` at `54a74441f`) |
+| A turn or a wait that does not end | Yes | The switch has no overall limit (section 3.12). The wait of a profile switch has no limit (`electron/local-profiles.mjs:152-165`). In v0.1.190 the decision of Auto effort, which waits up to 1,500 ms before a reply, is off unless the person chooses it (`server/decider/turn-effort.ts:7`, `server/decider/index.ts:77-81` at `54a74441f`). At `551b3a887f` the wait is 1,500 ms by default, 5,000 ms on Workers AI, and the file can set 50 to 30,000 ms (`server/decider/index.ts:26`, `:28`; section "Changes up to `551b3a887f`", item 2) |
 | A file written over after a failed read | Yes, three files | `environments.json` (`electron/environments-file.mjs:21-23`, `electron/main.mjs:1523-1524`), `profiles.json` (`electron/local-profiles.mjs:45-52`, `:82-87`) and `library-opt-out.json` (`server/skill-library.ts:343-353`). Against: `config.json` (`server/config.ts:885`), `environment-id` (`server/environment.ts:33-43`), the rename (`server/legacy-feature-flags.ts:15-18`), `seed` with `wx` (`electron/clean-workspace.mjs:86-87`) |
 | A feature added, then removed or reversed | Yes | Five flags removed, one retired, the room feed switch removed one release after it came (section 3.9). The "never say workspace" rule reversed, a second local mechanism, a dialog added and removed the next day, a startup screen that became an automatic fallback, spec items not built (section 3.19). In v0.1.190: title rows on the Features page added and removed in the same range, and Auto effort on for each person, then off by default (`10e9fe26a`, `7344b99cd`; `server/decider/index.ts:77-81` at `54a74441f`) |
 | The person's own engine config reaches the bots | Partly | Off by default and switched by the person: `claudeUserMcp`, `claudeUserSkills` (`server/config.ts:649-651`, `server/turn-settings.ts:8-10`). `OMB_CLAUDE_INHERIT_USER_CONFIG=1` adds the whole Claude setup and cannot be switched off from the file (`server/drivers/claude.ts:139-156`). Every environment's server gets all of the desktop's `process.env` (`electron/main.mjs:1113`). The default Claude account uses the person's `~/.claude`, which is outside the data folder (`engines-and-accounts.md:1177`). So the claim "API keys are isolated per environment" (`docs/plans/local-environments.md:29-31`) is true only for named accounts and saved keys |
@@ -2754,3 +2875,15 @@ The numbers P545 to P558 are the proposals of this file.
   main process only.
 - At `741b0e8684` (batch 24): the tests of `ae6bcd3537`
   (`server/config.test.ts`, +122 lines) were not read.
+- At `551b3a887f` (batch 25): the desktop code of `34057b388f` and
+  `b84219e765` (a new bot made on an own server, behind a flag) was not
+  read. Only `docs/feature-flags.md:62` and the server line were read.
+- At `551b3a887f` (batch 25): whether a value of `decider.timeouts` out
+  of its range fails only that value at start (the recovery of
+  `ae6bcd3537`) or the whole `decider` key. From the schema only.
+- At `551b3a887f` (batch 25): whether any build sets
+  `OMB_TEST_LOOPBACK_CLOUD`. Only the comment says that no install sets
+  it (`server/routes/bot-link.ts:67-68`).
+- At `551b3a887f` (batch 25): the cites of sections 3 to 8 at older
+  commits are not mapped. Only the cites in the table of item 9 of the
+  section "Changes up to `551b3a887f`" are mapped.

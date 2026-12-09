@@ -9,7 +9,8 @@ v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193; updated
 on 2026-12-05 to commit `26a102f16`, the tag v0.1.195; updated on
 2026-12-06 to `2bd09a761d` (v0.1.197) and to `68e42e6e61` (v0.1.198), and
 by batch 23 with the notes of batches 20 to 22, and on 2026-12-07 to
-`741b0e8684` (after v0.1.198) by batch 24. The commits from
+`741b0e8684` (after v0.1.198) by batch 24, and on 2026-12-08 to
+`551b3a887f` (v0.1.199 and after) by batch 25. The commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -701,3 +702,148 @@ P1669 and P1670 of batch 24 are in
   2/2 and (c2) at `reads` 3, and makes `user_version` a ladder of 1, 2 and 3
   (`docs/design/threads-in-sqlite.md:11-16`). The second copy of the
   threads stays through (c1). The proposal does not change.
+
+## New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)
+
+The facts are in the research file, section "Changes up to `551b3a887f`
+(v0.1.199 and after)". Each line of the reference here is at `551b3a887f`,
+upstream main on 2026-12-08. The tag v0.1.199 is `e096d48b4c`.
+
+- **P1738 (step 8, with P76). A record that blocks a risky step fails closed
+  when it cannot be read.** A record that says "do not do X yet" (for
+  example "the copy was wrong, do not switch to it") is a row of the store,
+  written in the same transaction as the result that set it. When the
+  record cannot be read, the core treats the step as blocked, returns a
+  typed refusal and does not write over the record. Only a good read can
+  clear the block.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the block of the flip of Threads in
+    SQLite is in a side file, `registry-history.json`. A file that is not
+    valid JSON, cannot be read, or has another `v` reads as an empty
+    history with `flipBlocked` false, and with no log line
+    (`server/registry-history.ts:112-133`). The next start or verifier pass
+    writes that empty history over the file (`:157-196`, `:199-225`,
+    `:135-141`). So a damaged file ends the block that a `wrong` compare
+    set, and the 7-day wait (`:14-15`). The write is not durable and its
+    failure is ignored (`:135-141`). The flip is not built yet, so this is
+    not live. The release problem: "A file written over after a failed
+    read" of `changelog.md` section 5 (v0.1.103, v0.1.107, v0.1.151,
+    v0.1.190).
+  - Done when: a test damages the record, starts the core and checks that
+    the risky step is refused and that the damaged record is still there.
+  - Source: `server/registry-history.ts:11-15`, `:112-141`, `:157-233`,
+    `docs/design/threads-in-sqlite.md:342-353`, `:971-980`.
+
+- **P1739 (steps 8 and 13). The layout of the data folder is one stored
+  value, and a check reads it without a parse of a store file.** The store
+  keeps its layout (for example "rows are the truth") in one row of its
+  meta table. A health report, a flag refresh and a check before a delete
+  read that row. No check parses a whole store file to learn the layout.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `folderState` learns if a folder is
+    flipped by a read of `registry.db` and a full `readFileSync` and
+    `JSON.parse` of `bots.json` and `groups.json`, on the event loop
+    (`server/registry-state.ts:66-115`). It runs at the start
+    (`server/registry-dual.ts:287`), at each refresh of the hourly flag
+    (`:313`), at each Cloud health report (`:340`,
+    `server/cloud-health.ts:372`) and in a flush that deletes an owner
+    (`server/registry-rows.ts:299`). On a bot folder with tens of thousands
+    of threads, each of these blocks the server for one full parse, which
+    stage (b) took care to avoid (`server/registry-dual.ts` slices the
+    text). The release problem: "One slow or stuck part blocks all the
+    others" of `changelog.md` section 5 (v0.1.195, v0.1.196, v0.1.197).
+    The cost is read in the code, and nobody ran it.
+  - Done when: a test counts the reads of the store files during 100
+    health reports, and the count is 0.
+  - Source: `server/registry-state.ts:36-133`,
+    `server/registry-dual.ts:287`, `:313`, `:340`.
+
+- **P1740 (step 8, judgment call). A damaged database that is set aside is
+  kept with a limit, and the doctor names it.** When the store finds its
+  database damaged and the data can be made again, it moves the file aside
+  with a date, keeps at most a small number of such copies, and the doctor
+  lists them with their size.
+  - Kind: better than the reference.
+  - **Problem in the reference:** since 0.1.199 a damaged `registry.db` is
+    renamed to `registry.db.damaged-<ms>` and never deleted
+    (`server/registry-db.ts:136-150`). Nothing prunes these copies, so each
+    damage leaves one more full copy of the threads in the data folder. The
+    workspace backup leaves them out
+    (`server/workspace-backup-policy.ts:61`). Judgment call: no release
+    names it. The move aside itself is the reference's answer to "A file
+    written over after a failed read".
+  - Source: `server/registry-db.ts:136-158`,
+    `server/doctor/checks/registry-db.ts`.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist, batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`.
+
+- **P74 (the format marker and the two-release rule).** The record of
+  v0.1.199 is the first with the field `published`: `{"version":
+  "0.1.199", "writes": 2, "reads": 2, "published": {"version": "0.1.198",
+  "writes": 2, "reads": 2}}` (`server/data-format-released.json`). The
+  test checks the record against it (`server/data-format.test.ts:36-39`).
+  Stage (c1) adds a schema version and two new files and needs no new
+  format: the marker stays 2/2 (`server/data-format.ts:13`). So the marker
+  does not stop a rollback to 0.1.198, and P75 must cover that case. The
+  cites `server/index.ts:654`, `:666` of P74 are `:658`, `:670` at
+  `551b3a887f`.
+- **P75 (`user_version`, checked at open).** The reference now has the
+  ladder that P75 asks for, on `registry.db` only: 1 for stage (b), 2 for
+  (c1), 3 for a flipped folder (`server/registry-db.ts:19-20`). A higher
+  version leaves the file alone and turns the rows off for the run
+  (`:68-74`, `:90`). Two facts for P75:
+  1. The upgrade from 1 to 2 drops the table and the identities, so the
+     first start of 0.1.199 writes all rows again (`:102-116`). This is
+     safe only because the JSON is still the truth. Our upgrade must keep
+     the data when the database is the truth.
+  2. A rollback works: 0.1.198 sees version 2, keeps the file and runs
+     with the rows off (`server/registry-db.ts:72` at `v0.1.198`). Back on
+     0.1.199, the files that 0.1.198 wrote have another identity, and their
+     owners are written again. P75 needs the same test: a newer file, an
+     older program, then the newer program again.
+- **P76 (a failed load can never lead to a save).** Stage (c1) adds the
+  fence that P76 asks for, on the rows: `mayDiscardRows` is false when
+  `bots.json` or `groups.json` cannot be read or the folder is flipped
+  (`server/registry-state.ts:121-133`), and nine paths that delete rows
+  check it first (`server/registry-rows.ts:298-299`, `:486-493`,
+  `:523-524`, `:554-555`, `:580`, `:611-612`, `:676-678`, `:694-702`,
+  `:711-716`). The v1 upgrade refuses on files that cannot be read
+  (`server/registry-db.ts:92-101`). The seed of P76 point 1 did not
+  change: `server/index.ts:2808` of P76 is `:2810` at `551b3a887f`.
+  P1738 is the same rule for a side file that the fence does not cover.
+- **P78 (the pragmas).** The pragmas of `registry.db` do not change in
+  (c1): `busy_timeout` 100 ms (`server/registry-db.ts:24-32`).
+- **P1532 (one store back-end).** Stage (c1) adds two more files to the
+  second copy of the threads: `registry-history.json` and the copies
+  `registry.db.damaged-*`. `DualRegistry` keeps the raw text of
+  `bots.json` and `groups.json` from the start for the whole run
+  (`server/registry-dual.ts:47-48`, `:86`, `:98`), although the design says
+  that it is let go of (`docs/design/threads-in-sqlite.md:675-677`) and
+  `JsonRegistry` lets go of its own copy (`server/registry-store.ts:169`).
+  The cost of two back-ends keeps growing. The proposal does not change.
+- **P1533 (a backup reads one consistent copy).** A workspace backup now
+  writes the threads inline from the rows when the folder is flipped
+  (`server/registry-folder.ts`, `materializedRegistryRecords`, through
+  `inlineRegistry`). It leaves out `registry-history.json`
+  (`server/workspace-backup-policy.ts:56`) and sets aside
+  `registry.db.damaged-*` (`:61`). The reader opens `registry.db` with
+  its own read-only handle and a timeout of 5,000 ms, outside the
+  transaction of the writer. The proposal does not change.
+- **P1536 (an index for each lookup).** `registry.db` gets the indexes of
+  a list query: `threads_list` on owner, `order_at DESC`, `seq` for the
+  threads that are not deleted, archived or from a routine run, and
+  `threads_creation_key` (`server/registry-db.ts:54-57`). The index of the
+  creation key is not UNIQUE, so the rows do not stop two threads with one
+  key. P1536 must make the key UNIQUE for each owner. The load-compare at
+  start yields only between owners, so one owner with ten thousand
+  threads is one step (`server/registry-load-compare.ts:199`).
+- **P1628 (a background write that fails waits).** The loop is still
+  there at `551b3a887f`: a failure that is not damage, outside a rebuild,
+  calls `onSettled` (`server/registry-rows.ts:723`), which queues the next
+  flush. The backoff of a stop starts at `:733`. The cites of P1628 map to
+  `server/registry-rows.ts:708-724` (was `:643-653`) and `:750` (was
+  `:677-682`).

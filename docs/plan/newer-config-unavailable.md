@@ -8,6 +8,7 @@ becomes a decision, a pull request or a choice, and its text leaves this
 file.
 
 - **Steps:** 4, 6.
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199) by batch 25: the section "Batch 25: changes up to `551b3a887f` (v0.1.199 and after)" has new facts for P22, P1182 and P1669, with lines at `551b3a887f`. No new proposal.
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198) by batch 24: the section "Batch 24: changes up to `741b0e8684` (after v0.1.198)" adds P1669 and P1670 and new facts for P10, P22, P1182 and P1562, with lines at `741b0e8684`.
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Update to `26a102f16` (v0.1.195)" adds P1562 and new facts for P22, with lines at `26a102f16`.
 
@@ -283,3 +284,35 @@ whole file.
   because the removal of `driver` leaves a required field that is missing
   (`server/stored-config.ts:52-54`). With P10 the entry stays as raw JSON
   and shows as "unavailable".
+
+## Batch 25: changes up to `551b3a887f` (v0.1.199 and after)
+
+The facts are in the research file, section "Changes up to `551b3a887f`
+(v0.1.199 and after)". Each line of the reference here is at `551b3a887f`.
+No new proposal.
+
+- **P22.** The recovery of `ae6bcd3537` is now in a release, v0.1.199.
+  The downgrade case is unchanged for v0.1.198 and older: v0.1.199 can
+  save `tts.fishModel: "s3-pro-free"`, and v0.1.198 then ignores the
+  whole file. The data format stays 2/2 (`server/data-format.ts:13`), so
+  the marker does not stop that start. A counter-example for P22: the new
+  `decider.timeouts` (`server/decider/config.ts:71`) survives a downgrade.
+  The section is not strict (`:29-72`), so v0.1.198 strips the key at load
+  with no warning, and its save merges over the raw section on disk
+  (`server/config.ts:861` at `v0.1.198`), so the key stays in the file. P22
+  asks for the same result for every section, not only for a section that
+  happens to be a plain object.
+- **P1182.** `decider.timeouts` is a bounded number of the kind that
+  P1182 names: a whole number from 50 to 30,000 ms
+  (`shared/decider-timeouts.ts:1-2`, `server/decider/config.ts:13`). A
+  value out of that range is dropped alone at load
+  (`server/stored-config.ts:47-55`), and the decider uses its default
+  (`server/decider/index.ts:99`). The next decider save that carries
+  `timeouts` writes the object from memory and the patch, so the dropped
+  value goes from the file (`server/decider/index.ts:165`,
+  `server/config.ts:861`). P1182 keeps the raw value and writes it back.
+- **P1669.** The cite `server/index.ts:11738-11750` of P1669 is
+  `:11737-11749` at `551b3a887f`, and `replaceInstances: true` is at
+  `:11739`. `server/config.ts` changes by two lines only in the range (the
+  `decider` patch at `:34` and `:389`), so its cites in P1669 do not move.
+  The facts of P1669 do not change.

@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and after)". It reads `d7ece5d3b3`, `a0a5de52d4`, `74723688cc` and `e096d48b4c`, applies the notes of batch 24, and maps the cited lines of `server/index.ts`. Its line numbers are at `551b3a887f`.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)". It reads the commits `c678d30066`, `73f80c29d0` and `adbf675dcf`. Its line numbers are at `741b0e8684`.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`. `server/app-settings/`, `server/drivers/agents-call.ts`, `server/direct-apply.ts`, `server/routes/app-settings.ts`, `shared/settings-places.ts` and `packages/phone-protocol/src/app-settings.ts` do not change from `2bd09a761d` to `68e42e6e61` (`git diff --stat`).
@@ -126,6 +128,187 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The release v0.1.199 (`e096d48b4c`) is in this range. Each
+line number in this section is at `551b3a887f`. In `server/app-settings/`,
+only `registry-config.ts` (and its test `host.test.ts`) changes in the
+range. `host.ts`, `registry.ts`, `registry-bots.ts`, `places.ts`,
+`server/drivers/agents-app-settings-tool.ts`,
+`server/drivers/agents-tool-cues.ts`, `server/self-help.ts`,
+`server/self-doctor.ts`, `server/stored-config.ts`,
+`server/config-reload.ts` and `shared/settings-places.ts` do not change
+(`git diff --stat 741b0e8684 551b3a887f`). So their lines at `741b0e8684`
+are the same at `551b3a887f`.
+
+| Change | Commit | Where |
+|---|---|---|
+| `ai.routing` takes the two decider time limits | `d7ece5d3b3` (#8787) | `server/app-settings/registry-config.ts:60-73` |
+| The config restore keeps the copy that the person chose | `a0a5de52d4` (#8897) | `server/config-backup.ts:86`, `:107`, `:141-153`, `:186`, `:194` |
+| The in-use refusal reads the busy list from a new module | `74723688cc` (#8985) | `server/routes/instances.ts:31`, `:113-115`, `:118-130`, `:131` |
+| Release v0.1.199 | `e096d48b4c` (#9094) | `package.json:4` |
+
+1. **`ai.routing` takes the decider time limits** (`d7ece5d3b3`, another
+   owner: the decider).
+   1. The entry now checks its value with `deciderConfigSchema`
+      (`server/app-settings/registry-config.ts:60-73`). The value can hold
+      `timeouts.roomRoutingMs` and `timeouts.turnEffortMs`. Each limit is
+      from 50 ms to 30,000 ms (`shared/decider-timeouts.ts:1-2`,
+      `server/decider/config.ts:71`).
+   2. The patch schema adds `replaceTimeouts` (`server/decider/config.ts:74`).
+      For a change of the time limits only, `current(change)` gives
+      `{ timeouts: <old>, replaceTimeouts: true }` (`registry-config.ts:66-70`).
+      So Undo puts back the old limits whole.
+   3. A save merges the time limits with the saved ones, unless
+      `replaceTimeouts` is set (`server/decider/index.ts:155`, `:165`).
+      Test: `server/app-settings/host.test.ts:667-676`.
+   4. The `allowed` text still names only the jobs `roomRouting` and
+      `inboxTriage` (`registry-config.ts:64`). It does not name
+      `jobs.turnEffort` or the time limits.
+   5. The commit removes the inputs for the time limits from Settings (the
+      commit message). So only `config.json` or a bot through `ai.routing`
+      sets them. This is a new case for P901 of the plan: a bot can set a
+      value that no Settings row shows.
+2. **The config restore keeps the chosen copy** (`a0a5de52d4`). This item
+   is about the dated copies `config.json.bak.*` of the save path
+   (`file-modes-atomic-writes-redaction.md` has their mode).
+   1. `pruneConfigBackups(dir, justWritten, restoring?)` now keeps the copy
+      that a restore reads (`server/config-backup.ts:141-153`, the filter
+      at `:146`). `writeConfigBackup` passes its `skip` to the prune
+      (`:107`). `skip` is "a copy that must not be written over or pruned"
+      (`:86`).
+   2. Only `restoreConfigBackup` passes `skip` (`:186`). The save path
+      passes no `skip` (`server/config.ts:953`). The save writes the file
+      with `writeFileAtomic` and mode `0o600` (`server/config.ts:954`).
+   3. The bug before the fix: with 10 copies (`CONFIG_BACKUP_KEEP`,
+      `server/config-backup.ts:16`), the
+      copy that the person chose could be the oldest one. The prune of the
+      new rollback copy deleted it before the write of `config.json`
+      (`:194`). When that write failed, the chosen copy was lost. Test:
+      `server/config-restore-retention.test.ts:32-63`.
+   4. The write at `:194` is not in a `try`, so a failed restore throws.
+      The command `config restore` tells the person to stop the server
+      first (`server/config-cli.ts:8-23`, `runConfigCli` at `:79-117`).
+   5. A bot cannot start a restore. `app_settings` has no entry for it.
+3. **The start reads the valid part of a bad `config.json`** (`ae6bcd3537`,
+   before `741b0e8684`, from the notes of batch 24. The code does not
+   change in this range.)
+   1. The load calls `readStoredConfig(storedAppConfigSchema, file)`
+      (`server/config.ts:662`). A file that fails the schema is not
+      ignored whole. `recoverStoredConfig` removes one bad value in each
+      round, at most as many rounds as the file has values
+      (`server/stored-config.ts:68-113`). A missing required field removes
+      its parent. A `browserProfiles[n].cdpUrl` that fails removes the
+      whole profile: "chrome without a working cdpUrl would attach the bot
+      to the person's local Chrome" (`:48-51`).
+   2. The warning names only paths, never values or unknown key names
+      (`:94-103`, `:122-128`). It is written one time for each text of the
+      file.
+   3. A plain save does not lose a value that the recovery dropped.
+      `saveConfig` reads the raw file again and merges the patch into it
+      (`server/config.ts:847-849`). So a key that memory does not have
+      stays on disk, until a patch writes that key. Bad JSON, or a file
+      that is not an object, is still `invalid`, and the save refuses it
+      (`server/config-backup.ts:51-57`, `server/config.ts:848`).
+   4. **Risk.** A patch that is built from memory can still write a
+      default over a dropped value. The provider entries of `app_settings`
+      spread the section from memory: `{ ...cfg().anthropic, url }`
+      (`server/app-settings/registry.ts:262-266`, and
+      `{ ...cfg().openaiCompat, model }` at `:270`). After the recovery,
+      memory holds the default of a bad field of that section. The save
+      then merges that default over the raw value on disk. This is the P2
+      risk of section 8, and since `ae6bcd3537` it can happen for each
+      file that fails the schema, not only for a file that memory and
+      disk disagree on. Derived from the code, not tested.
+   5. This answers two items of section 9. `cfg()` after a schema failure
+      holds the valid values and the defaults for the dropped ones. A
+      `features.allPlaces` that is not a boolean is dropped, and its
+      default applies.
+4. **The actions `about` and `doctor`** (`2c91b4e170`, before
+   `741b0e8684`, from the notes of batch 24. Item 4 of the next section
+   only listed them.)
+   1. The tool has 12 actions: `find`, `get`, `set`, `show_card`,
+      `places`, `about`, `doctor` and the five theme actions
+      (`server/drivers/agents-app-settings-tool.ts:15`). The description
+      starts with "Use for how <product> works, what it can do or where
+      something is" (`:10`). A "Use for" line goes into the tool cues of a
+      turn. The cues have a limit of 640 bytes
+      (`TOOL_CUES_MAX_BYTES`, `server/drivers/agents-tool-cues.ts:1`).
+   2. `about` reads the docs of this version and the built-in guide. With
+      a topic, it adds the help of at most 4 matching settings and at most
+      3 matching places (`ABOUT_SETTINGS`, `ABOUT_PLACES`,
+      `server/app-settings/host.ts:22-23`, `:254-257`, `:281-285`). It
+      passes on at most 6,000 characters of a page
+      (`ABOUT_PAGE_CHARS`, `server/self-help.ts:7`). From the guide it
+      passes on only the table of where a question goes, because "the rest
+      of the guide sends a bot to the data folder's files, and config.json
+      there holds saved keys" (`server/self-help.ts:9-10`).
+   3. `doctor` runs a setup check that only looks: "Nothing here writes a
+      file, changes a setting, starts a sign-in or reads a secret's value"
+      (`server/self-doctor.ts:5-7`). A turn that is not the owner's sees
+      only its own bot, engine and lent computers. The check list follows
+      the doctor of Hermes Agent (MIT, `server/self-doctor.ts:1-3`). If we
+      port that list, `NOTICE` needs that credit.
+   4. When the host has no self-help, both actions give 404 "<action> is
+      not available on this server." (`host.ts:281-282`).
+   5. **Gap.** The 400 text for an unknown action still lists only `find,
+      get, set, show_card, places` and the theme actions (`host.ts:288`).
+      It does not name `about` and `doctor`.
+5. **Other facts from the notes of batch 24** (the code does not change in
+   this range):
+   1. A second server user of the Settings index: the 507 text of a full
+      attachment store says "Clear old attachments in <place>." with
+      `placePath("storage")` (`server/attachments.ts:338`,
+      `server/app-settings/places.ts:21`). The place is "Settings → Data →
+      Storage", shown in Advanced mode (`shared/settings-places.ts:86`).
+   2. `bots.settings` has four look fields: `mascotBody`,
+      `mascotFaceColor`, `mascotBodyColor` and `mascotMaterial`
+      (`server/app-settings/registry-bots.ts:60-63`). The channel takes
+      `botId` or `botIds` (1 to 200 ids, or `"all"`), not both (`:15-19`).
+      So one call changes the look of a group of bots. Each bot gets one
+      `PATCH /api/bots/:id`, and the Undo of the group is one record in
+      memory (`host.ts:92`, `:153`). P291 of the plan now covers a group
+      Undo too.
+   3. `skills.library` takes `departments` (at most 200 names of at most
+      60 characters). The value must hold exactly one of `enabled`,
+      `everyBot` or `departments` (`registry-config.ts:44-46`, help and
+      `allowed` text at `:227-230`).
+6. **The in-use refusal moved** (`74723688cc`, another owner). The busy
+   list now comes from `busyProviderSelections` of
+   `server/busy-providers.ts` (`server/routes/instances.ts:31`).
+   `providerInUse` is at `:113-115`, `inUseRefusal` at `:118-130`, and the
+   busy list at `:131`. The hide route is at `:589`, and the remove route
+   at `:683`. The gap of item 3.4 of the next section stays:
+   `inUseRefusal` does not read the busy turns.
+7. **Lines that moved.** The live cites of this file are corrected to
+   these lines where the text says "now". The dated sections keep their
+   lines, and this table maps them.
+
+   | Cite | At `551b3a887f` |
+   |---|---|
+   | `server/app-settings/host.ts:88` (the Undo map), `:148` (`undoable.set`), `:149` (`appendDecision`), `:266-267` (the refusal of a lost record) (at `54a74441f` and before) | `:92`, `:153`, `:154`, `:297-298` |
+   | `server/app-settings/registry-config.ts:51-59` and later `:52-60` (`ai.routing`) | `:60-73` |
+   | `server/app-settings/registry-config.ts` departments `:40-44`, help `:219-222` (at `741b0e8684`) | `:44-46`, `:227-230` |
+   | `server/routes/instances.ts:110-113`, `:114-128`, `:129-134`, `:589-590`, `:683-684` | `:113-115`, `:118-130`, `:131`, `:589`, `:683` |
+   | `server/index.ts:9288` (the Undo call) | `:9287`; `undoAppliedChange` starts at `:9249` |
+   | `server/index.ts:12189` (theme person, `createAppSettings`) | `:12188` |
+   | `server/index.ts:12170` (opened) | `:12169` |
+   | `server/index.ts:11584` (`allPlaces`, `moveBetweenPlaces`) | `:11583` |
+   | `server/index.ts:13383` (`ownSkillWriteApplies`) | `:13435` |
+   | `server/index.ts:1403` (`placesWorkTogether`) | `:1401` |
+   | `server/index.ts:12181`, `:12147` (`cardAnswerRefusal`, section 9) | the card refusal of the Undo route is at `:12138`. `cardAnswerRefusal` is defined at `:1049` |
+   | `server/index.ts` internal gate | 401 at `:12740`, `:12744`; "different bot" at `:12775`; `TURN_ENDED` at `:12786`, `:12794`; dispatch at `:14114` |
+
+   `server/index.ts` has 14,915 lines at `551b3a887f`: about 300 lines
+   moved to `server/routes/` (`2501e7f04d`). `server/config.ts` has only
+   changes in place in the range, so its cited lines hold.
+8. **Problems of section 5 of `changelog.md`.** Item 2 fixes a case of "A
+   file written over after a failed read": a failed restore lost the copy
+   that the person chose. Item 1 is a case of "A secret or an access right
+   in the wrong place" only in the weak sense of P901: a bot can set a
+   value that the person cannot see in Settings.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -1008,6 +1191,9 @@ The action list is in the schema (`agents-app-settings-tool.ts:14`):
 `find`, `get`, `set`, `show_card`, `places`, `theme`, `set_theme`,
 `add_theme_asset`, `theme_history`, `undo_theme`. There is no `list` action
 and no `undo` action. Undo is the button on the card (section 3.7).
+(Out of date at `551b3a887f`: the schema has 12 actions, with `about`
+and `doctor`, at `agents-app-settings-tool.ts:15`. See item 4 of the
+section "Changes up to `551b3a887f` (v0.1.199 and after)".)
 
 1. **`find`** (`host.ts:235-241`): a search by words over the id, the
    label, the synonyms and the help (`registry.ts:349-362`). It returns up
@@ -1141,11 +1327,12 @@ functions. It imports only the text `UNDO_STALE` (`host.ts:8`).
    - `answered: "allow"`, `dismissed: true`, `autoApplied: true`.
    - In a group thread, the card has `from` (the id, name and colour of the
      bot) (`host.ts:98`).
-6. `undoable.set(requestId, { entry, before, after })` (`host.ts:148`).
-   This map is in memory (`host.ts:88`).
+6. `undoable.set(requestId, { entry, before, after })` (`host.ts:148`;
+   `:153` at `551b3a887f`).
+   This map is in memory (`host.ts:88`; `:92` at `551b3a887f`).
 7. `appendDecision` writes a decision row: `summary "<id>: <before> →
    <after>"`, `decision: "auto-approved"`, `source: "app-settings"`
-   (`host.ts:149`).
+   (`host.ts:149`; `:154` at `551b3a887f`).
 8. The reply is 200 "Changed X from A to B." or "Done: <change>. X now:
    Y.", a note of skipped bots, and "The user can undo it from the card in
    the conversation." (`host.ts:150-154`).
@@ -1253,7 +1440,8 @@ The button calls `POST /api/threads/:id/undo` with `{ requestId }`
 
 Edge cases:
 
-- **A restart.** The Undo records are in a `Map` in memory (`host.ts:88`).
+- **A restart.** The Undo records are in a `Map` in memory (`host.ts:88`;
+  `:92` at `551b3a887f`).
   The card stays in the stored thread, and the window still draws its Undo
   button (`ApprovalCard.tsx:164`). After a restart, a tap gets "Couldn't
   undo: This change can't be undone here." The spec knows this: "After a
@@ -1558,7 +1746,7 @@ Undoable = { entry, before /* what Undo writes */, after /* the tag of the value
 | Data | Where | After a restart |
 |---|---|---|
 | The applied card | the thread messages | kept |
-| The Undo record | `Map` in `host.ts:88` | lost |
+| The Undo record | `Map` in `host.ts:88` (`:92` at `551b3a887f`) | lost |
 | The write budget | `Map` in `host.ts:89` | lost (a new turn starts at 0 anyway) |
 | The decision rows | `appendDecision(dataDir, ...)` | kept |
 | The window preference values that the server knows | `Map` in `routes/app-settings.ts:29` | lost until the window reports |
@@ -1677,7 +1865,7 @@ core runs in the desktop process and that we have no HTTP server.
 ## 8. Where we can be better
 
 1. **Keep the Undo record in the store, in the transaction of the card.**
-   The reference keeps it in memory (`host.ts:88`), and the window still
+   The reference keeps it in memory (`host.ts:88`, `:92` at `551b3a887f`), and the window still
    shows Undo after a restart (`ApprovalCard.tsx:164`). Reason: a known
    problem ("state lost at a restart", 6 of 6 periods), and the rule of
    `AGENTS.md` that a state change writes the row and its event in one
@@ -1748,7 +1936,7 @@ core runs in the desktop process and that we have no HTTP server.
 | A secret or an access right in the wrong place | Yes. A bot can change any bot, with approval mode to Full access. A saved key goes to an address that the bot gives. A provider address and a way in are safe. Writes run as admin. Keys themselves never pass through the bot. At `238f2c67e` a provider address with a saved key is the person's to move, but an engine with `keyFrom` is not (changed in v0.1.187) | `registry-bots.ts:12-17`, `:196-212`, `registry.ts:133-138`, `:252-262`, `:313-315`, `:374`, `registry-window.ts:11-14` |
 | A file written over after a failed read | Guarded for the config. The save reads the file again and refuses an unreadable or invalid file (`config.ts:884-886`). A risk stays: a provider patch spreads the section from memory (`{ ...cfg().anthropic, url }`, `registry.ts:252-262`), and the save merges it over the file (`config.ts:892-902`). If memory and file differ, the fields of memory win. On the desktop, `desktop-prefs.json` that does not read becomes the defaults, and the next save writes the defaults over it (`electron/desktop-prefs.mjs:92-98`, `:100-106` at `54a74441f`). A bot can start that save (window frame, rail) | as named |
 | The approval model changed | Yes. The rework of 2026-11-13 removed the planned card (spec `:5-12`). Every change applies at once at every level (`host.ts:146-149`, `host.test.ts:452`). This follows v0.1.99 and v0.1.115 ("Changes of a bot to itself stop asking", `changelog.md` section 6), and goes further: a bot changes other bots too | `host.ts:143-149`, `direct-apply.ts:1-5` |
-| State lost at a restart | Yes. The Undo records and the window values the server knows | `host.ts:88`, `routes/app-settings.ts:29` |
+| State lost at a restart | Yes. The Undo records and the window values the server knows | `host.ts:88` (`:92` at `551b3a887f`), `routes/app-settings.ts:29` |
 | The size of the tool list of one turn | Yes. A core tool in all 33 profiles, 2,387 characters, 10 actions. At `238f2c67e` the list has 70 tools (changed in v0.1.186 and v0.1.187) | `agents-tool-groups.ts:36`, `full.tools-list.json:2479-2547` (`:2566-2634` at `238f2c67e`) |
 | A feature added, then removed or reversed | Yes (changed in v0.1.190). The refusal of four window preferences in Simple mode came in v0.1.186 and left in v0.1.190. Now a bot saves them, and the card says "(shows in Advanced mode)" | `registry-window.ts:10-33` at `54a74441f` |
 | Memory and the number of processes | Yes (changed in v0.1.190). A bot can set `desktops.browserIdleTimeout` to 0. On a desktop that keeps each used bot browser open until the app quits | `registry-config.ts:146-151` at `54a74441f`, `src/locales/en.json:11817` |
@@ -1769,6 +1957,12 @@ core runs in the desktop process and that we have no HTTP server.
   says so, spec `:246-248`).
 - What `cfg()` holds after a config that is valid JSON but fails the
   schema, and so if the P2 risk of the provider patch can happen.
+  (Answered at `551b3a887f`: the start keeps the valid values and uses
+  the defaults for the dropped ones. A plain save merges into the raw
+  file, but a provider patch of `app_settings` spreads the section from
+  memory, so the P2 risk can happen: it writes the default over the
+  dropped value. Derived, not tested. Item 3 of the section "Changes up
+  to `551b3a887f`".)
   [`newer-config-unavailable.md`](newer-config-unavailable.md) section 3.6
   says such a file "counts as ok" for the save. `config.ts:885` refuses a
   state named `invalid`. The meaning of `invalid` was not read.
@@ -1829,4 +2023,17 @@ core runs in the desktop process and that we have no HTTP server.
   `config.json` when a bot turns off `general.analytics`. The server side
   only sends the window event (UI, not read).
 - At `2bd09a761d`: how the server loads a `config.json` whose
-  `features.allPlaces` is not a boolean. The load path was not read.
+  `features.allPlaces` is not a boolean. The load path was not read. (Answered at `551b3a887f`:
+  the recovery drops the value and its default applies,
+  `server/stored-config.ts:68-113`.)
+- At `551b3a887f`: whether the window shows the decider time limits
+  anywhere after `d7ece5d3b3` removed their inputs. Only the commit
+  message was read for the UI side.
+- At `551b3a887f`: the `about` and `doctor` actions were read in
+  `host.ts`, the tool schema and the first lines of `self-help.ts` and
+  `self-doctor.ts`. The full check list of `self-doctor.ts` (282 lines)
+  and `server/host/self-help-host.ts` were not read.
+- At `551b3a887f`: whether a reload of `config.json` (the settings route
+  or `SIGHUP`) also keeps the valid part. The notes of batch 24 say that
+  the reload still parses strictly (`server/config-reload.ts:126-133`).
+  Not read for this file.

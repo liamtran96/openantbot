@@ -252,3 +252,25 @@ search code did not change. No new proposal.
   this one for bots and rooms. It is one more fix of the same stall
   (v0.1.195, v0.1.196). The proposal does not change:
   a key in the store answers each lookup, and a test checks the query plan.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist, batch 25
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". No search code changed. No new
+proposal.
+
+- **P532 (one rule for the words of the person and of the bot).** The
+  lines of `server/index.ts` moved. The route `GET
+  /api/internal/session-search` is at `server/index.ts:13337`, and its call
+  of `recallMessages` is at `:13367` (the cites `:13313` and `:13343` of
+  P532 are at an older commit). The facts do not change.
+- **P1475 (a thread by its key).** The functions of the capacity check
+  moved by one line: `threadBusy` at `server/index.ts:2177`,
+  `botAtThreadCapacity` at `:2186` and `unattendedDispatchState` at
+  `:2204`. The cites `:2190-2193` and `:2181-2183` of P1475 are at
+  `26a102f16`. `server/thread-lookup.ts`, `server/thread-bot-index.ts` and
+  `server/store.ts` have no diff in the range, so the facts of batch 24 do
+  not change. Stage (c1) adds an index of the list order and of the
+  creation key to `registry.db` (`server/registry-db.ts:54-57`), but
+  nothing reads them before stage (c2), so no lookup of a thread uses them
+  yet.

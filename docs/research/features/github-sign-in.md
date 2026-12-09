@@ -23,6 +23,12 @@ belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
 range. It is a leftover of batch 16, read at the tag, and not a change of
 this range.
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the
+release v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and
+after)" says that the sign-in does not change, applies the notes of batch
+24 (the general settle of a connect card), and maps the cited lines of
+`server/index.ts`.
+
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
 v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" says
 that the sign-in does not change, and maps the cited lines that move.
@@ -385,6 +391,75 @@ update owns no commit of this feature.
    The citations at `140172d88` in sections 2 to 9 were not mapped, because
    the gap from `140172d88` to `fa1a92378` is not read.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The release v0.1.199 (`e096d48b4c`) is in the range. Each
+line number in this section is at `551b3a887f`. No commit of the range
+changes the GitHub sign-in: `server/github/`,
+`server/routes/github-sign-in.ts`, `server/host/github-sign-in-cards.ts`,
+`shared/github-sign-in.ts`, `server/vault-store.ts`,
+`server/credential-env.ts`, `shared/redact.ts`, `server/redact.ts`,
+`server/skill-fetch.ts`, `server/routes/bot-skills.ts`, `server/procs.ts`,
+`server/env-path.ts`, `server/engine-homes/layout.ts`,
+`server/lent-clone.ts`, `server/share-github.ts`, `server/atomic.ts` and
+each file of `server/bot-box/` other than `env.ts` and its test have no
+commit in the range (`git log 741b0e8684..551b3a887f`).
+
+1. **Cited files that other commits change.** They do not change the
+   sign-in, the git of a bot or the push guard.
+
+   | File | Commit | What changes | Effect on this file |
+   |---|---|---|---|
+   | `server/request-auth.ts` | `016ad5873d` (#8626), `74723688cc` (#8985) | A `GET` of `/api/mcp/servers` hands out stored keys, so it is a route of a loopback reader only. One more update route | The two client routes of the sign-in stay at `:591-593`. Their rule does not change |
+   | `server/bot-box/env.ts` | `bfefcb28e6` (#8996) | One more `<product>_` name passes into the box (`<product>_MCP_CLOCK_DIR`, `:32`) | `GH_TOKEN` and `GITHUB_TOKEN` of the server are still not on the allow-list |
+   | `server/workspace-backup-policy.ts` | `13808e49bb` (#8945) | `registry-history.json` is a thread-row file (`:56`) | The GitHub rule stays at `:82-83`, and the Vault files and their key at `:71-73` |
+
+2. **The general settle of a connect card, from the notes of batch 24**
+   (the code does not change in the range. `server/host/connect-card-settle.ts`
+   has 106 lines at `741b0e8684` and at `551b3a887f`.)
+   1. The settle of open cards skips a card of `source: "mcp"`, and each
+      card whose slug is not the slug of the app that connected (`:36`).
+      The GitHub sign-in card has the slug `github-sign-in`, so the
+      settle of an app never touches it. Section 3.9 cited `:26` for this
+      rule (at `140172d88`, when the file had 50 lines).
+   2. New since that read: the settle also answers the questions of an
+      automation that name an app in words (`settleRoutineAppAsks`,
+      `:52-83`). It matches the label and the slug of each app as whole
+      words (`:47-48`, `:55-56`). The list of apps is the curated list of
+      the connector service (`composio.CURATED_APPS`, wired at
+      `server/index.ts:11435`), and GitHub is in it
+      (`server/composio.ts:939`, `:1000`). A question is settled when the
+      connector service says that its app is connected.
+   3. What this means for this feature: an automation question that says
+      "GitHub" is settled when the person connects the GitHub app of the
+      connector service. The GitHub sign-in of the server (gh or a pasted
+      token) settles nothing: no code calls the settle when it ends. So a
+      question that needs the git sign-in can close on the wrong
+      connection, and a question that the gh sign-in answers stays open.
+      Derived from the code, not tested. The settle itself belongs to
+      [`automations.md`](automations.md).
+3. **Lines that moved in `server/index.ts`.** The file has 14,915 lines at
+   `551b3a887f`: about 300 lines went to `server/routes/` (`2501e7f04d`),
+   and `897e11112c` also changes it. The live cites are corrected to these
+   lines with a pointer. The ranges of section 2 ("Files read
+   completely") record what a reader read, so they keep their lines.
+
+   | Cite (commit) | Content | At `551b3a887f` |
+   |---|---|---|
+   | `:1898-1899` (`140172d88`) | `connectionUpdateText`, the fixed text that answers parked work | `:1896-1897` |
+   | `:1933-1939` (`140172d88`) | the connector branch of `reconcileParkedNode` | `:1931-1937` (the function starts at `:1911`) |
+   | `:1975` (`140172d88`) | "Waiting on the person: ..." | `:1973` |
+   | `:9384`, `:9388-9393`, `:9399-9401` (`140172d88`) | `reconcileParkedRoots` and its callers | `:9356`, `:9365`, `:9370-9371` |
+   | `:11334-11344` (`140172d88`) | the resume of the cards of one `resumeKey` | `maybeResumeConnectors`, `:11304-11313` |
+   | `:12002` (`741b0e8684`), `:12034` (`140172d88`) | the composition, `remember: (token) => heldSecrets.remember(token, "password")` | `:12001` |
+   | `:12130` (`140172d88`) | `githubSignIn.forgetPerson` for a member who left | `:12097` |
+   | `:13401-13402`, `:13408-13409` (`140172d88`) | the skill authoring check, and the import with `gitAudience(fromThreadId)` | `:13425`, `:13434` |
+
+4. **Problems of section 5 of `changelog.md`:** no case is new or fixed in
+   the sign-in. Item 2.3 is a possible case of "A turn or a wait that does
+   not end" for an automation question, in the code of another feature.
+
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 This section reads the range `68e42e6e61..741b0e8684` (upstream main on
@@ -402,7 +477,7 @@ this group" (`engines/acp.md:79`).
 1. **The sign-in, the token store and the mask do not change.** The
    composition still gives the sign-in `remember: (token) =>
    heldSecrets.remember(token, "password")` with no bots
-   (`server/index.ts:12002`, no move). So a token that the sign-in gives
+   (`server/index.ts:12002`, no move; `:12001` at `551b3a887f`). So a token that the sign-in gives
    out is still masked in the text of every bot.
 2. **Cited files that other commits change.** This update lists them and
    maps the lines. It does not read them for this feature.
@@ -1132,7 +1207,9 @@ Gaps in this design:
   The MCP sign-in card has a server hook for this
   (`mcp-sign-in-cards.ts:275-282`). The general app settle skips the GitHub
   card only because its slug is not an app slug
-  (`connect-card-settle.ts:26`).
+  (`connect-card-settle.ts:26`; `:36` at `741b0e8684` and `551b3a887f`.
+  The file now also settles automation questions by the app name, see
+  item 2 of the section "Changes up to `551b3a887f`").
 - The status route reads the card, waits for `signIn.status`, then patches
   `{ ...card.connector, status: "connected" }` (`:129-132`).
   `store.patchMessage` replaces the full connector object (`store.ts:1239`).
@@ -1727,7 +1804,8 @@ proposals that goes to the main session.
   (`sign-in.ts:268-295`), the device code of gh with the exact arguments
   (`gh-cli.ts:72-75`), the private environment of gh (`gh-cli.ts:79-113`),
   the 401-only rule, the fixtures for each gh version, the constant device
-  URL, and no `gh auth logout`. The composition is at `server/index.ts:12034`.
+  URL, and no `gh auth logout`. The composition is at `server/index.ts:12034`
+  (`:12001` at `551b3a887f`).
 - The Team Cloud parts are out of scope by D10.
 
 **P472. The git of a bot reaches GitHub through a local broker and one push
@@ -2002,3 +2080,8 @@ Not verified:
 - `docs/decisions.md` D1 to D6 and D13 to D21, and `docs/comparison.md`,
   were not read line by line.
 - No test of the reference was run.
+- At `551b3a887f`: that the server's GitHub sign-in never calls the
+  general settle of a connect card. A search of `server/index.ts` found
+  the settle only as a dependency, and no call from `server/github/`. The
+  effect on an automation question (item 2.3 of the section "Changes up to
+  `551b3a887f`") is derived, not tested.

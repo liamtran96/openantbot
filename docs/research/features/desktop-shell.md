@@ -6,8 +6,12 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project, at five commits. Each path below is
+- Reference: the reference project, at six commits. Each path below is
   relative to its clone.
+  - `551b3a887f` (2026-12-08, upstream main, after the tag v0.1.199): only
+    the section "Changes up to `551b3a887f` (v0.1.199 and after)". Batch 25
+    reads the backend side of `741b0e8684..551b3a887f` and the notes of
+    batch 24.
   - `741b0e8684` (2026-12-07, upstream main, after the tag v0.1.198, no
     release yet): only the section "Changes up to `741b0e8684` (after
     v0.1.198)". It reads the backend side only.
@@ -480,6 +484,117 @@ only where an item above says so.
     `:1839-1845` (one line of that move came before `fa1a92378`). The range `1828-1840` of section 2 is `1836-1848`.
   - `src/components/settings/pages/AppPages.tsx:72` does not move.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 reads the 56 commits (not merges) from `741b0e8684` to
+`551b3a887f` (upstream main, 2026-12-08). The release v0.1.199
+(`e096d48b4c`, 2026-12-08) is in this range. 15 commits come after it.
+Each line number in this section is at `551b3a887f`. This section reads
+the backend side only. Six commits of the range change `electron/`
+(`e042fc2031`, `be249c435f`, `d4b921748a`, `bed4ea486b`, `b84219e765`,
+`34057b388f`). This section does not read them (`MEMORY.md`, 2026-12-02).
+
+The backend files of this feature that do not change in the range:
+`server/desktop-updates.ts`, `server/restart-hold.ts`,
+`server/service-unit.ts`, `server/phone-relay.ts`, `companion/`,
+`server/desktop-computer.ts`, `server/local-computer.ts` and
+`shared/redact.ts`. So the facts of the batch 24 section, points 1 to 3,
+do not change. Only their lines in other files move (point 3).
+
+1. **A third update route: the AI command-line apps of the person**
+   (`74723688cc`, #8985, in v0.1.199).
+   - The server now offers updates for the AI command-line apps that a
+     person installed (Claude Code, Codex, Gemini CLI and others), not the
+     copies that the app installed (`server/cli-updates.ts:1-7`).
+   - GET `/api/updates/clis` lists the rows. POST
+     `/api/updates/clis/:key` starts one update and answers 202, 404 (no
+     update) or 409 (the person must use a terminal)
+     (`server/routes/update-check.ts:87-98`).
+   - The gate is the same as for the engine updates: `mayUpdateEngines`,
+     an admin session or the loopback page of a desktop-managed server
+     whose trust is not `service` (`server/routes/update-check.ts:58-60`,
+     `:89`).
+   - The route is in the list of mutating routes that a local program may
+     not call, next to `/api/updates/engines`
+     (`server/request-auth.ts:718`).
+   - A Cloud home or a hosted workspace gets no CLI route
+     (`server/routes/update-check.ts:139`; `managed` is
+     `CLOUD_HOME || HOSTED_WORKSPACE`, `server/index.ts:11997`).
+   - One update runs at a time. It waits until no bot runs a turn on that
+     AI, then holds new starts of that AI at its gate
+     (`server/cli-updates.ts:381-394`). It closes the idle processes of
+     that AI first, because on Windows they hold the program open
+     (`:5-6`). Section 5 of `changelog.md`: "Process control on Windows".
+     The engines files own the rest of this commit.
+2. **The Local VM container on Podman** (`affd470475`, #9110). The bind
+   mount of the workspace gets `relabel=private` on Podman, and its source
+   goes through `engineHostPath` (`server/container-computer.ts:798-802`).
+   The run arguments still carry `-e VNC_PW=<password>`, now at
+   `server/container-computer.ts:803-804`. The mask of the batch 24
+   section, point 2, does not change (`server/desktop-updates.ts:90`,
+   `:97`).
+3. **Lines of older sections that moved** (checked by content at both
+   commits):
+
+   | Cited as (at `741b0e8684`) | At `551b3a887f` |
+   |---|---|
+   | the update routes in the list of mutating routes, `server/request-auth.ts:715-718` | `:717-720` (`/api/updates/engines` and `/api/updates/clis` at `:718`, `/api/updates/hold` at `:720`) |
+   | `server/routes/update-check.ts:53-74` (the restart hold) | `:58-79` (`mayUpdateEngines` at `:58`, the hold route at `:70`, its 403 at `:71`) |
+   | `server/index.ts:672` (the count of work that runs) | `:671` |
+   | `server/container-computer.ts:805-806` (`VNC_PW`) | `:803-804` |
+   | `server/service-unit.ts:52-53` | the same |
+
+   The batch 23 section cites `server/routes/update-check.ts:53-55`, `:58`,
+   `:66-74` at `68e42e6e61`. That file has no diff from `68e42e6e61` to
+   `741b0e8684`, so add 5 to each of these lines to get the line at
+   `551b3a887f`.
+4. **A conversation made ahead is not shown to the bots of this computer**
+   (`bfefcb28e6`, `897e11112c`). The devices map of a bot leaves out the
+   chat rows of a conversation that is made ahead and still empty
+   (`server/routes/bot-computers.ts:30-31`, `:156`; the dependency
+   `prepared: preparedThreads.hidden` at `server/index.ts:12209`). The
+   other parts of this work are in
+   [`event-bus-fold.md`](event-bus-fold.md), the section "Changes up to
+   `551b3a887f`", point 2.
+5. **Commits that were read and that give no fact for this file:**
+   - `13808e49bb` (health telemetry of the thread store, stage c1). It
+     changes the Cloud health report, not the shell.
+   - `551b3a887f` (the last two replies of a room thread). It changes a
+     summary route of the rooms, not the shell.
+   - `016ad5873d` adds two lines to `server/request-auth.ts` before the
+     update routes: `/api/mcp/servers` joins `mutatingPublicRoute`, and
+     the comment above it and the condition each get a second line
+     (`:711-714`). That is the
+     cause of the move in point 3. `74723688cc` changes the line of
+     `/api/updates/engines` in place (`:718`).
+6. **Notes of batch 24 for this file:**
+   - "A failed Local VM update masks `VNC_PW`" (from the security group).
+     Batch 24 already has it in its point 2. Checked again: the mask has
+     no diff in the range, and the `VNC_PW` line moved (point 2 above).
+     Applied as a line correction.
+   - "The desktop opens one owner session on each own server" (from the
+     team group). The code is in `electron/own-places.mjs` and
+     `electron/place-chat-main.mjs`. This batch does not read `electron/`.
+     The flag text of `allPlaces` gives the rule: with `allPlaces` on, a
+     bot of an own server can open in the window of this computer. The app
+     then opens one session of the owner on that server ("This computer's
+     window" in its Devices). It keeps the token in memory only. It signs
+     the session out when the place is turned off, when the window is
+     signed out there, when the server is no longer the person's alone,
+     or when the app quits (`docs/feature-flags.md:63`). The end-to-end
+     test checks that no page and no file holds the token
+     (`server/places/place-servers.e2e.test.ts:182-189`), and that a
+     session revoked at the server is replaced on the next click (`:195`).
+     Applied, with the flag text as the source.
+
+Read for this update: the diff and the file list of `74723688cc`,
+`affd470475` and `016ad5873d` (the parts in `server/`);
+`server/routes/update-check.ts` lines 50-142; `server/request-auth.ts`
+lines 710-722; `server/container-computer.ts` lines 795-806;
+`server/cli-updates.ts` lines 1-12 and 378-395 (partial);
+`docs/feature-flags.md` lines 55-70; `server/places/place-servers.e2e.test.ts`
+lines 180-200 (partial); the cited lines of `server/index.ts` by search.
+
 ## Changes up to `741b0e8684` (after v0.1.198)
 
 Batch 24 reads the commits from `68e42e6e61` (the tag v0.1.198) to
@@ -518,7 +633,8 @@ read them (`MEMORY.md`, 2026-12-02).
      turn (`localVmUpdateNote`, `:50-52`, `:225`), in the error that a turn
      gets (`:248`) and in the log (`:210`).
    - The run arguments of the container carry `-e VNC_PW=<password>`
-     (`server/container-computer.ts:805-806`). Before this commit, the
+     (`server/container-computer.ts:805-806`; `:803-804` at `551b3a887f`,
+     see the section "Changes up to `551b3a887f`", point 2). Before this commit, the
      failure text was the first 300 characters of the error, with no mask.
    - Now `failureText` first masks the value of `VNC_PW` (`:90`, `:97`,
      `mask` at `shared/redact.ts:10`). Then it keeps the first line, a
@@ -536,7 +652,9 @@ read them (`MEMORY.md`, 2026-12-02).
    change. `server/restart-hold.ts` and `server/routes/update-check.ts:53-74`
    are the same. Two cites move:
    - The two update routes in the list of mutating routes:
-     `server/request-auth.ts:706-709` is now `:715-718`.
+     `server/request-auth.ts:706-709` is now `:715-718`. (At `551b3a887f`
+     they are at `:717-720`, with a third path, `/api/updates/clis`. See
+     the section "Changes up to `551b3a887f`", points 1 and 3.)
    - The count of work that runs: `server/index.ts:673` is now `:672`.
 5. **Batch 23 notes.** No note of batch 23 names this file.
 
@@ -588,7 +706,9 @@ number in this section is at `68e42e6e61`.
      (`mayUpdateEngines`, `server/routes/update-check.ts:53-55`). Else 403
      with the code `admin_only` (`:66`). The two update routes are in the
      list of mutating routes that a local program may not call
-     (`server/request-auth.ts:706-709`).
+     (`server/request-auth.ts:706-709`). (Since `74723688cc` the list also
+     has `/api/updates/clis`. See the section "Changes up to
+     `551b3a887f`", point 1.)
    - A hold that its updater does not renew ends by itself after 10
      minutes, with a log line (`server/restart-hold.ts:47-53`). So a shell
      that crashes before the restart blocks new turns for at most 10
@@ -1855,3 +1975,13 @@ service).**
   `electron/` (for example `electron/main.mjs` and `electron/preload.cjs`).
   Batch 24 reads the backend only, so the citations of those files are not
   mapped to `741b0e8684`.
+- v0.1.199 and after (`551b3a887f`): the owner session that the desktop
+  opens on an own server comes from the flag text
+  (`docs/feature-flags.md:63`) and from an end-to-end test. The code in
+  `electron/own-places.mjs` and `electron/place-chat-main.mjs` is not read.
+- v0.1.199 and after: six commits of the range change `electron/`. The
+  citations of `electron/` files are not mapped to `551b3a887f`.
+- v0.1.199 and after: the CLI update of `74723688cc` closes the idle
+  processes of an AI before it replaces the files, for Windows
+  (`server/cli-updates.ts:5-6`). This batch read only the comment and
+  `whenFree` (`:381-394`). Nobody ran it on Windows.

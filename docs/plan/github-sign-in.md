@@ -7,7 +7,10 @@ The proposals from the research file
 `26a102f16`, the tag v0.1.195. Only what the range from `eb9059671`
 changes was updated. Updated on 2026-12-06 to commit `68e42e6e61`, the
 tag v0.1.198, only for the notes of the batches 20 to 22 (section "Update
-to `68e42e6e61` (v0.1.198), batch 23"). The steps, the pull requests and the
+to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-08 to commit `551b3a887f`
+(upstream main, after the release v0.1.199): the section "Update to
+`551b3a887f` (v0.1.199 and after)" adds P1746, new facts for P479 and
+P471, and the moved lines. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -281,3 +284,61 @@ below is at `68e42e6e61`.
   One of those engines came back in v0.1.196 (`9364a21d41`), and its folder
   is in both lists again (`server/env-path.ts:32`, `:63`). The plan does
   not depend on this fact.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+From the section "Changes up to `551b3a887f` (v0.1.199 and after)" of
+[`../research/features/github-sign-in.md`](../research/features/github-sign-in.md).
+No commit of the range from `741b0e8684` to `551b3a887f` changes the
+sign-in, the git of a bot or the push guard. Each line number below is at
+`551b3a887f`. The label P1746 is temporary. The main session gives the
+P-number.
+
+### New proposal
+
+- **P1746 (plan, step 10, with P479). A question that waits on a connection
+  names the connection by a typed id, and only that connection settles
+  it.** An automation question that needs GitHub stores the kind of
+  connection it waits on: the git sign-in of the server, or the GitHub app
+  of a connector service. The end of that sign-in settles it. Words in the
+  text of the question settle nothing.
+  - Kind: better than the reference. A judgment call: no release of
+    `changelog.md` section 5 names this case.
+  - **Problem in the reference:** the settle of automation questions
+    matches the label and the slug of each curated app as whole words in
+    the text of the question (`server/host/connect-card-settle.ts:47-48`,
+    `:52-83`). GitHub is a curated app of the connector service
+    (`server/composio.ts:939`, `:1000`; wired at `server/index.ts:11435`).
+    So a question that says "GitHub" closes when the person connects the
+    GitHub app of the connector service, even when the bot needs the git
+    sign-in of the server. The git sign-in never calls the settle, so a
+    question that it answers stays open. Derived from the code, not
+    tested. The closest theme is "A turn or a wait that does not end".
+  - Why: our rule for a delegated turn builds its text from stored data.
+    The same rule for a wait: the store holds what the wait needs, and a
+    typed event ends it.
+  - Changes: the card row of step 10 (P135, P262) gets the kind of
+    connection. It adds to P479 and to the plan of
+    [`automations.md`](automations.md), which owns the settle of
+    automation questions.
+
+### New facts for proposals that exist
+
+- **P479** (the card settles on the server when the sign-in ends): the
+  reference now has a general settle on the server for the cards of the
+  connector service, and for automation questions
+  (`server/host/connect-card-settle.ts:27`, `:52`). It skips the GitHub
+  sign-in card, because its slug `github-sign-in` is not an app slug
+  (`:36`). So the gap of P479 stays: no code of the server settles the
+  GitHub card when the sign-in ends.
+- **P471** (the composition): `server/index.ts:12002` is `:12001`.
+
+### Lines that moved
+
+- P471: the composition `server/index.ts:12002` (at `68e42e6e61`) is
+  `:12001`.
+- P479: `server/host/connect-card-settle.ts:26` (at `140172d88`) is `:36`.
+- The parked work that the card answers: `connectionUpdateText` is at
+  `server/index.ts:1896-1897`, the connector branch of
+  `reconcileParkedNode` at `:1931-1937`, and `maybeResumeConnectors` at
+  `:11304-11313`.

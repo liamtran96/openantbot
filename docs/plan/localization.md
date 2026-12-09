@@ -1,6 +1,6 @@
 # Plan: Localization
 
-Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of the batches 20 to 22 only (section "Update to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Update to `551b3a887f` (v0.1.199 and after)" adds new facts for P741, P986, P988, P738 and P736, with lines at `551b3a887f`. It adds no proposal. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of the batches 20 to 22 only (section "Update to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
 
 The proposals from the research file
 [`../research/features/localization.md`](../research/features/localization.md)
@@ -68,7 +68,8 @@ Decide P736 first.
      server writes the final text in the language of the person with
      `serverLine(language, key, params)` (`server/server-lines.ts:1-25`).
      The language comes from the conversation, the person, the place or the
-     server setting (`server/index.ts:693`, `:1346`, `:2767`, `:5071`). 75
+     server setting (`server/index.ts:693`, `:1346`, `:2767`, `:5071`;
+     `:693`, `:1344`, `:2763`, `:5062` at `551b3a887f`). 75
      server files call `serverLine(` on 262 lines.
   2. A **coded line**: the server sends an English text and a key with its
      values. The window translates it with `tFromServer`
@@ -905,7 +906,8 @@ this plan cites in `server/chat-notices.ts`, `server/user-errors.ts`,
 - **P736** (the form of server text on the wire): the restart hold of
   v0.1.198 adds one more fixed English refusal with a code and no key.
   `RESTARTING_REFUSAL` (`server/restart-hold.ts:8`) goes out with the code
-  `restarting` and status 409 (`server/index.ts:7077`,
+  `restarting` and status 409 (`server/index.ts:7077`, `:7075` at
+  `551b3a887f`,
   `server/restart-hold.ts:79-81`, `server/routes/channels.ts:213-214`). So
   a person who reads another language sees this sentence in English. Our
   `runtime.error` with a code and a catalog key covers this case.
@@ -950,3 +952,45 @@ This update adds no proposal. The facts go to proposals that exist.
   an account in use names conversations in English only, with no key
   (`server/routes/instances.ts:114-128`, `adbf675dcf`). P1678 of
   [`app-settings.md`](app-settings.md) gives that refusal a key.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line number here is at
+`551b3a887f` (upstream main on 2026-12-08, after the release v0.1.199).
+This update adds no proposal. The facts go to proposals that exist.
+
+- **P741** (the hash goes in with the pull request, not at the release):
+  the release v0.1.199 shows the cost of a hash at the release. Its commit
+  (`e096d48b4c`) added 2,700 hashes in one step, 722 of them for `zh-tw`
+  and 440 for `it`, and dropped 25 hashes of keys that were gone. The
+  workflow line is `.github/workflows/prepare-release.yml:112`, and the
+  file goes into the release commit at `:113`. The script keeps old hashes
+  and drops the hashes of removed keys
+  (`scripts/generate-locale.mjs:345-400`). No hash was stale after the
+  release. So the step worked this time, but until it ran, 2,700
+  translations had no guard.
+- **P986** (a translated key with no hash fails the check): the gap opens
+  again at once. `97f8ff548c`, after the release, adds 22 `media.*` keys
+  to all 18 packs with no hash. At `551b3a887f` each pack has exactly 22
+  translated keys with no hash. A change of the English of these keys
+  before the next release does not fail the check
+  (`scripts/generate-locale.mjs:103-114`). Option (b) of P986 closes this
+  gap.
+- **P988** (a glossary of role names, with a test): no change in the
+  range. The Italian role name still has three forms: "Assistente
+  principale" (`src/locales/it.json:2435`, `:2937`), "capo di gabinetto"
+  (`server/host/first-hour-words.ts:152`, `:156`) and "Chief of Staff"
+  (`docs/localization-it.md:254`).
+- **P738** (one catalog):
+  - A server line that only four packs have: `server.compaction.thrashing`
+    (`src/locales/en.json:260`, used at
+    `server/host/conversation-compaction.ts:119`) is in en, de, pt-br and
+    zh-tw only. Our catalog check lists the languages that lack a server
+    line, as it does for the window keys.
+  - One more English text with no key: "Only a workspace admin can enter
+    this secret." (`server/routes/secret-cards.ts:32`).
+- **P736** (the form of server text on the wire): the cited lines of
+  `server/index.ts` moved. The restart refusal of a one-to-one send is at
+  `:7075`, and the room refusal at `:9457-9458`. The caller of
+  `sessionExpired` is at `:12560`.

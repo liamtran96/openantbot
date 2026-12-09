@@ -9,6 +9,10 @@ file.
 
 - **Steps:** 2, 6, 7.
 - **State:** open. No proposal is decided.
+- **Updated on 2026-12-08 to commit `551b3a887f`** (upstream main, after
+  the release v0.1.199). No new proposal: the section "Update to
+  `551b3a887f` (v0.1.199 and after)", at the end, adds new facts for
+  P1180, P18, P24, P1620 and P25, and maps the lines of `server/index.ts`.
 - **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** No
   new proposal: the range adds new facts for P1180, P18 and P25, at the
   end. The lines of the parts at `eb9059671` are now at `26a102f16`.
@@ -273,7 +277,8 @@ cover, so this update has no new proposal for this file.
   - One route no longer sends the text of an exception: a bad table name
     gets fixed words (`server/data/routes.ts:23-26`, `:185`, `:194`). The
     top-level handler still sends `e.message` for each error that no
-    route catches (`server/index.ts:14928-14933`). So an HTTP error body
+    route catches (`server/index.ts:14928-14933`; `:14692-14698` at
+    `551b3a887f`). So an HTTP error body
     is still a boundary with no redaction in the reference. Our Tauri
     commands return a typed error, and option c redacts its text at the
     boundary of the window.
@@ -487,7 +492,7 @@ proposal that exists.
   is masked for the filling bot (`server/login-fill.ts:77`, `:584`).
 - **P1620** (the log, a notification and a backup mask every value): the
   "turn-failed" notification is still masked for one bot
-  (`server/index.ts:7910`, `:8465`).
+  (`server/index.ts:7910`, `:8465`; `:7908`, `:8464` at `551b3a887f`).
 
 
 ## Update to `741b0e8684` (after v0.1.198)
@@ -521,3 +526,83 @@ This update adds no proposal. The facts go to proposals that exist.
   warning tells the person to connect the mailboxes again (`:91`), so the
   loss is by design in the reference. P1180 keeps the old file and
   returns a typed error.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line number here is at
+`551b3a887f` (upstream main on 2026-12-08, after the release v0.1.199).
+This update adds no proposal. Each new case fits a proposal that exists.
+
+### New facts for proposals that exist
+
+- **P1180** (a store that cannot read its file is in a typed state):
+  - One case is fixed. A config restore no longer prunes the copy that the
+    person chose before it writes `config.json`
+    (`server/config-backup.ts:141-153`, `:186`, `:194`, `a0a5de52d4`). Our
+    restore keeps its source until the new file is in place, in the same
+    way.
+  - One new case: `registry-history.json`. A file that does not parse, or
+    that has another version, reads as the empty history
+    (`server/registry-history.ts:114`, `:117`, `:130`). The next start
+    writes the empty history and one new start over it (`:137`). So a past
+    block of the switch to SQLite rows is forgotten, and the count of
+    clean starts begins again at 0. The reference calls the flag
+    "authoritative" (`server/registry-verify.ts:291`), but no code reads it
+    yet (the switch is stage d). For P1180, a gate flag is the strongest
+    case: `Unreadable` must keep the gate closed, never open.
+  - One more store of another program: the Hermes `config.yaml`. A failed
+    read of any kind gives empty text, and the next write puts a new file
+    with only the `providers:` block over it
+    (`server/drivers/acp/hermes.ts:77-81`, `:86`). Derived from the code.
+  - A cache with low value: the launch cache `engine-launches.json` reads
+    as empty after any error, and the next save writes over it
+    (`server/engine-prestart-saved.ts:87`, `:99`). P1180 can allow this for
+    a file that is only a cache, if the type says so.
+- **P18** (one private write path):
+  - The new files use the helper at `0o600`: `registry-history.json`
+    (`server/registry-history.ts:137`, `durable: false`) and
+    `engine-launches.json` (`server/engine-prestart-saved.ts:85`, `:99`).
+    The dated config copies too (`server/config-backup.ts:103`). The Cloud
+    backup stage makes its folder at `0o700`
+    (`server/cloud-backup-stage.ts:287`) and gives each copy the mode of
+    its source (`:203`, `:212-213`).
+  - Two engine config files got `0o600` and a `chmod` in `9d238a0a2b`
+    (before `68e42e6e61`. The research file said "no mode" until this
+    update): `server/drivers/acp/droid.ts:52`, `:54` and
+    `server/drivers/acp/hermes.ts:86`, `:88`. They are plain
+    `writeFileSync` calls, not atomic. The `config.toml` writer still has
+    no mode (`server/drivers/acp/grok.ts:252`). Our one write path covers
+    the files of other programs too.
+  - The reference has two strengths of atomic write: `durable: true` and
+    `durable: false`. Our `write_private` syncs the folder each time. A
+    file that is written every 30 minutes, such as the history of the
+    verifier, can take that cost.
+- **P24 and P1620** (the redaction rules, and a mask for every value in a
+  file): a new file shows the limit of a mask by shape. The launch cache
+  replaced each bearer with a placeholder and refused anything shaped like
+  a secret (`server/engine-prestart-saved.ts:1-4`, `:21-24`). It still
+  wrote the person's keys of their own MCP servers, which have "names and
+  shapes no pattern can know (NOTION_KEY, a database URL with its
+  password, an x-api-key header)" (`:27-29`). `d29f7bbd14` never keeps such
+  a launch (`:30`) and cleans an old file at load (`:77-85`). Both commits
+  are in v0.1.199, so no release wrote the keys. Our rule: a file that
+  holds a launch keeps only the fields of an allow-list. It does not rely
+  on a mask to find the secrets in it. The release theme is "A secret or
+  an access right in the wrong place" (`changelog.md` section 5).
+- **P25** (where the redaction runs): the cited lines of `server/index.ts`
+  moved. The held scrubbers are registered at `:733-735`. The tool output
+  and input are masked at `:6389` and `:6406`, the live reply at `:6292`,
+  and the "turn-failed" notification at `:7908` and `:8464`. The browser
+  log lines are at `:8167` and `:9788`. The top-level handler still sends
+  `e.message` (`:14697`). The workspace backup still removes the webhook
+  secrets (`server/workspace-backup.ts:422`), and it now leaves out three
+  files of this machine (`:50`).
+
+### Lines that moved
+
+- P1620: `server/index.ts:8168`, `:9789` are `:8167`, `:9788`; `:7910`,
+  `:8465` are `:7908`, `:8464`.
+- P24: `server/index.ts:735` (the mailbox service) is `:733`.
+- P25: `server/index.ts:6391`, `:6408`, `:6294` are `:6389`, `:6406`,
+  `:6292`. `:14928-14933` is `:14692-14698`.

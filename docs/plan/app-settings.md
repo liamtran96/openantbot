@@ -1,5 +1,7 @@
 # Plan: App settings
 
+Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Update to `551b3a887f` (v0.1.199 and after)" adds new facts for P901, P291, P1180, P1678 and P1086, with lines at `551b3a887f`. It adds no proposal.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds new facts for P290, P901 and P1600, with lines at `68e42e6e61`. It adds no proposal.
 
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "New proposals from the update to `2bd09a761d` (v0.1.197)" adds P1600, with lines at `2bd09a761d`.
@@ -80,13 +82,15 @@ the reference project.
   reference, not the value.
   - **Problem in the reference:** The Undo record is only in memory. After a
     restart the card still shows Undo, and a tap gets "This change can't be
-    undone here." (`server/app-settings/host.ts:88`, `:149`, `:266-267`;
+    undone here." (`server/app-settings/host.ts:88`, `:149`, `:266-267`,
+    which are `:92`, `:154`, `:297-298` at `551b3a887f`;
     `src/components/ApprovalCard.tsx:164`). The release problem: "State lost
     at a restart or a crash" (v0.1.74, v0.1.165).
   - Why: better than the reference. It keeps the record in memory, so after
     a restart the card still shows Undo, and a tap gets "This change can't
     be undone here."
-  - Source: `server/app-settings/host.ts:88`, `:148`, `:265-266`; spec
+  - Source: `server/app-settings/host.ts:88`, `:148`, `:265-266` (`:92`,
+    `:153`, `:297-298` at `551b3a887f`); spec
     `:116-118`; `src/components/ApprovalCard.tsx:164`.
 - **P292 (plan, step 12, or a new step after it). Add `app_settings`.** It
   needs step 6 (settings), 7.6 (the key card), 8 (the store) and 10 (the
@@ -575,7 +579,9 @@ The label P1678 is temporary. The main session gives the P-number.
     `serverError.*` key. The refusal itself is right, and only its reason
     is wrong. No theme of `changelog.md` section 5 names a wrong reason.
     So this proposal is a judgment call, and the author can keep the
-    reference.
+    reference. (The lines of `instances.ts` moved at `551b3a887f`:
+    `:113-115`, `:118-130` and `:131`. See the section "Update to
+    `551b3a887f`" below.)
   - Why: a refusal is a typed value in our runtime (`AGENTS.md`,
     "Architecture rules"). The words then cannot disagree with the check.
   - Changes: the accounts route of `bot-cli`, and the refusal enum of
@@ -596,3 +602,64 @@ The label P1678 is temporary. The main session gives the P-number.
   they keep the general words for `shared`, `service` and `unknown`
   (`:211`). So the reference has one more place where the words follow a
   reason code. Our refusal enum covers it with one variant per reason.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line number here is at
+`551b3a887f` (upstream main on 2026-12-08, after the release v0.1.199).
+This update adds no proposal. Each new case fits a proposal that exists.
+
+- **P901** (a bot sets only values that Settings can show): one more case.
+  `ai.routing` now takes the decider time limits `timeouts.roomRoutingMs`
+  and `timeouts.turnEffortMs`, 50 ms to 30,000 ms
+  (`server/app-settings/registry-config.ts:60-73`,
+  `shared/decider-timeouts.ts:1-2`, `server/decider/config.ts:71`). The
+  same commit (`d7ece5d3b3`) removed their inputs from Settings, so a bot
+  can set a value that the person cannot see or set back in the window.
+  The `allowed` text does not name the time limits (`registry-config.ts:64`).
+  Option a of P901 refuses them in the bot tool until Settings shows them.
+  The Undo of a change of the time limits puts back the old limits whole
+  (`replaceTimeouts`, `registry-config.ts:66-70`,
+  `server/decider/index.ts:155`, `:165`). Our Undo record holds the whole
+  old value in the same way.
+- **P291** (the Undo record is stored with its card): the Undo map is at
+  `server/app-settings/host.ts:92`, the record at `:153`, the decision row
+  at `:154`, and the refusal "This change can't be undone here." at
+  `:298`. A look change of a group
+  of bots (`botIds`, `server/app-settings/registry-bots.ts:15-19`) is one
+  Undo record in memory for many `PATCH` calls. So P291 also covers a
+  group: one transaction writes the change of each bot, its event and the
+  Undo row.
+- **P1180** of [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)
+  (a store that cannot read its file refuses writes): the config restore
+  is fixed in the reference. It no longer prunes the copy that the person
+  chose before it writes `config.json` (`server/config-backup.ts:141-153`,
+  `:186`, `:194`, `a0a5de52d4`). The start now keeps the valid part of a
+  bad `config.json` (`server/stored-config.ts:68-113`). A plain save
+  merges into the raw file, so a dropped value stays on disk
+  (`server/config.ts:847-849`). But a provider patch of `app_settings` is
+  built from memory (`{ ...cfg().anthropic, url }`,
+  `server/app-settings/registry.ts:262-266`, `:270`), so it writes the
+  default of a dropped field over the raw value. Derived, not tested. Our
+  settings store keeps a value that the load cannot use on disk, and a
+  patch names only the fields it changes.
+- **P1678** (the in-use refusal names each kind of user): the cited lines
+  moved (`74723688cc`). `providerInUse` is at
+  `server/routes/instances.ts:113-115`, `inUseRefusal` at `:118-130`, and
+  the busy list at `:131`, from `busyProviderSelections` of
+  `server/busy-providers.ts` (`:31`). The hide route is at `:589` and the
+  remove route at `:683`. The Undo call of `server/index.ts:9288` is at
+  `:9287`. The gap stays: `inUseRefusal` does not read the busy turns.
+- **P1086** (the `allowed` text of a setting comes from its schema): the
+  schema of `ai.routing` now accepts the two time limits, but the
+  `allowed` text still names only the jobs `roomRouting` and `inboxTriage`
+  (`server/app-settings/registry-config.ts:64`). So the text and the
+  schema differ by one more field.
+- **The tool has two more actions,** `about` and `doctor`
+  (`server/drivers/agents-app-settings-tool.ts:15`,
+  `server/app-settings/host.ts:281-285`). They only read. `doctor` "only
+  looks" (`server/self-doctor.ts:5-7`). The 400 text for an unknown action
+  does not name them (`host.ts:288`). P292 (add `app_settings`) can take
+  them later. The check list of `doctor` follows Hermes Agent (MIT,
+  `server/self-doctor.ts:1-3`): `NOTICE` needs that credit if we port it.

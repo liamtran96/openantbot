@@ -6,7 +6,7 @@ The proposals from the research file
 from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195, with the commits from `eb9059671`
 only; and on 2026-12-06 by batch 23 at `68e42e6e61`, with the notes of
-batches 20 to 22 only. Batch 24 updated it on 2026-12-07 at `741b0e8684`. The commits from 3aec210 to `fa1a92378` and from
+batches 20 to 22 only. Batch 24 updated it on 2026-12-07 at `741b0e8684`. Batch 25 updated it on 2026-12-08 at `551b3a887f`, after v0.1.199. The commits from 3aec210 to `fa1a92378` and from
 `54a74441f` to `eb9059671` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
@@ -179,3 +179,65 @@ proposal.
   `away`, set by the phone (`server/index.ts:4561`). It is state of the
   server, not part of the frame. P29 does not change. The notifications
   plan has the proposal P1679 for it.
+
+## The update of batch 25, at `551b3a887f` (v0.1.199 and after)
+
+The source is the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
+Each line of the reference here is at `551b3a887f`. The bus, the fold and
+the feed of the reference do not change in the range. The update gives one
+new proposal, P1747.
+
+- **P28 (a slow window reloads, no replay):** no change. The lines move:
+  the graceful close of a revoked session is at `server/index.ts:4610-4617`,
+  and the replay at `:14392-14397`. `server/sse-fanout.ts` does not change.
+- **P29 (one payload enum):** no change. The field `away` of a stream is
+  at `server/index.ts:4560`. A room thread summary now carries its last 2
+  replies, but only through a GET route, not a frame
+  (`server/routes/channels.ts:222-230`; `551b3a887f`). So no new payload
+  kind is needed.
+- **Note for the turn end (no proposal):** since `941cbffb64` the
+  reference asks for a closing screen picture only after a tool that acts
+  on the screen or asks for a picture, not after a browser tool that only
+  opens or scrolls pages (`shared/tool-surface.ts:63-74`,
+  `server/index.ts:7327-7331`). If our fold waits for a closing picture
+  before "busy" ends, the same rule decides when to wait.
+
+### New proposal
+
+- **P1747 (plan, step 8). A thread made ahead is a state of the thread row,
+  and the fold reads it.**
+  - **Problem in the reference:** since `bfefcb28e6` a blank chat makes its
+    conversation ahead of the first message, and the server keeps it out
+    of every frame and list while it is empty
+    (`server/prepared-threads.ts:52-54`, `server/index.ts:2864`). But the
+    record of which threads are made ahead is a map in memory, saved to a
+    separate file with `durable: false`, and a write error is dropped
+    (`server/prepared-threads.ts:30`). At start, a file that does not parse
+    makes `restore` do nothing (`:76`), and the next `add` writes over the
+    file (`:46-49`). The threads of the last run then stay as empty
+    conversations that each list and frame shows. The same occurs after a
+    crash between the creation of the thread and the file write. From a
+    read of the code; nobody ran it. Section 5 of `changelog.md`: "State
+    lost at a restart or a crash" and "A file written over after a failed
+    read".
+  - What: when we add a thread that is made ahead, the core writes it with
+    a field `prepared_at` on the thread row, in the same transaction as
+    the thread and its event. The fold and each list leave out a thread
+    with `prepared_at` set and no message. The first message clears the
+    field in the transaction that adds the message. At start, the core
+    deletes each thread that has `prepared_at` set and no message. A
+    sweep deletes those older than a limit. No second file holds this
+    state.
+  - Why: the rule of `AGENTS.md` ("every state change in the runtime
+    writes the row and its event in one transaction") then also covers
+    "hidden". A crash or a damaged file can no longer turn a hidden thread
+    into a visible empty one, and no read failure can lead to a write over
+    good data.
+  - Test: with the in-memory store, make a thread ahead, drop the core
+    without a clean stop, start it again, and check that the thread is
+    gone and that no frame named it.
+  - Source: `server/prepared-threads.ts:9`, `:11`, `:30`, `:37`,
+    `:46-60`, `:73-82`; `server/routes/tasks.ts:251`, `:268`;
+    `server/index.ts:1655`, `:2864`, `:12097`.

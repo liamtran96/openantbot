@@ -41,6 +41,11 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-08 to commit `551b3a887f`** (upstream main after
+v0.1.199, batch 25). The tag v0.1.199 is `e096d48b4c`. The section "Changes
+up to `551b3a887f` (v0.1.199 and after)" holds the new facts, the batch 24
+notes and the lines that moved, at that commit.
+
 **Updated on 2026-12-07 to commit `741b0e8684`** (upstream main after
 v0.1.198, batch 24). The section "Changes up to `741b0e8684` (after
 v0.1.198)" holds the new facts, the batch 23 notes and the lines that moved,
@@ -1290,7 +1295,7 @@ read.
      The new thread becomes the current one. Then it titles the thread from
      the post (`titleGroupTaskFromFirstMessage`, `:992-1003`). If the
      create gives null, it returns the old thread (`:17`).
-   - The call is at `server/index.ts:13786`. The unread mark uses the same
+   - The call is at `server/index.ts:13786` (`:13839` at `551b3a887f`). The unread mark uses the same
      thread (`:13796`). The archived thread stays archived, and the post
      goes into the new thread (`server/post-to-room.test.ts:466-487`). The
      name of that test says that a post in the archived thread is not
@@ -1298,7 +1303,7 @@ read.
    - A confined poster still posts into the archived thread
      (`server/host/room-post-thread.ts:15`, the branch `confined`).
    - The check of the outside lineage reads the archived `room.threadId`
-     (`server/index.ts:13730`), also when the post then goes into the new
+     (`server/index.ts:13730`, `:13783` at `551b3a887f`), also when the post then goes into the new
      thread.
    - The create, the title and the append are three separate writes.
      Inference, no test: if the append fails, the room keeps an empty new
@@ -1321,7 +1326,7 @@ read.
      `find` costs about 2N² reads for a bot with N threads (inference, not
      measured).
    - Not from this commit: `startUpkeep` has no pause for maintenance or
-     for a move. The other sweeps have one (`server/index.ts:15024`).
+     for a move. The other sweeps have one (`server/index.ts:15024`, `:14789` at `551b3a887f`).
 4. **The refusal text of a backup engine now names the project folder**
    (`a73a522d85`, #8653, #8791). Section 3.10 is about the same function.
    - `recoveryCapabilityError` (`server/automatic-recovery.ts:34-42`)
@@ -1336,7 +1341,8 @@ read.
 5. **A teammate's standing work thread is archived when its work is done**
    (`5fba4afc6a`, #8835). It changes `server/host/finished-work.ts` and four
    lines of `server/store.ts`. It touches section 3.12 item 2. This update
-   did not read it in depth.
+   did not read it in depth. (Read in the update to `551b3a887f`: item 6
+   of that section.)
 6. **Batch 23 notes, checked at `741b0e8684`.**
    - `savesOpen()` is at `server/save-batch.ts:26` and `writePending` at
      `:41`. The registry check waits while a batch of saves is open
@@ -1386,6 +1392,183 @@ read.
 (`BackupAis.tsx`, `engine-rail.ts`) was not read. The open risk of item 1
 (a second owner that the index does not visit) comes from the code, not from
 a test. The empty thread of item 2 and the cost of item 3 are inferences.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (upstream main on
+2026-12-08). The tag v0.1.199 is `e096d48b4c`, inside the range. A mark
+"(changed in v0.1.199)" means a commit before that tag. A mark "(changed
+after v0.1.199)" means a commit after it. Each line is at `551b3a887f`.
+Only the backend and `packages/phone-protocol` were read.
+
+1. **Conversations made ahead (prepared threads)** (changed in v0.1.199,
+   `bfefcb28e6`, and changed after v0.1.199, `897e11112c`).
+   - A blank chat asks the server for a conversation before the person
+     sends the first message. Then the engine can start while the person
+     types (`server/prepared-threads.ts:1-3`).
+   - The create route takes `prepare: true` with a `sendId`, `select`
+     false, no `cwd` and no `approvalMode` (`server/routes/tasks.ts:213-216`,
+     `:236`). It returns `{ prepared: <thread id> }` or `{ prepared: null }`
+     (`:271`, `:216`).
+   - A prepared conversation stays out of every list until it has a
+     message (`server/prepared-threads.ts:51-54`). It goes when the blank
+     chat closes (`DELETE /api/bots/:id/prepared-tasks/:tid`,
+     `server/routes/tasks.ts:207-208`), after 15 minutes
+     (`PREPARED_TTL_MS`, `server/prepared-threads.ts:9`), and at the next
+     start of the server (`:73-82`).
+   - At most 8 wait at once. A ninth retires the oldest (`:11`, `:48`).
+   - The first send with the same `sendId` lands in the prepared
+     conversation and opens it (`server/routes/tasks.ts:248-251`).
+   - The wiring is in `server/index.ts`: the object at `:1655`, the
+     sweep each 60 s and the restore at `:12097`, the route deps at
+     `:12082`, the hide in `wireBot` at `:2864`.
+2. **A prepared conversation is hidden from the bots too, and serves only
+   its own folder** (changed after v0.1.199, `897e11112c`).
+   - The internal routes of a bot skip a prepared conversation. The rule
+     is `prepared`, `shownOne` and `shownNow`
+     (`server/routes/internal-threads.ts:40-52`). The users are
+     `list_threads` (`:60`), `set_main_thread` (`:133`), the folder list
+     (`:151`), the move (`:176`) and `close_thread` (`:204`).
+   - `post_to_thread` gives 404 for a prepared conversation
+     (`server/host/thread-posts.ts:85-96`). The device map of a bot leaves
+     it out (`server/routes/bot-computers.ts:30-31`, `:156`).
+   - A send with the key of a prepared conversation, but with another
+     `projectId` or with a `cwd`, discards the prepared conversation and
+     makes a new one (`server/routes/tasks.ts:238-245`).
+   - Open risk (inference from `:241-245` and
+     `server/prepared-threads.ts:32-37`): when the prepared conversation
+     got a message or is busy, it stays. Then the new conversation gets no
+     creation key (`key = undefined`). A retry of the same send finds the
+     old conversation by its key and returns it, in the old folder. No test
+     covers this case.
+3. **State of prepared conversations across a restart** (changed in
+   v0.1.199). The list lives in memory and in `prepared-threads.json`
+   (`server/prepared-threads.ts:27-31`). The write is atomic but not
+   durable, and a failed write is ignored (`:30`).
+   - At start `restore()` reads the file and removes each conversation
+     that is still blank and not busy (`:73-82`).
+   - When the file does not parse, `restore()` returns with no action
+     (`:76`). The next `add()` writes over the file (`:48`). So the
+     conversations of the earlier run stay as blank conversations that
+     every list shows (inference).
+   - `retire` drops a conversation from the list before it checks "blank"
+     and "busy" (`:35-36`). A busy prepared conversation thus leaves the
+     list and is never removed later (inference).
+   - This is the theme "State lost at a restart, or a crash" and "a file
+     written over after a failed read" of `changelog.md` section 5.
+   - A backup leaves the file out (`server/workspace-backup.ts:50`).
+4. **A room thread summary carries its last two replies** (changed after
+   v0.1.199, `551b3a887f`).
+   - The wire type has a new `RoomThreadLine` and an optional `latest`
+     (`packages/phone-protocol/src/room-threads.ts:20-26`, `:39`). The
+     limits are 2 lines and 200 characters each
+     (`ROOM_THREAD_LATEST`, `ROOM_THREAD_LATEST_CHARS`, `:49-50`).
+   - The doc comment now says that the reply count is the count on the
+     shown branch (`:28-32`).
+   - The query ranks all lines of each thread with `ROW_NUMBER`
+     (`server/message-db-thread-summaries.ts:36-41`). A branched thread
+     uses its own path query (`:48`, `:82`).
+   - The text is cut by code points (`clamp`, `:59-63`), as SQLite
+     `substr` counts. The first line now uses `clamp` too (`:100`). Before,
+     it was a slice of UTF-16 units. `latest` leaves out the first line
+     (`:96-97`) and is absent when empty (`:104`).
+   - The route summarizes every shown thread of the room, with no limit
+     (`server/routes/channels.ts:222-230`). So the cost grows with the
+     number of threads and lines in the room (inference, not measured).
+     This is the theme "One slow part blocks the others".
+5. **Threads in SQLite, stage (c1)** (changed in v0.1.199, `c4ec7ec5c6`,
+   `13808e49bb`, `aa5a77820f`).
+   - The schema of `registry.db` is version 2
+     (`server/registry-db.ts:20`). The ladder is 1 = stage (b), 2 = stage
+     (c1), 3 = flipped (`:19`).
+   - New columns for the list and the lookups: `order_at`, `archived_at`,
+     `closed_at`, `deleted_at`, `pinned`, `opened_by`, `creation_key`
+     (`:37-51`). New indexes: `threads_list` (`:54-55`),
+     `threads_opened_by` (`:56`) and `threads_creation_key` (`:57`).
+   - `threads_list` leaves out deleted, archived and routine-run threads
+     (`:54-55`). The `creation_key` index is not unique (`:57`).
+   - The busy timeout of `registry.db` is 100 ms, because the rows are
+     still a copy in stages (b) and (c1) (`:22-25`).
+   - `readRegistryFolder` builds the threads of a record that has no
+     `tasks` or has `threadsIn` from `registry.db`, read-only, in `seq`
+     order (`server/registry-folder.ts:38-67`, `:93-135`). A DM room is
+     exempt (`:42`). A missing database throws (`:49`).
+   - The JSON stays the truth while the folder is not flipped (`:118-124`).
+     The flip markers are `user_version` 3 or more, a layout other than
+     "json", `threadsIn` on a record, and `registry.generation`.
+   - At `551b3a887f` no code writes any marker. The only layout write is
+     "json" (`server/registry-rows.ts:589`). So no folder is flipped yet,
+     and all stage (c1) code is preparation.
+   - Three functions decide "flipped": `folderState`
+     (`server/registry-state.ts:104`), `dbIsFlipped`
+     (`server/registry-folder.ts:70-91`) and `isFlippedForBackup`
+     (`server/cloud-backup-stage.ts:151-160`). The second returns false on
+     any error (`server/registry-folder.ts:87-88`). Then a record with no
+     `tasks` is read as it is, with no threads (`:118-123`, inference).
+   - The switch of the rows reads the folder state first. A flipped folder
+     ignores `OMB_THREAD_ROWS=off` and the remote `rowsOff`
+     (`server/thread-rows-switch.ts:3-4`, `:29-31`).
+6. **The standing work thread goes to the archive when its work is done**
+   (`5fba4afc6a`, before `741b0e8684`, from the batch 24 notes, now read). The
+   file `server/host/finished-work.ts` (288 lines) does not change in this
+   range.
+   - The close archives the standing thread unless the person pinned it,
+     filed it in a folder, or it is a room lane (`workArchives`, `:40-42`).
+     It waits while the thread is unread, its bot asks the person
+     something, or a wait is armed (`archivesOnResult`, `:32-36`).
+   - Such a thread waits with the due mark `openedBy.closesAt`
+     (`finishWork`, `:188-195`). A thread with an open card stays in the
+     side bar (`:185-187`).
+   - "Archived by its result" means that the close time equals the archive
+     time (`archivedOnResult`, `:46-49`). Only such a thread leaves the
+     archive again (`reopenHandedThread`, `:66-71`).
+   - `Store.workThread` finds such a thread (`server/store.ts:1975-1977`).
+     The host reopens it for new work (`server/index.ts:13588`). A turn
+     start clears the close and keeps `archivedAt` (`:7628`).
+   - This corrects item 8 of section 3.12 and item 5 of the section
+     "Changes up to `741b0e8684`".
+7. **The test of a shared project folder is still a text test** (batch 24
+   note). `server/bot-cwd.ts` does not change in this range.
+   `sharedProjectFolder` (`:38-57`) takes a folder as inside the data
+   folder only when the relative path does not start with ".."
+   (`:51`). So a folder `<data>/..x` passes as a project folder outside
+   the data folder. This corrects nothing in section 3.10. It adds item 6
+   there.
+8. **The `start_thread` cue** (batch 24 note). The tool is named at
+   `server/drivers/agents-catalog.ts:268`, and its text is at `:270`. The
+   file does not change in this range.
+9. **Lines that moved in `server/index.ts`**, from `741b0e8684` to
+   `551b3a887f` (checked by content). The file has 14915 lines.
+
+   | At `741b0e8684` | At `551b3a887f` | What |
+   |---|---|---|
+   | `:1136` | `:1135` | `recentWorkFilter` |
+   | `:1147-1150` | `:1146` | `recallThreads` |
+   | `:2095` | `:2094` | a thread chip |
+   | `:2178`, `:2187` | `:2177`, `:2186` | `threadBusy`, `botAtThreadCapacity` |
+   | `:2764`, `:2865`, `:2879` | `:2763`, `:2864`, `:2878` | `onBotThreadClose`, `wireBot` (now with the prepared filter) |
+   | `:3452`, `:3706`, `:3925`, `:3975` | `:3451`, `:3705`, `:3924`, `:3974` | |
+   | `:6236` | `:6235` | the bot of a live event |
+   | `:7076` | `:7075` | `directSendRefusal` |
+   | `:7629` | `:7628` | the turn start clears the close |
+   | `:9325` | `:9324` | `threadTitle` |
+   | `:12040` | `:12039` | |
+   | `:12989` | `:13042` | the host of `shown` |
+   | `:13535` | `:13588` | `reopenHandedThread` |
+   | `:13730` | `:13783` | `outsideLineage` |
+   | `:13786`, `:13796` | `:13839`, `:13849` | `roomPostThread`, `markGroupThreadUnread` |
+   | `:15024` | `:14789` | `startUpkeep` |
+
+   Other files: `lastReportedThreadId` in `server/routines.ts` is at
+   `:541-542` (was `:545-546`), and its delete on change at `:645` (was
+   `:649`). The hand-off line call in `server/bot-link/link.ts` is at
+   `:399`. The wait for open saves in `server/registry-verify.ts` is at
+   `:123` (was `:118`).
+
+**Not verified in this part.** The commit `bfefcb28e6` was read only in
+`server/prepared-threads.ts` and the routes. Its engine start and its
+timings were not read. The two open risks of items 2 and 3 come from the
+code, not from a test. The cost of item 4 was not measured.
 
 ## 2. Files read completely
 
@@ -1973,6 +2156,11 @@ What the main thread changes:
    (`server/workspace.ts:16-18`), not by a capability flag. After v0.1.198
    the same list also picks the refusal text of a backup engine (item 4 of
    the section "Changes up to `741b0e8684`").
+6. A teammate can work in the project folder of the thread that sent the
+   work (`inMyFolderCwd`, `server/bot-cwd.ts:59`). The folder must be
+   outside the data folder. The test of "outside" is a text test: a
+   relative path that starts with ".." (`:51`). So a folder `<data>/..x`
+   passes (item 7 of the section "Changes up to `551b3a887f`").
 
 ### 3.11 Snooze
 
@@ -2041,8 +2229,11 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
 7. A post_to_thread keeps the thread open for good, and removes a due mark
    (`server/host/finished-work.ts:61-67` at `54a74441f`).
 8. After v0.1.198 the standing work thread of a teammate is archived when
-   its handed work is done (`5fba4afc6a`, item 5 of the section "Changes up
-   to `741b0e8684`", not read in depth).
+   its handed work is done (`5fba4afc6a`). It stays out of the archive when
+   the person pinned it or filed it, or when it is a room lane. It waits
+   while it is unread, asks the person something, or has an armed wait.
+   Item 6 of the section "Changes up to `551b3a887f`" has the rules and
+   their lines (corrected: earlier, "not read in depth").
 
 ### 3.13 The slot: what "busy" means (checked: `server/index.ts:2179-2181`, `server/store.ts:1611-1636`)
 
@@ -2886,22 +3077,44 @@ Where the documents of the reference disagree with its code:
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
 | One slow part blocks the others (after v0.1.198) | each new message found the owner of its thread with a full scan of all lists. Since `6d20303b69` a cache finds it (`server/thread-lookup.ts:63-136`). A miss still scans all lists, and the number of threads has no limit (item 1 of the section "Changes up to `741b0e8684`") | point 13 (a threads table keyed by thread id), and P1671 in the plan |
 | The same work done two times, or lost (after v0.1.198) | the folder sweep read a copy of the task that could be old, and deleted from a thread that had woken. Since `de4de383cc` it reads the task again before each delete (`server/start-upkeep.ts:57-67`). A running `rm` does not stop (item 3 of the same section) | point 13, and P1673 in the plan |
+| State lost at a restart, or a file written over after a failed read (v0.1.199) | the list of prepared conversations is in memory and in a file that is not durable. A file that does not parse at start leaves the earlier conversations in the lists, and the next add writes over the file (`server/prepared-threads.ts:30`, `:73-82`, item 3 of the section "Changes up to `551b3a887f`") | P1741 in the plan: a state on the thread row |
+| The same work done two times, or lost (after v0.1.199) | a send that moves a prepared conversation to another folder can make the new thread with no key, so a retry returns the old thread (`server/routes/tasks.ts:238-245`, item 2 of the same section, inference) | P1741 and P1260 in the plan |
+| One slow part blocks the others (after v0.1.199) | the room list ranks every line of every shown thread for the last two replies, with no limit (`server/message-db-thread-summaries.ts:36-41`, `server/routes/channels.ts:222-230`) | P1742 in the plan |
 | A turn or a wait that does not end (v0.1.194) | a question parked in an archived hand-off thread kept the thread waiting for up to 72 hours. Since v0.1.194 an archive or a `close_thread` ends it, through a store listener and a boot sweep (`server/host/archived-waits.ts:23-41` at `26a102f16`) | points 21 and 22 |
 
 ## 9. Not verified
 
 Checked by the lead against the code: the claims of section 2.3.
 
+Not verified in the update to `551b3a887f` (v0.1.199 and after):
+
+- What the desktop does with a prepared conversation, and when it asks for
+  one. The UI (`src/`) was not read. The engine start of `bfefcb28e6` was
+  not read.
+- That a retry of a send, after a folder change, returns the old
+  conversation in the old folder (`server/routes/tasks.ts:241-245`). This
+  is an inference. No test covers it.
+- That a prepared conversation that was busy at `retire` stays for good as
+  a blank conversation in the lists (`server/prepared-threads.ts:35-36`).
+  This is an inference.
+- The cost of the room summary with `latest` in a room with many threads
+  (`server/message-db-thread-summaries.ts:36-41`). Not measured.
+- Which release first writes a flip marker. At `551b3a887f` no code
+  writes one (`server/registry-rows.ts:589`).
+- Whether `<data>/..x` can be made a project folder through a real route
+  (`server/bot-cwd.ts:51`). From reading only.
+
 Not verified in the update to `741b0e8684` (after v0.1.198):
 
 - That a second owner of one thread id is missed by the owner index. The
   code allows it (`server/thread-lookup.ts:87-95`). No test covers it.
 - That a failed append after `roomPostThread` leaves an empty current
-  thread in the room (`server/index.ts:13786`).
+  thread in the room (`server/index.ts:13786`, `:13839` at `551b3a887f`).
 - The real cost of `current()` in the retention sweep
   (`server/start-upkeep.ts:57`). It was not measured.
 - The commit `5fba4afc6a` (the archive of a standing work thread). It was
-  not read in depth.
+  not read in depth. (Read in the update to `551b3a887f`, item 6 of that
+  section. The rules come from the code. No test of them was read.)
 
 Not verified in the update to `26a102f16` (v0.1.195):
 
