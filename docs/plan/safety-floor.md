@@ -31,6 +31,12 @@ folder.
   log and the digest have no change, and none from `e1cc6a290` to
   `238f2c67e`. No proposal changes. The part "Update to `741b0e8684` (after
   v0.1.198)" at the end says why.
+- **Updated on 2026-12-09 to reference commit `551b3a887f`** (the upstream
+  main after the tag v0.1.199, batch 25). The floor files have no change
+  again. A chat turn now counts a person's "no" on a card like a floor
+  block. The cited lines of `index.ts` and four other files are mapped
+  from `96ff84455`. No new proposal. The part "Update to `551b3a887f`
+  (v0.1.199 and after)" at the end has the facts.
 - **The main finding:** the safety floor is a fixed list of shell commands
   that the server never allows by itself. It changes only an automatic
   allow, it is off by default, and it does nothing on a Windows server. The
@@ -319,3 +325,43 @@ v0.1.198)". Each line of the reference here is at `741b0e8684`.
   proposal.
 - `index.ts`: each line from 453 to 8077 moves by -1. The cites of other
   files were not mapped.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f` (the
+upstream main after the tag v0.1.199 = `e096d48b4c`).
+
+- `git diff` is empty from `741b0e8684` to `551b3a887f` for the ten files
+  of the floor, for `activity.ts` and for `connector-gate.ts`. Each
+  proposal stays open as it is.
+- **P117** (a change of the level of a thread writes a row): still true.
+  `routes/tasks.ts` has no call of `appendDecision`. The cites move:
+  `request-auth.ts:380` is `:428`, `routes/tasks.ts:272-277` is
+  `:324-329`, and `:380-386` is `:433-439`. `admin-audit-plan.ts:29-30`
+  holds.
+- **P390** (a test checks that a key never reaches the log): still open.
+  The test lines `:98-99` and `:175-177` hold. The test of the "no" on a
+  card (below) also does not read the rows for the key.
+- **A note for the step of routines, not a proposal.** Since `9ad7c8677e`
+  (v0.1.199) the chat gate counts a person's "no" on a card like a floor
+  block. A routine run whose reply came beside the refused step then
+  completes, partly done, and does not fail (`drivers/openai-chat.ts:849`,
+  `routines.ts:1293`). A timeout of the card or a closed turn still fails
+  the run (`drivers/chat-tool-approval.ts:40-67`). The reference stores
+  this as one flag, `refusedAfterReply`. When our routines come, the
+  record of a refused step names who refused it (the floor, a person, a
+  timeout) as an enum, so a later rule can tell them apart. This adds a
+  fact to P387 (the answer and the result are two enums): the runtime
+  event and the facts of a routine run carry one flag,
+  `refusedAfterReply`, for a floor block and for a person's "no" alike
+  (`packages/phone-protocol/src/runtime-events.ts:215-218`,
+  `routine-recovery.ts:41-44`).
+- The cited lines of `index.ts` (batch 24 note ON7), `request-auth.ts`,
+  `routes/tasks.ts`, `read-and-draft.ts`, `host/proactive.ts` and the chat
+  gate test are mapped from `96ff84455` in the research file, part "Lines
+  that moved". For the cites of this file: `index.ts:746` is `:751`,
+  `:1214-1216` is `:1216-1218`, `:9125-9126` is `:9091-9092`,
+  `:9132-9133` is `:9098-9099`, `:11195-11208` is `:11155-11168`,
+  `:14207-14216` is `:14221-14230`, and `:14236-14260` is
+  `:14249-14273`. `:11180-11198` (P387) was not mapped.

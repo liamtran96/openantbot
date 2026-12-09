@@ -428,7 +428,9 @@ proposal. Each line here is at `741b0e8684`.
   an MCP server of this feature.
 - The broker counts a new hosted MCP link by the address of the caller
   only (`cloudflare/composio-broker/src/grok-link.ts:61`). The note on
-  P256 in `connected-apps.md` has the IPv6 gap.
+  P256 in `connected-apps.md` has the IPv6 gap (changed in v0.1.199: the
+  gap is closed. See the section "The update to `551b3a887f` (v0.1.199
+  and after)").
 
 **Lines that moved.**
 
@@ -438,3 +440,36 @@ proposal. Each line here is at `741b0e8684`.
 - `server/chat-apps-mcp.ts:322-336` does not move.
 - In `cloudflare/composio-broker/src/index.ts`, the link routes
   `:840-842` are `:841-843`.
+
+## The update to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read three broker commits: the broker part of `016ad5873d`
+(v0.1.199), `68d1b50d7e` (after v0.1.199) and `96bbe8b7ef` (v0.1.199).
+No commit changes a file of this feature. The research file has the
+section "Changes up to `551b3a887f` (v0.1.199 and after)". This update
+has no new proposal. Each line here is at `551b3a887f`.
+
+**Notes for proposals that exist.**
+
+- The broker counts a new hosted MCP link of an IPv6 caller by its /64
+  (`cloudflare/composio-broker/src/common.ts:78-92`;
+  `cloudflare/composio-broker/src/grok-link.ts:60-62`). So the IPv6 gap
+  of the note from batch 24 is closed for the addresses that Cloudflare
+  sends (derived, not run). We run no broker (D12). The note on P256 in
+  [`connected-apps.md`](connected-apps.md) has the rule for a limit of
+  ours by address.
+- The routes of a Composio card moved to `server/routes/connectors.ts`
+  (`2501e7f04d`), with no change of behaviour. A sign-in to the posting
+  service or to a hosted app still does not settle a routine question.
+
+**Lines that moved.**
+
+- `server/index.ts:14218` (the main finding and P365) is `:14270`.
+  `server/meetings/routes.ts:101` does not move.
+- `server/index.ts:6434-6439` (P892) is `:6433-6438`.
+- `server/index.ts:11436` is `:11435`. `server/index.ts:14646` and
+  `:14705` are `server/routes/connectors.ts:70-71` and `:161-162`.
+- In `cloudflare/composio-broker/src/index.ts`, the link routes
+  `:841-843` are `:840-842`. In `grok-link.ts`, the limit `:61` is
+  `:60-62`.
+- `server/chat-apps-mcp.ts:322-336` does not move.

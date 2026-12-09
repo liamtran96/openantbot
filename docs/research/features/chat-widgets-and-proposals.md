@@ -39,6 +39,10 @@ step 10. The widget tool and its card fit a new step after step 12.
   the end of this file: the "Use for" cue of `show_widget` and the new
   widget rule of the prompt. A line that the range made wrong has a mark
   "(changed after v0.1.198, ...)".
+- **Batch 25, at `551b3a887f` (upstream `main`, 2026-12-08, after the tag
+  v0.1.199):** the section "Changes up to `551b3a887f` (v0.1.199 and
+  after)" at the end of this file. No file of the widget path changes. The
+  section gives the release note of v0.1.199 and the lines that moved.
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -1461,7 +1465,8 @@ to `26a102f16` (v0.1.195)" did not have them.
 This section covers the commits after the tag v0.1.198 (`68e42e6e61`) that
 change this feature. `741b0e8684` is the `main` of the original project on
 2026-12-07. No tag contains these commits yet, so no release note names
-them. Each line in this section is at `741b0e8684`. Only the backend was
+them. (Changed in v0.1.199: the tag v0.1.199 contains both commits. See
+the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 2.) Each line in this section is at `741b0e8684`. Only the backend was
 read (`MEMORY.md`, 2026-12-02).
 
 | Change | Commit | Date | File and line |
@@ -1569,3 +1574,57 @@ only its one changed line, so that section 3.3 is correct.
 - The e2e test of `81a5674fea` (`server/chat-widgets.e2e.test.ts`) was not
   read. Only the changed line of the route and `server/admission.ts:96-110`
   were read.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f`. `551b3a887f` is
+the `main` of the original project on 2026-12-08. The tag v0.1.199
+(`e096d48b4c`) is in this range. Each line in this section is at
+`551b3a887f`. Only the backend was read (`MEMORY.md`, 2026-12-02).
+
+1. **No file of the widget path changes.** `git diff --stat
+   741b0e8684 551b3a887f` shows no change in these files:
+   `server/chat-widgets.ts`, `server/routes/bot-messages.ts`,
+   `server/chat-widgets.e2e.test.ts`, `server/email-draft-card.ts`,
+   `server/draft-block.ts`, `server/profile-requests.ts`,
+   `server/direct-apply.ts`, `server/replies.ts`,
+   `server/team-memory-requests.ts`, `server/admission.ts`,
+   `server/drivers/agents-widget-tools.ts`,
+   `server/drivers/agents-tool-cues.ts`, `server/drivers/agents-catalog.ts`
+   and `packages/phone-protocol/src/widget.ts`. So the lines of the section
+   before this one in these files stay right.
+   1. `server/system-prompt.ts` changes only in `computerPrompt`
+      (`37e62952ef`). `WIDGET_PROMPT` is still at `:323-324`.
+   2. `server/request-auth.ts` changes only in the list of mutating public
+      routes (`016ad5873d`, `74723688cc`). The allow line of
+      `POST /api/email-draft` is still at `:410-411`.
+2. **The release note of v0.1.199.** The tag v0.1.199 contains
+   `442707e6ad` and `81a5674fea`.
+   1. For `442707e6ad` the note says: "**Asked for a small tool, a bot
+      opens it working in the chat,** and bots use charts, choice cards and
+      pages without being asked." (`announcements/releases.json:25`).
+   2. The note has no line for `81a5674fea`, the queued press. Section 5
+      of `changelog.md` reads release notes. So this fix of "The same work
+      done or delivered two times, or lost" has no note to read.
+3. **Lines that moved.** From the citations of the section before this one
+   to `551b3a887f`:
+
+| Cite at `741b0e8684` | Line at `551b3a887f` |
+|---|---|
+| `server/index.ts:8127` (`WIDGET_PROMPT` in a direct turn) | `:8126` |
+| `server/index.ts:8235` (the cue block of a direct turn) | `:8234` |
+| `server/index.ts:9999` (the cue block of a room member) | `:9998` |
+| `server/index.ts:1050-1064` (`cardAnswerRefusal`) | `:1049-1063` |
+| `server/index.ts:1056-1057` (only an admin answers a team memory card) | `:1055-1056` |
+| `server/index.ts:3037-3038` (`appliesDirectly`) | `:3036-3037` |
+| `server/index.ts:13382` (`ownSkillWriteApplies`) | `:13435` |
+| `server/request-auth.ts:410-411` (`POST /api/email-draft`) | does not move |
+| `server/system-prompt.ts:323-324` (`WIDGET_PROMPT`) | does not move |
+
+**Not verified in the update to `551b3a887f`:**
+
+- The window part of v0.1.199 was not read (`MEMORY.md`, 2026-12-02).
+- The commits of the range in `server/index.ts` were read only for the
+  lines above. A change of the widget path in `index.ts` that keeps these
+  lines was not looked for. `git log 741b0e8684..551b3a887f --
+  server/index.ts` was not read commit by commit.

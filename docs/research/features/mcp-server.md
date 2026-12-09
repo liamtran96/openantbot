@@ -33,11 +33,22 @@ connected-apps service now limits new links by the caller's address only.
 The section "Changes up to `741b0e8684` (after v0.1.198)", at the end of
 this file, has the facts and the lines that moved.
 
+Updated on 2026-12-09 to commit `551b3a887f` (batch 25). This commit is on
+the upstream `main` after the tag v0.1.199 (`e096d48b4c`). The three
+commits of this batch are in v0.1.199. With a token and no
+address, the stdio server now reads the port from `listen-url.json` in the
+data folder, and it no longer refuses each request. The code that finds the
+server moved to `scripts/mcp-base-url.ts`. The connected-apps service now
+counts an IPv6 caller by its /64. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)", at the end of this file, has the facts and the
+lines that moved.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
 the styles. `electron/server-address.mjs` is imported by the MCP server, and
-it was not read (section 9).
+it was not read (section 9). (Changed in v0.1.199: `scripts/mcp-base-url.ts:1`
+imports it now, not `scripts/mcp-server.ts`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
 
 The other feature of part 33, the bot API, is in [`bot-api.md`](bot-api.md).
 
@@ -86,7 +97,10 @@ The special terms, one time each:
   `Authorization: Bearer` (`docs/mcp-server.md:55-76`,
   `server/request-auth.ts:737-739`).
 - **Port discovery:** how the process finds the server. It tries three fixed
-  ports on `127.0.0.1` (`scripts/mcp-server.ts:36-38`).
+  ports on `127.0.0.1` (`scripts/mcp-server.ts:36-38`). (Changed in v0.1.199:
+  the ports are at `scripts/mcp-base-url.ts:33-35`. With a token and no
+  address, the process reads the port from `listen-url.json` and tries no
+  port. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
 - **Job:** the state of the work under one conversation, with its hand-offs.
   The server computes it (`server/job-view.ts:6-7`).
 - **Long poll (held request):** the server keeps a request open until the job
@@ -205,7 +219,10 @@ at most 7, and the update moved each one.
    - the binary of the installed desktop app with `ELECTRON_RUN_AS_NODE=1`,
      on the bundled `mcp-server.js`.
 2. The module reads its settings when it loads
-   (`scripts/mcp-server.ts:32-38`):
+   (`scripts/mcp-server.ts:32-38`). (Changed in v0.1.199: items 2 to 6 are
+   now in `scripts/mcp-base-url.ts`. The lines are in the table "Lines that
+   moved" of the section "Changes up to `551b3a887f` (v0.1.199 and
+   after)".):
    - `OPENMAUSBOT_URL`, else `http://127.0.0.1:<OMB_PORT>` when `OMB_PORT` is
      set, else no address.
    - `OMB_BASE_URL` = that address, or `http://127.0.0.1:8799`, through
@@ -225,10 +242,14 @@ at most 7, and the update moved each one.
      (`server/mcp-server.test.ts:713-725`).
 4. On the first request, `resolveBaseUrl` (`:110-117`):
    1. A found address is kept for the life of the process. The process never
-      looks again, also when the server moves to another port.
+      looks again, also when the server moves to another port. (Changed in
+      v0.1.199: with a token and no address, the process reads
+      `listen-url.json` again on each request. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
    2. A token with no address and no port: it throws "Set OPENMAUSBOT_URL or
       OMB_PORT when using OPENMAUSBOT_TOKEN so credentials are never sent
-      during port discovery".
+      during port discovery". (Changed in v0.1.199: it throws only when
+      `listen-url.json` gives no live address. Else it sends a health check
+      with no token to that address, and then uses it. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
    3. Else it tries the configured address, or the ports 8799, 18799 and
       28799 in that order (`:36-38`, `:90-108`).
 5. Each try is `GET /api/health` with a time limit of at most 2 s. Only an
@@ -240,7 +261,10 @@ at most 7, and the update moved each one.
    failures (`scripts/mcp-server.ts:107`).
 
 No file in the data folder gives the port. The headless CLI has the same
-three ports (`server/headless/client.ts:24`).
+three ports (`server/headless/client.ts:24`). (Changed in v0.1.199: the
+server writes the port that it bound to `listen-url.json` in its data
+folder (`server/listen-url.ts:19-33`), and the token path reads it.
+See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
 
 ### 3.2 Which calls need the token
 
@@ -659,7 +683,9 @@ An attach:
    hash of the IP address and the user agent, else 429 (`:60-63`).
    (Changed after v0.1.198: the hash is of the IP address only, `:60-64`
    at `741b0e8684`. See the section "Changes up to `741b0e8684` (after
-   v0.1.198)".)
+   v0.1.198)". Changed again in v0.1.199: an IPv6 address is cut to its
+   /64, `:60-62` and `cloudflare/composio-broker/src/common.ts:78-92`.
+   See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
 4. The service hands the socket to the object. The object never sees the
    secret (`:69-70`).
 
@@ -907,9 +933,9 @@ the note that the bot trusts (`server/host/grok-handoff.ts:7-8`, `:59`,
 
 | Name | Value | Source |
 |---|---|---|
-| Discovery ports | 8799, 18799, 28799 | `scripts/mcp-server.ts:36-38` |
-| `DEFAULT_REQUEST_TIMEOUT_MS` | 30 s (1 to 120 s by setting) | `:45-50` |
-| The probe time limit | at most 2 s | `:95-97` |
+| Discovery ports | 8799, 18799, 28799 | `scripts/mcp-base-url.ts:33-35` (was `scripts/mcp-server.ts:36-38`) |
+| `DEFAULT_REQUEST_TIMEOUT_MS` | 30 s (1 to 120 s by setting) | `scripts/mcp-base-url.ts:40-45` (was `scripts/mcp-server.ts:45-50`) |
+| The probe time limit | at most 2 s | `scripts/mcp-base-url.ts:104-106`, `:89` (was `scripts/mcp-server.ts:95-97`) |
 | The hold of one job request | at most 20 s | `:761-762` |
 | `timeout_seconds` | 1 to 120, default 30 | `:400`, `:1054` |
 | `JOB_WAIT_MAX_MS` | 25 s | `server/routes/jobs.ts:14` |
@@ -1173,7 +1199,9 @@ Problems of changelog section 5 that the reference has here:
 
 - **A secret or an access right in the wrong place:** points 1 and 2. The
   good parts: the token is never sent while the process looks for the port
-  (`scripts/mcp-server.ts:112-114`), credentials in the address are refused,
+  (`scripts/mcp-server.ts:112-114`; changed in v0.1.199: the token goes to
+  the port of `listen-url.json` after a health check with no token,
+  `scripts/mcp-base-url.ts:122-135`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".), credentials in the address are refused,
   plain `http` only to loopback and private networks, the token is never
   logged, a bot box never gets it, and the projection removes the approval
   keys and the pixels. Open: the text of the transcript and the teammate
@@ -1375,7 +1403,9 @@ These files have an empty `git diff 68e42e6e61 741b0e8684`:
      (`cloudflare/composio-broker/src/grok-link.ts:60-64`,
      `cloudflare/composio-broker/src/index.ts:441-444`). The code comment
      says: "a caller writes its own User-Agent, so a rotating one would
-     mint a fresh bucket per request."
+     mint a fresh bucket per request." (Changed in v0.1.199: that comment
+     is gone. The key is `registrationKey`, and an IPv6 address counts by
+     its /64. See the section "Changes up to `551b3a887f` (v0.1.199 and after)".)
    - Derived from the code, not run: each caller behind one address (an
      office network, a shared NAT) now shares one bucket of 30 new links
      and new installations a minute. The batch 23 fact 4 above is marked
@@ -1434,3 +1464,209 @@ From `68e42e6e61` to `741b0e8684`, found by their text:
   centres. The code and the README do not say.
 - How many callers share one address in practice, so whether the shared
   bucket delays a real installation.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f`, unless it names
+another commit. This commit is on the upstream `main` after the tag
+v0.1.199 (`e096d48b4c`). Batch 25 gave three commits of the range to this
+file: `6dc967dce3`, `a9229c37c4` and the "MCP listing auth" part of
+`016ad5873d`. All three are in v0.1.199 (`git merge-base --is-ancestor`).
+This update read the diff of `a9229c37c4` and of the parts of `016ad5873d`
+that change `server/request-auth.ts` and the connected-apps service. It
+read `scripts/mcp-base-url.ts` (150 lines) and `server/listen-url.ts` (69
+lines) completely. It checked each cited line of a changed file by its
+content. `6dc967dce3` changes the Test of a custom server only. It is in
+[`custom-mcp-servers.md`](custom-mcp-servers.md), change 56. The report is
+`.research/mcp.md` in the batch-25 worktree.
+
+### What did not change
+
+These files have an empty `git diff 741b0e8684 551b3a887f`:
+`scripts/mcp-message-projection.ts`, `server/stdio-lines.ts`,
+`server/routes/jobs.ts`, `server/job-view.ts`, `server/send-idempotency.ts`,
+`server/routes/threads.ts`, `server/routes/channels.ts`,
+`server/routes/groups.ts`, `server/host/room-access.ts`,
+`server/host/bot-access-gate.ts`, `server/restart-hold.ts`,
+`server/grok-link.ts`, `server/grok-move-mcp.ts`,
+`server/host/grok-handoff.ts`, `shared/grok-link.ts`,
+`server/routes/setup-import.ts`,
+`cloudflare/composio-broker/src/grok-link-relay.ts` and
+`cloudflare/composio-broker/wrangler.jsonc`.
+
+### New facts
+
+1. **With a token and no address, the process reads the port from
+   `listen-url.json`** (`a9229c37c4`, #8690 and #8776). Before, this case
+   threw "Set OPENMAUSBOT_URL or OMB_PORT ..." (section 3.1, item 4.2,
+   marked in place).
+   1. The code that finds the server moved from `scripts/mcp-server.ts`
+      to `scripts/mcp-base-url.ts`. `scripts/mcp-server.ts` exports the
+      same names again (`:6-17`) and keeps `log` (`:19-21`).
+   2. The server writes the record in the callback of `listen`
+      (`server/index.ts:14782`). The record is
+      `{url: "http://127.0.0.1:<port>", pid}` in `listen-url.json` in the
+      data folder (`server/listen-url.ts:9`, `:19-26`).
+      - The port is the port that the server bound (`server.address()`),
+        not the configured port (`:17-21`).
+      - The file has mode 0600. The server writes a temporary file and
+        renames it (`:23-26`).
+      - A failed write does not stop the server. It logs one line
+        (`:27-31`).
+      - The server removes the record when the process exits (`:32`). It
+        removes it only while the record has its own pid (`:36-39`).
+   3. The client reads the record (`readListenUrl`, `:43-46`). It accepts
+      the record only when all of these are true:
+      - the pid is a positive integer, and that process is alive
+        (`:56`, `:61-68`);
+      - the address is `http://127.0.0.1:<port>` with a port from 1 to
+        65535, and nothing more (`:57-58`).
+   4. `resolveBaseUrl` with a token and no address
+      (`scripts/mcp-base-url.ts:122-135`):
+      1. It forgets the address that it found before (`:126-127`). The
+         comment says: "a restart can move the port, and a stale cache
+         must not keep sending the bearer there" (`:125`).
+      2. It reads the record. No live record: it throws
+         `TOKEN_LISTEN_MISSING` (`:128-129`, `:119`). The text is the old
+         text, and it adds "(or keep the app running so it can write
+         listen-url.json in its data folder)".
+      3. It validates the address (`:130`).
+      4. It sends `GET /api/health` with no `Authorization` header, with
+         a time limit of at most 2 s (`answersAsOpenMausBot`, `:85-97`).
+         Only `app === "<product>"` counts (`:91`). Any other answer
+         or error gives `TOKEN_LISTEN_FOREIGN`: "listen-url.json points
+         at a port that is not <product> ..." (`:120`, `:131`).
+      5. A cancel of the caller stays an `AbortError`, so the call still
+         gets -32800 (`:93-94`).
+      6. It uses that address (`:132-134`).
+   5. `request` calls `resolveBaseUrl` before each request with no
+      explicit address (`:147-150`). So on the token path, each tool
+      request first sends one health check. Derived from the code, not
+      measured: one more loopback round trip for each request.
+   6. With no token, nothing changed. The process tries the three ports
+      once and keeps the address (`:136-139`, `:99-117`).
+   7. `get_system_health` gives `reportedBaseUrl()` as its `endpoint`
+      (`scripts/mcp-server.ts:698`, `scripts/mcp-base-url.ts:143-145`).
+   8. The data folder is `OMB_DATA_DIR`, else `.<product>` under the
+      home folder (`server/data-dir.ts:45-55`). So a client of a named
+      local environment must set `OMB_DATA_DIR`, or pin the port
+      (`docs/mcp-server.md:68-73`).
+   9. A workspace backup leaves out `listen-url.json`
+      (`server/workspace-backup.ts:49-50`).
+   10. The commit message says that the branch had a health challenge
+       with a nonce and a proof on disk, and a mirror in
+       `~/.<product>`. The review removed them. "Where the token goes
+       rests on the file alone (issue #8690's option 1)."
+   11. Tests: `server/listen-url.test.ts:22-60` (the record, the exit,
+       a newer server's record, only a loopback origin) and
+       `server/mcp-server.test.ts:770-829` (no record, the recorded port,
+       a foreign port, a record that is not loopback, the cancel).
+   - Derived from the code, not run: the health check proves only the
+     app name. The server gives `{app: "<product>"}` to each caller
+     with no sign-in (`server/index.ts:12541-12544`). So each local
+     process that answers so on the recorded port gets the bearer. For
+     this, the server must stop without its exit handler (a crash or a
+     kill) while the recorded pid stays alive, for example when the OS
+     gives that pid to a new process. The code comment of the module
+     accepts this: the trust "rests on who can write the person's data
+     folder, not on whoever answers a probed port"
+     (`server/listen-url.ts:1-4`).
+   - Problem of changelog section 5: it touches "A secret or an access
+     right in the wrong place". The token now goes to a port that a file
+     names, after a check that proves only the app name.
+2. **The registry list of custom MCP servers needs the desktop
+   capability** (`016ad5873d`, "MCP listing auth"). On a packaged
+   desktop, a loopback `GET /api/mcp/servers` with no session and no
+   desktop header now gets 403 (`server/request-auth.ts:711-714`,
+   `:805-807`). No tool of the stdio server calls this route (a search of
+   `scripts/` finds no `/api/mcp/servers`). The facts are in
+   [`custom-mcp-servers.md`](custom-mcp-servers.md), change 57.
+3. **The connected-apps service counts an IPv6 caller by its /64**
+   (`016ad5873d`). This corrects batch 24 fact 1 and section 3.8.2
+   (marked in place).
+   - New links and new installations use one key function,
+     `registrationKey` (`cloudflare/composio-broker/src/common.ts:76-80`).
+     The calls are `cloudflare/composio-broker/src/grok-link.ts:60-62` and
+     `cloudflare/composio-broker/src/index.ts:442-444`.
+   - `addressBucket` (`common.ts:82-92`): an IPv4 address stays as it is.
+     An IPv6 address that holds an IPv4 address (`::ffff:a.b.c.d`) becomes
+     that IPv4 address. Another IPv6 address becomes its first four
+     groups and `::/64`. An address that does not parse stays as it is
+     (`:90`).
+   - The comment says: "never a header the caller chooses, such as its
+     User-Agent, or each new value would be a fresh bucket" (`:77`).
+   - Test: `cloudflare/composio-broker/src/common.test.ts:8-25` (one key for
+     each written form of one /64, and another key for another /64).
+   - Derived from the code: each caller in one IPv6 /64 now shares one
+     bucket of 30 new links and new installations a minute.
+   - Problem of changelog section 5: "A secret or an access right in the
+     wrong place". A registration gives a bearer token.
+4. **A send that makes a conversation** (`897e11112c`). Section 3.7 cites
+   the repeat of a `send_id` for a new conversation
+   (`server/routes/tasks.ts:227-233` at `741b0e8684`). It is now
+   `:236-253`. A conversation that the app made ahead for a blank chat is
+   used only in the same folder. Else the server drops it and makes a new
+   one (`:241-246`). Only a request with `prepare` makes a conversation
+   ahead, and no tool of the stdio server sends `prepare` (a search of
+   `scripts/mcp-server.ts`). So the repeat of a tool call works as before.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, found by their text:
+
+| Cite at `741b0e8684` or older | Line at `551b3a887f` |
+|---|---|
+| `scripts/mcp-server.ts:9-30` (`validateBaseUrl`) | `scripts/mcp-base-url.ts:6-27` |
+| `scripts/mcp-server.ts:32-38`, `:35`, `:36-38`, `:39` | `scripts/mcp-base-url.ts:29-35`, `:32`, `:33-35`, `:36` |
+| `scripts/mcp-server.ts:41-43` (`log`) | `scripts/mcp-server.ts:19-21` |
+| `scripts/mcp-server.ts:45-50`, `:52-58` | `scripts/mcp-base-url.ts:40-45`, `:47-53` |
+| `scripts/mcp-server.ts:69-71`, `:76-80`, `:76-78`, `:81`, `:83-87` | `scripts/mcp-base-url.ts:64-66`, `:71-74`, `:71-73`, `:76`, `:78-82` |
+| `scripts/mcp-server.ts:90-108`, `:95-101`, `:95-97`, `:107` | `scripts/mcp-base-url.ts:99-117`, `:104-110`, `:104-106`, `:116` |
+| `scripts/mcp-server.ts:110-117`, `:112-114` | `scripts/mcp-base-url.ts:122-140` (rewritten, new fact 1), `:123` |
+| `scripts/mcp-server.ts:32-58` (the settings) | `scripts/mcp-base-url.ts:29-53` |
+| `scripts/mcp-server.ts:124` to the end (1396 lines) | minus 101 (1295 lines). For example `:153-472` is `:52-371`, `:761-762` is `:660-661`, `:1201-1358` is `:1100-1257`, `:1366-1380` is `:1265-1279` |
+| `scripts/mcp-server.ts:799` (`endpoint`) | `:698` (`reportedBaseUrl()`) |
+| `server/index.ts:1439-1450` | `:1438-1449` |
+| `server/index.ts:2855-2859`, `:7076`, `:7095-7123`, `:7102-7109` | `:2854-2858`, `:7075`, `:7094-7122`, `:7101-7108` |
+| `server/index.ts:12407-12439`, `:12488-12491` | `:12460-12492`, `:12541-12544` (from 12343: +53) |
+| `server/request-auth.ts:702-729` (`mutatingPublicRoute`), `:715-718` | `:702-731`, `:717-720` |
+| `server/request-auth.ts:750-752`, `:760`, `:767-770`, `:772`, `:776-781` | `:752-754`, `:762`, `:769-772`, `:774`, `:778-783` |
+| `server/request-auth.ts:787-834`, `:802-818`, `:803-805`, `:822-827` | `:789-836`, `:804-820`, `:805-807`, `:824-829` (from 711: +2) |
+| `server/request-auth.ts:50-68`, `:125-126`, `:343-344`, `:376-480`, `:419` | no change |
+| `server/sessions.ts:174`, `:295-297`, `:329-330`, `:569` | `:176`, `:297-299`, `:331-332`, `:571` (from 1: +2). `:1` does not move |
+| `server/bot-box/env.test.ts:104-115` | `:107-118` |
+| `server/routes/instances.ts:167-170` | `:164-167` |
+| `server/routes/tasks.ts:227-233` | `:236-253` (new fact 4) |
+| `server/mcp-server.test.ts:3-4`, `:165-189`, `:713-725`, `:727-734` | `:6-7`, `:169-193`, `:717-729`, `:731-738` |
+| `docs/mcp-server.md:55-76`, `:70-80`, `:78-80`, `:17-106`, `:122-128` | `:55-79`, `:74-83`, `:81-83`, `:17-109`, `:125-131`. `:48-50` does not move |
+| `cloudflare/composio-broker/src/grok-link.ts:60-64` | `:60-62`. The lines after 64 move by -2 |
+| `cloudflare/composio-broker/src/index.ts:439-445`, `:836`, `:841-843`, `:887` | `:440-444`, `:835`, `:840-842`, `:886`. So the cites `:835`, `:840-842` and `:886` of sections 3.8 and 5 are right again |
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 24 `security/connected-apps.md:102`: the limiter is by the address only, and IPv6 /64 is open | applied: new fact 3. `016ad5873d` closes the IPv6 gap |
+| batch 24 `security/connected-apps.md:102`: `holdJob` (`server/routes/jobs.ts:73`, `:35`) | already in the file (`server/routes/jobs.ts:73-104`, section 3.6). The file did not change in the range |
+| batch 24 `team/lead.md:162`, `team/H-goals-board.md:82`: the limiter is by the address | already in the file (batch 24 fact 1). Corrected in place by new fact 3 |
+| batch 24 `security/bot-box.md:198`, `security/security.md:173`, `store/C-server.md:163`: a reload revokes changed grants | refused here, as in batch 24. The broker serves the person's servers in the bot box, not this stdio server. It is in `custom-mcp-servers.md`, change 54 |
+| batch 25 `store/C-server.md:10`, `:181`: the token-only client trusts the `listen-url.json` port after a health check that checks only the app name, not the environment | applied: new fact 1 |
+| batch 25 `store/B-threads.md:86`, `store/C-server.md:7`: `listen-url.json` is left out of backups | applied: new fact 1, item 9 |
+| batch 25 `store/C-server.md:9`, `:66`, `:180`: `mutatingPublicRoute` adds `GET /api/mcp/servers` and `/api/updates/clis` | applied for `/api/mcp/servers`: new fact 2. `/api/updates/clis` (`74723688cc`) is not a route of a tool: refused here |
+
+### Not verified in this update
+
+- Whether the server writes `http://127.0.0.1:<port>` also when it listens
+  only on another host (`listenHost`, `server/index.ts:14780`). Then the
+  health check fails, and the text names a foreign port.
+- How long a real loopback health check takes, so the cost of one more
+  check for each tool request.
+- Whether a process can get the pid of a crashed server and keep it alive
+  while another process takes the port, on each OS.
+- Whether Cloudflare gives `cf-connecting-ip` in a form that
+  `addressBucket` always parses.
+- The other commits that change a cited file were checked only by the
+  content of the cited lines: `2501e7f04d` (the routes that moved out of
+  `server/index.ts`), `74723688cc`, `d4b921748a`, `bfefcb28e6`,
+  `affd470475`, `66d931cf01` and the other commits of `server/index.ts`
+  in the range.

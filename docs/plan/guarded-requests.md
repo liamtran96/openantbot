@@ -29,6 +29,11 @@ after the tag v0.1.198. New proposals P1698 and P1699 and the new facts are
 in the part "Update to `741b0e8684` (after v0.1.198)" at the end. No
 proposal is overtaken.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, the upstream main
+after the tag v0.1.199. New proposals P1781 and P1782 (agent numbers) and the
+new facts are in the part "Update to `551b3a887f` (v0.1.199 and after)" at
+the end. No proposal is overtaken. P1698 is now half in the reference.
+
 - **Steps:** the rows are in the group "no". P1346 adds a rule to D10 and
   to P99. P1347, P1349 and P1352 are notes for step 13. P1348 goes to step
   2 or 14, and P1351 to step 10. P1350 applies only if the feature comes.
@@ -589,3 +594,127 @@ From `68e42e6e61` to `741b0e8684`, for the cites of this file:
 - `server/bot-box/egress-gate.ts`: each line from 64 moves by 7.
 - `server/network-connectors.ts`, `server/admission.ts` and
   `server/host/bot-access-gate.ts`: no change.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f`
+(2026-12-08, the upstream main after the tag v0.1.199). The guarded send,
+the fence, the external runtime and loopback trust do not change in
+behaviour. No proposal is overtaken. The main session gives the
+P-numbers. The agent numbered the new proposals P1781 and P1782. P1783 and P1784
+are in [`security-model.md`](security-model.md).
+
+### New proposals
+
+- **P1781 (with P1698, if the network connector comes into the plan). Each
+  build of the connector sends the version of its rules, and the Cloud
+  refuses a connector below the version that it needs.** The connector
+  sends a number for each rule set that changes what it lets through (for
+  example "addresses only in the plain form"). The Cloud keeps the lowest
+  number that it accepts. A connector below it gets a typed refusal that
+  names the fix, and the admin sees it in the status.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the release note of v0.1.199 asks each
+    office to download the connector again, because an old copy keeps
+    the old rule for addresses with leading zeros
+    (`announcements/releases.json:58`). But each build sends the version
+    `"1"`, the same since the first connector
+    (`scripts/network-connector.mjs:18`, `:139`;
+    `connector/rust/src/link.rs:18`, `:233`). The Cloud shows the version
+    (`server/network-connectors.ts:185`, `:209`), so an admin cannot find
+    the copies that still need the download. The guard against a hostile
+    Cloud is the list of the connector
+    (`scripts/network-connector.mjs:6-7`), so the program that holds the
+    access rule is the one the server cannot check. Release problem: "A
+    secret or an access right in the wrong place" (v0.1.199, the note
+    above; compare "Image endpoints refuse cloud metadata addresses",
+    v0.1.190).
+  - Step: no step (the network connector is not planned).
+  - Options:
+    - a. Follow the reference: a release note asks people to download
+      again.
+    - b. A rule version in the `about` frame, shown to the admin, and a
+      lowest accepted version on the Cloud. (Recommended.)
+
+- **P1782 (with P1698). One connector, one test suite: every build passes
+  the same tests of the wire, the save and the end of a link.** If we
+  ship more than one build of a program that runs outside the server (for
+  example a script and a binary), one suite of black-box tests runs
+  against each build in CI. It covers: the allow list, the save of the
+  secret (a new 0600 file and a rename, the old file kept on an error),
+  text from the Cloud escaped in the log, and what each close code does
+  (stop, wait, or dial again).
+  - Kind: better than the reference.
+  - **Problem in the reference:** the Rust build (`34d3316e67`) and the
+    follow-ups of the Node build (`bed4ea486b`) came one day apart, and
+    the Rust build does not have the follow-ups. It truncates the config
+    and then narrows the mode (`connector/rust/src/main.rs:67-91`), where
+    the Node build writes a new file and renames it
+    (`scripts/network-connector.mjs:89-101`). It prints the error and the
+    name from the Cloud as received (`connector/rust/src/link.rs:138-145`,
+    `main.rs:140-144`), where the Node build escapes them (`:85`,
+    `:138`, `:174`). On a Cloud that does not read, the Node build stops
+    (`:185`) and the Rust build dials again (`link.rs:311-345`). The
+    interop test runs only the Rust build against the Cloud
+    (`connector/rust-interop.test.ts:111-150`), and the Node tests run
+    only the Node build. Release problem: "A file written over after a
+    failed read" ("Saved logins are never written over when their file
+    can't be opened", v0.1.190), and "A secret or an access right in the
+    wrong place" (v0.1.199).
+  - Step: no step. If we write a connector, it is one Rust binary in our
+    workspace, and this proposal is only its test list.
+  - Options:
+    - a. Follow the reference: each build has its own tests.
+    - b. One black-box suite for every build. (Recommended.)
+
+### New facts for open proposals
+
+- **P1698 (a new enrolment keeps the list of the connector).** Half of it
+  is now in the reference. The Node build writes the config to a new
+  0600 file and renames it (`scripts/network-connector.mjs:89-101`,
+  `bed4ea486b`). The other half is still open: a new enrolment still sets
+  `allow` to the list of the Cloud (`:172`), and the Rust build does the
+  same (`connector/rust/src/link.rs:156`). The Rust build still writes in
+  place, then narrows the mode (`main.rs:67-91`). Its interop test shows
+  that a list narrowed by hand holds over a restart with no code
+  (`connector/rust-interop.test.ts:132-143`), but not over a new code.
+- **P1699 (a stored site that no longer parses).** The release note of
+  v0.1.199 speaks only of the downloaded program, not of a stored site
+  (`announcements/releases.json:58`). The store keeps sites as plain
+  strings and does not parse them at load
+  (`server/network-connectors.ts:33-43`). A target of a stale site goes to
+  the default policy of the gate, public addresses only
+  (`server/bot-box/egress-gate.ts:19-20`, `:108`, `:126-129`). So a
+  private address is refused, not sent out, and a public one goes out
+  directly. The drop in the connector is now
+  `scripts/network-connector.mjs:177`.
+- **P1546 (an audit event for each route).** The log lines of the
+  connector move: `:46-47` is `:48-50`, `:69` is `:72`, `:73-74` is
+  `:76-77`. The Rust build logs the same events
+  (`connector/rust/src/mux.rs:277-291`). Both stay on the machine of the
+  connector.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for the cites of this file:
+
+- `scripts/network-connector.mjs` (`bed4ea486b`): from 23, +2. From 48,
+  +3. From 86, +21. From 97, +24. From 125, +28. From 149, +26. From 161,
+  +27. So `:144` is `:172`, `:151` is `:177`, and `:145-147` is replaced
+  by `saveConfig` (`:89-101`).
+- `server/request-auth.ts` (`016ad5873d`, `74723688cc`): each line from
+  713 moves by 2. So `:715-718` is `:717-720` and `:803-805` is
+  `:805-807`. `:126` does not move.
+- `server/index.ts`: each line from 477 to 12342 moves by -1. So
+  `:7103-7115` is `:7102-7114`, `:7437` is `:7436` and `:11896` is
+  `:11895`. The route of a guarded request moves from `:14598-14622` to
+  `:14461-14485`, and the log line of the loopback trust from
+  `:14947-14950` to `:14712-14715` (`2501e7f04d` moved other routes out
+  of the file).
+- `server/routes/tasks.ts`: from 204, +5. From 208, +9. So `:215-222` is
+  `:224-231`.
+- `server/network-connectors.ts`, `server/bot-box/egress-gate.ts`,
+  `shared/network-sites.ts`, `server/admission.ts`,
+  `server/routes/bot-messages.ts` and `server/host/bot-access-gate.ts`:
+  no change.

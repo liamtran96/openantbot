@@ -16,7 +16,14 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** ten commits.
+- **Reference commit:** eleven commits.
+  - `551b3a887f` (2026-12-08, `main` after the tag v0.1.199): the section
+    "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
+    file, and each statement marked "(changed in v0.1.199)". This update
+    read three owned commits of batch 25: the broker part of `016ad5873d`
+    (the sign-up limit counts an IPv6 caller by its /64), `68d1b50d7e`
+    (the idle sweep of app triggers) and `96bbe8b7ef` (the timing of the
+    broker tests). It read the backend only.
   - `741b0e8684` (2026-12-07, `main` after the tag v0.1.198, with no
     release yet): the section "Changes up to `741b0e8684` (after
     v0.1.198)" at the end of this file, and each statement marked
@@ -3343,7 +3350,10 @@ lists the notes that this file did not take, and why.
      in 60 seconds for one key, and the key is a hash of the IP address
      and the user agent (`cloudflare/composio-broker/wrangler.jsonc:23`)
      (changed after v0.1.198: the key is the address only, see the
-     section "Changes up to `741b0e8684` (after v0.1.198)", point 1).
+     section "Changes up to `741b0e8684` (after v0.1.198)", point 1)
+     (changed in v0.1.199: an IPv6 address counts by its /64, and the two
+     limits are at `grok-link.ts:60-62` and `index.ts:442-444`. See the
+     section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1).
      So new links from one client can delay a new installation from the
      same client for up to a minute (derived, not run).
    - The server takes the link address from `OMB_COMPOSIO_BROKER_URL`,
@@ -3432,7 +3442,10 @@ So no release has them yet. Only the backend was read (`MEMORY.md`,
         `retry-after: 60` (`:62-64`).
    - The comment at both places: "a caller writes its own User-Agent, so a
      rotating one would mint a fresh bucket per request"
-     (`cloudflare/composio-broker/src/index.ts:441`, `grok-link.ts:60`).
+     (`cloudflare/composio-broker/src/index.ts:441`, `grok-link.ts:60`)
+     (changed in v0.1.199: these comments are removed. The same rule is
+     now in the doc comment of `registrationKey`,
+     `cloudflare/composio-broker/src/common.ts:76-77`).
      The limit stays 30 in 60 seconds
      (`cloudflare/composio-broker/wrangler.jsonc:23`).
    - The new test makes two registrations from one address with two user
@@ -3457,7 +3470,10 @@ So no release has them yet. Only the backend was read (`MEMORY.md`,
      (`relay/src/limits.ts:20-26`). The commit text says that the relay
      "already takes this line". The broker uses the full address
      (`cloudflare/composio-broker/src/index.ts:442`). So a caller with an
-     IPv6 /64 can still get a new bucket for each address of its /64.
+     IPv6 /64 can still get a new bucket for each address of its /64
+     (changed in v0.1.199: this is no longer true. The broker now counts
+     an IPv6 caller by its /64. See the section "Changes up to
+     `551b3a887f` (v0.1.199 and after)", point 1).
    - **When it is live.** No release has the commit. CI deploys the broker
      after each push to `main` (`cloudflare/composio-broker/README.md:18`).
      So the hosted broker can have the fix before a release note names it
@@ -3469,7 +3485,9 @@ So no release has them yet. Only the backend was read (`MEMORY.md`,
    - Problems of section 5 of `changelog.md`: "A secret or an access right
      in the wrong place". Each accepted registration gives a bearer token
      for the shared Composio project of the reference. The limit now holds
-     for IPv4 callers. For IPv6 it holds only per address (derived).
+     for IPv4 callers. For IPv6 it holds only per address (derived)
+     (changed in v0.1.199: for IPv6 it now holds for each /64. See the
+     section "Changes up to `551b3a887f` (v0.1.199 and after)").
 2. **A connection settles a routine question that names the app**
    (`7b94f66a10`, "Clear an automation's stale Needs you question once a
    later run has nothing new or its apps connect"). This point has only
@@ -3610,3 +3628,181 @@ So no release has them yet. Only the backend was read (`MEMORY.md`,
    | `server/index.ts` | a line from 452 to 8077 | 1 smaller, and 2 smaller from 5298 to 5309. For example the managed refusal `:1499` is `:1498`, and the tier refusal `:7493` is `:7492` |
    | `server/index.ts` | a line from 8078 | does not move. `:11436`, `:11885` and `:12182` change in place |
    | `server/composio.ts` | each line | does not move. `:1000` is new |
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads three owned commits of batch 25. Each line is at
+`551b3a887f` (2026-12-08, `main` of the reference project), unless it has
+another commit as a prefix. The tag v0.1.199 (`e096d48b4c`) contains
+`016ad5873d` and `96bbe8b7ef`. `git tag --contains 68d1b50d7e` gives no
+tag, so no release has that commit yet. Only the backend was read
+(`MEMORY.md`, 2026-12-02).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The broker counts an IPv6 caller of its sign-up limit by the /64 of the address. One helper makes the key for both limits | `016ad5873d` (#8626), its broker part (v0.1.199) | `cloudflare/composio-broker/src/common.ts:76-92`; `cloudflare/composio-broker/src/index.ts:442-444`; `cloudflare/composio-broker/src/grok-link.ts:60-62` | the batch 23 section, point 5; the batch 24 section, point 1 |
+| The idle sweep of the broker turns off a shared app trigger when each installation that uses it is idle | `68d1b50d7e` (#9014) (after v0.1.199) | `cloudflare/composio-broker/src/app-events.ts:577-603` | none (point 2) |
+| The broker tests wait by wall clock, not by a count of event-loop turns | `96bbe8b7ef` (#9046) (v0.1.199) | `cloudflare/composio-broker/src/app-events.test.ts:65` | none (point 3) |
+
+1. **The sign-up limit of the broker counts an IPv6 caller by its /64**
+   (`016ad5873d`, "broker rate limit by /64"). The commit text says: "Key
+   on the address alone, an IPv6 one cut to its /64, in one helper both
+   routes share."
+   - **The helper.** `registrationKey(request)` reads the header
+     `cf-connecting-ip`, or `"unknown"` when the header is missing. It
+     makes a bucket from the address and returns the SHA-256 of the
+     bucket (`cloudflare/composio-broker/src/common.ts:78-80`). Its doc
+     comment keeps the rule of `f3d952b8d1`: the key is "never a header
+     the caller chooses, such as its User-Agent" (`:76-77`).
+   - **The bucket** (`addressBucket`, `common.ts:82-92`):
+     1. An address with no `:` is IPv4. The bucket is the address
+        (`:83`).
+     2. An address of the form `::ffff:a.b.c.d` is an IPv4 address in
+        IPv6 form. The bucket is the IPv4 address (`:84-85`).
+     3. Another address is expanded to eight groups. The bucket is the
+        first four groups with no leading zeros, and `::/64` after them
+        (`:86-91`). So each spelling of one address, and each address of
+        one /64, gives the same bucket.
+     4. A value that does not expand to eight groups of hex digits stays
+        as it is (`:90`).
+   - **The two callers.** The old inline key (a hash of the first 512
+     characters of the address) and its comment are removed from both
+     callers:
+     1. `POST /v1/installations` (`register`,
+        `cloudflare/composio-broker/src/index.ts:440-452`). The limit is
+        at `:442-444`. A refusal is still 429 "too many registration
+        attempts".
+     2. A new hosted MCP link (the branch for a new link,
+        `cloudflare/composio-broker/src/grok-link.ts:58-66`). The limit
+        is at `:60-62`. A refusal is still 429 "too many new links" with
+        `retry-after: 60`.
+   - The limit stays 30 in 60 seconds
+     (`cloudflare/composio-broker/wrangler.jsonc:23`). New links and new
+     installations still share one bucket for each address or /64.
+   - **The tests** (`cloudflare/composio-broker/src/common.test.ts:9-25`,
+     not run):
+     1. One address gets the same key with two user agents (`:9`).
+     2. Each address of one /64 gets one key in any spelling, and another
+        /64 gets its own key (`:14`).
+     3. An IPv4-mapped address gets the key of the IPv4 address, and all
+        requests with no header share one key (`:21`).
+   - **What this corrects.** Point 1 of the section "Changes up to
+     `741b0e8684` (after v0.1.198)" said "IPv6 is still open". That is
+     no longer true for an address that Cloudflare sends in
+     `cf-connecting-ip` (derived, not run). The caller of the app does
+     not change: the desktop, a Cloud home and each member of a Team
+     Cloud register as before (point 1 of that section).
+   - **Two copies of the /64 rule.** The relay has its own rule
+     (`relay/src/limits.ts:20-27`). The two copies are not the same
+     (derived from the code):
+     - The relay removes a zone suffix after `%` (`:30`). The broker
+       does not, so an address with a zone stays as it is.
+     - The relay reads an IPv4 tail in any IPv6 form (`:31-35`). The
+       broker reads only the form `::ffff:a.b.c.d`.
+     `cf-connecting-ip` probably never has these forms (section "Not
+     verified" below).
+   - **When it is live.** The tag v0.1.199 has the commit. CI deploys the
+     broker after each push to `main`
+     (`cloudflare/composio-broker/README.md:18`). The deploy log was not
+     read.
+   - The other parts of `016ad5873d` are not in this file. The secrets in
+     the arguments of a Codex config belong to the engine pages. The new
+     check on `GET /api/mcp/servers`
+     is in [`security-model.md`](security-model.md).
+   - Problems of section 5 of `changelog.md`: "A secret or an access right
+     in the wrong place" (v0.1.198 and v0.1.199). Each accepted
+     registration gives a bearer token for the shared Composio project of
+     the reference. The limit now holds for each IPv4 address and for each
+     IPv6 /64.
+2. **The idle sweep of app triggers** (`68d1b50d7e`). The app events are
+   in [`automations.md`](automations.md), not in this file. One fact for
+   this file: the hourly run of the broker turns off at Composio each
+   trigger of an installation that did not poll for 14 days
+   (`SWEEP_AFTER_MS`, `cloudflare/composio-broker/src/app-events.ts:25`;
+   `sweepIdleInstallations`, `:577-603`). Before the fix, a trigger that
+   a desktop and its Cloud shared stayed on after both stopped polling,
+   because a sweep sets `swept_at` and never `disabled_at`. Now the
+   sweep counts another installation only when it polled in the same 14
+   days (`:584-586`). The new test is at
+   `cloudflare/composio-broker/src/app-events.test.ts:553-577` (not run).
+   No theme of section 5 of `changelog.md` names this fix. It stops
+   deliveries that nobody reads.
+3. **The broker tests wait by wall clock** (`96bbe8b7ef`). A helper
+   `untilReal(done, failure)` waits up to 10 s by `performance.now()`
+   (`cloudflare/composio-broker/src/app-events.test.ts:65`). It replaces
+   fixed counts of `setImmediate` turns (1000 and 20). No behaviour
+   changes. Problem of section 5 of `changelog.md`: "Tests that fail by
+   chance, and a red main branch" (v0.1.199).
+4. **Commits of other readers that change files that this file cites.**
+   These were read only in their diffs, for the lines:
+   - `2501e7f04d` (#8981) moves the connector routes from
+     `server/index.ts` to `server/routes/connectors.ts`, with no change of
+     behaviour. The status read and `services(status)` are at
+     `server/routes/connectors.ts:70-71`. The authorize route and its
+     managed refusal are at `:74-81`. The card routes start at `:105`:
+     the admin check at `:122-123`, the managed refusal at `:124-125`, and
+     the resume and `card(slug, alias)` at `:161-162`.
+   - `016ad5873d` adds `GET /api/mcp/servers` to the list of GETs that
+     need the desktop owner header (`server/request-auth.ts:711-714`).
+     `/api/connectors/composio-sign-in` is still not on that list
+     (`:702-731`, checked at `:805`). So point 11 of the section "Changes
+     up to `68e42e6e61` (v0.1.198)" and point 27 of section 8 stay true.
+   - `bfefcb28e6` (#8996) changes `server/connector-proxy.ts` (a front
+     for the tool list). `379ab3015c` (#8941) lets a routine keep its mail
+     and calendar reads on one named account
+     (`server/connected-reads.ts`). Their owners read them. This file did
+     not read them in full. (See point 7 for the part of `379ab3015c` that
+     changes how a routine names a connected account.)
+   - These files do not change in `741b0e8684..551b3a887f`:
+     `server/composio.ts`, `server/host/connect-card-settle.ts` and its
+     test, `server/vault-store.ts`, `shared/redact.ts`,
+     `server/composio-sign-in.ts`, `server/routes/composio-users.ts`,
+     `server/meetings/routes.ts`, `server/chat-apps-mcp.ts`,
+     `relay/src/limits.ts`, `cloudflare/composio-broker/wrangler.jsonc`
+     and `cloudflare/composio-broker/src/index.test.ts`.
+5. **Not verified for this section.**
+   - That `cf-connecting-ip` never has a zone suffix or an IPv4 tail in
+     a form other than `::ffff:`. The documents of Cloudflare were not
+     read. For such a value the broker uses the full string as the
+     bucket (derived).
+   - Whether the hosted broker runs `016ad5873d` and `68d1b50d7e` now.
+     The deploy log was not read.
+   - No test of the reference was run.
+6. **Lines of this file that moved** from `741b0e8684` to `551b3a887f`:
+
+   | File | Old line (at `741b0e8684`) | Line at `551b3a887f` |
+   |---|---|---|
+   | `cloudflare/composio-broker/src/index.ts` | `register` `:439-455`, the key `:442`, the refusal `:443-445`, the comment `:441`; the redirect `:836`, the link routes `:841-843`, the sweep `:893` | `:440-452`, the limit `:442-444`, the comment is removed; `:835`, `:840-842`, `:892`. A line after `:445` is 1 smaller |
+   | `cloudflare/composio-broker/src/grok-link.ts` | the branch for a new link `:58-70`, the key `:61`, the refusal `:62-64` | `:58-66`, the limit `:60-62` |
+   | `server/request-auth.ts` | `mutatingPublicRoute` `:702-727`, the list comment `:711`, the check `:803` | `:702-731`, `:711-712`, `:805` |
+   | `server/index.ts` | the connector routes `:14646`, `:14651`, `:14673-14674`, `:14705` | `server/routes/connectors.ts:70-71`, `:77`, `:122-125`, `:161-162` |
+   | `server/index.ts` | `:11436` (the settle and `personApps()`), `:11885`, `:12002` | `:11435`, `:11884`, `:12001` |
+   | `server/index.ts` | the relay route `:14105`, `:14198`, `:14202`, `:14218`, `:14274` | `:14158`, `:14250`, `:14254`, `:14270`, `:14326` |
+   | `server/index.ts` | the managed refusal `:1498`, the tier refusal `:7492` | `:1497`, `:7491` |
+
+7. **A checked routine names one connected account for each app**
+   (`379ab3015c`, #8941, in v0.1.199). The reader of
+   [`automations.md`](automations.md) read this commit. The lead of batch
+   25 checked these lines.
+   - A routine with mail or calendar checks keeps one account id for each
+     of Gmail, Outlook and Google Calendar (`accounts`). `pickAccount`
+     uses the chosen account, else the account that the checks read last,
+     else the newest usable account. A chosen account that is signed out
+     or outside the bot's limit is refused, and the checks read nothing
+     in its place (`server/host/routine-checks.ts:108-114`). A chosen
+     account that is not in the account list counts as no choice
+     (`:111-113`).
+   - A new gate refuses a call of a checked run that names no account or
+     another account. `wrongAccountCall` finds the first such call. An
+     alias of the account also passes (`server/read-and-draft.ts:61-73`).
+     `accountRefusal` returns a text that names the account id to use
+     (`server/host/proactive.ts:302-311`). The relay route of connected
+     apps runs it before the read-and-draft fence and before the scope
+     checks (`server/index.ts:14248-14250`).
+   - The gate holds only the run's own conversation (`proactive.ts:304`).
+     A workbench or proxy call names no app, so this gate does not check
+     it (`read-and-draft.ts:58-60`).
+   - Tool names are now matched in upper case, in the fence and in the
+     gate (`server/read-and-draft.ts:56`, `:70-74`). So a lower-case read
+     passes the fence as the upper-case name does. Whether Composio takes
+     a lower-case tool name was not checked.

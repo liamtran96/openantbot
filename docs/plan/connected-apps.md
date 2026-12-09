@@ -1101,7 +1101,10 @@ the prefix WX of batch 24. The main session gives the P-numbers.
   /64 (`relay/src/limits.ts:20-26`), and the broker does not, so a caller
   can still change its address inside one /64 (derived, not run). We run
   no broker (D12), so this changes no option of P256. A limit of ours by
-  address, if one comes, can take the /64 rule of the relay.
+  address, if one comes, can take the /64 rule of the relay (changed in
+  v0.1.199: the broker now counts an IPv6 caller by its /64. See the note
+  on P256 in the section "The update to `551b3a887f` (v0.1.199 and
+  after)").
 - **P1639.** The Composio key is not one of the values that the Vault
   masks in a bot's text (`server/vault-store.ts:592-602`), and the
   redaction lists have the shape `bak_` only (`shared/redact.ts:38`).
@@ -1122,3 +1125,62 @@ the prefix WX of batch 24. The main session gives the P-numbers.
   `:7491-7492`. A line from 8078 does not move: the relay, `:11885`
   (P1662) and `:12002` (P1646) stay.
 - `server/composio.ts` and `server/composio-*.ts` do not move.
+
+## The update to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read three commits for this feature: the broker part of
+`016ad5873d` (v0.1.199), `68d1b50d7e` (after v0.1.199) and `96bbe8b7ef`
+(v0.1.199). The research file has the section "Changes up to
+`551b3a887f` (v0.1.199 and after)". This update has no new proposal. Each
+line here is at `551b3a887f`.
+
+### Notes from batch 25 for proposals that exist
+
+- **P256.** The broker of the reference now counts an IPv6 caller of its
+  sign-up limit by the /64 of the address, and an IPv4-mapped address as
+  the IPv4 address. One helper makes the key for new installations and
+  for new hosted links
+  (`cloudflare/composio-broker/src/common.ts:76-92`;
+  `cloudflare/composio-broker/src/index.ts:442-444`;
+  `cloudflare/composio-broker/src/grok-link.ts:60-62`). So the IPv6 gap
+  of the note from batch 24 is closed for the addresses that Cloudflare
+  sends (derived, not run). We run no broker (D12), so this changes no
+  option of P256. The reference now has two copies of the /64 rule, and
+  they are not the same: the relay removes a zone suffix and reads an
+  IPv4 tail in any IPv6 form (`relay/src/limits.ts:20-35`), and the
+  broker does neither (`common.ts:82-92`). If we add a limit by address,
+  one function in one crate makes the key. It removes a zone suffix,
+  reads an IPv4-mapped address as IPv4, and cuts IPv6 to its /64. A test
+  gives it each form.
+- **P1637.** `016ad5873d` adds `GET /api/mcp/servers` to the list of GETs
+  that need the desktop owner header, because that GET gives the keys in
+  the URL or the arguments of an MCP server
+  (`server/request-auth.ts:711-714`). The sign-in GET
+  `/api/connectors/composio-sign-in` is still not on the list
+  (`:702-731`, checked at `:805`). P1637 stays needed. The new line shows
+  that the reference closes a GET that gives a secret one route at a
+  time.
+- **P262 and P1707.** The connector routes moved to
+  `server/routes/connectors.ts` (`2501e7f04d`), with no change of
+  behaviour. The status read that settles cards and routine questions is
+  at `:70-71`. The card route resumes the turn and calls `card(slug,
+  alias)` at `:161-162`. `server/host/connect-card-settle.ts` and its
+  test do not change. P262 and P1707 stay as they are.
+- **App events.** `68d1b50d7e` fixes the idle sweep of shared app
+  triggers in the broker
+  (`cloudflare/composio-broker/src/app-events.ts:577-603`). We do not
+  plan app events (D12). [`automations.md`](automations.md) owns them.
+
+**Lines that moved.** From `741b0e8684` to `551b3a887f`:
+
+- `cloudflare/composio-broker/src/index.ts:439-445` and
+  `cloudflare/composio-broker/src/grok-link.ts:59-64` (P256) are
+  `:440-452` (the limit at `:442-444`) and `:60-62`.
+- `server/request-auth.ts:702-727` and `:803` (P1637) are `:702-731` and
+  `:805`.
+- `server/index.ts:14646` and `:14705` (P262, P1707) are
+  `server/routes/connectors.ts:70-71` and `:161-162`.
+- `server/index.ts:11436` (P1707) is `:11435`. `:11885` (P1662) is
+  `:11884`, and `:12002` (P1646) is `:12001`.
+- `server/index.ts:14198` and `:14202` are `:14250` and `:14254`.
+- `server/composio.ts` and `server/composio-*.ts` do not change.

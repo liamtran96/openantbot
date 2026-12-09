@@ -39,6 +39,12 @@ The cited files that change only there (for example
 `server/engine-memory.ts`, `server/memory-upkeep.ts` and
 `server/routes/bot-memory.ts`) are not mapped again.
 
+Updated on 2026-12-09 to commit `551b3a887f` (2026-12-08, after the tag
+v0.1.199 `e096d48b4c`). No commit of the range `741b0e8684..551b3a887f`
+changes the behaviour of memory. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)" says how we checked that, and gives the new lines of
+the cites of `server/index.ts` that move.
+
 In quoted text from the reference, `<product>` replaces the product name, and
 `<data folder>` replaces the data folder of the reference.
 
@@ -1736,7 +1742,9 @@ Error paths:
 
 1. Only one bot dreams: the owner bot, while the daily brief is on. "Only the
    owner dreams, and only while its brief is on: at most one model call a
-   night, with no switch of its own." (`server/host/proactive.ts:270-271`).
+   night, with no switch of its own." (`server/host/proactive.ts:270-271`;
+   the quote is at `:281` at `741b0e8684` and `:314` at `551b3a887f`: see
+   "Changes up to `551b3a887f`").
    There is no dream on a Team Cloud (`server/index.ts:5085`).
 2. Due: after the tidy-up hour, one time each day, with at least 2 chats
    since the last dream (`server/memory-upkeep.ts:850-856`).
@@ -2699,3 +2707,74 @@ commit in `68e42e6e61..741b0e8684`.
 - The suites of the reference were not run.
 - The red mark and its order of updates (`src/`).
 - An edit near the start of a long file (item 1.2).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (2026-12-08). The
+version commit of v0.1.199 is `e096d48b4c`, inside the range. Each line
+of the reference here is at `551b3a887f`.
+
+### No change of memory
+
+No commit of the range changes the behaviour of memory. We checked it in
+two ways:
+
+1. `git log` over the range on every server, shared, package and
+   companion file that this file cites (129 paths). Only these changed:
+   `server/index.ts` (lines move, see below), `server/request-auth.ts`
+   (two lines added after line 711: the cites `:343`, `:458-465` and
+   `:512-518` do not move), `server/system-prompt.ts` (the computer
+   paragraph, no line moves), `server/config.ts` and
+   `server/drivers/claude.ts` (no line moves, not about memory),
+   `server/host/proactive.ts` (the accounts of a routine's checks, see
+   `automations.md`), `server/drivers/chat-tool-approval.ts` and
+   `server/bot-box/env.test.ts` (cited with no line).
+2. The diff of `server/index.ts` over the range has no added or removed
+   line about memory, the journal or recall. The memory files
+   (`server/memory-journal.ts`, `server/memory-store.ts`,
+   `server/workspace.ts`, `server/team-memory.ts`,
+   `server/team-memory-requests.ts`, `server/memory-forget.ts`,
+   `server/routes/bot-memory.ts`, `companion/src/routes.ts`) have no
+   commit in the range.
+
+### The problems of `changelog.md` section 5
+
+No problem of section 5 applies to memory in this range.
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| Batch 25 engines (`notes-b24.md`, R3): `server/harness/registry.ts:261` wraps each engine in `withBotMemoryCap` and `withEngineMemory` | Not applied. This file does not cite the wrapper chain. `server/engine-memory.ts` is the RAM gate of engine processes, which this file names only as a different feature (section 1) |
+| Other notes of batches 24 and 25 | None for this feature. The other notes name `MEMORY.md` of our repository only |
+| Batch 25 store: `server/index.ts` moves (`:13383` to `:13435` and others) | Applied for the memory cites in the table below |
+
+### Cited lines that move
+
+`server/index.ts` lost 235 lines in the range (`2501e7f04d` moved routes
+to `server/routes/`). The shift is not the same everywhere, so each line
+below was found by its content. Many older cites of this file were
+already off at `741b0e8684` (for example `:12887` and `:13331`). The
+table gives the place of the code they name.
+
+| Code | At `741b0e8684` | At `551b3a887f` |
+|---|---|---|
+| The admin rule of a team memory card | `:1056-1057` | `:1055-1056` |
+| No dream on a Team Cloud (cited `:5085`) | `:5087` | `:5086` |
+| A room recalls memory files but no conversations (cited `:10157-10158`) | `:10120-10121` | `:10119-10120` |
+| The flush before a restart (`flushAllMemoryJournals`) | `:11871` | `:11870` |
+| The internal memory routes | `:12827`, `:12845` | `:12880`, `:12898` |
+| `ownersAsk` (cited `:12887`) | `:12847` | `:12900` |
+| The team memory route (cited `:13158-13174`) | `:13158`, `:13174` | `:13211`, `:13227` |
+| `session_search`, scope `threads` (cited `:13331`) | `:13273`, `:13292` | `:13326`, `:13345` |
+| `readCrossed` (cited `:13349`) | `:13349` | `:13402` |
+| `flushAllMemoryJournals` at shutdown (cited `:15206`, `:15222`) | `:15114` | `:14879` |
+| The crash guard (cited `:15258`) | `:15150` | `:14915` |
+| "Only the owner dreams" (`server/host/proactive.ts`, cited `:270-271`) | `:281` | `:314` |
+
+### Not verified (v0.1.199 and after)
+
+- The suites of the reference were not run.
+- The cites of `server/index.ts` that this table does not name (for
+  example `:10000`, `:12009-12039`, `:12759-12765`, `:12866-12890`) were
+  not mapped again.

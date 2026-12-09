@@ -79,6 +79,14 @@ count of a library skill, and the built-in skill `script-burgers` with a
 skill that holds a program. Its line numbers are at `68e42e6e61`. Its
 table "Cited lines that move" gives the new lines of older citations.
 
+Updated on 2026-12-09 to commit `551b3a887f` (2026-12-08, after the tag
+v0.1.199 `e096d48b4c`). The section "Changes up to `551b3a887f` (v0.1.199
+and after)" gives the one commit of the range `741b0e8684..551b3a887f`
+that changes this feature: the setup import says why it skips a skill
+whose old copy has lost its source folder. Its line numbers are at
+`551b3a887f`. Its table "Cited lines that move" gives the new lines of
+the citations of the section "Changes up to `741b0e8684`".
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -199,7 +207,9 @@ The main findings of this file:
   At `238f2c67e` the person can remove it from one bot, and can remove the
   copy for every bot when its source folder is gone
   (`server/imported-skills.ts:471-500`, commit `c3227876e`) (changed in
-  v0.1.187).
+  v0.1.187). At v0.1.199 the setup import names a skip of such a skill
+  "conflict-stale" when the source folder of the old copy is gone. See
+  "Changes up to `551b3a887f`", item 1.
 - **Native skill:** a skill that the engine loads by itself from the
   person's folders, for example `~/.codex/skills`
   (`server/native-skills.ts:86-93`).
@@ -375,7 +385,9 @@ statement of this file, except line numbers:
 4. The source counts as gone only when the root folder that it was read
    from exists on this computer and its `SKILL.md` is missing. A
    permission error does not count (`:108-123`). Before `78b28d3a3`, on a
-   workspace moved to a Cloud, every imported skill read as gone.
+   workspace moved to a Cloud, every imported skill read as gone. At
+   `551b3a887f` the same function (now exported) also picks the skip
+   reason of the setup import. See "Changes up to `551b3a887f`", item 1.
 5. The Skills settings show Remove for an imported skill, with a confirm
    text. When the source is gone, the line under the skill says so, and
    Remove clears the copy for every bot
@@ -2344,6 +2356,12 @@ These are a separate feature. Two facts matter here:
    source folder is gone (`server/imported-skills.ts:471-500`;
    `server/routes/bot-skills.ts:129-141`, commits `c3227876e`, `78b28d3a3`)
    (changed in v0.1.187).
+4. At v0.1.199 the setup import skips a skill whose name an old copy from
+   another folder holds. When that folder is gone, the skip reason is
+   "conflict-stale", and the app tells the person to remove the old copy
+   and bring the skill in again (commit message). Inference: after that removal, the bot
+   where the person pressed Remove keeps the new skill out. See "Changes
+   up to `551b3a887f`", item 1.
 
 ### 3.7 One skill on many bots
 
@@ -3416,6 +3434,16 @@ their callers and tests. We did not read `src/`.
 4. The run is taken before the check (`server/skill-burger/script/state.ts:79-96`)
    and saved again on 422 (`:73-77`). Inference: a crash between the two
    loses the paused run.
+4a. Added in the update to `551b3a887f` (note of the batch 24 team
+   readers). The check only asks whether the bot still has the skill. The
+   resume then runs `run.source`, the script saved when the run paused
+   (`server/skill-burger/runs.ts:159`;
+   `server/skill-burger/script/burger.ts:163`). So the comment "the run
+   goes on once its script is fixed" (`runs.ts:144-146`) means that the
+   run goes on, not that it runs the fixed script. Inference from the
+   code: a script changed after the pause does not reach that run. These
+   files have no commit in `741b0e8684..551b3a887f`, so the lines are the
+   same at both commits.
 5. Tests: `server/skill-burger/script/burger.test.ts`, "never resumes a
    paused run once the bot no longer has the skill" and "keeps a paused
    run waiting".
@@ -3532,10 +3560,10 @@ checks of the native skills use that function:
 | Batch 23, engines: a paused script run is a sealed file | Applied: `server/skill-burger/script/state.ts:1-6`, `:16`, `:79-96` are unchanged. Item 4 adds the save at `:73-77` |
 | Batch 23, engines and team: `TASK_RULES_PROMPT`, `LEARN_RULES_PROMPT` | Already here. Unchanged at `server/system-prompt.ts:338`, `:342` |
 | Batch 23, team: `bot-skills.ts` moved | Applied in the table below |
-| Batch 23, security: `ownSkillWriteApplies` at `server/index.ts:13382` | Already applied. Unchanged at `741b0e8684` |
+| Batch 23, security: `ownSkillWriteApplies` at `server/index.ts:13382` | Already applied. Unchanged at `741b0e8684`. At `551b3a887f` it is `:13435` (see "Changes up to `551b3a887f`") |
 | Batch 24, store: `POST /skill-review` in the client list | Applied: item 5, `server/request-auth.ts:419` |
 | Batch 24, store: the copied paragraph in `docs/feature-flags.md` | Applied: item 8 |
-| Batch 24, store: `registry-config.ts` takes departments | Applied with the correct path: `server/app-settings/registry-config.ts:40-44` (item 3) |
+| Batch 24, store: `registry-config.ts` takes departments | Applied with the correct path: `server/app-settings/registry-config.ts:40-44` (item 3). At `551b3a887f` it is `:42-46` (see "Changes up to `551b3a887f`") |
 | Batch 24, store: the Skill Burger scope | Applied: item 7 |
 
 ### Cited lines that move
@@ -3555,7 +3583,8 @@ checks of the native skills use that function:
 | `server/skill-library.ts:321-361` (the opt-out list, batch 23 section) | +1, for example `:334-350`, `:352-362` |
 | `shared/skill-md.ts:125-142` (scanner) | `:141-151` |
 
-`server/index.ts:13382` does not move. Older cites of
+`server/index.ts:13382` does not move up to `741b0e8684`. At `551b3a887f`
+it is `:13435`: see "Changes up to `551b3a887f`". Older cites of
 `server/skill-review.ts` (`:57-65`, `:82-248`, `:274-305`) were checked at
 older commits. At `741b0e8684` `turnToolSteps` is at `:90`,
 `skillReviewPrompt` at `:219` and `parseSkillReview` at `:334`.
@@ -3572,3 +3601,156 @@ older commits. At `741b0e8684` `turnToolSteps` is at `:90`,
 - The red mark and the card UI of `/refine` (in `src/`).
 - `server/index.ts` was read only in ranges: `:127`, `:1057-1058`,
   `:5276-5329`, `:11885`, `:11893`, `:13382`, `:14440`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (2026-12-08). The
+version commit of v0.1.199 is `e096d48b4c`, inside the range. Each line
+of the reference here is at `551b3a887f`. One commit of the range changes
+this feature. We read its server part, the changed functions with their
+callers and tests, and the route that removes a skill. We did not read
+`src/` or the locales.
+
+We also ran `git log` over the range on every server, shared, package
+and companion file that this file cites. Only these changed:
+`server/imported-skills.ts` and `server/setup-import.ts` (this commit,
+no line moves), `server/index.ts` (lines move, see the table below),
+`server/app-settings/registry-config.ts` (lines move),
+`server/request-auth.ts` (two lines added after line 711: the cites of
+the sections for `741b0e8684` do not move, and the older cites `:737-739`
+and `:760-764` were already other code at `741b0e8684`),
+`server/container-computer.ts` (one import line added at `:35`, so
+`VM_WORKSPACE_GUEST` moves, see the table), and `server/config.ts`,
+`server/system-prompt.ts` and `server/drivers/claude.ts` (changes that
+are not about skills, with no line moves).
+
+| Commit | Tag | What it does |
+|---|---|---|
+| `c03c158aeb` (#8529) | v0.1.199 | The setup import says why it skips a skill whose old copy has lost its source folder |
+
+### 1. The reason "conflict-stale"
+
+1. **The new reason.** `SkillSkip` is now `"conflict" | "conflict-stale"
+   | "failed"` (`shared/setup-import.ts:18`). The comment under it (`:19`)
+   belongs to `ToolSkip` and does not describe the new value.
+2. **Where it is chosen.** In `importSkills`, a found skill whose name is
+   held by a copy from another folder is skipped. The reason is
+   "conflict-stale" when `sourceFolderGone(held)` is true, and "conflict"
+   when it is false (`server/setup-import.ts:443-446`). The function is now
+   exported for this (`server/imported-skills.ts:108`; import at
+   `server/setup-import.ts:15`).
+3. **What "gone" means.** It does not change: the root folder of the old
+   copy must exist on this computer, and its own folder must have no
+   `SKILL.md`. A permission or I/O error does not count as gone
+   (`server/imported-skills.ts:106-123`). The field `origin` is required
+   in the index (`:41`), so the check `!entry.origin` (`:109`) is true only
+   for an empty string.
+4. **One function, two uses.** The same function decides the skip reason
+   and whether `DELETE /api/bots/:id/skills/:name?scope=all-bots` may
+   delete the copy for every bot (`server/imported-skills.ts:484`;
+   `server/routes/bot-skills.ts:160-168`). So when the import says
+   "conflict-stale", that removal is allowed, and when it says "conflict",
+   the removal answers 409 "still has its source folder".
+5. **The person sees it only after an import.** Detection still does not
+   offer a name that a copy from another folder holds (`freshSkill`,
+   `server/setup-import.ts:393-396`). The reason shows only in the result
+   of a press on import. The test checks both: after the old source folder
+   is deleted, detection gives nothing, and the import gives
+   `{ name: "review", reason: "conflict-stale" }`
+   (`server/setup-import.test.ts:210-216`).
+6. **What the app says.** The commit message says that the note in
+   onboarding points to removing the copy in the Skills settings of a bot,
+   and then bringing the skill in again. That text is in `src/` and the
+   locales, which we did not read.
+7. **No overwrite.** The import never writes over a copy from another
+   folder, stale or not. It only names the reason (`:443-446`). A copy from
+   the same folder that changed is brought in again (`:394-395`, `:447-449`).
+   One the scan flags comes in switched off (`:429-430`).
+
+### 2. Inference: the advised path keeps the skill out of one bot
+
+1. The route that removes the copy for every bot first deletes it, then
+   also writes the name into the removal list of the bot whose settings
+   the person used (`server/routes/bot-skills.ts:165-167`).
+2. That list filters by name. A bot does not list or use an imported skill
+   whose name is in its list (`server/imported-skills.ts:377-378`,
+   `:399-400`). Only switching the skill on for that bot clears the name
+   (`:451-452`). The comment of the removal says "Bringing the same copy in
+   again leaves it out until it is switched on for this bot" (`:469-470`).
+3. So, inference from the code: when the person follows the advice of
+   "conflict-stale", the new skill with the same name reaches every bot
+   except the bot where the person pressed Remove. That bot keeps it out
+   until the person switches it on there. No test brings a skill in again
+   after a removal for every bot. The route test stops after the removal
+   (`server/routes/bot-skills.test.ts:409-414`). Whether the Skills
+   settings show a switch for a removed name is in `src/` (not read).
+
+### The problems of `changelog.md` section 5
+
+| Problem | Where |
+|---|---|
+| A file written over after a failed read | Avoided. The import never writes over a copy from another folder. A failed `stat` is not "gone" (item 1.3, 1.7) |
+| The same work done two times or lost | Inference: the advised path leaves the new skill out of one bot (item 2) |
+| A feature added, then removed | Not found |
+| The approval model changed | Not changed. A flagged skill still comes in switched off (item 1.7) |
+
+No other problem of section 5 applies to this range for this feature.
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| Batch 24 engines (main session): "skills: the skill card subtitle" | Already present: section 3.6 item 4 and "Changes up to `741b0e8684`", item 1.4 |
+| Batch 24 team: the resume of a paused script run (`server/skill-burger/runs.ts:144-158`) | Applied: the fact is in item 4 of "Changes up to `741b0e8684`". That item cites `:145-158`, which leaves out the first line of the comment (`:144`). The correct range is `:144-158` (`:143` is the 404 for a run that is not found) |
+| Batch 24 team: the resume runs `run.source` (`server/skill-burger/runs.ts:159`) | Applied: item 4a of "Changes up to `741b0e8684`". Checked at `551b3a887f` |
+| Batch 24 team: `readScriptSkill` (`server/skill-burger/script/skill.ts:28-34`) | Already present: item 4.2 cites `:30-33`, the lines of the two error cases |
+| Batch 24 team: `departmentKeys` (`server/section-context.ts:172-178`) | Already present: item 3 cites `:175` |
+| Batch 24 team: the review loop (`server/skill-review.ts:46`, `:708-727`) and `reviewNow` (`:861-882`) | Already present: item 5. No commit of the range changes the file |
+| Batch 24 team: scan codes (`shared/skill-md.ts:125-156`) | Already present: item 1 |
+| Batch 25 engines: `/refine` (`server/routes/bot-messages.ts:352-369`) | Already present: item 5. No commit of the range changes the file |
+| Batch 25 store: `ownSkillWriteApplies` moves from `server/index.ts:13383` to `:13435` | Applied: table below. The cites `:13383` in `approval-cards.md`, `app-settings.md` and `bot-profile.md` are not our files |
+| Batch 25 store: `docs/feature-flags.md` keeps the `skillsLibrary` paragraph two times | Already present (item 8 of "Changes up to `741b0e8684`"). Still two times at `551b3a887f` (`:66-70`, `:72-76`) |
+| Batch 25 store: the backup carries `department-skills.json` and `skill-review-routines.json` | Not applied here: `workspace-backup.md` has it. Not our file |
+
+### Cited lines that move
+
+`server/index.ts` lost 235 lines in the range (`2501e7f04d` moved routes
+to `server/routes/`). The shift is not the same everywhere, so each line
+below was found by its content.
+
+| Cited at `741b0e8684` | At `551b3a887f` |
+|---|---|
+| `server/index.ts:127` (import of the review) | `:127` |
+| `server/index.ts:1057-1058` (admin rule, batch 23 cite) | `:1056-1057` at `741b0e8684`, `:1055-1056` at `551b3a887f` |
+| `server/index.ts:5276` (the routine gate) | `:5275` |
+| `server/index.ts:5281` (the claim) | `:5280` |
+| `server/index.ts:5298`, `:5309` (propose only) | `:5297`, `:5308` |
+| `server/index.ts:5326-5329` (routine turns count) | `:5325-5328` |
+| `server/index.ts:11885` (the script lookup) | `:11884` |
+| `server/index.ts:11893` (`reviewSkillsNow`) | `:11892` |
+| `server/index.ts:13382` (`ownSkillWriteApplies`) | `:13435` |
+| `server/index.ts:14440` (the new-bot preview) | `:14421` |
+| `server/app-settings/registry-config.ts:40-44` (departments) | `:42-46` |
+| `server/app-settings/registry-config.ts:219-222` (help text) | `:227-230` |
+| `server/container-computer.ts:67` (`VM_WORKSPACE_GUEST`, cited at `238f2c67e`) | `:67` at `741b0e8684`, `:68` at `551b3a887f` |
+
+These do not move: `server/imported-skills.ts`, `server/setup-import.ts`
+(one line changes in each), `server/request-auth.ts:338-343`, `:419`,
+`:585-587`, `packages/phone-protocol/src/wire.ts:937`, and every file of
+`server/skill-burger/`, `server/skill-review.ts`,
+`server/skill-library.ts`, `server/department-skills.ts`,
+`shared/skill-md.ts` and `server/routes/bot-skills.ts`.
+
+### Not verified (v0.1.199 and after)
+
+- The suites of the reference were not run.
+- The text of the onboarding note for "conflict-stale" (`src/`, locales).
+- Item 2: no test brings a skill in again after a removal for every bot.
+- Whether the Skills settings show a removed name with a switch (`src/`).
+- Older cites of `server/index.ts` from before `741b0e8684` were not mapped
+  again.
+- The older cites `server/request-auth.ts:737-739` (`/respond`) and
+  `:760-764` (`GET /api/license`) were already off at `741b0e8684`. At
+  `551b3a887f` the `/respond` rows are at `:65` and `:437`, and the
+  licence proof at `:70-73`. We did not check that these are the rules
+  those cites meant.

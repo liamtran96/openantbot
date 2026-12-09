@@ -13,7 +13,10 @@ facts and the lines that moved. Batch 24 read six commits after v0.1.198,
 up to `741b0e8684`: the section "New proposals from the update to
 `741b0e8684` (after v0.1.198)" has P1680 to P1688, and the section "New facts
 at `741b0e8684` for proposals that exist" has new facts for P177, P180,
-P748, P752, P1059, P1066, P1247, P1473 and P1474. The steps, the pull requests and the
+P748, P752, P1059, P1066, P1247, P1473 and P1474. Batch 25 read two commits
+of v0.1.199, up to `551b3a887f`: the section "New proposals from the update
+to `551b3a887f` (v0.1.199 and after)" has P1776 and P1777 and new facts for
+P180, P1471, P1473, P1680, P1685 and P1687. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. All paths below are in the reference project.
@@ -248,7 +251,9 @@ below is at `e1cc6a290`. "In the tag" means in the release v0.1.186 (tag
   each failed call of the turn was a block of the safety floor, after
   earlier reply text. The run keeps the error of the step
   (`server/routines.ts:1292-1300`; commits `48b93742f` to `ba5c2c50e`, in
-  the tag).
+  the tag). (Changed in v0.1.199 by `9ad7c8677e`: a person's "no" on a
+  card also counts. See "New facts at `551b3a887f` for proposals that
+  exist".)
   - The reference shows three end states with two flags: completed;
     completed with `partial` and an error; failed with `partial`. Its wire
     comment still says that `partial` is for a failed run
@@ -1558,3 +1563,126 @@ WX. The main session gives the P-numbers.
   refused for a routine of several bots (`server/routine-input.ts:119`).
   The type of P1474 can take this exclusion too: a routine of several
   bots takes no `Continue`.
+
+## New proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+The update read the backend of two commits of v0.1.199, up to
+`551b3a887f` (2026-12-08). The research file has the facts in its section
+"Changes up to `551b3a887f` (v0.1.199 and after)". Each line of the
+reference here is at `551b3a887f`. The agent numbered the proposals with
+the prefix VX. The main session gives the P-numbers.
+
+- **P1776 (the part after step 16, with P180 and P1687). A checked routine
+  reads one account for each app, and a chosen account that is gone is
+  refused, not swapped.**
+  - Kind: follow the reference (`379ab3015c`), with one change.
+  - Follow the reference in these points:
+    - The routine keeps an optional account for each app that its checks
+      read (`server/routine-load.ts:69-97`).
+    - With no choice, the checks keep the account that they read last
+      while the bot may use it (`server/host/routine-checks.ts:108-114`).
+    - A chosen account that is not active, or that is outside the limit of
+      the bot, is refused. Nothing reads in its place, and the run and the
+      brief still name it, so their calls fail (`:290-299`, `:320-323`).
+    - The accounts of a run are stored with its pending items, and each
+      connector call of the run must name them
+      (`server/host/routine-checks.ts:467`, `server/host/proactive.ts:302-311`,
+      `server/read-and-draft.ts:61-68`).
+    - A move and a team backup leave the choice out
+      (`server/cloud-send-kinds.ts:42-44`, `server/team-backup.ts:131`).
+  - **Problem in the reference:** a chosen account that is not in the
+    account list counts as no choice, and the checks read the newest
+    account (`server/host/routine-checks.ts:111-113`, test
+    `server/host/routine-checks.test.ts:404`). The comment says that such a
+    choice came with a move or a restore (`:103-104`). But a move and a
+    backup already leave the choice out, so the usual case is an account
+    that the person removed. Then the run reads and drafts in an account
+    that the person did not choose, with no message. The account stays
+    within the limit of the bot. This comes from a read of the code. The
+    release problem: "A secret or an access right in the wrong place" of
+    `changelog.md` section 5 (v0.1.178: "Automations stay within the
+    accounts each bot may use").
+  - In our port the choice is an enum, `AccountChoice { Chosen(AccountId),
+    Auto { last: Option<AccountId> } }`. The pick returns `Read(AccountId)`
+    or `Refused(NotActive | OutsideLimit | Gone)`. A move or a restore
+    writes `Auto` in the same transaction as the record, so `Gone` always
+    means a removed account. The check gives a typed trouble for it.
+  - Done when: a test with the fake connected-apps source removes the
+    chosen account. The next check reads nothing from that app and gives
+    the trouble `Gone`. A test of a move gives `Auto`.
+- **P1777 (step 15, security, with P1680). One target check for each write
+  of an automation, on the target that the write leaves.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** until `3ac7ae16e9` (v0.1.199) the PATCH
+    of a webhook checked only the stored row (`server/routes/webhooks.ts:41`).
+    A viewer could move a webhook onto a bot or into a room that the viewer
+    could not see. The commit message says that each later delivery then
+    wrote into another person's conversation, or posted into a room as
+    that bot. The repair checks the merged bot and room, and it trims both
+    ids first, because the manager trims before it stores
+    (`server/routes/webhooks.ts:57-70`). The routine routes still check
+    only `body.botId`, not `botIds` (P1680, `server/routes/routines.ts:66-72`,
+    `:69`). The release problem: "A secret or an access right in the wrong
+    place" of `changelog.md` section 5.
+  - In our port the target of an automation is one type,
+    `AutomationTarget { bots: NonEmpty<BotId>, room: Option<RoomId> }`.
+    `BotId` and `RoomId` are parsed and trimmed at the edge, so the check
+    and the store see the same id. `bot-core` computes the target that a
+    create or an update leaves, and calls one function,
+    `authorize_target(viewer, &target)`, for routines and webhooks. A
+    hidden target is the typed refusal `NotFound`, the same answer as for
+    a missing record.
+  - Done when: a test with a viewer and the in-memory store moves a
+    webhook and a routine to a hidden bot, also with a padded id, and gets
+    `NotFound`. No row changes.
+
+## New facts at `551b3a887f` for proposals that exist
+
+- **P180 and P1687 (proactive routines, the fence).** The relay now has a
+  second gate before the read-and-draft fence: a call of a checked run
+  must name the account of its checks (`server/index.ts:14248-14249`,
+  `server/host/proactive.ts:302-311`). Both the gate and the fence match
+  tool names in upper case now (`server/read-and-draft.ts:54-56`,
+  `:70-73`). The fence gate is still by driver name. The cites moved:
+  `FENCED_ENGINES` is `server/host/proactive.ts:39`, and `fenced` is
+  `:154-158`. P1776 adds the account rule.
+- **P1473 (a typed refusal for each check of the input).** v0.1.199 adds
+  one more plain `Error`: "Choose a connected account for each app this
+  routine reads" (`server/routine-input.ts:115`). The routine routes moved
+  to `server/routes/routines.ts` (`2501e7f04d`), and the route table has
+  no catch of its own. The catch of the request handler that gives 500 is
+  now `server/index.ts:14693`. The proposal stays needed.
+- **P1680 (the access of each bot of a routine).** The problem is still
+  there. `routineBodyRefusal` is now `server/routes/routines.ts:66-72`.
+  The stand-in check still gets `body.botId` only (`:69`).
+  `server/host/visibility-host.ts`, `server/host/team-routines.ts` and
+  `server/host/bot-access-gate.ts` did not change. P1777 gives the same rule
+  to webhooks.
+- **P1471 (a right that a routine holds for its owner).** The record of
+  the owner is now written at `server/routes/routines.ts:80` (POST) and
+  renewed at `:111` (PATCH). The POST still records for `ownerOrAdmin`.
+- **P1685 (a question of a routine names its apps by id).** The settle is
+  unchanged (`server/host/connect-card-settle.ts:48`, `:52-86`). The host
+  wiring is now `server/index.ts:11435`.
+- **P751 and P805 (the end of a run).** The commit `9ad7c8677e`
+  ("Routines: complete a run, partly done, when its reply came first",
+  #8465, v0.1.199) widens the "partly done" rule. The lead of batch 25
+  checked these lines from a note of the engines worktree.
+  - A person's "no" on an approval card now counts as a refusal, as a
+    floor block does. The chat driver sets
+    `gateRefused = Boolean(floored) || asked?.source === "user"`
+    (`server/drivers/openai-chat.ts:849`). A card that times out, or a
+    turn that closes, is not a refusal.
+  - The fact is now `refusedAfterReply`, not `blockedAfterReply`
+    (`packages/phone-protocol/src/runtime-events.ts:215-218`). The run
+    completes, partly done, when the stop reason is `tool_error`, the
+    facts have `partial` and `refusedAfterReply`, and the run has output
+    (`server/routines.ts:1292-1294`).
+  - For P751: the Rust enum stays the same. The fact that the runtime
+    owns becomes "each failed call was refused by a gate of the turn",
+    with the cause (floor or person). The capability flag of the driver
+    must also say whether its tool results show a person's "no".
+  - For P805: a person's "no" is now one more refused call to list on
+    the run.
+  - This changes the approval model of a routine. The research file
+    (section "Changes up to `551b3a887f`", point 5) gives the detail.

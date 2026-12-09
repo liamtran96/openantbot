@@ -11,7 +11,17 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** nine commits.
+- **Reference commit:** eleven commits: `551b3a887f`, `741b0e8684`,
+  `68e42e6e61`, `2bd09a761d`, `26a102f16`, `eb9059671`, `54a74441f`,
+  `fa1a92378`, `238f2c67e`, `e1cc6a290` and `eee23ebbe`.
+  - Batch 25 (2026-12-09), at commit `551b3a887f` (upstream main of
+    2026-12-08, after the release v0.1.199 `e096d48b4c`): the section
+    "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
+    file. It reads the backend of two commits, both in v0.1.199: one
+    account for the mail and calendar checks of a routine (`379ab3015c`),
+    and the visibility check of a webhook PATCH (`3ac7ae16e9`). A statement
+    that these commits make wrong has a note that points to that section.
+    One reader read the whole file.
   - Batch 24 (2026-12-07), at commit `741b0e8684` (upstream main of
     2026-12-07, after v0.1.198): the section "Changes up to `741b0e8684`
     (after v0.1.198)" at the end of this file. It reads six commits: a
@@ -1518,6 +1528,11 @@ of the series took back most of the first two. At the tag and at
    (`server/drivers/openai-chat.ts:761`). "After the reply" means after any
    assistant text of the turn, also text beside a tool call (`:735-737`).
 
+(Changed in v0.1.199 by `9ad7c8677e`: the flag is now `refusedAfterReply`,
+and a person's "no" on a card also completes the run, partly done. The
+check is at `server/routines.ts:1292-1294`. See the section "Changes up to
+`551b3a887f` (v0.1.199 and after)", point 5.)
+
 **The held reason** (`65780d818`). An approval card can say why it waits
 for a person, for example "This sends something on your behalf, so it asks
 you first." (`server/auto-approve.ts:150-167`). The server keeps this reason
@@ -2033,8 +2048,8 @@ Ranges only: docs/routine-schedules.md:1-70, server/atomic.ts:1-60, server/peer-
 - server/webhook-payload-filter.test.ts (137)
 - server/webhook-requests.ts (277)
 - server/webhook-requests.test.ts (166)
-- server/routes/webhooks.ts (66)
-- server/routes/webhooks.test.ts (102)
+- server/routes/webhooks.ts (66). Changed in v0.1.199: 76 lines at `551b3a887f`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 3.
+- server/routes/webhooks.test.ts (102). Changed in v0.1.199: 117 lines at `551b3a887f`.
 - server/host/webhook-room-post.ts (157)
 - server/host/webhook-room-post.test.ts (347)
 - server/host/webhook-room-deps.ts (92)
@@ -2661,7 +2676,7 @@ Fields: `everyMinutes`, `anchorAt`, and the optional `weekdays`, `window` and `e
 2. attachments, run limit and the room-goal rules.
 3. overlap, continuity, `sameConversation` and model.
 4. schedule and the limit-reset conflicts.
-5. checks, access and delivery.
+5. checks, access and delivery. Changed in v0.1.199: after the checks comes the account of each app, `accounts`. A value that is not one well-formed id for each known app throws a plain `Error` (`server/routine-input.ts:115-116` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1.
 
 `cleanSchedule` wraps every schedule error in `RoutineScheduleError` with HTTP status 400 (`server/routine-schedules.ts:107-109`, `:160-163`). A test proves it for an impossible cron date, the zone `Mars/Olympus` and six fields. Each gives status 400, and the file does not change (`server/routines.test.ts:887-897`). The same is true over HTTP for POST and PATCH (`server/routine-cron.e2e.test.ts:106-117`).
 
@@ -3704,7 +3719,7 @@ The stored run `output` is redacted and cut to 2,000 characters: `keptRunOutput(
 1. The scheduler calls `onRunFailed(run, alert)` (`server/index.ts:8738-8746`). It returns early when there is no bot, `alert === null`, or a brief delivery.
 2. Else it calls `automationReports.runFailed(run, said)`, notifies "routine-failed" to the owner of the source thread, and files an incident.
 3. `runFailed` holds a failure line when the run targets a bot, has status "failed", is not a brief, has a `threadId` and a destination (`server/automation-reports.ts:342-344`).
-4. The text is "This run didn't finish: {detail}", or "This run was partly done: {detail}" with `partial: true`, or "This run didn't finish." (`src/locales/en.json:207-209`). The line has `failed: true` and sets `unread`.
+4. The text is "This run didn't finish: {detail}", or "This run was partly done: {detail}" with `partial: true`, or "This run didn't finish." (`src/locales/en.json:207-209`). The line has `failed: true` and sets `unread`. (Changed in v0.1.199: a person's "no" on a card can now also give a partly done run. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 5.)
 5. The docs say: "One line when a run fails, once per run of failures, with what to fix" (`docs/verification/automation-reports.md:27`). A second failed run with the same error posts nothing (`server/automation-reports.e2e.test.ts:387-406`). The scheduler decides this by passing `alert === null`. How it decides is not verified.
 
 The recovery line:
@@ -4652,6 +4667,7 @@ The stored record is `storedWebhookSchema` (`server/webhooks.ts:136-164`). Secti
 
 1. Create (`server/webhooks.ts:461-482`): the manager checks that the file is writable and validates the input. A missing bot gives 400 "That `<product>` no longer exists". With a `groupId` it checks room membership. It makes the id, the endpoint and the secret, puts the record first, saves and emits.
    - The route hides bots that the viewer cannot see. It replaces `botId` with a random UUID, so the create fails as for a missing bot (`server/routes/webhooks.ts:31-33`).
+   - Changed in v0.1.199: the PATCH route runs the same check on the bot and the room that the patch would leave. A hidden target gives 404 "no such webhook", and nothing changes (`server/routes/webhooks.ts:57-70` at `551b3a887f`, `3ac7ae16e9`). Before, the route checked only the stored row. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 3.
    - The editor makes a webhook enabled at once, with no verification step (`src/lib/webhooks.ts:18-25`).
 2. Update (`server/webhooks.ts:510-544`): the manager merges, cleans again and checks the bot and the room. With `patch.enabled === false` it calls `cancelQueued(id, "The webhook was paused before this delivery started")` (`:538-540`). Changed in v0.1.193: a patch can set `preferredThreadId` or clear it with `null`. A chat that is not available to the bot, or a webhook with a room, gives 400 "Choose an available conversation belonging to this bot". A change of bot, or a room, clears `lastReportedThreadId`, `resultsThreadId` and `preferredThreadId` (`server/webhooks.ts:131`, `:536-542` at `eb9059671`, `c08ab31bbb`).
 3. Remove (`:546-560`): the record moves to `deleted`. The list drops entries older than 7 days, replaces an entry with the same id and keeps the last 50 (`MAX_DELETED`, `:98`). The manager drops the delivery receipts with the prefix `endpointId:` (`:553`), the attempts and the rate entry. It cancels queued runs with "The webhook was deleted before this delivery started", saves and emits `webhook.deleted`.
@@ -5047,7 +5063,7 @@ The pure rules are in `server/host/check-plan.ts`:
 2. Set the mail cursor on the first check: `entry.mailCursor ??= emailSince({ now: at })` (`:214-215`).
 3. `aiAllowed = !context.hold && (routine.access !== "read-and-draft" || deps.fenced(routine.botId))` (`:217`). Changed after v0.1.198: the call is `deps.fenced(routine)`, and the fence reads the model that the run will use (`server/host/routine-checks.ts:229` at `741b0e8684`, `933a6414a6`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 7. A hold or an engine with no fence means that no items go to the model this time.
 4. Ask the broker which apps are connected. Open one session per tick (`:224-226`).
-5. An app is readable when it is connected, `mayRead` allows it, it had no trouble this tick, and it is not in its read retry delay. Run now skips the retry delay (`:227-228`).
+5. An app is readable when it is connected, `mayRead` allows it, it had no trouble this tick, and it is not in its read retry delay. Run now skips the retry delay (`:227-228`). Changed in v0.1.199: an app whose chosen account the bot may not read is not readable, and it gets a trouble line (`server/host/routine-checks.ts:319-323` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1.
 6. Calendar (`:233-265`): read events from now minus 1 h to now plus 36 h and merge copies per meeting key. Report today's meetings and clashes. Report each reminder and set `remindedAt` at once, with no model. A prep job becomes an item, and `prepStartedAt` is set. `wakeAt` is the next prep or reminder time.
 7. Mail (`:267-339`): read up to 100 headers since the cursor (Gmail, and Outlook if connected). Drop judged and held ids. Plan the batch. Then one of four branches:
    - Helper models are ready and answer: their picks go to the report, and all mail is judged. The cursor moves if no pending run holds mail (`:311-321`).
@@ -5063,9 +5079,10 @@ A read that fails is never "nothing new". The streak `{since, count, signedOut?,
 
 - signed out: "Couldn't read ${names}. Reconnect it in Connected apps."
 - several accounts: "Couldn't read ${names}. Several accounts are connected, so I read the newest one; check or reconnect it in Connected apps."
+- Changed in v0.1.199: a chosen account that the checks may not read comes first: "Couldn't read ${names}. The account this routine reads isn't connected, or its bot may not use it. Reconnect it in Connected apps, or choose another account in the routine." (`server/host/routine-checks.ts:152-159` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1.
 - else: "Couldn't read ${names}. I'll try again soon."
 
-`mayRead(botId, app)` (`server/host/proactive.ts:125-132`) keeps the reads within the bot's app switches, tool grants and account limits. With an account limit, the read names the first active allowed account, else the first allowed one. So the service refuses the read, and the read never runs as another account (`:101-113`).
+`mayRead(botId, app)` (`server/host/proactive.ts:125-132`) keeps the reads within the bot's app switches, tool grants and account limits. With an account limit, the read names the first active allowed account, else the first allowed one. So the service refuses the read, and the read never runs as another account (`:101-113`). Changed in v0.1.199: the checks now choose the account of each app themselves (`pickAccount`) and give it to the session. The lookup of the session applies only to an app that the checks leave out (`server/host/routine-checks.ts:108-114`, `:287-317`, `server/connected-reads.ts:514`, `:522` at `551b3a887f`). At `551b3a887f` `mayRead` is `server/host/proactive.ts:146-152`, and the lookup of the session is `:111-126`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1.
 
 `commit(key)` (`server/host/routine-checks.ts:169-187`) moves the mail and runs cursors forward. It adds the batch and quiet ids to `judged` (newest 1,000), sets `preppedAt` on the prep meetings and deletes the pending entry. `release(key)` (`:159-167`) clears `prepStartedAt` and deletes the pending entry, so the items come back. `settled(run)` (`:374-379`) releases a run that did not complete and commits a completed run that is not a brief run. The brief commits a completed brief run after it parses the answer.
 
@@ -5098,7 +5115,7 @@ A queued check run waits for a busy bot. The deferral notice is skipped for a ru
 1. The engine runs at Ask level. The approval level of an automation turn is forced to Ask for fenced threads (`server/index.ts:3016-3018`).
 2. The system prompt keeps only the parts user-profile, files, composio, routine-execution, automation-reply and webhook. The tools are only agents, composio and hooks (`server/read-and-draft.ts:24-29`, applied at `server/index.ts:8234`).
 3. Allowed routes: GET session-search, GET session-read, GET and POST tool-result, POST hook, POST connectors/mcp (`server/read-and-draft.ts:35-42`).
-4. Connector calls (`:82-97`): the discovery tools pass. Each inner call must be a read of Gmail, Outlook or Google Calendar, or an allowed draft. The comment says: "A read verb does not make a tool safe here: a read on another app can take a URL and carry the run's text to it." (`:46-47`).
+4. Connector calls (`:82-97`): the discovery tools pass. Each inner call must be a read of Gmail, Outlook or Google Calendar, or an allowed draft. Changed in v0.1.199: a call must also name the account that the checks of the run read, and tool names are matched in upper case (`server/read-and-draft.ts:54-72`, `:109-123` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1. The comment says: "A read verb does not make a tool safe here: a read on another app can take a URL and carry the run's text to it." (`:46-47`).
 5. The only draft tool is `GMAIL_CREATE_EMAIL_DRAFT` (`:48`). A draft with cc, bcc, extra recipients or recipients is refused (`:50`, `:76`). `mayDraft(key, threadId, to)` allows one draft per handed thread, to that thread's sender (`server/host/routine-checks.ts:383-387`). `drafted` records the thread "so a retry of the run never writes it twice" (`server/read-and-draft.ts:167-183`). Since v0.1.190 a draft that the relay saves shows as an editable card in the conversation of the run (changed in v0.1.190, `server/index.ts:14271`, `server/email-draft-card.ts:156-176` at `54a74441f`).
 6. The answers of the reads come back as records of "a connected app (Gmail or Google Calendar)" (`:99-129`).
 7. Every request of the turn is refused with "This work reads and drafts only: `<product>` refused this. Do not try another way." (`:31`). The activity line is "Refused (reads and drafts only): …". The decision log gets "auto-denied" with the rule "read-and-draft". If no one takes the answer, the turn is interrupted (`:143-160`).
@@ -5324,6 +5341,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `modelSelection` | `{ instanceId, model, effort \| variant }`, optional | a model override. Not for a room goal or a limit reset. It must keep the bot's permission level | `server/routine-load.ts:82-90`, `server/routine-input.ts:20-48` |
 | `runOnStartup` | `true`, optional | "Also run once each time `<product>` starts." Repeating schedules only | `packages/phone-protocol/src/routines.ts:164-165`, `server/routine-input.ts:110` |
 | `checks` | subset of `calendar`, `mail`, `runs`, optional | plain-code checks before any AI turn. "Nothing new means no AI turn." Repeating bot routines only | `packages/phone-protocol/src/routines.ts:68-71`, `server/routine-load.ts:59-64` |
+| `accounts` | `{gmail?, outlook?, googlecalendar?}`, each a connected account id, optional. Added in v0.1.199 | the account that the checks of each app read. Kept only with `checks`, and only for the apps that the checks read. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1 | `packages/phone-protocol/src/routines.ts:74-78`, `:183`, `server/routine-load.ts:69-97` at `551b3a887f` |
 | `access` | `"read-and-draft"`, optional | read mail and calendar and write drafts. Every other tool is refused | `packages/phone-protocol/src/routines.ts:73-75` |
 | `deliver` | `"brief"`, optional | the results become rows of the brief. Bot routines only | `packages/phone-protocol/src/routines.ts:77-78` |
 | `checkedAt` | ms, optional | when the checks last read everything and found nothing | `packages/phone-protocol/src/routines.ts:169-170` |
@@ -5936,6 +5954,7 @@ Path: `CHECKS_FILE = "routine-checks.json"` in `dataDir` (`server/host/routine-c
 | `meetings` | record `meetingKey -> {start, fingerprint (≤ 64), prepStartedAt?, preppedAt?, remindedAt?}`, optional | records older than 7 days are pruned (`server/host/check-plan.ts:90-92`) |
 | `runsCursor` | ms, optional | other routines' runs are read from here |
 | `address` | string ≤ 320, optional | the person's own Gmail address |
+| `addressAccount`, `accounts`, `named` | account ids ≤ 128, optional. Added in v0.1.199 | the Gmail account of `address`, the account that each app was last read as, and the accounts that the last reads named (`server/host/routine-checks.ts:58-63` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1 |
 | `pending` | record `chk-<uuid> -> Pending`, optional | items that a run holds |
 | `failures` | `{gmail?, outlook?, googlecalendar?: {since, count ≥ 1, signedOut?, lastAt}}`, optional | read failure streaks |
 
@@ -5950,6 +5969,7 @@ Path: `CHECKS_FILE = "routine-checks.json"` in `dataDir` (`server/host/routine-c
 | `runsCursor` | ms, optional | |
 | `replies` | `{threadId, to (≤ 320)}`[], at most 200 | "The threads a draft may answer, each to its own sender: the run's emails, nothing else." |
 | `drafted` | id[], at most 200, optional | threads that already have a draft |
+| `accounts`, `aliases` | account ids ≤ 128 and aliases ≤ 128 for each app, optional. Added in v0.1.199 | the account that each call of the run must name, and its alias (`server/host/routine-checks.ts:46-49` at `551b3a887f`). See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1 |
 
 Ids are strings of 1 to 512 characters. Times are finite numbers ≥ 0 (`:31-32`).
 
@@ -5982,7 +6002,7 @@ Path: `BRIEF_FILE = "brief.json"` (`server/host/brief.ts:50`). Schema (`:54-73`)
 - Write (`:177-184`): atomic, `0o600`. A failure only logs a warning.
 - Senders and subjects are not stored. After a restart they are read again from Gmail by id (`:2-6`).
 
-The routine fields of the watch are in `routines.json`: `checks`, `access`, `deliver`, `checkedAt`, `checkTrouble` (300 characters), `checkTroubleCode`, `wakeAt` (`server/routine-lines.ts:117-122`). A run has `checkKey`, `access` and `deliver`. These fields stay across a restart (`server/routine-checks-engine.test.ts:412-423`).
+The routine fields of the watch are in `routines.json`: `checks`, `accounts` (added in v0.1.199, See the section "Changes up to `551b3a887f` (v0.1.199 and after)", point 1), `access`, `deliver`, `checkedAt`, `checkTrouble` (300 characters), `checkTroubleCode`, `wakeAt` (`server/routine-lines.ts:117-122`). A run has `checkKey`, `access` and `deliver`. These fields stay across a restart (`server/routine-checks-engine.test.ts:412-423`).
 
 ## 5. The UI
 
@@ -7345,7 +7365,7 @@ New in v0.1.190: `server/webhook-github.test.ts` (234 lines at `54a74441f`).
 | `server/webhook-address.test.ts` | The owner and a managing Chief get the address. A peer is refused. Guest-driven and outside-driven turns are refused, also for the owner. | `:13-30` |
 | `server/webhook-address.e2e.test.ts` | The bot gets the address from `create_trigger`, and the transcript masks it. A real POST with a prompt injection starts a run that cannot read the address. The person's chat gets the same address again. | `:54-97` |
 | `server/webhook-requests.test.ts` | A bot-made webhook is enabled at once with a receipt card and no secret. Hidden credentials in the instructions block an update (409). A duplicate create is refused. Undo works and detects a stale state. `canCommit` false changes nothing. | `:53-165` |
-| `server/routes/webhooks.test.ts` | The address route needs "admin". A viewer who cannot see the bot gets 404 on every route. A legacy address gives 404 `kept: false` and never makes a new secret. A private room's attempts are hidden. | `:50-101` |
+| `server/routes/webhooks.test.ts` | The address route needs "admin". A viewer who cannot see the bot gets 404 on every route. A legacy address gives 404 `kept: false` and never makes a new secret. A private room's attempts are hidden. Changed in v0.1.199: a PATCH to a hidden bot or a private room gives 404, also with a padded id (`:103-116` at `551b3a887f`) | `:50-101` |
 | `server/webhook-payload-filter.test.ts` | Dotted paths, no case, lists item by item, numbers and booleans as text, own properties only. More than 10 fields refused. Run now skips the filter. | `:33-136` |
 
 #### Room post (`server/host/webhook-room-post.test.ts`, `server/webhook-room-post.e2e.test.ts`)
@@ -7802,7 +7822,7 @@ each improvement"). Where no point is given, we follow the reference.
 | The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`). Repaired in v0.1.193: a run that posted its report into a room or another thread also wrote it into the bot's chat. Now a mark in memory keeps the second copy out (`server/automation-reports.ts:134`, `:176-180` at `eb9059671`). The mark does not survive a restart (section "Changes up to `eb9059671`", change 2) |
 | State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. Since v0.1.193 the marks of runs that posted into a room or another thread are also in memory only (`server/automation-reports.ts:134` at `eb9059671`). If the server stops before it writes a held report, the second copy can post after the restart (section "Changes up to `eb9059671`", change 2). The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
 | A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12. In v0.1.193 Today names a webhook automation whose waiting run makes it refuse new events (`server/today.ts:347-357` at `eb9059671`). The waiting run still has no deadline. After v0.1.198 two waits end in the right way: a second ask of a run no longer ends the wait early, and a computer park no longer holds a routine until a restart (section "Changes up to `741b0e8684` (after v0.1.198)", points 4 and 5) |
-| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`). In v0.1.194: a routine can use the lent computer of its owner. One commit added this right, and three more closed six gaps of it by 2026-12-03 (`server/routine-lending.ts:31-82` at `26a102f16`). One gap is still open from a read of the code: a loopback caller with no session can write the words that a later opt-in lends (`server/index.ts:14342`, `:14372` at `26a102f16`). After v0.1.198 a new gap: the checks of the person's routine path read only `botId`, not the new `botIds` (section "Changes up to `741b0e8684` (after v0.1.198)", point 2) |
+| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`). In v0.1.194: a routine can use the lent computer of its owner. One commit added this right, and three more closed six gaps of it by 2026-12-03 (`server/routine-lending.ts:31-82` at `26a102f16`). One gap is still open from a read of the code: a loopback caller with no session can write the words that a later opt-in lends (`server/index.ts:14342`, `:14372` at `26a102f16`). After v0.1.198 a new gap: the checks of the person's routine path read only `botId`, not the new `botIds` (section "Changes up to `741b0e8684` (after v0.1.198)", point 2). In v0.1.199 a gap closed: a webhook PATCH could move a webhook onto a bot or a room that the viewer cannot see (`3ac7ae16e9`). The `botIds` gap is still open (section "Changes up to `551b3a887f` (v0.1.199 and after)", points 3 and 4) |
 | A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. In v0.1.193 this moves part of the way back: a routine with no chosen chat reports into the chat of its last report, and a desktop keeps a chosen "· Results" chat (`server/automation-destinations.ts:74-80` at `eb9059671`, `c08ab31bbb`). Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
 | "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12). Changed after v0.1.198: in a routine of several bots, the occurrence waits only for the runs of its own bot (`server/routines.ts:1127-1129` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1 |
 | A schedule type that a team backup could not keep: repaired in v0.1.186. No theme of section 5 has it | The release note says: team backups "keep cron and limit-reset routines." Before, the backup knew only `once`, `daily` and an `interval` with two fields (`shared/team-backup.ts:69-72` at `eee23ebbe`), and the export checks the whole document and stops at the first error (`shared/team-backup.ts:179-184`). Now the backup has the five types and the full interval (`shared/team-backup.ts:73-86`, `24a632800`). Still present: the backup accepts a `once` time that the request card refuses (`shared/team-backup.ts:76`, `server/routine-request-schemas.ts:78`) |
@@ -8371,3 +8391,251 @@ Not verified in this section:
   accepts ids of at most 64 characters (`server/routine-ledger.ts:59`).
 - How a client will send `botIds`. No client sends it at `741b0e8684`
   from the backend that the reader read.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read the backend of two commits of upstream main after
+`741b0e8684`, up to `551b3a887f` (2026-12-08). Both commits are in the
+release v0.1.199 (`e096d48b4c`). Each line number in this section is at
+`551b3a887f`, unless a line names another commit. The reader read
+`server/` and `shared/` only, not the UI in `src/` or the locales.
+
+1. **The mail and calendar checks of a routine keep to one account for
+   each app** (`379ab3015c`, in v0.1.199).
+   - Before, the checks read the newest active account of each app at each
+     tick. With several Gmail accounts, the inbox that they read changed
+     when an account was connected or refreshed. The run's own tool calls
+     chose an account apart from the checks. The commit message says this.
+   - A routine has the new optional field `accounts`, an account id for
+     each of `gmail`, `outlook` and `googlecalendar`
+     (`packages/phone-protocol/src/routines.ts:74-78`, `:183`).
+     `shared/routines.ts` exports the same types.
+   - The input refuses a value that is not one well-formed id for each
+     known app. The id must match `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`
+     (`server/routine-load.ts:69`, `:74-77`). The refusal is a plain
+     `Error` with no status: "Choose a connected account for each app this
+     routine reads" (`server/routine-input.ts:115`). The route table has no
+     catch of its own, so the catch of the request handler gives it 500
+     (`server/index.ts:14693`). The input does not check that the id is a
+     connected account. That check comes at each tick.
+   - The routine keeps an id only with `checks`, and only for an app that
+     its checks read: `mail` for Gmail and Outlook, `calendar` for Google
+     Calendar (`server/routine-load.ts:71`, `:80-89`). The load cleans the
+     field in the same way (`withCheckFields`, `:91-97`, `:149`).
+   - An update with no `accounts` keeps the field. `null` removes it. An
+     update that removes the checks removes it too (`server/routines.ts:625`,
+     `:653-654`).
+   - The rule of each tick is `pickAccount`
+     (`server/host/routine-checks.ts:102-114`):
+     - It reads the chosen account, while it is active and the bot may use
+       it.
+     - Else it reads the account that the checks read last, while the bot
+       may use it.
+     - Else it reads the newest account that the bot may use, or the first
+       account of the bot's limit.
+     - A chosen account that is listed but not active, or that is outside
+       the bot's limit, is "refused". Nothing reads in its place. The run
+       and the brief still name it, so their calls fail
+       (`:290-299`, `:320-323`).
+     - A chosen account that is not listed at all counts as no choice. The
+       comment says that such a choice "came with a move or a restore"
+       (`:103-104`). A test shows that the newest account is read then
+       (`server/host/routine-checks.test.ts:404`).
+     - When the account lookup fails, the checks name the choice, else the
+       last account (`:109`).
+   - The checks give the chosen accounts to the session
+     (`server/host/routine-checks.ts:317`). The session uses its own
+     lookup only for an app that the checks leave out
+     (`server/connected-reads.ts:514`, `:522-533`).
+   - The state file `routine-checks.json` has new fields
+     (`server/host/routine-checks.ts:37-63`): for each routine
+     `addressAccount`, `accounts` and `named`. For each pending run, they are
+     `accounts` and `aliases`.
+   - The person's Gmail address is read again when the Gmail account in
+     use changes (`server/host/routine-checks.ts:325-332`).
+   - A run is held only to the accounts of the apps that its checks read
+     (`:305-310`). The pending entry of the run keeps them (`:467`), and
+     the prompt of the run names them (`:472-473`). The line is "Read only
+     these connected accounts, which the checks read, and name the account
+     id in the account field of every call to that app: ..."
+     (`server/host/check-prompts.ts:53-57`, used at `:69` and `:95`).
+   - Two gates refuse a call of the run that names no account or another
+     account:
+     - The relay of connector calls asks `proactive.accountRefusal` first
+       (`server/index.ts:14248`), before the read-and-draft fence
+       (`:14249`). It applies only in the run's own conversation, and only
+       when the run has a `checkKey` (`server/host/proactive.ts:302-311`).
+       The run is told: "This routine reads one {app} account. Name account
+       id "{id}" in the account field of every {app} call." (`:310`).
+     - The read-and-draft fence checks the same accounts before the read
+       and draft rules (`server/read-and-draft.ts:61-68`, `:116-117`,
+       `:205`).
+     - A call may name the alias of the account instead of its id
+       (`server/read-and-draft.ts:66`). The aliases come from the account
+       list of the connected-apps service (`server/host/proactive.ts:133-143`).
+       The service keeps an alias only when it is 1 to 64 printable
+       characters (`server/composio.ts:207-208`, `:374`), so it fits the
+       limit of 128 in the state file.
+     - The fence and the account gate now match tool names in upper case
+       (`server/read-and-draft.ts:54-56`, `:70-73`, `:120`). Before, a
+       lower-case read was refused by the fence. Now it is a read like the
+       upper-case name.
+     - The comment says that workbench and proxy calls name no app, so the
+       account gate does not check them (`server/read-and-draft.ts:58-60`).
+       The fence refuses them in a read-and-draft run (`:115`).
+   - The brief reads with the accounts that its routine last named
+     (`checks.inUse`, `server/host/proactive.ts:172-177`,
+     `server/host/routine-checks.ts:519`).
+   - A move to a Cloud and a team backup leave `accounts` out. The
+     comments say that the ids name the connected accounts of this
+     installation (`server/cloud-send-kinds.ts:42-44`,
+     `server/team-backup.ts:131`). On the other side the checks pick an
+     account by themselves.
+   - On a team the checks read nothing (`readsNothing`,
+     `server/host/proactive.ts:206-208`). So a member cannot use
+     `accounts` to read an account of another person.
+   - Tests: `server/routine-check-accounts.test.ts` (66 lines, 5 cases),
+     `server/host/routine-checks.test.ts:391-507` (8 cases),
+     `server/host/proactive.test.ts:260-303` (3 cases),
+     `server/read-and-draft.test.ts:142-197` (5 cases) and
+     `server/team-backup.test.ts:215`.
+2. **Facts of the account rule that are open.** They come from a read of
+   the code. No test covers them.
+   - A chosen account that leaves the account list (the person removed it)
+     is read as no choice, so the checks read another account with no
+     message (`server/host/routine-checks.ts:111-113`). The commit message
+     says "A chosen account that is signed out or outside the bot's limit
+     is never swapped for another". A removed account is swapped.
+   - The account gate holds only the conversation of the run
+     (`run.threadId !== threadId`, `server/host/proactive.ts:304`). A run
+     that is not fenced can hand work to another conversation, and that
+     work is not held to the account.
+   - `checks.address()` gives the address of the first routine entry that
+     has one (`server/host/routine-checks.ts:520`). The brief uses it to
+     find the person's own lines in a thread (`server/host/brief.ts:455`).
+     With two routines on two Gmail accounts, the brief can use the address
+     of the other routine's account.
+   - After a failed read of `routine-checks.json` the state starts empty
+     (`server/host/routine-checks.ts:184-191`, section 4.10). Since
+     v0.1.199 this also loses the account of each app and the accounts of
+     each pending run.
+3. **A webhook PATCH checks the target that it leaves** (`3ac7ae16e9`, in
+   v0.1.199).
+   - Before, the PATCH route checked only the stored row
+     (`server/routes/webhooks.ts:41`). So a viewer who could see a webhook
+     could move it onto a bot or into a room that the viewer could not
+     see. The commit message says that each later delivery then wrote into
+     another person's conversation, or posted into a room as that bot.
+   - Now the route merges the patch with the stored bot and room, trims
+     both ids, and runs `webhookVisible` on the result. A hidden target
+     gives 404 "no such webhook", and nothing changes
+     (`server/routes/webhooks.ts:57-70`). The create route already gave a
+     hidden bot a random id (`:31-33`).
+   - The trim matters: `WebhookManager.update` trims before it stores, and
+     `VisibleSet.bot` allows an unknown id when the viewer sees all. The
+     commit message says so. `webhookVisible` is at
+     `server/bot-visibility.ts:709-713`.
+   - The other writers of a webhook do not change its bot or its room. The
+     bot path changes only the name, the instructions, `runOn`, the event
+     types, the filter and `sameConversation` (`managerInput`,
+     `server/webhook-requests.ts:95-104`). A bot creates a webhook only
+     for itself or for its `forBot` target (`:158`, `:177`).
+   - Test: `server/routes/webhooks.test.ts:103-116`.
+4. **The routine routes moved out of `server/index.ts`** (`2501e7f04d`,
+   read only for these lines). The gap of point 2 of the section for
+   `741b0e8684` is still open. `routineBodyRefusal` is now
+   `server/routes/routines.ts:66-72`, and it still passes only
+   `body.botId` to the stand-in check (`:69`). The POST records the
+   routine as the owner's at `:80`, and the PATCH renews the record at
+   `:111`.
+5. **A person's "no" on a card completes a routine run, partly done**
+   (`9ad7c8677e`, #8465, in v0.1.199). The lead of batch 25 added this
+   point from a note of the engines worktree
+   (`batch-25/engines/approvals.md`) and checked it in the code.
+   - The run ends as `completed`, partly done, when all of these are true
+     (`server/routines.ts:1292-1294`):
+     1. The turn failed with the stop reason `tool_error`.
+     2. The runtime error has `partial: true` and `refusedAfterReply: true`.
+     3. The run has output.
+
+     Any other failure still fails the run.
+   - `refusedAfterReply` replaces `blockedAfterReply` on the event
+     `runtime.error` (`packages/phone-protocol/src/runtime-events.ts:215-218`).
+     It means that each failed call was refused by the turn's own gate,
+     and that the reply was sent beside it. The gate refusal is a
+     safety-floor block, or now also the person's "no" on a card
+     (`server/routine-recovery.ts:40-44`). `engineFacts` copies the flag
+     into the facts of the run (`:143-144`).
+   - The chat-completions runtime sets the flag. A refusal counts only
+     when the floor blocked the call or the person answered "no"
+     (`server/drivers/openai-chat.ts:849`). A card that times out after
+     15 minutes, or a turn that closes, is not a refusal, so the run
+     still fails. The engines worktree did not check whether other
+     drivers set the flag for a person's "no".
+   - This changes the approval model of a routine: before, only a floor
+     block gave a partly done run. Section 3.12 and P751 describe the old
+     rule. See the correction note in the part "The end of a partly done
+     run".
+6. **The broker turns off a shared app trigger when every listener is
+   idle** (`68d1b50d7e`, #9014, after v0.1.199). The connected-apps
+   reader read this commit. The sweep of idle installations disables a
+   trigger at Composio after 14 days with no poll. Before the fix, the
+   sweep did not disable a trigger that another installation also used,
+   even when that installation was idle too. So the trigger kept sending
+   app events that nobody read. Now a partner installation counts only
+   when it polled within the same 14 days
+   (`cloudflare/composio-broker/src/app-events.ts:577-603`, the subquery
+   at `:583-586`). App events of a routine depend on these triggers. See
+   [`connected-apps.md`](connected-apps.md), section "Changes up to
+   `551b3a887f`".
+
+The problems of `changelog.md` section 5 in these commits:
+
+| Problem | Commits |
+|---|---|
+| A secret or an access right in the wrong place | Repaired: `3ac7ae16e9` (point 3). `379ab3015c` keeps the reads and the run of a checked routine on one account (point 1). Open: a removed chosen account is swapped for another (point 2) |
+| A file written over after a failed read | None new. A failed read of `routine-checks.json` now also loses the accounts in use (point 2) |
+| A turn or a wait that does not end | None found |
+| The same work done two times, or lost | None found |
+| The approval model changed | `379ab3015c`: no. The account gate only refuses a call. It never allows a call that the approvals would refuse. `9ad7c8677e`: yes. A person's "no" on a card now completes a routine run, partly done, as a floor block does (point 5) |
+| A feature added, then removed or reversed | No |
+
+Cites of this file that moved at `551b3a887f` (each checked by the text of
+the line):
+
+| Cite in this file | At `741b0e8684` | At `551b3a887f` | Section |
+|---|---|---|---|
+| `server/host/proactive.ts:125-132` (`mayRead`, at `eee23ebbe`) | | `:146-152` | 3.17 |
+| `server/host/proactive.ts:101-113` (the account lookup of the reads, at `eee23ebbe`) | | `:111-126` | 3.17 |
+| `server/host/proactive.ts:38` (`FENCED_ENGINES`) | `:38` | `:39` | 3.17, 8 |
+| `server/host/proactive.ts:139-143` (`fenced`) | `:139-143` | `:154-158` | 3.17, 8 |
+| `server/host/routine-checks.ts:108-114` (`troubleSentence`, at `eee23ebbe`) | | `:152-159` | 3.17 |
+| `server/index.ts:14330-14333` (`routineBodyRefusal`) | `:14330-14333` | `server/routes/routines.ts:66-72` | "Changes up to `741b0e8684`", point 2 |
+| `server/index.ts:14331` (stand-in check of `botId`) | `:14331` | `server/routes/routines.ts:69` | "Changes up to `741b0e8684`", point 2 |
+| `server/index.ts:14341`, `:14371` (the record of the owner) | `:14341`, `:14371` | `server/routes/routines.ts:80`, `:111` | "Changes up to `68e42e6e61`, batch 23", point 1 |
+| `server/index.ts:14928` (the catch that gives 500) | `:14928` | `:14693` | 8, point 26 |
+| `server/index.ts:11436` (the curated apps of the settle) | `:11436` | `:11435` | "Changes up to `741b0e8684`", point 6 |
+| `server/cloud-send-kinds.ts:42`, `:160` (`botIds` of a move) | `:42`, `:160` | `:44`, `:162` | "Changes up to `741b0e8684`", point 1 |
+
+`server/host/connect-card-settle.ts`, `server/host/visibility-host.ts`,
+`server/host/team-routines.ts`, `server/host/bot-access-gate.ts`,
+`server/routine-waits.ts`, `server/routine-lanes.ts`,
+`server/routine-health.ts`, `server/automation-reports.ts` and
+`server/webhooks.ts` did not change in `741b0e8684..551b3a887f`, so their
+cites stay.
+
+Not verified in this section:
+
+- The UI of the account choice (`src/components/routines/RoutineCheckAccounts.tsx`)
+  and the text of `docs/proactive-routines.md`. The reader read the
+  backend only.
+- That a removed connected account leaves the account list of the
+  connected-apps service at once (point 2).
+- Whether Composio accepts a tool name in lower case. The fence now lets
+  a lower-case read through.
+- The commit `9ad7c8677e` ("Routines: complete a run, partly done, when
+  its reply came first") was not read by the reader of this file. The
+  lead added point 5 from the engines notes and checked the lines that
+  it cites. The diff of the chat driver was not read for this file.
+- That every route of `server/routes/routines.ts` runs inside the try of
+  the request handler. The route table has no catch of its own.

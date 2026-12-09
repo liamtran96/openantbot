@@ -60,6 +60,13 @@ steps that fit.
   the Data tools. It also reads `server/data/tools.ts` completely for the
   first time. A line that the range made wrong has a mark "(changed after
   v0.1.198, ...)".
+- **Batch 25, at `551b3a887f` (upstream `main`, 2026-12-08, after the tag
+  v0.1.199 = `e096d48b4c`):** the section "Changes up to `551b3a887f`
+  (v0.1.199 and after)" at the end of this file. It reads one commit, the
+  move of older page cards to a replacement link (`2fcfc4ec9a`). It also
+  applies a batch 24 note about `server/pointed.ts` and gives the release
+  note of v0.1.199 for the commits of batch 24. A line that the range made
+  wrong has a mark "(changed in v0.1.199, ...)".
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -307,9 +314,14 @@ writer of this update checked the key facts against the code at `54a74441f`.
    7. Owner to public: the owner id "means nothing to the pages Worker", so
       the page gets a new public link. After the upload, the server removes
       the owner files and record and draws each old card again
-      (`publisher.ts:214-216`, `:243-251`).
+      (`publisher.ts:214-216`, `:243-251`). (Changed in v0.1.199,
+      `2fcfc4ec9a`: the server also moves the old cards when a public page
+      gets a new link because its old page is gone. The lines are
+      `:243-252` at `551b3a887f`. See the section "Changes up to
+      `551b3a887f`", item 1.)
    8. An unpublish of an owner page removes its folder, with no network
-      call. A folder with no record is removed too (`publisher.ts:264-273`).
+      call. A folder with no record is removed too (`publisher.ts:264-273`,
+      `:265-274` at `551b3a887f`).
    9. **Who can open an owner page** (`server/pages/owner-links.ts`,
       `server/routes/published-pages.ts:103-124`):
       1. Only owner-trust loopback (the desktop app) or a session with the
@@ -451,7 +463,11 @@ writer of this update checked the key facts against the code at `54a74441f`.
        (`server/pointed.ts:12-24`). The prompt line of a range pick is
        `N. <tag> role R; selected text: T; selector: S; text offsets: a–b;
        version V`, inside the records block. The notes of the person stay
-       outside it (`server/pointed.ts:47-58`).
+       outside it (`server/pointed.ts:47-58`). (Changed after v0.1.198,
+       `3f823c0fb7`: the same list now also takes comments on files. The
+       page pick schema is at `:14-26`, the page block at `:110-121`, and
+       the line of a range pick at `:112`, at `741b0e8684` and at
+       `551b3a887f`. See the section "Changes up to `551b3a887f`", item 3.)
    12. Tests: `shared/app-frame/point.test.ts:173` (a highlight as the
        pointer lifts), `server/routes/bot-messages-apps.test.ts:339`,
        `src/components/app/PageTools.test.ts:160`, and a new browser test
@@ -1490,7 +1506,10 @@ These are on the same row. This file records only how they touch it:
   409 (`routes/chat-apps.ts:84-98`).
 - **Publish:** `POST .../app/publish {rev, visibility?}` (changed in v0.1.190,
   see the section "Changes up to `54a74441f`", item 1). With `public`, it makes a static copy at
-  `https://<pageId>.<app>.page/`. The public copy has no CSP
+  `https://<pageId>.<app>.page/`. (Changed in v0.1.199, `2fcfc4ec9a`: when
+  that page is gone, a new publish of the same folder gives a new link, and
+  each older card of the page moves to it. See the section "Changes up to
+  `551b3a887f`", item 1.) The public copy has no CSP
   (`document.ts:50-53`, `chat-pages.e2e.test.ts:124-139`). With `owner`,
   the copy stays on this server at `/api/published-pages/<id>/`, and only
   the owner can open it. That copy has its own CSP
@@ -1712,7 +1731,10 @@ large to store", `unavailable` "<name> did not send this app's page".
 A user line sent from a frame has `fromApp {messageId, title}`
 (`app.ts:151-154`). A user line with picks has `pointed: [{appId, label}]`
 (`:156-161`). (changed in v0.1.190: the send body of a pick can also carry
-`range {start, end, fingerprint}`, `server/pointed.ts:20` at `54a74441f`.)
+`range {start, end, fingerprint}`, `server/pointed.ts:20` at `54a74441f`.
+`:22` at `551b3a887f`. Since `3f823c0fb7` the same `pointed` list can also
+carry comments on files. See the section "Changes up to `551b3a887f`",
+item 3.)
 
 ### 4.2 The frame document (`AppDocument`, `app.ts:199-219`)
 
@@ -2115,7 +2137,8 @@ What v0.1.190 adds to this table (the section "Changes up to
 - A secret or an access right in the wrong place: the owner-only page is a
   new access path, with its guards. A publish or an unpublish by a
   `page_id` does not check the bot
-  (`server/pages/publisher.ts:117`, `:351-353`). The remote MCP connection
+  (`server/pages/publisher.ts:117`, `:351-353`, `:352-354` at
+  `551b3a887f`). The remote MCP connection
   now refuses a legacy SSE endpoint on another origin
   (`server/mcp-http.ts:387-391`).
 - A file written over after a failed read: yes, new. An unreadable
@@ -2237,7 +2260,13 @@ Not verified in the update to `54a74441f`:
 - If a live owner page reloads its open copies. The text of the bot for an
   owner page does not say so (`server/pages/publisher.ts:199`, against
   `:257`). `server/pages/publisher.ts` was read in the range 55-357, and
-  `refreshLive` for owner pages was not read.
+  `refreshLive` for owner pages was not read. (In part answered at
+  `551b3a887f`: batch 25 read `publisher.ts` (358 lines) completely.
+  `refreshLive` takes the owner records too, because `store.list` gives
+  both files (`server/pages/store.ts:115-117`, `publisher.ts:297`). The
+  owner branch posts nothing to the pages service (`publisher.ts:162-203`).
+  The text for a public page is at `:258` now. If an open copy of an owner
+  page reloads is still not verified.)
 - That a touch selection never becomes a highlight. The page listens only
   to `mouseup` (`shared/app-frame/point.ts:451`). Nothing was run.
 - That the click after a drag never picks the element. It depends on the
@@ -2245,7 +2274,8 @@ Not verified in the update to `54a74441f`:
   (`point.ts:452`, `:468`).
 - `shared/app-frame/point.ts` was read in the ranges 1-140, 249-342 and
   370-487. `PageTools.tsx`, `AppMessage.tsx` and `server/pages/store.ts`
-  were read in ranges.
+  were read in ranges. (Batch 25 read `server/pages/store.ts` (137 lines)
+  completely at `551b3a887f`. The file did not change from `54a74441f`.)
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -2314,8 +2344,10 @@ changes. `shared/app-frame/app-host.html` is built again in
 
 This section covers five commits after the tag v0.1.198 (`68e42e6e61`).
 `741b0e8684` is the `main` of the original project on 2026-12-07. No tag
-contains these commits yet, so no release note names them. Each line in
-this section is at `741b0e8684`. Only the backend was read (`MEMORY.md`,
+contained these commits then, so no release note named them. (Changed in
+v0.1.199: the tag v0.1.199 (`e096d48b4c`, 2026-12-08) contains all five.
+Its note names only the cues. See the section "Changes up to
+`551b3a887f`", item 4.) Each line in this section is at `741b0e8684`. Only the backend was read (`MEMORY.md`,
 2026-12-02). The evals under `evals/tool-cues/` and the catalog goldens
 were read only as diffs, to learn which tool text changed.
 
@@ -2396,7 +2428,8 @@ were read only as diffs, to learn which tool text changed.
       folder (`:76-80`).
    4. A read can now write: the owner link calls `read`
       (`server/pages/owner-links.ts:66`), and an unpublish of a page with
-      no record calls `has` (`server/pages/publisher.ts:266`). A rename
+      no record calls `has` (`server/pages/publisher.ts:266`, `:267` at
+      `551b3a887f`). A rename
       that fails inside `read` or `has` gives "missing" (`:59-64`,
       `:68-73`).
    5. A crash while the staging folder is written leaves
@@ -2556,3 +2589,203 @@ were read only as diffs, to learn which tool text changed.
   page query check of section 9 is only in part answered: `pageQuery` runs
   in a read-only transaction (`engine.ts:430-431`).
 - The evals in `evals/tool-cues/` were not read. They are not backend core.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f`. `551b3a887f` is the
+`main` of the original project on 2026-12-08. The tag v0.1.199
+(`e096d48b4c`, 2026-12-08) is inside the range. Each line in this section
+is at `551b3a887f`, except where a line names another commit. Only the
+backend was read (`MEMORY.md`, 2026-12-02).
+
+A `git diff --stat 741b0e8684 551b3a887f` of the server files of this
+feature (`server/chat-apps.ts`, `server/chat-apps-mcp.ts`,
+`server/mcp-app-*.ts`, `server/routes/chat-apps.ts`,
+`server/routes/bot-page-rpc.ts`, `server/page-files.ts`,
+`server/app-docs.ts`, `server/pages/`, `server/routes/published-pages.ts`,
+`server/host/published-apps.ts`, `server/pointed.ts`, `server/data/`,
+`server/tool-summary.ts`, `server/mcp-http.ts`, `server/mcp-registry.ts`,
+`server/message-db.ts`, `server/drivers/agents-app-tools.ts`,
+`server/drivers/agents-pages-tools.ts`, `server/drivers/agents-tool-cues.ts`,
+`packages/phone-protocol/src/app.ts` and `shared/app-frame/`) shows one
+change of this feature: `server/pages/publisher.ts` and its test. Other
+commits change `server/index.ts`, `server/request-auth.ts`,
+`server/system-prompt.ts`, `server/mcp-gate.ts` and
+`server/drivers/chat-mcp-tools.ts`. Items 5 and 6 give what that means for
+this file.
+
+| Change | Commit | Tag | File and line |
+|---|---|---|---|
+| A public page whose old page is gone gets a new link, and each older card of the page moves to the new link | `2fcfc4ec9a` (#8908) | v0.1.199 | `server/pages/publisher.ts:243-252`, test `server/pages/published-pages.test.ts:129-148` |
+| (A batch 24 note) The `pointed` list takes page picks and comments on files | `3f823c0fb7` (#8786) | v0.1.199 | `server/pointed.ts:45`, `:49`, `:125` |
+
+1. **Older cards move to the replacement link** (`2fcfc4ec9a`, 2026-12-07).
+   The note of v0.1.199 has no line for this fix.
+   1. The case. A bot published a folder as a public page. The page was
+      later unpublished somewhere else, for example on another device of
+      the same account. The bot then publishes the same folder again, with
+      no `page_id`.
+   2. The publish of the remembered page gets the failure `gone`. The
+      server forgets the old record and publishes again with no page id,
+      so the page gets a new id and a new link (`publisher.ts:217-221`).
+   3. Before this commit, only a switch from owner-only to public carried
+      the older cards (`earlierCards`) into the new record and drew them
+      again. So after a replacement, the older cards kept the dead link.
+      The new record had only the new card. An unpublish of the new page
+      then drew only the new card as unpublished, and the older cards
+      stayed "live".
+   4. Now `moved` is true when the old record was owner-only or when the
+      new page id is not the old one (`:243`). When `moved` is true, the
+      new record gets the older cards (`:245`), and `patchOtherCards` draws
+      each of them again with the new link (`:252`). It skips only the new
+      card of this call (`:156-161`).
+   5. The record merges its cards in this order: the cards of a record
+      with the same id, then the older cards, then the new card. It keeps
+      the last 50 (`server/pages/store.ts:28`, `:76`). So a later unpublish
+      of the new page draws all of them as unpublished
+      (`publisher.ts:98-107`).
+   6. The comment above `patchOtherCards` already said "a visibility
+      switch, or a public page that was replaced" before this commit
+      (`:155`). The commit makes the code agree with it. The comment of
+      `published` still names only "a visibility switch"
+      (`server/pages/store.ts:69-71`).
+   7. The test publishes one folder in two threads, deletes the page in the
+      fake pages service, and publishes again. Each of the three cards
+      shows the new id and link, the stored record lists all three, and an
+      unpublish marks all three "unpublished"
+      (`server/pages/published-pages.test.ts:129-148`).
+   8. Gaps that the code still has (read from the code, not run). Each one
+      was so before the commit:
+      - The server forgets the old record before the second publish
+        (`publisher.ts:219`). When that publish fails, the server forgets
+        the new pending record too (`:229`) and returns the failure
+        (`:230-239`). The older cards then keep the dead link, and no
+        record lists them. A later unpublish cannot draw them again.
+      - When the answer of the second publish is lost, the server writes
+        an uncertain record with no older cards (`:206-207`, `:223-227`).
+        The older cards are lost from the record in the same way.
+      - The retry runs only for a publish with no `page_id` (`:218`). A
+        live page names its page id (`:319`), so a live page that is gone
+        is marked unpublished instead (`:322`).
+   9. Problems of section 5 of `changelog.md`:
+
+      | Problem | Here |
+      |---|---|
+      | The same work done or delivered two times, or lost | Yes. Fixed: older cards no longer keep a dead link after a replacement. Open: a failed or uncertain retry loses the older cards from the record (`:219`, `:229`, `:206-207`) |
+      | A secret or an access right in the wrong place | No. The publish by `page_id` still finds the record by the id only (`:117`, `:149`), as before |
+      | A file written over after a failed read | No change. `published-pages.json` and `owner-pages.json` still read as empty after a failed read (`server/pages/store.ts:40-49`) |
+      | A turn or a wait that does not end | No |
+      | The approval model changed | No |
+      | A feature added, then removed or reversed | No |
+
+2. **The publisher and the page store, read completely.** Batch 25 read
+   `server/pages/publisher.ts` (358 lines) and `server/pages/store.ts` (137
+   lines) completely. Facts that the earlier sections did not have:
+   1. One publish at a time for each bot and source, and an update also
+      waits on its page. An unpublish waits for both, "so an update's late
+      answer can't bring back its record" (`publisher.ts:84-96`,
+      `:136-142`, `:353-354`).
+   2. A page that may be public is recorded before its upload, so that it
+      can always be taken down (`:204-213`). A lost answer gives a card
+      that says the page "may be live" (`:42`, `:223-227`).
+   3. The limit card of the plan shows once in a conversation. The server
+      keeps at most 500 such conversations in memory (`:81-82`,
+      `:230-237`).
+   4. `refreshLive` takes each live record of both files (`store.ts:115-117`,
+      `publisher.ts:297`). A page waits at least 60 s after its last
+      publish, and 10 minutes after a folder that cannot be published
+      (`:53-56`, `:298`, `:313`). A record whose bot no longer reads the
+      folder stops being live (`:299-303`).
+   5. The store keeps at most 5,000 records and 50 cards for each record
+      (`store.ts:28`). It writes the whole file with `writeFileAtomic` and
+      mode 0600 (`:51-54`).
+
+3. **Page picks and comments on files in one list** (`3f823c0fb7`,
+   2026-12-07, in `68e42e6e61..741b0e8684`). Batch 24 did not apply this
+   note to this file. `server/pointed.ts` does not change in
+   `741b0e8684..551b3a887f`.
+   1. `pointed` of `POST /api/bots/:id/messages` is one list of page picks
+      and comments on files, 1 to 100 items
+      (`server/pointed.ts:45`, `shared/app-frame/point.ts:30`).
+   2. The refusal text is now "pointed must list 1 to 100 parts of a page
+      or comments on files in this conversation." (`server/pointed.ts:49`).
+      A comment from another conversation gets "a comment on a file can
+      only be sent in the conversation it was made in." (`:50`, `:95`).
+   3. The page block, with its note "To change them, call show_html with
+      that page's app_id.", goes into the message only when the message
+      has page picks (`:82`, `:125`). Each picked page must still be a
+      bot page in this conversation, else 404 (`:105-106`).
+   4. The page pick schema is at `:14-26`. The line of a range pick is at
+      `:112`, and the page block at `:110-121`.
+   5. A message with only comments on files needs no typed text. A
+      message with only page picks still needs text
+      (`server/routes/bot-messages.ts:268`, `server/pointed.ts:84-86`).
+   6. The release note of v0.1.199 says: "**Word, spreadsheet, PDF and
+      code files open beside the chat.** Select part of one to leave the
+      bot a comment." (`announcements/releases.json:24`). The file side of
+      this feature belongs to [`bot-attachments.md`](bot-attachments.md).
+
+4. **The release note of v0.1.199 for the commits of batch 24.** The tag
+   v0.1.199 (`e096d48b4c`) contains `442707e6ad`, `7d66156ff2`,
+   `3c67e759f5`, `7eb96f177e`, `33902d9563` and `2c91b4e170`
+   (`git merge-base --is-ancestor`). The note has one line for them:
+   "**Asked for a small tool, a bot opens it working in the chat,** and
+   bots use charts, choice cards and pages without being asked."
+   (`announcements/releases.json:25`). It names the cues of items 1 and 2
+   of the section "Changes up to `741b0e8684`". It has no line for the
+   repair of owner page files or for the two fixes of the Data tools.
+
+5. **Other commits that change a cited file.** They belong to other
+   features. This file records them only so that its lines stay correct.
+   1. `bfefcb28e6` (#8996) puts a "list front" in the gate. For a slow
+      server, the Claude CLI gets the last saved answers of the server
+      while the server starts (`server/mcp-list-front.ts:1-14`). A mount
+      that observes MCP applications never uses the saved answers. The
+      comment says: "an MCP app's view needs the live handshake, so those
+      always wait for it." (`server/mcp-gate.ts:403-405`). The gate still
+      refuses a call to an app-only tool (`:369`) and drops app-only tools
+      from the list (`:461-464`).
+   2. `37e62952ef` (#8982) changes `server/drivers/chat-mcp-tools.ts`
+      (977 lines). The lines of the observer path at `551b3a887f`: the
+      import at `:21`, the `initialize` cancel comment at `:327`, the tool
+      list with the UI extension at `:363-388` (the `modelVisible` filter
+      at `:388`), the observer map at `:532`, `new AppObserver` at `:569`,
+      `CONFIGURED_STARTS_AT_ONCE` at `:92` with the start slots at
+      `:762-764`, and `returned` at `:886`. These moves span
+      `26a102f16..551b3a887f`. This file did not split them by commit.
+   3. `016ad5873d` and `74723688cc` change `server/request-auth.ts`. The
+      cited lines do not move: the rule of `rpc` and `context` for a
+      `client` session at `:466`, `ownerOrAdmin` at `:83-85`.
+   4. `37e62952ef` changes `server/system-prompt.ts` (`computerPrompt`
+      only). The widget rule stays at `:323-324`.
+
+6. **Lines that moved.** From the citations of the section "Changes up to
+   `741b0e8684`" and older sections to `551b3a887f`:
+
+   | Cite | Line at `551b3a887f` |
+   |---|---|
+   | `server/pages/publisher.ts:243-251` (owner to public, at `54a74441f` and `741b0e8684`) | `:243-252` |
+   | `server/pages/publisher.ts:264-273` (an unpublish of an owner page) | `:265-274` |
+   | `server/pages/publisher.ts:266` (`has` for a page with no record) | `:267` |
+   | `server/pages/publisher.ts:257` (the live text of a public page) | `:258` |
+   | `server/pages/publisher.ts:351-353` (an unpublish by `page_id`) | `:352-354` |
+   | `server/pages/publisher.ts` lines before `:243` | do not move |
+   | `server/index.ts:8235`, `:9999` (the prompt part "tool-cues") | `:8234`, `:9998` |
+   | `server/index.ts:11914` (the published pages) | `:11913` |
+   | `server/index.ts:12406` (the file routes of the chat apps, the local apps and the published pages) | `:12459` |
+   | `server/message-db.ts:683-685` (`liveAppRows`) | do not move |
+   | `server/request-auth.ts:466`, `:83-85` | do not move |
+   | `server/system-prompt.ts:323-324` | do not move |
+   | `server/host/published-apps.ts:137` | does not move |
+
+**Not verified in the update to `551b3a887f`:**
+
+- The three gaps of item 1.8. They are read from the code. No test makes
+  the second publish fail or lose its answer.
+- That a phone or another client draws a moved card with the new link. Only
+  the server patch was read (`publisher.ts:156-161`).
+- `server/pointed.ts` (131 lines) was read completely at `551b3a887f`,
+  but `shared/file-comment.ts`, which it imports, was not read.
+- `server/mcp-list-front.ts` was read only at `:1-30`.
+- `server/drivers/chat-mcp-tools.ts` was read only by search for the lines
+  of item 5.2.

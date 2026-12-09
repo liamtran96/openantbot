@@ -7,6 +7,10 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-09 to commit `551b3a887f` (after
+  v0.1.199, no tag), batch 25. The section "Update to `551b3a887f`
+  (v0.1.199 and after)" has the new proposals P1783 and P1784 (agent numbers)
+  and the new facts.
 - **Updated:** Updated on 2026-12-07 to commit `741b0e8684` (after
   v0.1.198, no tag), batch 24. The section "Update to `741b0e8684` (after
   v0.1.198)" has the new proposals P1700 and P1701 and the new facts.
@@ -953,3 +957,136 @@ From `68e42e6e61` to `741b0e8684`:
   (`c39e2af3fd`): see the research file, section "Changes up to
   `741b0e8684`", part 7. `server/drivers/claude-asks.ts` changes in
   place, so `:117-128` and `:122-124` stay.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference below is
+at `551b3a887f` (2026-12-08, the `main` of the reference after the tag
+v0.1.199 = `e096d48b4c`). The main session gives the P-numbers. The agent
+numbered the new proposals P1783 and P1784. P1781 and P1782 are in
+[`guarded-requests.md`](guarded-requests.md).
+
+### New proposals
+
+- **P1783 (when a server comes into the plan, with P99 and P1701). A route
+  that gives a stored secret is marked as such in its route row, and a
+  list never carries a secret.** Each route row (P1701) has a field
+  "gives a secret". Such a route needs a proof of the person (a session,
+  or the token of our own window) on every kind of server, never trust by
+  address. A list route gives names and flags only ("has a key"). One
+  route for one item gives the value, and only to a caller with the proof.
+  - Kind: better than the reference.
+  - **Problem in the reference:** until `016ad5873d` (in v0.1.199),
+    `GET /api/mcp/servers` gave the URL and the arguments of each MCP
+    server as saved, keys included, to any local process
+    (`server/routes/mcp-servers.ts:81-83`;
+    `server/host/mcp-chat.ts:130-142`). The fix adds the path to
+    `mutatingPublicRoute` (`server/request-auth.ts:711-714`), a hand-kept
+    list that acts only on the packaged desktop (`:805-807`). On a
+    self-hosted server the owner trust by address is still the default
+    (`:126`), so there the list still goes to each local process.
+    `GET /api/connectors/composio-sign-in` gives a personal key and is
+    still not in the list. The list route of one bot is already built
+    field by field with no secret (`server/routes/mcp-servers.ts:18-27`),
+    so the reference has both shapes side by side. Release problem: "A
+    secret or an access right in the wrong place" ("Security fixes for
+    ... tool listings", v0.1.199; "Web pages no longer get owner access",
+    v0.1.113).
+  - What: the route table of P1701 gets a field `secret: bool`. A test
+    walks the table and checks that each `secret` route refuses a caller
+    with no proof. A list type has no field that can hold a key: the type
+    of a saved MCP server for a list has `has_key: bool`, not the URL
+    with its query.
+  - Options:
+    - a. Follow the reference: a hand-kept list of paths beside the
+      handlers.
+    - b. This proposal: the field in the route row, and lists with no
+      secret by type. (Recommended.)
+
+- **P1784 (step 9, with the engine start ahead of time, if it comes). A
+  saved launch keeps only typed fields that hold no secret. It never
+  keeps a launch to scrub it later.** A cache of launches stores the
+  engine, the folder, the model and the names of the tools. It never
+  stores the environment, the arguments or the headers of a launch. The
+  server builds those again, from the key store, when it uses the launch.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `bfefcb28e6` keeps the last launch of
+    each bot in `engine-launches.json` and removes secrets by pattern
+    (`server/engine-prestart-saved.ts:19-24`, `:43-55`). The launch of the
+    bot's own MCP servers holds keys in names no pattern knows, so such a
+    launch was written to disk until `d29f7bbd14` added a list of server
+    kinds that are never kept (`KEYED_SERVERS`, `:27-41`) and a clean-up
+    at load (`:77-86`). Both are in v0.1.199. A key of a shape that no
+    pattern knows, in a server of another kind, can still be written.
+    Release problem: "A secret or an access right in the wrong place" (a
+    full workspace backup "no longer carries the mailbox passwords",
+    v0.1.193), and "A feature added, then removed or reversed" (the same
+    release added the saved launch and took part of it back).
+  - What: the type of a saved launch in `bot-core` has no field of type
+    `String` for the environment or the arguments. The test writes a
+    launch with a key in each place that a launch can hold one, and reads
+    the file: the key is not there.
+  - Options:
+    - a. Follow the reference: save the launch, then scrub by pattern and
+      by server kind.
+    - b. This proposal: save typed fields only. (Recommended.)
+
+### New facts for the proposals that exist
+
+- **P99** (a loopback address alone gives a bot nothing):
+  - `mutatingPublicRoute` now lists `GET /api/mcp/servers`
+    (`server/request-auth.ts:711-714`, `016ad5873d`) and
+    `/api/updates/clis` (`:718`, `74723688cc`). The function is
+    `:702-731`, and the window check is `:805-807`. Both act only on the
+    packaged desktop. On a self-hosted server with owner trust, a local
+    process still gets the list of MCP servers with its keys. P1783 is the
+    general form.
+  - `GET /api/connectors/composio-sign-in` is still not in the list. The
+    batch 23 fact stays.
+  - The MCP command now sends its token only to the port that the app
+    recorded in the data folder, after a health check with no token and a
+    check that the recorded process is alive
+    (`scripts/mcp-base-url.ts:86-97`, `:122-135`;
+    `server/listen-url.ts:40-68`; `a9229c37c4`). A program that holds the
+    port and answers the public health check can still get the token
+    when the process id is reused. Our MCP command must not send a token
+    on a check that any program can pass.
+- **P95** (what `docs/threat-model.md` must cover): add the office network
+  connector, if it comes. It runs on a machine of the office, it keeps
+  the only list that a hostile Cloud cannot widen, and an old copy keeps
+  old rules (`announcements/releases.json:58`). P1781 in
+  [`guarded-requests.md`](guarded-requests.md) is the fix.
+- **P101** (what we do not port): the places proxy of the reference now
+  also makes a new bot on an own server (`b84219e765`, "behind a flag").
+  The body may hold only `name`, at most 80 characters, and nothing of
+  this computer goes with it (`server/places/place-proxy.ts:19-25`,
+  `:89-94`, `:434-441`). My Cloud never takes this route (`:510-511`).
+  The other rules stay: the app's own window only (`:303-305`), 404 for a
+  key with no session (`:512-515`), a 401 drops the session
+  (`:295-300`).
+- **P19, P22 and P95** (secret files): a code file that a bot attaches is
+  stored and served as plain text, and downloads with its own name only
+  when no installed interpreter runs it (`server/bot-attachment.ts:33`;
+  `server/code-files.ts:11-18`; `server/message-file.ts:690`). Our file
+  route needs the same rule when it serves a file that a bot wrote.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`:
+
+- `server/request-auth.ts`: from 713, +2. So `:702-729` is `:702-731`,
+  `:803-805` is `:805-807`, and `:715-718` is `:717-720`. `:126`,
+  `:83-85`, `:338-341`, `:370-375` and `:596-603` do not move.
+- `server/places/place-proxy.ts` (`b84219e765`): from 20, +2. From 87,
+  +9. From 357, +10. From 423, +21. From 485, +22. From 488, +24. From
+  495, +25. So `:19-22` is `:19-25`, `:294-296` is `:303-305`, `:286-292`
+  is `:295-300`, `:489-491` is `:512-515`, and `:501-503` is `:526-529`.
+- `server/index.ts`: each line from 477 to 12342 moves by -1. So `:3844`
+  is `:3843`, `:12182` is `:12181`. The routine routes moved out of the
+  file (`2501e7f04d`): `:14331` is `server/routes/routines.ts:66-72`.
+- `server/routine-input.ts`: from 114, +3. So `:118` is `:121`.
+- `server/routes/secret-cards.ts`, `server/sentinel/paths.ts`,
+  `server/config-reload.ts`, `server/doctor/checks/secret-modes.ts`,
+  `server/host/personal-reach.ts` and
+  `packages/phone-protocol/src/departments.ts`: no change.

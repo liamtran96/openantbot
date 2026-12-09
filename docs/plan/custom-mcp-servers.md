@@ -22,7 +22,10 @@ are in the section of that update. Updated on 2026-12-07 to commit
 new facts for P763 and P237, and the lines that moved. Updated on
 2026-12-07 to commit `741b0e8684` (upstream `main` after the tag v0.1.198,
 no release yet, batch 24). The section of that update has new facts for
-P763, P237 and P238, and no new proposal. The line numbers of a
+P763, P237 and P238, and no new proposal. Updated on 2026-12-09 to
+commit `551b3a887f` (upstream `main` after the tag v0.1.199, batch 25).
+The section of that update has new facts for P244, P245, P232 and P1488,
+and the new proposals P1779 and P1780. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -1165,3 +1168,102 @@ From `68e42e6e61` to `741b0e8684`, for the cites of this file:
 - `server/routes/bots-create.ts:179`, `server/drivers/agents-call.ts:820-824`,
   `server/tool-list-budget.ts:51-54`, `server/drivers/codex.ts` and
   `server/drivers/chat-mcp-tools.ts` do not move.
+
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)" (changes 56 and 57). Each line of the
+reference below is at `551b3a887f`. Both changes are in v0.1.199. No
+proposal of this file is now wrong.
+
+### New facts for the proposals that exist
+
+- **P244** (OAuth sign-in, a gap after step 16). Since v0.1.199 the Test
+  of a URL server does not end a sign-in at the first 401
+  (`6dc967dce3`, change 56). A refused Bearer gets one refresh through
+  `tokenRefused`, at most once in 60 s, and one more probe with the
+  renewed token. Only a renewed token that the server refuses again marks
+  "needs sign-in" (`server/host/mcp-config.ts:289-297`,
+  `server/mcp-oauth.ts:450-458`). The sign-in pull request follows the
+  reference here: a Test is one more caller of the same refusal rule as a
+  real call. P1780 is about what the Test then shows.
+- **P245** (Stop cancels a sign-in). The problem is still in the
+  reference. `stopCards` is now `server/index.ts:2011-2023`, and
+  `isCardOwnerLive` is `server/host/mcp-sign-in-cards.ts:75-78`.
+- **P232** (the store of tokens and server secrets). Since v0.1.199, on a
+  packaged desktop, `GET /api/mcp/servers` needs the desktop capability
+  from a loopback caller, because it gives "each server's URL and
+  arguments as saved" with their keys (`server/request-auth.ts:711-714`;
+  `016ad5873d`, change 57). The list itself still carries the literal
+  keys. With P232 a secret field holds only a reference, so the list has
+  no key to give. P1779 makes this a rule.
+- **P1488** (one count of the servers of a turn). The throw of the chat
+  driver is now `server/drivers/chat-mcp-tools.ts:576`. The problem is
+  still in the reference.
+
+### New proposals
+
+- **P1779 (plan, step 16, with P232). The list of servers carries no secret
+  value.** The list that Settings reads gives, for each field that can
+  hold a key (an address, an argument, a header, an environment value),
+  only a reference to the stored secret or a redacted form. The edit view
+  reads one server, and only the owner can read it.
+  - **Problem in the reference:** `GET /api/mcp/servers` gives the saved
+    entries of all servers, with the keys in their addresses and arguments
+    (`server/routes/mcp-servers.ts:81-83`). v0.1.199 closes the route only
+    for a loopback caller with no session on a packaged desktop
+    (`server/request-auth.ts:711-714`, `:805-807`). A paired session that
+    may read the route, and a loopback caller on a headless server with
+    `owner` trust, still get each key (derived from the code, not run). The route for one bot
+    already gives names only, "built field by field, never spread"
+    (`server/routes/mcp-servers.ts:17-26`). The release problem: "A secret
+    or an access right in the wrong place" (changelog section 5, now in
+    v0.1.199 too).
+  - Why: better than the reference. The rule closes the leak for each
+    caller, not for one kind of caller.
+  - Options:
+    - (a) This proposal: no secret value in the list, with P232.
+    - (b) Follow the reference: the full list, and a guard on the route.
+  - Source: `server/routes/mcp-servers.ts:17-26`, `:81-96`;
+    `server/request-auth.ts:711-714`; `server/request-auth.e2e.test.ts:68-88`.
+- **P1780 (plan, with P244). The Test tells why a sign-in was refused.** The
+  result of a Test of a URL server names one of these: "signed in again",
+  "the sign-in ended", "refused again soon after a renewal" or "the
+  renewal failed for now". The window shows the same state as the list.
+  - **Problem in the reference:** the Test gives only "auth required"
+    after a refused Bearer. On `"again"` and `"unknown"` it changes nothing,
+    so the sign-in stays "signed in" while the Test says that the server
+    needs a sign-in (`server/host/mcp-config.ts:292-297`,
+    `server/mcp-oauth.ts:452-457`; derived from the code, not run). The
+    bot hears "Test: needs sign-in. Call mcp_server with action sign_in"
+    (`server/routes/internal-mcp.ts:465`), so it can ask the person to
+    sign in again when the sign-in still works. The release problem:
+    "Sign-in to an engine …" (a brief refusal is not a sign-out, v0.1.177,
+    v0.1.178).
+  - Why: better than the reference. The person and the bot act on the
+    real state of the sign-in.
+  - Options:
+    - (a) This proposal: a typed outcome in the Test result.
+    - (b) Follow the reference: "auth required" only.
+  - Source: `server/mcp-oauth.ts:46`, `:450-458`;
+    `server/host/mcp-config.ts:289-297`; `server/routes/internal-mcp.ts:447-465`.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for the cites of this file:
+
+- `server/index.ts:2013-2025` (P245) is `:2011-2023`. `:7765` (the
+  prepare of the turn) is `:7764`. `:6391` is `:6390`. `:9638` is
+  `:9637`. `:7791-7792` is `:7764-7765`.
+- `server/host/mcp-sign-in-cards.ts` and `server/mcp-oauth.ts` did not
+  change in the range. The cites below were already old at `741b0e8684`.
+- `server/host/mcp-sign-in-cards.ts:73-76` (P245) is `:75-78`.
+- `server/drivers/chat-mcp-tools.ts:556` (P1488) is `:576`. The other cited
+  lines of the file move by the table in the research file.
+- `server/mcp-oauth.ts:416-426` is `:450-458`.
+- `server/mcp-gate.ts` and `server/mcp-tool-menu.ts` changed
+  (`37e62952ef`). Their lines move by the table in the research file.
+- `server/config-backup.ts:13-16` (P232), `server/routes/bot-patch.ts`,
+  `server/mcp-registry.ts` and `server/drivers/claude.ts` (the cited
+  lines) do not move.
