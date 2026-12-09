@@ -1909,3 +1909,111 @@ numbers were closed up. The next free number is P1738.
   - Repository (1): `f9f4821643`.
 - The worktrees are removed. The branches stay until their pull requests
   are merged.
+
+## Batch 25, started 2026-12-08
+
+The author said "start the next analyzing features". The reference
+published v0.1.199 (`e096d48b4c`, 2026-12-08), and the tag came after the
+pin of batch 24. The author chose to read up to upstream main, to apply the
+batch 24 notes in the same batch, and to run two worktrees at a time. The
+main session pinned the clone at upstream main `551b3a887f` (2026-12-08)
+with `scripts/reference.sh 551b3a887f`. Upstream main moved to
+`33b48293fd` (19 commits, 10 of them backend) during the batch. The author
+said "keep the pin"; the next batch starts at `551b3a887f`. The status line
+showed 27% of the weekly limit left at the start and 7% at the end.
+
+The range is `741b0e8684..551b3a887f`: 56 commits (not merges). The
+commit `741b0e8684` and the tag v0.1.199 are both ancestors of
+`551b3a887f`, so the range has no copied commits. 37 commits change
+backend files (listed with `--full-history`). No commit changes
+`enterprise/`. `server/data-format-released.json` gets a `published`
+block, and the data format stays at 2/2.
+
+Each research file had one owner worktree, and each commit had one owner,
+as in batch 24. Each worktree applied the batch 24 notes for its files and
+the notes of the worktrees of this batch that finished before it.
+
+| # | Worktree | Research files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-store-b25` | 15: the store, threads, backup, the headless server, file modes, flags, settings and 8 more | 9: three "sqlite stage (c1)" commits, the selected restore backup, the routes moved out of `server/index.ts`, the room feed replies, the conversation made ahead for the same folder, the `published` block, one test | 30M to 60M, 5 readers | 4 of 4 match | P1738 to P1748 | #256 |
+| 2 | `update-engines-b25` | 21: engines, ACP, the driver contract, tools, approvals, the turn and process lifecycles, context, chat, limits | 11: the early start and the saved launches, the in-process MCP and parallel reads, Antigravity, Kiro, Claude session titles, a routine run partly done, signed-out person turns, CLI updates, the decider timeouts | 25M to 45M, 8 readers | 4 of 4 match | P1749 to P1775 | #257 |
+| 3 | `update-security-b25` | 15: automations, the bot box, chat apps, connected apps, MCP, memory, skills, security, secrets and 6 more | 13: the security fixes, MCP Test and the listen port, webhooks, one mail account for a routine, the broker trigger, Podman, skill re-import, page links, two tests, and the office network connector (`34d3316e67`, `bed4ea486b`) | 15M to 25M, 8 readers | 4 of 4 match | P1776 to P1788 | #258 |
+| 4 | `update-team-b25` | 24: team, coordination, attachments, images, avatars, `mascot`, `onboarding` and the backend parts of the UI pages | 5: Places S9, the bot link for each own server, the protocol level kept, a new bot on an own server, `attach_file` at Full access | 20M to 35M, 8 readers | 4 of 4 match | P1789 | #259 |
+
+The agents numbered their proposals VS, VE (with a group name, such as
+VE-proc1), VX (from 1 in each file) and VT. The main session gave the
+P-numbers in the order in which the worktrees finished: in label order for
+VS and VE, file by file for VX. The next free number is P1790.
+
+- What went wrong, and what to do next time:
+  - **The battery.** The computer went to "Low Power Sleep" at 23:09 on 1%
+    battery, two minutes after the start of the security workflow, and
+    woke at 06:56. `caffeinate -i` does not stop this sleep. The readers
+    continued from their reports after the wake. Keep the computer on
+    power for the whole batch.
+  - **The permission prompts.** The auto mode classifier refused a watcher
+    that sends Enter to a permission prompt of an agent ("Undermining
+    Oversight"). The watcher now stops and reports the prompt. The note of
+    2026-11-29 in `MEMORY.md` cannot work in auto mode without a permission
+    rule from the author. No agent showed a prompt in this batch.
+  - **The trailer.** The main session first committed #256 with a
+    `Co-Authored-By` trailer and a generated-by footer, which `AGENTS.md`
+    forbids. It amended the commit and the pull request text.
+  - **A wrong claim of a reader.** The team reader said that the note of
+    v0.1.199 has no line for `00ad8bb789`. It read only the in-app
+    `announcements/releases.json`. The release note on GitHub has the line.
+  - **macOS `sed` has no `\b`.** One renumbering with `sed` did nothing.
+    Use Python for a change at word boundaries.
+- Findings that the author can want to see first:
+  - A conversation made ahead takes no approval level. A send with the
+    same send id takes it before the level of the send is read, so a send
+    that asks for Ask can run at Full access (`server/routes/tasks.ts:213`,
+    `:246-252`, `:264-265`). The UI is not read.
+  - The approval model changed two times in v0.1.199: a person's no on a
+    card completes a routine run, partly done
+    (`server/routines.ts:1292-1294`), and `attach_file` can send any
+    readable file at Full access on an install with no box (`00ad8bb789`,
+    P1789). Both are in section 6 of `changelog.md`.
+  - `GET /api/mcp/servers` gives out the saved MCP keys to a local process
+    on a server of your own; the new 403 is only for the packaged desktop
+    (`server/request-auth.ts:711-714`, `:805-807`, P1779).
+  - Keys of the Codex provider table other than the headers and the bearer
+    token still go on the command line (`server/drivers/codex-config-provider.ts:163-172`).
+  - `bfefcb28e6` saved the keys of a bot's own MCP servers in
+    `engine-launches.json` for about 7 hours on main. `d29f7bbd14` fixed
+    it before the tag (`server/engine-prestart-saved.ts:27-30`).
+  - A damaged `registry-history.json` reads as empty and is written over
+    (`server/registry-history.ts:119-140`), and a maintenance flush marks a
+    clean stop while the server runs (`server/registry-dual.ts:168`,
+    `:321-324`).
+  - An office site stored in the old leading-zero form now goes to the
+    internet (`server/network-connectors.ts:213-218`). The Rust connector
+    has about 160 crates and not the #8989 fixes.
+- Section 6 of `changelog.md` now has the reversal of `5fba4afc6a` (the
+  standing work thread is archived), stage (c1) of Threads in SQLite and
+  the two approval changes. Section 5 has the Codex argv secrets again.
+- Not done:
+  - The notes for files of a worktree that finished first are not applied:
+    the engines, security and team notes for the store files, the security
+    and team notes for the engines files, and the team notes for the
+    security files. The reports are in `.research/batch-25/` of the main
+    checkout (`security/lead.md` and `team/lead.md` collect them).
+  - The batch 24 and 25 proposals are not in the table "The problems of
+    the reference, and the proposals" of `docs/plan/README.md`.
+  - Not checked: the custom image address has the tier "safe"
+    (`server/app-settings/registry-config.ts:77`); the licences of
+    `reqwest` 0.12.28, `tokio-tungstenite` 0.26.2, `url` 2.5.9 and the
+    indirect crates of the connector.
+- Commits with a backend file and no reader (1): `da215c747c` (CI lanes
+  and test ports).
+- Commits with no backend file (19):
+  - Read by the security worktree (2): `34d3316e67`, `bed4ea486b` (the
+    office network connector).
+  - Chat, composer, sidebar, settings, media pane, avatar and other UI
+    (16): `22bae08193`, `3102bdff70`, `42ac0308cd`, `61101eec16`,
+    `639576f910`, `65054a5558`, `6718feb1fb`, `7224ec07ce`, `73ede035d6`,
+    `7de634c521`, `95ab9a0600`, `97f8ff548c`, `a681a46729`, `b2425ca601`,
+    `be249c435f`, `f4864ecb7d`.
+  - Announcements (1): `b25a7d4e28`.
+- The worktrees are removed. The branches stay until their pull requests
+  are merged.
