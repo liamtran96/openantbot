@@ -18,6 +18,10 @@ this file.
   (upstream main, after v0.1.198). Only the range `68e42e6e61..741b0e8684`
   was read. No new proposal. P34 and P1609 get new facts, in the section at
   the end of this file.
+- **Updated on 2026-12-09 (batch 25) to reference commit `551b3a887f`**
+  (after v0.1.199). Only the range `741b0e8684..551b3a887f` was read. No
+  commit of the range changes the backend of this feature. No new proposal.
+  P34 gets one correction, in the section at the end of this file.
 - **The main finding:** the reference sends each `content.delta` to the
   window with no masking. The window masks the text only when it draws it
   (`server/harness/public-reply.ts:1-3`, `src/state/live-reply.ts:183-185`).
@@ -576,3 +580,29 @@ update gives no new proposal.
   (`server/pointed.ts:60-70`). The Tab suggestion drops a line that ends
   with a colon (`shared/suggested-reply.ts:76-77`).
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f`. This
+update gives no new proposal.
+
+- **P34 and the file comments:** a correction. The batch 24 section of the
+  research file said that a send with file comments is never taken as the
+  answer to a parked question. That is true for a direct send only. A
+  queued send drains with no `app`, so the guard
+  `!opts?.app?.pointed?.length` (`server/index.ts:7552`) does not see its
+  comments (`server/index.ts:7015-7020`). The drained prompt holds the
+  comment block (`server/index.ts:7145`), and `coordinator.answer` gives
+  it all to a parked hand-off (`server/runtime-coordinator.ts:658-663`).
+  So a queued message with comments can be used up as an answer and start
+  no turn. Our `edit_queued` and the drain
+  of a queued row read the comments from the stored row, so the guard of
+  the answer check sees them. The proposal is in
+  [`queue-and-steer.md`](queue-and-steer.md) (batch 25, engines worktree).
+- **P1609:** no change. The resume still runs the saved `run.source`
+  (`server/skill-burger/runs.ts:159`). The direct apply of a bot's own
+  skill moved: `server/index.ts:13382` is `:13435`, and `:13408-13412` is
+  `:13461-13465`. `:11043-11054` is `:11042-11053`.
+- **P123:** a fact. `turn.started` now carries an optional `engineStart`
+  (`packages/phone-protocol/src/runtime-events.ts:53-57`), set only by the
+  Claude driver. It still carries no time. The open risk of D20 stays.

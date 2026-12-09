@@ -5,7 +5,9 @@ v0.1.184). The parts that the range `fa1a92378..54a74441f` changes are
 correct at `54a74441f` (v0.1.190, 2026-12-01). See the section "Changes up
 to `54a74441f` (v0.1.190)". The commits from `95f3c9f16` to `fa1a92378`
 are not read yet. Updated on 2026-12-05 to commit `26a102f16`, the tag
-v0.1.195: see "Changes up to `26a102f16` (v0.1.195)". This record covers two rows of
+v0.1.195: see "Changes up to `26a102f16` (v0.1.195)". Updated on
+2026-12-09 to commit `551b3a887f` (upstream main, after v0.1.199): see
+"Changes up to `551b3a887f` (v0.1.199 and after)". This record covers two rows of
 [`reference-features.md`](../reference-features.md):
 
 - "The sidebar: confirmations, mark all as read, notification sounds"
@@ -604,7 +606,8 @@ Each line number in this section is at `741b0e8684` (upstream main,
    `server/bot-visibility.ts`, `server/routes/sidebar-sections.ts`,
    `server/department-grants.ts`, `server/host/team-messages.ts` and the
    order routes have no change in the range. `server/index.ts:11897` and
-   `:12020` do not move.
+   `:12020` do not move. (At `551b3a887f` they are `:11896` and `:12019`:
+   see "Changes up to `551b3a887f`".)
 3. **Lines that moved** (each checked by its text; the lines at
    `26a102f16` in the section "Changes up to `26a102f16`" were the same at
    `68e42e6e61`):
@@ -623,6 +626,53 @@ Each line number in this section is at `741b0e8684` (upstream main,
 Files read for this section: the diff of `server/section-context.ts` and
 `server/request-auth.ts` from `68e42e6e61` to `741b0e8684`, and the moved
 lines by their text; `git diff --stat` of the other cited server files.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (upstream main,
+2026-12-08). The range `741b0e8684..551b3a887f` has 37 backend commits,
+and the tag v0.1.199 (`e096d48b4c`) is inside it. Batch 25 read the range
+for this file, backend only. No commit of the range is owned by this file.
+
+1. **No change of the departments, the orders or the reads.** This
+   command gives no commit:
+
+   ```
+   git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- \
+     server/section-context.ts server/routes/sidebar-sections.ts \
+     server/default-groups.ts server/department-access.ts server/routes/groups.ts \
+     server/bot-visibility.ts server/department-grants.ts server/host/team-messages.ts \
+     server/routes/bot-order.ts server/routes/group-order.ts \
+     server/host/person-bot-order.ts server/store.ts server/peer-roster.ts \
+     server/department-wall.ts packages/phone-protocol/src/departments.ts \
+     server/routes/bot-settings.ts server/routes/channels.ts server/routes/inbox.ts
+   ```
+
+   So the facts and the lines of the sections "Changes up to `26a102f16`"
+   and "Changes up to `741b0e8684`" for these files hold at `551b3a887f`.
+   The server parts of the problems of section 5 of
+   [`../changelog.md`](../changelog.md) that this file records (8.2) do
+   not change. The window cites (`src/`) were not checked, because a batch
+   reads the backend only.
+2. **Lines that moved** (each checked by its text):
+   - `server/index.ts`: the people-only skip `:11897` → `:11896`, and the
+     department group check `:12020` → `:12019`. The diff removes one line
+     net at `:475-476`, so each line from `:477` to `:12342` moves by -1. `2501e7f04d` moves the
+     routes of routines, connectors and a bot's soul and history out of
+     `server/index.ts` into `server/routes/`. No route of this file moves.
+   - `server/request-auth.ts`: two lines come in at `:711-714`
+     (`016ad5873d`, `74723688cc`). `CLIENT_ALLOW` of the sidebar
+     `:541-545` and `requiredScope` `:596-603` do not move.
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- No note of batches 24 and 25 changes a fact of this file. The note on
+  `departmentKeys` (`server/section-context.ts:172-178`) is in item 3 of
+  the section "Changes up to `741b0e8684`" already, and that file has no
+  diff in this range.
+
+Files read for this section: the diffs of `server/request-auth.ts` and
+`server/index.ts` from `741b0e8684` to `551b3a887f` (the hunks only), the
+moved lines by their text.
 
 
 ## 2. Files read completely
@@ -1577,6 +1627,9 @@ confirmations.** These parts follow the reference:
 
 ## 9. Not verified
 
+- Batch 25 (`551b3a887f`): the window cites (`src/`) were not checked.
+  The cites of this file at commits older than `741b0e8684` in
+  `server/index.ts` were not mapped to `551b3a887f`.
 - Batch 24 (`741b0e8684`): the sidebar code of the places in one list
   (`2f31579d17`, `e67019b0e6`, `c39e2af3fd`, behind `allPlaces`) was not
   read. Only `docs/feature-flags.md:63` was read.

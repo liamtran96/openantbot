@@ -310,7 +310,7 @@ Decide P689 and P690 first.
 
 | Problem | In this feature | Proposal |
 |---|---|---|
-| A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`). The quote chip lasted one release (v0.1.111 to v0.1.112) | P690 |
+| A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`; `:11997` at `551b3a887f`). The quote chip lasted one release (v0.1.111 to v0.1.112) | P690 |
 | A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:107-118`, `:148` at `54a74441f`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | P689 |
 | A file written over after a failed read | Yes. `history.json`, `theme.json`, `profiles.json`, `account-places.json`, the banner record, `environments.json` | P664 |
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not for each bot | P691, P291, P296, P699, P700 |
@@ -545,3 +545,32 @@ New facts for open proposals:
 - The UI rule of motion in `DESIGN.md` changed (the 300 ms ceiling and the
   side panel slide). The window code was not read.
 
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research of this update is the section "Changes up to `551b3a887f`
+(v0.1.199 and after)" of
+[`look-and-design.md`](../research/features/look-and-design.md). Line
+numbers are at `551b3a887f`. No commit of the range
+`741b0e8684..551b3a887f` changes the backend of this feature: the themes
+store, the theme file, the `app_settings` host, the window preferences,
+the server Undo and the banner did not change. No proposal is overtaken,
+and there is no new proposal.
+
+New facts for open proposals:
+
+- **P689, P691, P692, P695, P1124**: still needed. `server/themes/`,
+  `shared/theme.ts`, `shared/theme-tokens.ts` and
+  `server/app-settings/host.ts` have no diff in the range. The cites of the
+  update to `741b0e8684` stay correct (`host.ts:148-154`, `:207-214`,
+  `:222-223`, `:298-300`).
+- **P291** (the Undo record is stored with its card): the server Undo of a
+  card is `undoAppliedChange` (`server/index.ts:9249`), and the route is at
+  `:12137-12139`. The memory map of the app settings Undo did not move
+  (`host.ts:92`, `:153`).
+- **P690** (the modes): the theme person and the `theme` frame are at
+  `server/index.ts:12188`. The `/api/today` route that the Today page left
+  is at `:11997`.
+- **P700** (the banner): the banner GET did not move
+  (`server/request-auth.ts:546-547`). The kept set of "Clear" names only
+  the banner of the record (`server/index.ts:11915`), so a picture that a
+  failed record write left behind is not kept by name.

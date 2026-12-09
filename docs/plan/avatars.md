@@ -434,7 +434,8 @@ Decide P710 first.
     more characters. A client session gets no `last4`
     (`server/avatar-image.ts:21-41`; `server/key-hint.ts:4-15`, `:33-37`;
     `server/index.ts:11643-11655`, at `741b0e8684` `:11603-11614`, with
-    `withoutKeyHints` at `:11609`). At `54a74441f`, `withoutKeyHints` is at
+    `withoutKeyHints` at `:11609`; at `551b3a887f` `:11602-11613` and
+    `:11608`, see "Update to `551b3a887f`"). At `54a74441f`, `withoutKeyHints` is at
     `server/key-hint.ts:34-38` (a key status for Cartesia went in at `:22`).
   - A bot can only name the base or the backup provider. It never sees a
     key (`server/routes/image-tools.ts:97-104`).
@@ -755,7 +756,7 @@ New facts for open proposals:
   (`server/image-daily-cap.ts:9`, `46c0940a3c`). Avatars still do not
   count (`:3`). The route did not change.
 - **P721** (the image keys): the client status line is now
-  `server/index.ts:11603-11614`. `server/key-hint.ts:34-38` did not move.
+  `server/index.ts:11603-11614` (`:11602-11613` at `551b3a887f`). `server/key-hint.ts:34-38` did not move.
   The cites `src/locales/en.json:10871-10872` were not checked (UI, by the
   rule of `MEMORY.md`, 2026-12-02).
 - **P711** (the address rule): the client look fields are now
@@ -766,3 +767,27 @@ New facts for open proposals:
   own entry, `bots.picture` (`server/app-settings/registry-pictures.ts:28`).
   P1733 of [`bot-settings-ui.md`](bot-settings-ui.md) is about the look
   entry.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research of this update is the section "Changes up to `551b3a887f`
+(v0.1.199 and after)" of [`avatars.md`](../research/features/avatars.md).
+Line numbers are at `551b3a887f`. No commit of the range
+`741b0e8684..551b3a887f` changes the avatar feature. No proposal of this
+file is overtaken, and there is no new proposal.
+
+New facts for open proposals:
+
+- **P721** (the image keys): the client status is
+  `server/index.ts:11602-11613`, with `withoutKeyHints` at `:11608`. The
+  keys are still plain text in each config backup, mode `0600`
+  (`server/config-backup.ts:103`). The commit `a0a5de52d4` (v0.1.199) now
+  keeps the copy that a restore uses when it deletes old copies
+  (`server/config-backup.ts:141-146`). This does not change who can read a
+  key.
+- **P711** (the address rule): `CLIENT_BOT_PATCH_FIELDS` and
+  `SHARED_LOOK_FIELDS` did not move (`server/request-auth.ts:605-613`).
+- **P710** (the cleanup keeps avatar files): the kept set of "Clear"
+  lists the `avatarUrl` of each bot and the person's picture at
+  `server/index.ts:11915` (cited as `:11953` at `e1cc6a290`). The delete of
+  one upload refuses a bot picture at `:11927` (`attachmentInUse`).

@@ -423,7 +423,7 @@ cited lines of the files that the range changed.
 |---|---|
 | `server/routes/bot-patch.ts:207-208` | `:208-209` |
 | `server/request-auth.ts:597-611` (the avatar fields) | `:605-613` (`CLIENT_BOT_PATCH_FIELDS` at `:606-609`, `SHARED_LOOK_FIELDS` at `:611-613`) |
-| `server/index.ts:11643-11655` (the status of a client session) | `:11603-11614` (`configForAccess`, `withoutKeyHints` at `:11609`). `configStatus` sends `imageGen` at `:11548` |
+| `server/index.ts:11643-11655` (the status of a client session) | `:11603-11614` (`configForAccess`, `withoutKeyHints` at `:11609`). `configStatus` sends `imageGen` at `:11548`. At `551b3a887f` each number is one less: see "Changes up to `551b3a887f`" |
 | `server/routes/bots-create.ts:173-174`, `:253` | no move |
 | `server/store.ts:368-376`, `:526` (the load deletes a bad avatar field) | no move |
 | `server/key-hint.ts:34-38` | no move (38 lines) |
@@ -433,6 +433,82 @@ avatar fact. For example, `758b92a859` changes the text "attachments
 storage is full" to point to Settings → Data → Storage
 (`server/attachments.ts`). [`bot-attachments.md`](bot-attachments.md) owns
 it. `shared/team-backup.ts` changed only the routine schema.
+
+Problems of `changelog.md` section 5 in this range: none for avatars.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (2026-12-08,
+upstream `main`). The release v0.1.199 (`e096d48b4c`) is in the range.
+Each line number in this section is at `551b3a887f`.
+
+**No commit of the range changes the avatar feature.** The avatar files
+did not change: the address rule, the upload, the framing, the generate
+route, the provider client, the key status and the load of the store.
+This command gives no output:
+
+```
+git -C <reference> diff --stat 741b0e8684 551b3a887f -- \
+  packages/phone-protocol/src/bot-avatar.ts server/avatar-image.ts \
+  server/image-generation.ts server/image-generation-config.ts \
+  server/routes/bot-settings.ts server/routes/image-settings.ts \
+  server/routes/bot-patch.ts server/routes/bots-create.ts \
+  server/store.ts server/key-hint.ts server/credential-env.ts \
+  server/attachments.ts server/bot-visibility.ts server/notify.ts \
+  server/image-daily-cap.ts server/package-import.ts server/package-export.ts
+```
+
+What was checked:
+
+1. A log of each backend path that this file and its plan cite:
+   `git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <paths>`.
+   It shows 14 commits. Each one changes a cited file at a place that is
+   not an avatar fact:
+   - `server/index.ts` (11 commits): only line moves for the cites of this
+     file (list below).
+   - `server/request-auth.ts` (`016ad5873d`, `74723688cc`): two new
+     loopback routes in `mutatingPublicRoute` (`:711-718`). The avatar
+     fields `CLIENT_BOT_PATCH_FIELDS` and `SHARED_LOOK_FIELDS` did not move
+     (`:605-613`).
+   - `server/config.ts` (`d7ece5d3b3`): the config patch takes `decider`
+     (`:389`). The image keys (`:718`), the atomic write (`:953-954`) and
+     the engine keys (`:1081`, `:1086`) did not move.
+   - `server/config-backup.ts` (`a0a5de52d4`, v0.1.199): the prune of old
+     copies now keeps the copy that a restore uses (`:141-146`). The mode
+     `0600` of a copy did not change (`:103`). An image key is still in
+     each copy as plain text.
+2. A search of the diff of each backend commit of the range for the words
+   avatar, mascot, picture, appearance, theme and `imageGen`. Two commits
+   match, and neither changes an avatar fact:
+   - `bfefcb28e6` changes the line of `wireBot` that holds `avatarUrl`
+     (`server/index.ts:2864`): a conversation that the server made ahead
+     is now left out of the task list. `avatarUrl` is the same.
+   - `d7ece5d3b3` changes the config patch line that names `imageGen`
+     (`server/config.ts:389`). `imageGenPatchSchema` did not change.
+3. The commit `2501e7f04d` moves the routes of routines, connectors and
+   the soul history of a bot out of `server/index.ts`. This file cites no
+   line in that area.
+
+**Lines that moved** (from the section "Changes up to `741b0e8684`"):
+
+| Cited in this file at `741b0e8684` | At `551b3a887f` |
+|---|---|
+| `server/index.ts:11603-11614` (`configForAccess`) | `:11602-11613`, `withoutKeyHints` at `:11608` |
+| `server/index.ts:11548` (`configStatus` sends `imageGen`) | `:11547` |
+
+Other cites of `server/index.ts` in this file are at older commits. Their
+places at `551b3a887f`, found by content: `storedAvatarExists` `:3446`,
+`wireBot` sends `avatarUrl` `:2864`, the package import saves a picture
+`:2697-2699`, the kept set of "Clear" `:11915`, `attachmentInUse` (it
+checks the `avatarUrl` of each bot) `:11927`, the notifications that carry the
+picture `:3495`, `:3965`, `:5541`, `:6732`, `:7908`, `:8464`.
+
+### Notes from other groups and worktrees
+
+- The cap of 100 images a day (batch 24, team group E): already in the
+  section "Changes up to `741b0e8684`", point 1. It is still 100
+  (`server/image-daily-cap.ts:9`), and avatars do not count (`:3`).
+- No other note of batch 24 or batch 25 names this file.
 
 Problems of `changelog.md` section 5 in this range: none for avatars.
 

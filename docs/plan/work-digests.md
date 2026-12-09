@@ -26,6 +26,10 @@ the reference project.
 - **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
   v0.1.198. One commit changes the checkpoint (`066e487773`). No new
   proposal. The new facts are at the end of this file.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`
+  (upstream `main` after the tag v0.1.199). No commit changes the digest,
+  the hooks or the checkpoint. No new proposal. The new facts are at the
+  end of this file.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -137,7 +141,8 @@ says what the code does:
   that the token changes each turn. It does not (P523).
 - `scripts/bundle-server.mjs:53-54` names a `Stop` hook.
 - `docs/verification/digests.md:55` says 600,000 ms. The code has one day
-  (`server/system-prompt.ts:296`).
+  (`server/system-prompt.ts:296`; the constant is at `:305` at
+  `741b0e8684` and at `551b3a887f`).
 
 ## Proposals of the update after v0.1.187
 
@@ -289,3 +294,27 @@ Batch 24 read `68e42e6e61..741b0e8684`. The research file has the section
   `e61074dabe`, v0.1.194). So a field added only to the list fails that
   test. P1476 asks for the same guard, so it follows the reference now. The
   author can close it, or keep it as the rule for a check that we add.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist
+
+Batch 25 read `741b0e8684..551b3a887f`. The research file has the section
+"Changes up to `551b3a887f` (v0.1.199 and after)". No new proposal.
+
+- **P519 (full results as a capability).** Commit `37e62952ef` runs the
+  read-only tool calls of a chat API turn at the same time. All tool rows
+  now end in `recordOutcome` (`server/drivers/openai-chat.ts:789-799`),
+  with the `itemId` at `:792`. The driver still sets no `fullResult`, so
+  its turns stay "from tool previews". P519 stands.
+- **P523 (a hook token that the shell cannot read).** The cites hold: the
+  token file `server/drivers/claude.ts:306`, the variables `:829-830`, the
+  allow list `server/bot-box/env.ts:34`. The comment "refreshed every
+  turn" is at `claude.ts:822-823`. Commit `bfefcb28e6` starts more spare
+  Claude processes (while the person types, and after a restart). A spare
+  does not write the token file (`claude.ts:828`). What token a spare
+  uses is still not verified.
+- **P517, P521, P524 and P925.** `server/checkpoints.ts` and
+  `server/checkpoints-worktree.ts` have no commit in the range. The cites
+  of batch 24 hold. The snapshot before dispatch is at
+  `server/index.ts:8133` (`:8152-8154` at `fcce0b6de`).
+- **P515 and P516.** The cites of `scheduleTurnDigest` at `fcce0b6de`
+  (`server/index.ts:5432-5505`) are at the same lines at `551b3a887f`.

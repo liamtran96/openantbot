@@ -27,6 +27,11 @@ not read for this file yet. It belongs to the catch-up batch. So every
 other line number in this file is at `96ff84455` and can be old. The mdx
 line numbers are at `54a74441f`.
 
+Batch 25 (2026-12-09) read the range `741b0e8684..551b3a887f` (v0.1.199
+and after) for this file. It found no change of behaviour. The moved
+lines are in the section "Changes up to `551b3a887f` (v0.1.199 and
+after)".
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference has two template bots, a writer and a checker.
 This file names them by their role.
@@ -458,6 +463,62 @@ Files read for this section: `server/bot-cwd.ts` `:36-62`,
 `:12546`, and `git diff -U0` of each file that the batch 23 section cites,
 from `68e42e6e61` to `741b0e8684`.
 
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (upstream main,
+2026-12-08), unless it names another commit. The tag v0.1.199 is
+`e096d48b4c`. It is in the range. Batch 25 read the range
+`741b0e8684..551b3a887f` for this file. The four commits of this group
+(`34057b388f`, `d4b921748a`, `a33378df64`, `b84219e765`) change the bot
+link and the place proxy. This file cites none of their files.
+
+1. **No change of behaviour in this feature.** This command finds no
+   commit of the range that changes `server/host/remote-teammate-handoff.ts`,
+   `server/host/team-messages.ts`, `server/team-mentions.ts`,
+   `server/bot-cwd.ts`, `server/routes/groups.ts` or
+   `server/routes/bot-messages.ts`:
+   `git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <path>`.
+   The commits that touch other cited files change lines that this file
+   does not describe (part 2).
+2. **Lines that moved.** Each line was checked by its text.
+   - `server/index.ts`, from `741b0e8684`. Lines 477 to 12342 move by -1.
+     Lines 12343 to 14184 move by +53. Commit `2501e7f04d` moves about
+     300 lines into `server/routes/`, so later lines move by other values.
+     - `workspaceTeam`, `reactorFor`, `speakerFor`: `:862-865` →
+       `:861-864`. `workspaceTeam` is `:862`, `reactorFor` `:863` and
+       `speakerFor` `:864`.
+     - `:2762` → `:2761`. `:10663-10665` → `:10662-10664`. `:11897` →
+       `:11896`.
+     - The loopback answer of `GET /api/auth/session` `:12532` →
+       `:12585`. `speaker` and `reactor` `:12546` → `:12599`.
+     - The 400 for `report_back` from a room is `:13894` (`:13841` at
+       `741b0e8684`). The older sections cite `:13880`.
+     - `GET /api/team-map` starts at `:14347` (`:14295` at
+       `741b0e8684`). The older sections cite `:14333-14361`.
+     - The checker of `/api/bot-defaults?checker=1` is `:14404`
+       (`:14423` at `741b0e8684`). The older sections cite
+       `:14535-14539`.
+   - `packages/phone-protocol/src/runtime-events.ts` gets new fields at
+     `:49-50` and `:54-58` (`bfefcb28e6`). `turn.completed` is now `:67-76`, and the
+     comment "must never be summed" is `:78`.
+   - `server/drivers/openai-chat.ts`: the running sum of the usage of a
+     turn is `:695` (`:693` at `741b0e8684`). The older sections cite
+     `:736-744`.
+   - `server/host/person-waits.ts` gets lines at `:25-26` (`8dfc8b0f8d`).
+     The check of a card older than the window is `:44` in
+     `restingRoutineAsk` (`:40-46`). The window is 7 days
+     (`shared/today.ts:66`).
+   - `server/drivers/claude.ts` and `server/config.ts` change single
+     lines only, so `claude.ts:1328-1339`, `:1499-1510` and
+     `config.ts:679` do not move.
+   - `server/bot-cwd.ts` has no change. The old rule of item 3 of
+     "Changes up to `741b0e8684`" is still there (`bot-cwd.ts:51`).
+
+Files read for this section: `git diff -U0` of each cited file from
+`741b0e8684` to `551b3a887f`, and the cited lines of `server/index.ts`,
+`runtime-events.ts`, `openai-chat.ts` and `person-waits.ts` found by
+their text.
 
 ## 1. In short
 

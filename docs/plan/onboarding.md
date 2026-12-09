@@ -17,6 +17,11 @@ the reference project.
   `2bd09a761d..741b0e8684`. No onboarding file changed. No proposal is new
   or overtaken. The section "New facts at `741b0e8684` (batch 24)" is at
   the end.
+- **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`
+  (upstream `main` after the tag v0.1.199), for the range
+  `741b0e8684..551b3a887f`, backend only. No proposal is new or
+  overtaken. The section "New facts at `551b3a887f` (batch 25)" is at the
+  end.
 - **Steps:** none yet. The first run needs the chat driver (step 5), the
   settings (step 6) and the event bus to the window (step 7). P626 adds a
   new step after step 7. P627 and P628 change step 6. P632 (the terminal
@@ -533,3 +538,36 @@ section "Changes up to `741b0e8684` (after v0.1.198)".
   (`shared/skill-md.ts:125-156`, commit `3541e318b8`). An old English
   warning still reads (`:167-193`). If we port the scan, we keep codes on
   disk too, so that a stored warning does not depend on a language.
+
+## New facts at `551b3a887f` (batch 25)
+
+Each line below is at `551b3a887f`. The research file has the facts in its
+section "Changes up to `551b3a887f` (v0.1.199 and after)".
+
+- **P1571** (a link with a lifetime): commit `016ad5873d` (v0.1.199)
+  moves the key of the limit of new links into one function of the
+  broker, `registrationKey`. It hashes the caller's address and cuts an
+  IPv6 address to its /64 (`cloudflare/composio-broker/src/common.ts:76-92`,
+  called at `cloudflare/composio-broker/src/grok-link.ts:60-62` and
+  `cloudflare/composio-broker/src/index.ts:442-444`). This corrects the
+  fact of batch 24 above: the limit no longer counts each IPv6 address
+  alone. The address is still a key with no lifetime, so the problem of
+  P1571 holds. We run no broker (D12), so no new proposal follows.
+- **P631** (the import from other AI tools): commit `c03c158aeb`
+  (v0.1.199) adds the skip reason `conflict-stale`
+  (`shared/setup-import.ts:18`). The import gives it when another folder
+  holds the name and the source folder of the stored copy is gone
+  (`server/setup-import.ts:443-446`, `server/imported-skills.ts:108-123`).
+  Detection still hides the name, and only the result of an import says
+  why (`server/setup-import.ts:393-396`, test
+  `server/setup-import.test.ts:210-216`). If we port the import, a skip
+  reason is an enum value, and the result names each skipped skill with
+  its reason. This follows the reference; no new proposal.
+- **P19** (the API key in the keychain only): commit `a0a5de52d4` keeps
+  the copy that a restore uses out of the prune of old config copies
+  (`server/config-backup.ts:141-146`). At most 10 copies stay (`:16`). A
+  key from the terminal wizard can still stay in a copy after the person
+  changes it. The fact above (`:88-103`) did not move.
+- The cite `server/setup-import.test.ts:498-499` of P631 in the batch-24
+  section is `:500-501`. `cloudflare/composio-broker/src/index.ts:441-443`
+  is `:442-444`.

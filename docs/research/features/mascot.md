@@ -156,7 +156,8 @@ What was checked:
      a new Matte bot that is exported and imported again as a package
      comes back Flat.
    - The team backup restore copies the stored material
-     (`server/team-backup.ts:186-190`).
+     (`server/team-backup.ts:186-190`; `:187-191` at `551b3a887f`, see
+     "Changes up to `551b3a887f`").
    - The default bot gets its colour only (`server/default-bot.ts:101-105`).
      The commit message says that the default chrome bot looks the same as
      before.
@@ -209,6 +210,79 @@ The vendored README lists this as a local change of the reference
   goes through a package export and import comes back Flat (item 6 above).
 - The same work two times or lost, a wait that does not end: not found in
   these commits.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers the range `741b0e8684..551b3a887f` (2026-12-08,
+upstream `main`). The release v0.1.199 (`e096d48b4c`) is in the range.
+Each line number in this section is at `551b3a887f`.
+
+**No commit of the range changes the mascot.** The core mascot files did
+not change: `packages/phone-protocol/src/` (the look types, the body lists,
+the face data and the vendored engine), `server/bot-look.ts`,
+`server/bot-profile.ts`, `server/routes/bots-create.ts`,
+`server/registry-store.ts`, `server/share.ts`, `server/team-manifest.ts`,
+`shared/package-format.ts` and `NOTICE`. Four files of
+`packages/phone-protocol/src/` changed (`environment.ts`,
+`room-threads.ts`, `routines.ts`, `runtime-events.ts`), and none of them is
+a mascot file. The command
+`git diff --stat 741b0e8684 551b3a887f -- packages/phone-protocol/src/ server/bot-look.ts server/bot-profile.ts server/routes/bots-create.ts NOTICE`
+shows only those four files.
+
+What was checked:
+
+1. A log of each backend path that this file and its plan cite:
+   `git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <paths>`.
+   It shows 12 commits. Most match only `server/index.ts`, and this file
+   cites no line of it. Two cited files changed:
+   - `server/team-backup.ts` (`379ab3015c`, v0.1.199): one comment line
+     about the accounts of a routine (`:131`). The look lines below it
+     moved by one line (list below). The team backup still keeps each look
+     field.
+   - `server/bot-link/link.ts` (`34057b388f`, `d4b921748a`, `a33378df64`):
+     the pairing of an own server and its protocol level. The look fields
+     that a link sends did not move (`:183-184`).
+2. A search of the diff of each backend commit of the range for the words
+   mascot, avatar, appearance, theme and picture. Only `bfefcb28e6` and
+   `d7ece5d3b3` match, and they are about the task list and the config
+   patch, not the look.
+3. The commit `2501e7f04d` (routes out of `server/index.ts`) moves no line
+   that this file cites.
+
+**A new path that makes a bot (behind a flag).** The commit `b84219e765`
+lets the window make a new bot on a server of the person's own. The proxy
+sends only the name, at most 80 characters, to that server's own
+`POST /api/bots` (`server/places/place-proxy.ts:89-94`, `:434-441`). The
+comment says that the server "makes the bot with its own defaults", and
+that nothing of this computer goes with it: not its New bot defaults, a
+model, a folder, tools or an id (`:89-90`). So the first look of that bot
+comes from the other server: its New bot defaults, else the Matte finish
+of `server/routes/bots-create.ts:241-245` on that server. This path does
+not add a new way to get a look. It is one more caller of the same create
+route.
+
+**Lines that moved:**
+
+| Cited in this file | At `551b3a887f` |
+|---|---|
+| `server/team-backup.ts:186-190` (at `741b0e8684`, the restore copies the look) | `:187-191` (the look fields at `:189-191`) |
+| `server/team-backup.ts:188` (at `e1cc6a290`) | `:189-191` |
+| `server/team-backup.ts:118` (the backup writes the look) | no move (`:118-119`) |
+| `server/bot-link/link.ts:183-184` | no move |
+
+### Notes from other groups and worktrees
+
+- Batch 24 (team lead): the NOTICE of the reference names Open Bot Avatar
+  0.3.0, but the vendored engine is 0.4.0. Still true: `NOTICE` did not
+  change in the range. This file has the fact already (7.3, and
+  "Changes up to `741b0e8684`").
+- Batch 25 (store group): the `bots.settings` entry with the mascot fields
+  (`server/app-settings/registry-bots.ts:60-63`) is already in this file
+  ("Changes up to `741b0e8684`"). `registry-bots.ts` did not change in the
+  range.
+- No other note of batch 24 or batch 25 names this file.
+
+Problems of `changelog.md` section 5 in this range: none for the mascot.
 
 ## 2. Files read completely
 
@@ -545,7 +619,8 @@ output. A `cursor` with a finish uses the engine. See "Changes up to
    `mascotBodyColor` and `mascotMaterial` are fields of the bot in
    `<dataDir>/bots.json` (`server/store.ts:646-649`, `:1265-1289`). The e2e
    test reads them from the file (`server/mascot-face-color.e2e.test.ts:27-28`).
-2. Kept by team backups (`server/team-backup.ts:118`, `:188`) and bot links
+2. Kept by team backups (`server/team-backup.ts:118`, `:188`; the restore
+   is at `:189-191` at `551b3a887f`) and bot links
    (`server/bot-link/link.ts:217-218`; at `741b0e8684` `:183-184`).
 3. Lost by package export and import: face colour, body colour and material
    (`shared/package-format.ts:234-238`, `:321-326`). Share and team manifest
@@ -937,7 +1012,8 @@ whole by export.**
 - Why: one `Appearance` type in `bot-protocol` means a new field cannot be
   missed in one of six copy paths. The `AGENTS.md` rule "the row and its
   event in one transaction" removes the memory-first save.
-- Source: as above; `server/team-backup.ts:118`, `:188`.
+- Source: as above; `server/team-backup.ts:118`, `:188` (`:189-191` at
+  `551b3a887f`).
 
 **T7. Closed enums with typed refusals for the body, face colour and
 material.**

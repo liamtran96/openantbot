@@ -515,6 +515,33 @@ The main session gives the P-numbers.
   folder in it" compares whole path parts, and a test covers a folder
   whose name starts with two dots. Derived from the code, not run.
 
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The update read the backend of the reference from `741b0e8684` to
+`551b3a887f` (upstream `main` of 2026-12-08, batch 25). No commit of the
+range changes the behaviour of the profile, so no proposal changes and no
+proposal is new. The research file has the facts in its section "Changes
+up to `551b3a887f` (v0.1.199 and after)". The sources of the proposals
+above moved:
+
+- `2501e7f04d` moves the soul and history routes to
+  `server/routes/bot-soul-history.ts`, with no change of behaviour. For
+  P406, P408, P413 and P415: the rollback `server/index.ts:14640-14667` is
+  now `server/routes/bot-soul-history.ts:116-143`. Its read
+  `readHistory(bot.id, Number.MAX_SAFE_INTEGER)` (`server/index.ts:14650`)
+  is now `:126`. Its save and log row (`server/index.ts:14661-14664`) are
+  now `:137-139`. The soul, apply-file and discard-file routes
+  (`server/index.ts:14551-14608`) are now `:26-83`.
+- For P409: `server/index.ts:3039` is now `:3036-3038`, and
+  `server/index.ts:13383` is now `:13435`.
+- For P410: `server/app-settings/registry-config.ts:91-96` is now
+  `:105-110`. The entry `bots.newBotTemplate` does not change.
+- For P1458: `server/host/setup-recovered.ts:34-44` is now `:40-47`.
+  `8dfc8b0f8d` also clears a "waiting-on-you" mark that this host made
+  (`:41-43`). The rule of P1458 stays.
+- For P1735: `server/index.ts:8009-8016` is now `:8008-8015`, and `:9831`
+  is now `:9830`.
+
 ## The problems of the reference
 
 For the table "The problems of the reference, and the proposals" in

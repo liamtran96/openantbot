@@ -53,6 +53,11 @@ Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198). The
 section "Changes up to `741b0e8684` (after v0.1.198)" has its lines at
 that commit.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f` (after
+v0.1.199; the tag v0.1.199 is `e096d48b4c`). The section "Changes up to
+`551b3a887f` (v0.1.199 and after)" has its lines at that commit. It
+corrects three older statements, each with a pointer note.
+
 ## 1. In short
 
 The special terms, one time each:
@@ -1023,7 +1028,10 @@ commit. The runtime and the coordinator did not change in
    `server/bot-link/owner-lineage.ts` (85 lines) decides what may cross a
    link. Most of it acts only when the flag `features.placesWorkTogether`
    is on, and the flag is off by default (`owner-lineage.ts:30-31`, `:56`;
-   `server/index.ts:1403`; `server/config.ts:214`).
+   `server/index.ts:1403`; `server/config.ts:214`). (Changed in v0.1.199:
+   the rules now also hold on a server whose owner's app linked My Cloud
+   itself, whatever the flag reads. See "Changes up to `551b3a887f`",
+   item 1.)
    - **Who started the work.** With the flag on, work that a webhook, a
      Bot API key, an outside runtime, a guest or a relay started stays in
      its place (`owner-lineage.ts:15-16`, `:55-74`). A follow-up of a wait
@@ -1263,6 +1271,160 @@ line. They are not mapped (section 9).
   `741b0e8684` (`server/drivers/agents-tool-cues.ts:1`). So a tool can
   fall outside the block.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Batch 25 read the range `741b0e8684..551b3a887f` (37 backend commits).
+The tag v0.1.199 is `e096d48b4c`, inside the range. Each line in this
+section is at `551b3a887f`.
+
+The rooms, the hand-offs and the runtime do not change. This command
+prints nothing:
+
+```
+git diff --stat 741b0e8684 551b3a887f -- server/runtime \
+  server/runtime-coordinator.ts server/coordinator.ts \
+  server/host/finished-work.ts server/host/room-post-thread.ts \
+  server/room-turn-timeout.ts server/store.ts server/bot-cwd.ts \
+  server/drivers/agents-catalog.ts server/drivers/agents-call.ts \
+  server/host/handoff-files.ts server/host/handoff-inbox.ts
+```
+
+The other room, hand-off, Chief, question and peer files of section 2.1
+have no diff either, except two lines that do not touch coordination:
+`server/drivers/agents-proxy.ts` notes the time of its tool list
+(`bfefcb28e6`), and `server/host/bot-link-host.ts` issues invite sessions
+(`d4b921748a`). Group D owns no commit of the range. Four commits of other
+groups change what this file says.
+
+1. **The rules of what crosses a link hold on an own server that linked
+   My Cloud itself** (`d4b921748a`, #8993, in v0.1.199). This corrects
+   the batch 23 item 1 ("Most of it acts only when the flag ... is on").
+   1. `heldToOwner(flag, dials)` is true when the flag
+      `features.placesWorkTogether` is on. It is also true when one link
+      of this place has `dialed: true`
+      (`server/bot-link/owner-lineage.ts:50-56`).
+   2. The host passes it as `on()` of the owner lineage
+      (`server/index.ts:1401`). So the checks of who started the work, of
+      another sign-in and the masks of a brief (`crossing`,
+      `server/bot-link/link.ts:229`) all follow it.
+   3. The mark `dialed` is set when the person's app pairs an own server
+      with My Cloud (`server/routes/bot-link.ts:246`). `dials()` reports it
+      for each link (`link.ts:735`). The record of a link keeps it
+      (`server/bot-link/link-state.ts:38`, `:53`).
+   4. Security: when the link record cannot be read, `heldToOwner` returns
+      true, so the rules hold (`owner-lineage.ts:55`).
+   5. The check of a third place (`staysHere`) does not read the flag. It
+      does not change.
+2. **The time of Auto room routing is a setting with a default**
+   (`d7ece5d3b3`, #8787, in v0.1.199, "Fixes #8766"). This corrects
+   section 3, rooms, item 3 ("It has 1,500 ms").
+   1. The constant `ROOM_ROUTING_TIMEOUT_MS` is removed. The room call now
+      passes only the cancel signal (`server/index.ts:10705-10707`;
+      `server/decider/room-routing.ts:90`).
+   2. The decision model picks the time: `decider.timeouts.roomRoutingMs`
+      of `config.json`, else 5,000 ms on Workers AI, else 1,500 ms
+      (`decisionTimeoutMs`, `server/decider/index.ts:26`, `:28`,
+      `:97-102`, used at `:388`). The setting is 50 to 30,000 ms
+      (`server/decider/config.ts:71`; `shared/decider-timeouts.ts:1-2`).
+   3. Settings shows no field for it. Only `config.json` sets it (the
+      commit text).
+   4. The probability limit stays 0.6. It is now
+      `server/decider/room-routing.ts:5`.
+3. **`attach_file` can reach outside the bot's folders at Full access**
+   (`00ad8bb789`, #8864, in v0.1.199). This corrects section 3.21, item
+   1.3 ("Each path follows the rules of `attach_file`").
+   1. On a self-hosted install, at Full access, with turns outside the bot
+      box, `attach_file` opens any readable file. Hidden folders, secret
+      files and the app's data folders stay refused
+      (`server/bot-attachment.ts:73-77`, `:134-145`, `:322-332`;
+      `server/index.ts:10923`).
+   2. The gate is off for a guest of a Cloud, for a Bot API thread and for
+      a linked turn whose capped level is below Full (`server/index.ts:13054`).
+      Before the file is published, the gate checks the level again
+      (`outsideReach.holds()`, `:13058`).
+   3. `attach_file` in a room hand-off gets this reach. Its file goes to
+      the files of the hand-off (`handoffFiles.attached`,
+      `server/index.ts:13054-13060`).
+   4. The `files` of `coordinate_bots` do not get it. They call
+      `saveTurnFile` with no reach (`server/index.ts:13703`). So a file
+      outside the folders goes with `attach_file` in a room, but not with
+      `coordinate_bots`.
+4. **Antigravity can steer** (`db1507639c`, #8991, in v0.1.199). A
+   message during a turn is a second `session/prompt`, from the CLI
+   release 1.5.0 on (`server/drivers/antigravity.ts:91-93`, `:231`). The
+   ACP steer gets a `supported` hook that reads the `initialize` result
+   (`server/drivers/acp/steer.ts:3`, `:30-32`, `:190-192`). An ACP engine
+   with a steer gets `queueing: true` (`server/drivers/acp/capabilities.ts:20`).
+   So a follow-up to an Antigravity teammate can be steered into its
+   running work. Before, it became new work.
+
+Problems of section 5 of `changelog.md`:
+
+- **A secret or an access right in the wrong place.** Item 1 closes a gap
+  of v0.1.199 itself: an own server that links My Cloud is new in the same
+  release (`34057b388f`, `d4b921748a`). Item 3 widens what a bot can read
+  at Full access. The commit text says that an unboxed Full-access bot can
+  read the same files with its shell, so the reach adds nothing for it.
+- **A turn or a wait that does not end.** Item 2: a person's room message
+  waits for the routing answer up to the set time. The limit is 30 s.
+
+Lines of this file that moved (from `741b0e8684`). Each row is checked by
+its content.
+
+| Cite at `741b0e8684` | Line at `551b3a887f` |
+|---|---|
+| `server/index.ts:7629` (a turn start clears the close) | `:7628` |
+| `server/index.ts:13535` (`reopenHandedThread`) | `:13588` |
+| `server/index.ts:13786`, `:13796` (`roomPostThread`, the unread mark) | `:13839`, `:13849` |
+| `server/index.ts:13730` (the reach check of the outside lineage) | `:13783` |
+| `server/index.ts:3844` (`storeFile` of a hand-off) | `:3843` |
+| `server/index.ts:1402` (the flag `placesWorkTogether`) | `:1401` (the line changed, item 1) |
+| `server/index.ts:3921` (the result row of a child) | `:3920` |
+| `server/index.ts:6236`, `:6286`, `:6390`, `:6407` | `:6235`, `:6285`, `:6389`, `:6406` |
+| `server/index.ts:7499`, `:9578` (`nativeImageInput`) | `:7498`, `:9577` |
+| `server/index.ts:10577`, `:13507`, `:13584` | `:10576`, `:13560`, `:13637` |
+| `server/bot-attachment.ts:197-198` (the MIME of a code file) | `:211-212` |
+| `server/bot-link/owner-lineage.ts:51`, `:55-74`, `:56`, `:59`, `:73`, `:80-85` | `:59`, `:63-82`, `:64`, `:67`, `:81`, `:88-93` |
+| `server/bot-link/dial.ts:146-148` (`wanted`, at `2bd09a761d`) | `:160-162` |
+| `server/drivers/openai-chat.ts:889` (a failed turn drops the asides) | `:888` |
+| `server/drivers/acp/steer.ts:60-190` (190 lines) | `:63-195` (195 lines) |
+
+`server/bot-link/owner-lineage.ts:1-48` (the cites `:7-10`, `:15-16`,
+`:18-23`, `:30-31`, `:45-48`), `server/bot-link/link.ts:56-719` (the cites
+of batch 23), `server/bot-link/far-side.ts`,
+`server/host/linked-roster.ts`, `server/host/bot-link-rooms.ts`,
+`server/config.ts:215`, `server/routes/bot-patch.ts:255-257` and
+`server/drivers/agents-tool-cues.ts:1` do not move. The steer lines of
+`server/drivers/claude.ts` (`:1191`) and `server/drivers/pi.ts` (`:442`,
+`:536-543`, `:872`) do not move from `741b0e8684`.
+
+The lines of `server/index.ts` move by -1 from `:477` to `:12342`, and by
++53 from `:12343` to `:14185` (from the `-U0` hunks). Commit `2501e7f04d`
+moves the routines, connectors and bot soul and history routes out of
+`server/index.ts` (old `:14324-14394`, `:14447-14564`, `:14624-14721`) into
+`server/routes/`. No cite of this file is in those lines.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- The "1.5 s" of room routing is now only the default (batch 25,
+  engines, `approvals.md`). Applied as item 2.
+- `00ad8bb789` had no reader (batch 25, security lead). Applied as item 3
+  for the files of a hand-off.
+- The bot-link commits `d4b921748a`, `34057b388f`, `a33378df64` (batch 25,
+  security lead). Applied only for the rules of what crosses a link (item
+  1). The pairing itself belongs to `remote-bots.md`.
+- The `supported` hook of the ACP steer (batch 25, engines, `acp.md`).
+  Applied as item 4.
+- The tool cues part of the prompt is at `server/index.ts:8234` (a direct
+  turn) and `:9998` (a room member turn) (batch 25, security,
+  `chat-apps.md`). `TOOL_CUES_MAX_BYTES` is still 640
+  (`server/drivers/agents-tool-cues.ts:1`), and `coordinate_bots` still
+  starts with "Use for work a teammate owns."
+  (`server/drivers/agents-catalog.ts:185`).
+- The standing work thread lines at `551b3a887f` (batch 25, store,
+  `B-threads.md`, N3): the reopen is `server/index.ts:13588` and the close
+  is cleared at `:7628`. They agree with the table above.
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -1445,7 +1607,9 @@ is the bearer, not a field of the body. The answer is the JSON of
    - `auto {fallbackBotId?}`: a small decision model picks the bot
      (`server/decider/room-routing.ts`). It has 1,500 ms and needs a
      probability of 0.6. Else the fallback bot answers, then the first
-     member (`server/decider/room-routing.ts:4-6`).
+     member (`server/decider/room-routing.ts:4-6`). (Changed in v0.1.199:
+     1,500 ms is now only the default, and Workers AI gets 5 s. See
+     "Changes up to `551b3a887f`", item 2.)
 4. **Turns per member** is 1 to 5 (`server/room-round-turns.ts:6`).
 5. **Room threads.** At least one. A running thread cannot be deleted (409,
    `server/routes/channels.ts:154-285`). Since v0.1.186 a thread can also
@@ -2351,7 +2515,10 @@ the choice between `notAsked` and "the requester decides".
       Over gives 429.
    3. Each path follows the rules of `attach_file`: inside the bot's
       folders, no link out, a known type, at most 5 paths, at most 100 MB.
-      A refusal ends with "Nothing was sent".
+      A refusal ends with "Nothing was sent". (Changed in v0.1.199:
+      `attach_file` can now reach outside the folders at Full access, but
+      the files of `coordinate_bots` cannot. See "Changes up to
+      `551b3a887f`", item 3.)
    4. The bytes are reserved. After the send, the charge of a recipient that
       did not get the files is given back.
 2. **Receive.** On the child's first turn the files are copied to
@@ -3044,3 +3211,12 @@ the typed stop of a bot's own chat, and no caller in a room was found
 - v0.1.197: whether the app links a server that also dials its Cloud, so
   that its own Chief stays (`server/host/linked-roster.ts:92`). The UI was
   not read.
+- `551b3a887f`: the new tests of `d4b921748a`
+  (`server/bot-link/link-dial.test.ts`, `multi-link.test.ts`) and of
+  `00ad8bb789` were not read. The rule of `heldToOwner` was read in the code
+  only.
+- `551b3a887f`: that Settings shows no field for the routing time comes
+  from the commit text of `d7ece5d3b3`. `src/` was not read.
+- `551b3a887f`: the Antigravity steer was not run. Whether a CLI before
+  1.5.0 refuses the steer comes from `antigravitySteersWithPrompt`
+  (`server/drivers/antigravity.ts:30`), which was not read.

@@ -46,6 +46,12 @@ table of moved lines in the section "Changes up to `26a102f16`".
 up to `741b0e8684` (after v0.1.198)" has the result. It closes two items
 of section 9.
 
+**Updated on 2026-12-09 to commit `551b3a887f`** (upstream `main` of
+2026-12-08, after the tag v0.1.199 `e096d48b4c`), batch 25, backend
+only. The section "Changes up to `551b3a887f` (v0.1.199 and after)" has
+the result. No commit of the range belongs to this feature. One commit
+of another owner changes the time limit of the decision model of a room.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -1070,6 +1076,124 @@ in the durable row (item 1). See
 [`question-cards.md`](question-cards.md) for a line with chips that is
 taken as the answer to a parked question.
 
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section covers `741b0e8684..551b3a887f` (37 backend commits; the
+tag v0.1.199 is `e096d48b4c`, inside the range), backend only
+(`MEMORY.md`, 2026-12-02). Each line number in this section is at
+`551b3a887f`. No commit of the range was given to this file. The work
+was a check of each citation and of the notes of other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <the 102 cited paths>
+```
+
+It gives 13 commits. 11 of them change only `server/index.ts` among the
+cited files. The other cited files that changed are in items 1 and 3.
+
+1. **The decision model of an Auto room has a time limit that the
+   person can set** (`d7ece5d3b3`, first in v0.1.199, owned by the
+   engines worktree).
+   - The fixed limit `ROOM_ROUTING_TIMEOUT_MS = 1_500` is gone from
+     `server/decider/room-routing.ts`. `decideRoomResponder` now passes
+     its options to the decider with no change (`:90`).
+   - The decider finds the limit with `decisionTimeoutMs`
+     (`server/decider/index.ts:97-102`):
+     1. the value `decider.timeouts.roomRoutingMs` of `config.json`, if
+        it is set;
+     2. else 5,000 ms when the provider is Workers AI (`:28`);
+     3. else 1,500 ms (`:26`).
+   - A value must be a whole number from 50 to 30,000 ms
+     (`shared/decider-timeouts.ts:1-2`; `server/decider/config.ts:71`).
+     The Settings window has no field for it. The reference document says
+     so (`docs/decision-model.md:138-145`).
+   - `startGroupTurn` passes only the stop signal of the round
+     (`server/index.ts:10705-10707`), so the config value applies. The
+     round waits for the answer when the room's turn starts
+     (`server/index.ts:10733`).
+   - The other rules did not change: the threshold 0.6 is
+     `server/decider/room-routing.ts:5`, the answer `__everyone__` is
+     `:6`, and its return is `:94`.
+   - Effect for a person: with a slow provider, an Auto room line with no
+     tag can wait up to 30 s before the first reply, instead of at most
+     1.5 s. A tag still skips the decision model, so a tagged line does
+     not wait.
+   - The test cites of section 6 (`server/decider-rooms.e2e.test.ts:216-290`,
+     `server/decider/room-routing.test.ts:64-113`) hold. The commit
+     changed one line for one line in each test file.
+   - This fact corrects section 3.7 item 5 and the row "Decision model"
+     of section 4.3.
+2. **No change of a mention rule.** These cited files have no diff in
+   the range: `shared/room-mentions.ts`, `shared/everyone-mention.ts`,
+   `shared/department-mention.ts`, `shared/person-mention.ts`,
+   `server/store.ts`, `server/team-mentions.ts`,
+   `server/host/team-messages.ts`, `server/host/person-inbox.ts`,
+   `server/room-holds.ts`, `server/same-name-mentions.ts`,
+   `server/channel-queue.ts`, `server/steer-queue.ts`,
+   `server/routes/channels.ts`, `server/routes/bot-messages.ts`,
+   `server/room-routing-members.ts`, `server/host/bot-link-rooms.ts`,
+   `server/tagged-answer.ts`, `server/pointed.ts` and
+   `server/message-db.ts`. So `roomResponders` is still
+   `server/store.ts:217`, and the people-only check of a shared chat is
+   still `server/routes/bot-messages.ts:371-383`.
+3. **Other cited files that changed, with no effect on mentions.**
+   - `server/system-prompt.ts` (`37e62952ef`): only `computerPrompt`
+     changed. `mentionPrompt` is still `:357`. Its test moved one line:
+     `server/system-prompt.test.ts:345-347` (it was `:344-346`).
+   - `server/bot-link/owner-lineage.ts` (`d4b921748a`): a new function
+     `heldToOwner` at `:50-56`. `LINK_NOT_PASSED_ON` is still `:23`. Its
+     room text moved from `:83` to `:91`.
+   - `packages/phone-protocol/src/room-threads.ts` (`551b3a887f`): the
+     feed summary of a room thread gets its last two replies. The thread
+     owner type `RoomThreadOwner` is still `:14`.
+   - `2501e7f04d` moves about 300 lines of routes out of
+     `server/index.ts` into `server/routes/`. No line of that block is
+     cited here.
+4. **Lines of `server/index.ts` that moved** from `741b0e8684`. Lines 476
+   to 12342 moved one line up. Lines 12343 to 14184 moved 53 lines down,
+   because `2501e7f04d` added the setup of the new route files at
+   `:12342-12395`. After the route blocks that `2501e7f04d` removed, the
+   lines from 14722 on moved 235 lines up. Each new line below was checked by its text.
+
+   | Cite at `741b0e8684` | Line at `551b3a887f` |
+   |---|---|
+   | `:3844` (the follower wiring and `farSide`) | `:3843` |
+   | `:3904-3924`, `:3907`, `:3910-3913`, `:3911`, `:3921` (the tagged answer and the teammate row) | `:3903-3923`, `:3906`, `:3909-3912`, `:3910`, `:3920` |
+   | `:4220` (`noteHeldSkip`) | `:4219` |
+   | `:4538-4554`, `:7389-7391` | `:4537-4553`, `:7388-7390` |
+   | `:7051`, `:7146`, `:7207` (the queue calls with `pointedRefs`), `:7190` (the steered row) | `:7050`, `:7145`, `:7206`, `:7189` |
+   | `:8114`, `:8258` (the prompt part `mentions`), `:8302` (`mentionTurn`) | `:8113`, `:8257`, `:8301` |
+   | `:9375` (`MAX_GROUP_HOPS`), `:9477` (the far member turn) | `:9374`, `:9476` |
+   | `:10333-10352` (the hop) | `:10332-10351` |
+   | `:10557` (the restart hold), `:10577` (`replyBot`), `:10645` (the route), `:10665` (people-only) | `:10556`, `:10576`, `:10644`, `:10664` |
+   | `:10684`, `:10710`, `:10743` (`noteReach`) | `:10683`, `:10709`, `:10742` |
+   | `:12040` (the thread owner), `:14952` (the sync of default rooms) | `:12039`, `:14717` |
+
+   A cite in an older section stays correct for the commit of that
+   section.
+
+### Notes from other groups and worktrees
+
+- Engines worktree, batch 25 (`approvals.md`): "mentions.md cites 1.5 s
+  for room routing; now only the default (`d7ece5d3b3`)". Checked at
+  `551b3a887f` and applied in item 1, with the correction in sections 3.7
+  and 4.3. The engines worktree also raised a proposal for this setting
+  (VE-appr1 in its report, for
+  [`decision-model.md`](../../plan/decision-model.md)): a bot can raise
+  the limit through `app_settings` with no card
+  (`server/app-settings/registry-config.ts:59-73`).
+- No note of batch 24 is still open for this file. The team lead of
+  batch 24 applied or refused each one.
+
+Problems of `changelog.md` sections 5 and 6 in this range: "A turn or a
+wait that does not end" does not apply, because the wait has a limit of
+at most 30 s. "One slow or stuck part blocks all the others": a slow
+decision model can now hold the first reply of an Auto room for up to
+30 s, but only for a line with no tag.
+
 
 ## 2. Files read completely
 
@@ -1438,6 +1562,11 @@ mention parts:
      pointed at (`server/index.ts:10703-10704`). It has 1,500 ms and needs a
      probability of 0.6 (`server/decider/room-routing.ts:4-6`). It can answer
      `__everyone__` (`:98`). Else the fallback bot, else the first member.
+     (Changed in v0.1.199.) 1,500 ms is now only the default. The limit
+     comes from `decider.timeouts.roomRoutingMs` of `config.json` (50 to
+     30,000 ms), else 5,000 ms on Workers AI
+     (`server/decider/index.ts:97-102` at `551b3a887f`). See item 1 of the
+     section "Changes up to `551b3a887f`".
    - `mentions`: nobody.
 6. **An archived bot named in the line** gets the line
    `{bot} is archived and can't respond — restore it or mention an active room member.`
@@ -1777,7 +1906,7 @@ changes the answer (`docs/verification/mentions.md:190-191`).
 | Lines kept for a held bot | 20 | `server/room-holds.ts:19` |
 | Words between a stop word and a tag | 2 | `server/room-holds.ts:9` |
 | Wait for a busy member | 30 minutes, at least 1 second | `server/group-goal-run.ts:8` |
-| Decision model | 1,500 ms, probability 0.6 | `server/decider/room-routing.ts:4-6` |
+| Decision model | 1,500 ms, probability 0.6. (Changed in v0.1.199.) 1,500 ms is the default; `config.json` can set 50 to 30,000 ms, and Workers AI gets 5,000 ms (section "Changes up to `551b3a887f`", item 1) | `server/decider/room-routing.ts:4-6`; at `551b3a887f`: `server/decider/index.ts:26-28`, `:97-102`, `room-routing.ts:5` |
 | Room posts by one bot turn | 3, and 4,000 characters each | `server/index.ts:1604`, `:9440` |
 | Choices in a same-name text | 12, then "and N more" | `server/peer-roster.ts:242-250` |
 | Merge of queued room lines | 30 items, 120 s between items | `server/admission.ts:20-40` |
@@ -2156,6 +2285,15 @@ same `dir` and `unicode-bidi: plaintext`.
 | A turn or a wait that does not end (v0.1.198) | **No.** During a restart hold a room line is refused at once with a plain text, not kept waiting. The person must send it again | `server/index.ts:10557`; `server/restart-hold.ts:8` at `68e42e6e61` |
 
 ## 9. Not verified
+
+Not verified in batch 25 (at `551b3a887f`):
+
+- The whole diff of `d7ece5d3b3`. Only its parts in `server/decider/`,
+  `shared/decider-timeouts.ts`, `server/config.ts` and
+  `docs/decision-model.md` were read. Nobody ran an Auto room with a
+  long limit.
+- The diffs of the 11 commits that change only `server/index.ts` among
+  the cited files. Only the cited lines were checked, by their text.
 
 Not verified in batch 24 (at `741b0e8684`):
 

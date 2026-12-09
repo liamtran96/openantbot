@@ -22,8 +22,8 @@ or a choice, and its text leaves this file. A path that starts with
   are at the end of "Proposals". Line numbers in the new parts are at
   `26a102f16`.
 - **The main finding:** a bot can move the custom image key to a host that
-  it chooses (`server/app-settings/registry-config.ts:64`,
-  `server/app-settings/registry.ts:153`). A generated image is lost from
+  it chooses (`server/app-settings/registry-config.ts:64`, `:77` at
+  `551b3a887f`, `server/app-settings/registry.ts:153`). A generated image is lost from
   its conversation after a restart (`server/index.ts:2269`), and a damaged
   count file opens the daily cap (`server/image-daily-cap.ts:34-38`).
 
@@ -66,13 +66,15 @@ or a choice, and its text leaves this file. A path that starts with
 - Kind: a new decision. Better than the reference.
 - Problem in the reference: a bot can move the custom image key to a host
   that it chooses. The setting `ai.images` lets a bot write `customUrl`
-  (`server/app-settings/registry-config.ts:64`). The write has the tier
+  (`server/app-settings/registry-config.ts:64`, `:77` at `551b3a887f`).
+  The write has the tier
   "safe", so it is applied at once with an Undo card and no approval
   (`server/app-settings/registry.ts:153`). The saved custom key then goes
   as a bearer token to `<customUrl>/images/generations` at the next image
   (`server/image-generation.ts:127-128`, `:257`). The same files stop this
   in two other places: "a custom endpoint's address is where its key goes,
-  so only the person sets it" (`registry-config.ts:55-56`), and "once one
+  so only the person sets it" (`registry-config.ts:55-56`, `:62` at
+  `551b3a887f`), and "once one
   is saved only the person moves it" (`registry.ts:256-257`). Theme "A
   secret or an access right in the wrong place" (6 of 6 periods; for image
   endpoints also v0.1.190, "Image endpoints refuse cloud metadata
@@ -492,7 +494,7 @@ proposal goes to the step of P1337, except where it names another step.
   other tools by hand for it: `a4f3367465` (55,988, then 55,991 bytes), `ff7d63f23e`
   ("came to 56064 bytes, over the 56000 budget") and `9e01df713d`. The fit
   now also swaps the media descriptions for short ones
-  (`server/tool-schema-profile.ts:439-458`). Theme "The size of the tool
+  (`server/tool-schema-profile.ts:439-458`, `:449-468` at `551b3a887f`). Theme "The size of the tool
   list of one turn" (5 of 6 periods: v0.1.101, v0.1.120, v0.1.182,
   v0.1.184). It came again in v0.1.194.
 - For us: follow the order of the fit (the schemas first, then short
@@ -801,7 +803,8 @@ because the owned commit `f655fd89e6` came to this file.
     longer passes. A renamed engine leaves the route on an id that does not
     exist, because `renameInstances` does not move it
     (`server/store.ts:1653-1683`), while a retired engine clears it
-    (`:1700`). A team import drops it (`server/team-backup.ts:185-193`). No
+    (`:1700`). A team import drops it (`server/team-backup.ts:185-193`,
+    `:186-194` at `551b3a887f`). No
     release names this problem. No turn reads the field yet.
   - What:
     1. A typed field `image_model: Option<ModelSelection>`.
@@ -893,7 +896,8 @@ P1583 do.
   checks the route again, falls back to a main model that can take
   pictures with an activity row, or gives a 409 with `code:
   "image_route"` (`server/image-route.ts:31-49`;
-  `server/image-route-turn.ts:20-32`; `server/index.ts:7551`). The
+  `server/image-route-turn.ts:20-32`; `server/index.ts:7551`, `:7549` at
+  `551b3a887f`). The
   reason of a fallback is not stored. The gaps of P1582 are now live: a
   renamed engine leaves the route on an id that does not exist
   (`server/store.ts:1653-1683`), so each picture turn falls back or is
@@ -1019,3 +1023,36 @@ gives the P-numbers.
   as no images (`server/image-daily-cap.ts:36-40`, test
   `server/image-daily-cap.test.ts:48-52`). The problem of P1513 doubles:
   one person's message can now make up to 100 saved images.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the facts in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". Each line of the reference here is at
+`551b3a887f`. No commit of `741b0e8684..551b3a887f` changes image
+generation, clips, voiceovers or the image route. So no open proposal
+changes, and this update adds no new proposal.
+
+- **P1338.** Still true. The setting `ai.images` still lets a bot write
+  `customUrl` with the tier "safe"
+  (`server/app-settings/registry-config.ts:77`,
+  `server/app-settings/registry.ts:153`). Commit `d7ece5d3b3` moved the
+  entry to `:74-81`. The person-only comment of `ai.routing` is now `:62`.
+  `registry.ts:256-257` does not move.
+- **P1518.** The fit steps are now `server/tool-schema-profile.ts:449-457`
+  (short descriptions) and `:458-468` (the drop of
+  `additionalProperties`). Commit `db1507639c` adds one more step to the
+  Gemini fit: an enum that holds a value other than a string is left out
+  (`:347-351`, `:362`). The media tools have only string enums, so their
+  size does not change.
+- **P1582.** A team import still drops the image route
+  (`server/team-backup.ts:186-194`). The other cites of P1582 do not move
+  (`server/routes/bot-patch.ts`, `server/store.ts` and
+  `server/image-route.ts` do not change in the range).
+- **P1642 and P1645.** Still true. Each cite of `server/index.ts` moves by
+  -1: the backup after a failed start is `:8407-8408`, its check
+  `:8425-8427`, `switchTaskModel` `:8431-8433`, and the room turn
+  `:9485`, `:9488`, `:9586-9594`. Only `beginTurn` calls
+  `chooseImageRoute` (`server/index.ts:7484`).
+- **P1664.** No change. `server/drivers/acp/grok-media.ts` does not change.
+- **P1734.** No change. `IMAGE_DAILY_CAP` is still `100`
+  (`server/image-daily-cap.ts:9`).

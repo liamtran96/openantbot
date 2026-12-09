@@ -19,6 +19,12 @@ No step of [`../../plan/README.md`](../../plan/README.md) has this feature.
 Section 7 proposes a new step after step 16, "The bot profile", in four
 pull-request groups. The main session gives the step its number. The `/setup` part and the presets come after it.
 
+- Updated on 2026-12-09 to commit `551b3a887f` (upstream `main` of
+  2026-12-08, after the tag v0.1.199). No commit of the range
+  `741b0e8684..551b3a887f` changes the behaviour of the profile.
+  `2501e7f04d` moves the soul and history routes to
+  `server/routes/bot-soul-history.ts`. The section "Changes up to
+  `551b3a887f` (v0.1.199 and after)" has the new lines.
 - Updated on 2026-12-08 to commit `741b0e8684` (upstream `main` of
   2026-12-07, after the tag v0.1.198, no release yet). No commit of the
   range `68e42e6e61..741b0e8684` changes a profile file. One commit
@@ -99,7 +105,9 @@ not build that design. It built a smaller design:
 - The profile fields stay on the bot record.
 - The log has one row for each changed field.
 - Only the standing instructions can go back to an earlier version
-  (`server/index.ts:14653`).
+  (`server/index.ts:14653`; at `551b3a887f`
+  `server/routes/bot-soul-history.ts:125-130`, see "Changes up to
+  `551b3a887f`", item 1).
 
 The special terms:
 
@@ -127,7 +135,8 @@ The special terms:
 - **Version log (history):** `<data folder>/bots/<bot id>/history.ndjson`,
   one JSON row for each changed field (`server/profile-versions.ts:12-34`).
 - **Rollback (Undo):** set the soul back to the `before` text of one row of
-  the log (`server/index.ts:14640-14667`).
+  the log (`server/index.ts:14640-14667`; at `551b3a887f`
+  `server/routes/bot-soul-history.ts:116-143`).
 - **`propose_profile`:** the tool that a bot calls to change its own
   profile, or, for a Chief, the profile of a teammate
   (`server/drivers/agents-catalog.ts:657-678`). The change applies at once,
@@ -330,7 +339,8 @@ have no change in the range.
    - `ownSkillWriteApplies` makes a create, update or patch of the bot's
      own learned skill apply in each conversation. An imported skill keeps
      the rule of the conversation (`server/direct-apply.ts:23-27`,
-     `server/index.ts:13383`).
+     `server/index.ts:13383`; `:13435` at `551b3a887f`, see "Changes up
+     to `551b3a887f`", item 2).
    - The profile is not in this exception. A profile change in a guest or
      webhook turn still waits for the owner (`server/index.ts:3039`).
      This is a border fact, for [`skills.md`](skills.md).
@@ -371,7 +381,10 @@ have no change in the range.
      folder. The step from the thread `cwd` to `turn.cwd` in
      `server/index.ts` was not read (section 9).
 9. **Lines at `26a102f16`.** The behaviour at these lines has no change.
-   The older sections cite them at `83d18e3af`. Use these lines:
+   The older sections cite them at `83d18e3af`. Use these lines. (At
+   `551b3a887f` the `server/index.ts` lines moved again, and the soul and
+   history routes are in `server/routes/bot-soul-history.ts`. See "Changes
+   up to `551b3a887f`", items 1 and 2.)
    - `server/index.ts`: the soul route `:14448-14462`, apply-file
      `:14464-14487` (the log row of actor `file` at `:14483`),
      discard-file `:14488-14504`, history `:14519-14535`, rollback
@@ -553,7 +566,9 @@ No commit of the range changes a file of the profile itself:
      Full access (`server/local-routing.ts:22-29`). The direct turn then
      skips the mount and goes on with no place
      (`server/index.ts:8013-8016`). A room turn skips it the same way
-     (`server/index.ts:9831`). The comment above the direct turn still
+     (`server/index.ts:9831`). (At `551b3a887f` these are `:8012-8015`,
+     `:9830` and, for the comment below, `:8008`. See "Changes up to
+     `551b3a887f`", item 2.) The comment above the direct turn still
      says: "An explicit place that cannot be attached fails the turn; it
      never quietly moves the work elsewhere." (`server/index.ts:8009`). The
      skip applies only to a place from "Works on" (`placeSource` is
@@ -621,6 +636,134 @@ Problems of `changelog.md` sections 5 to 7 in this range:
   turn run with no place.
 - "The approval model changed": yes. The level of a bot now also changes
   its place.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, upstream
+`main` of 2026-12-08). The release v0.1.199 (`e096d48b4c`) is in the
+range. It is backend only. Each line number in this section is at
+`551b3a887f`.
+
+No commit of the range changes the behaviour of the profile. These profile
+files have no change: `server/bot-profile.ts`, `shared/bot-profile.ts`,
+`server/profile-versions.ts`, `server/profile-revision.ts`,
+`server/profile-requests.ts`, `server/bot-folder.ts`,
+`server/setup-mode.ts`, `server/setup-request.ts`,
+`server/direct-apply.ts`, `server/bot-cwd.ts`,
+`server/new-bot-defaults.ts`, `server/routes/bot-patch.ts`,
+`server/routes/bot-settings.ts`, `server/routes/bots-create.ts`,
+`server/presets.ts` and `server/store.ts`. The command that shows it:
+`git log --oneline --no-merges --full-history 741b0e8684..551b3a887f --
+<each path that this file cites>`. That command gives 15 commits. Each one
+changes a shared file (`server/index.ts`, `server/drivers/claude.ts`,
+`server/request-auth.ts` and others), not a profile file.
+
+1. **The soul and history routes moved out of `server/index.ts`**
+   (`2501e7f04d`, "extract routines, connectors, and bot soul/history
+   routes from index.ts"). The code moved with no change of behaviour. A
+   compare of the removed lines with the new file shows only these
+   differences: `m[1]!` for `m[1]`, `deps.broadcastBot(visible)` for
+   `broadcast({ kind: "bot", bot: visible })`, and the overview route now
+   calls `deps.visibleFor(auth)` itself.
+   - The new file is `server/routes/bot-soul-history.ts` (146 lines). It
+     holds seven routes:
+
+     | Route | At `551b3a887f` |
+     |---|---|
+     | `GET /api/bots/:id/soul` | `server/routes/bot-soul-history.ts:26-41` |
+     | `POST /api/bots/:id/soul/apply-file` (the log row of actor `file`, via `ui`, at `:61`) | `:42-65` |
+     | `POST /api/bots/:id/soul/discard-file` | `:66-83` |
+     | `GET /api/bots/:id/system-prompt` | `:84-89` |
+     | `GET /api/bots/:id/overview` | `:90-96` |
+     | `GET /api/bots/:id/history` (the flush at `:102`, `limit` 1 to 500 at `:103`) | `:98-115` |
+     | `POST /api/bots/:id/history/rollback` (409 at `:122-124`, `Number.MAX_SAFE_INTEGER` at `:126`, "rollback is available for SOUL.md entries only" at `:129`, the log row of actor `user`, via `rollback`, at `:139`) | `:116-143` |
+
+   - `server/index.ts:12371-12378` gives the routes their dependencies:
+     the store, `visibleTo(viewerFor(auth))`, `wireBot`, the broadcast,
+     `previewSystemPrompt` and `botOverview`.
+   - The routes run in the route table at `server/index.ts:12579`. The
+     comment of `server/routes/table.ts:1` says: "server/index.ts runs this
+     right after the auth gate, so every handler here is already
+     authenticated." Before the move, the same code ran inline at
+     `server/index.ts:14447` of `741b0e8684`, also after that gate
+     (`:12524` of `741b0e8684`). So the order of the checks did not change.
+     Before each route, the request goes through `resolveRequestAuth`
+     (`server/index.ts:12522`), the visibility check (404) and
+     `botAccess.accessRefusal` (403) (`:12562`). This answers a part of
+     the item "Whether an outer gate checks the caller" of section 9.
+     What `botAccess.accessRefusal` refuses for these paths was not read.
+
+2. **Lines of `server/index.ts` that moved.** The older sections cite
+   these lines at older commits. Use these lines at `551b3a887f`:
+
+   | What | Older cite | At `551b3a887f` |
+   |---|---|---|
+   | The soul and history routes | `:14448-14564` at `26a102f16`, `:14551-14667` at `83d18e3af` | `server/routes/bot-soul-history.ts` (item 1) |
+   | The wiring of those routes | none | `:12371-12378` |
+   | The flush and the five recent rows of the overview | `:2960` at `83d18e3af` | `:2959-2960` |
+   | `appliesDirectly` | `:3037-3039`, `:3039` | `:3036-3038` |
+   | `/setup` only with the agents tools (`expandSetupTurnText`) | `:7697`, `:7713` | `:7694` |
+   | `takeSetupRequest` | `:7580` | `:7559` |
+   | `folderToFollow` for a direct turn | `:7698` | `:7679` |
+   | `checkSoulDrift` | `:7745` and `:9960` | `:7742` and `:9958` |
+   | The cap of 8 open proposal cards, with 429 | `:10987-10995`, `:11009-11026` | `:10977-10994` (the test `>= 8` at `:10991`) |
+   | The flush before a backup | `:11872` | `:11870` |
+   | `POST /api/internal/profile-requests` | `:13185`, `:13213-13242` | `:13237` |
+   | `ownSkillWriteApplies` | `:13383` | `:13435` |
+   | `GET /api/bot-defaults` | `:14422-14425`, `:14528` | `:14402-14406` |
+   | The flush at shutdown | `:15114`, `:15216` | `:14878` |
+   | `seedFromPairing` | `:813` at `741b0e8684` | `:812` |
+   | `browserMatesOf` (`setHeldSecretMates`) | `:2739` at `741b0e8684` | `:2738` |
+   | The comment "An explicit place that cannot be attached fails the turn" | `:8009` at `741b0e8684` | `:8008` |
+   | The skip of "Works on" This computer on a direct turn | `:8013-8016` at `741b0e8684` | `:8012-8015` |
+   | The same skip on a room turn | `:9831` at `741b0e8684` | `:9830` |
+
+3. **Other cited lines that moved.**
+   - `server/sessions.ts`: the label of a pairing code is `:588` (`:586`
+     before), and the empty label of a script token is `:658` (`:655`
+     before). `d4b921748a` added a `fixedTerm` field above them (a session
+     that ends after a few minutes and never renews,
+     `server/sessions.ts:93-94`, `:690-692`, `:781`). It does not change
+     the name of a person who paired a device.
+   - `server/host/setup-recovered.ts`: the check of item 4 of "Changes up
+     to `26a102f16`" is now `:40-47` (`:34-44` before). The file has 52
+     lines (50 before).
+   - `server/app-settings/registry-config.ts`: the entry
+     `bots.newBotTemplate` is now `:105-110` (`:97-102` at `741b0e8684`).
+     `d7ece5d3b3` added the decider timeouts above it. The entry and its
+     tier do not change.
+   - `server/drivers/claude.ts`: `:714`, `:757`, `:800-806` and `:865` of
+     item 8 of "Changes up to `26a102f16`" do not move. `3da8392808` and
+     `bfefcb28e6` change other lines of the file.
+   - `server/request-auth.ts`: `memberBotPatchViolation` stays at `:652`.
+   - `server/system-prompt.ts`: `37e62952ef` changes only
+     `computerPrompt` (`:188-191`). The cites `:100`, `:324` and
+     `:338-340` do not move.
+
+4. **A border change: the "needs setup" mark** (`8dfc8b0f8d`, #8847,
+   "signed-out person turns stay waiting-on-you, not idle"). This is not a
+   profile change. It changes the mark of item 4 of "Changes up to
+   `26a102f16`".
+   - A turn that succeeds now also clears a conversation that shows
+     "waiting-on-you", not only one that shows "dead". It clears that mark
+     only when this host made it (`server/host/setup-recovered.ts:41-43`).
+   - The full change is in the research of the turn lifecycle and of
+     recovery, which other worktrees own.
+
+### Notes from other groups and worktrees
+
+- Applied: the `ownSkillWriteApplies` call is at `server/index.ts:13435`,
+  not `:13383` (batch 25, security worktree, reader skills-memory). Checked
+  at `551b3a887f`. It is in the table of item 2, and items 6 and 9 of
+  "Changes up to `26a102f16`" point here.
+- Applied: the route move of `2501e7f04d` and its place after the auth
+  gate (batch 25, store worktree, reader C-server). Checked at
+  `551b3a887f` against `server/routes/table.ts:1` and
+  `server/index.ts:12522-12579`. It is item 1.
+
+Problems of `changelog.md` sections 5 to 7 in this range: none fixed or
+added for the profile. The route move does not change behaviour, so no
+turn, wait or state changes.
 
 ## 2. Files read completely
 
@@ -908,7 +1051,10 @@ The desktop has two routes.
    `flushAllProfileHistory` waits for all queues (`:103-109`). The server
    calls them before the overview and history reads
    (`server/index.ts:2960`, `:14626`, `:14643`), before a backup
-   (`:11903`) and at shutdown (`:15216`).
+   (`:11903`) and at shutdown (`:15216`). (At `551b3a887f`:
+   `server/index.ts:2959`, `server/routes/bot-soul-history.ts:102`,
+   `:119`, `server/index.ts:11870` and `:14878`. See "Changes up to
+   `551b3a887f`", items 1 and 2.)
 7. `readHistory` reads only the last 8 MiB of the file, and at most 500 rows
    (`server/profile-versions.ts:118-160`). It skips a torn line, and gives a
    row with no id a stable id from its offset and text (`:150-153`).
@@ -919,12 +1065,15 @@ The desktop has two routes.
 ### 3.4 Rollback (Undo of a soul change)
 
 1. `GET /api/bots/:id/history` flushes the queue, then returns
-   `{rows, revision}` (`server/index.ts:14622-14639`).
+   `{rows, revision}` (`server/index.ts:14622-14639`; at `551b3a887f`
+   `server/routes/bot-soul-history.ts:98-115`, see "Changes up to
+   `551b3a887f`", item 1).
    - `limit` is 1 to 500, default 100.
    - `view=changes` gives diffs.
    - A soul row has no `before` and `after` text unless `full=1`.
 2. `POST /api/bots/:id/history/rollback {id, expectedRevision}`
-   (`server/index.ts:14640-14667`):
+   (`server/index.ts:14640-14667`; at `551b3a887f`
+   `server/routes/bot-soul-history.ts:116-143`):
    1. It flushes the queue, then finds the bot. None: 404.
    2. A different revision: 409 "This bot's profile changed; reload history
       before undoing".
@@ -971,18 +1120,21 @@ The desktop has two routes.
    - The SHA-256 of the file is the same as `soulHash`: no drift. Else:
      drift, with the file text.
 4. Each turn calls `checkSoulDrift` and updates `soulDrift` on the record
-   (`server/index.ts:7760-7763`, `:9989-9992`). `checkSoulDrift` returns
+   (`server/index.ts:7760-7763`, `:9989-9992`; `:7742` and `:9958` at
+   `551b3a887f`). `checkSoulDrift` returns
    "no drift" on any error (`server/bot-folder.ts:64-66`). The text of the
    file never reaches the prompt (`server/bot-setup.e2e.test.ts:30-38`).
 5. The person settles drift in the editor:
    - `GET /api/bots/:id/soul` gives `{soul, revision, bytes, limit, file,
-     drift, fileText?}` (`server/index.ts:14551-14564`).
+     drift, fileText?}` (`server/index.ts:14551-14564`; at `551b3a887f`
+     `server/routes/bot-soul-history.ts:26-41`, see "Changes up to
+     `551b3a887f`", item 1).
    - "Use the file" posts `apply-file {fileText, expectedRevision}`
-     (`:14566-14590`). A stale revision, no drift, or a file text that is
+     (`:14566-14590`; `bot-soul-history.ts:42-65` at `551b3a887f`). A stale revision, no drift, or a file text that is
      not the same as the file now: 409. An over-limit file: 400. Success:
      the soul is set, and the log gets actor `file`, via `ui` (`:14585`).
    - "Keep saved" posts `discard-file` with the same body
-     (`:14591-14608`). It writes the mirror from the record and clears
+     (`:14591-14608`; `bot-soul-history.ts:66-83` at `551b3a887f`). It writes the mirror from the record and clears
      `soulDrift`.
 6. Edge cases:
    - A file over the limit throws in `readSoulDrift`. `SoulField` drops
@@ -1036,7 +1188,8 @@ The card, auto-apply and Undo are in
 5. The card text for a `cwd` change says: "<name>'s tools will read and
    write files in that folder." (`:217`).
 6. `appliesDirectly` gives "full-access" or "level" for each local turn
-   (`server/index.ts:3037-3039`, `server/direct-apply.ts:17-20`). So the
+   (`server/index.ts:3037-3039`, `:3036-3038` at `551b3a887f`;
+   `server/direct-apply.ts:17-20`). So the
    change applies at once at Ask too. A test shows a `cwd` change that
    applies at Ask, with Undo only (`server/profile-requests.test.ts:527-541`).
    The card waits for a person only in a Cloud turn that a guest or a
@@ -1047,7 +1200,8 @@ The card, auto-apply and Undo are in
 8. `recordAutoApplied` drops its own error. A card can then have no Undo
    (`:371-385`).
 9. A cap of 8 open cards for each conversation applies only to the path of
-   the owner card, with 429 (`server/index.ts:11009-11026`).
+   the owner card, with 429 (`server/index.ts:11009-11026`; `:10977-10994`
+   at `551b3a887f`).
 
 ### 3.8 `/setup`: set-up by conversation
 
@@ -1147,7 +1301,8 @@ The card, auto-apply and Undo are in
 9. Random names: 64 fixed names, from "Scout" to "Turnip". The server picks
    a free name at random, with no regard to case. When all are used, it
    adds " 2", " 3" and on (`server/names.ts:1-20`). `GET /api/bot-defaults`
-   gives `suggestedName` (`server/index.ts:14528`).
+   gives `suggestedName` (`server/index.ts:14528`; `:14405` at
+   `551b3a887f`).
 10. Since commit `a9d725204`, the New bot button makes the bot at once,
     with no dialog. `NewBotDialog` is now the editor of "Defaults for new
     bots" (button "Save defaults"), and the review of a ready bot from the
@@ -1256,14 +1411,14 @@ Routes of this feature:
 |---|---|---|
 | `PATCH /api/bots/:id/profile` | strict profile change | `server/routes/bot-settings.ts:108-130` |
 | `PATCH /api/bots/:id` | lenient change of all fields | `server/routes/bot-patch.ts:115-795` |
-| `GET /api/bots/:id/soul` | soul, revision, drift | `server/index.ts:14551-14564` |
-| `POST /api/bots/:id/soul/apply-file`, `/discard-file` | settle drift | `server/index.ts:14566-14608` |
-| `GET /api/bots/:id/history` | the log | `server/index.ts:14622-14639` |
-| `POST /api/bots/:id/history/rollback` | soul Undo | `server/index.ts:14640-14667` |
-| `POST /api/internal/profile-requests` | `propose_profile` | `server/index.ts:13213-13242` |
+| `GET /api/bots/:id/soul` | soul, revision, drift | `server/index.ts:14551-14564` (at `551b3a887f`: `server/routes/bot-soul-history.ts:26-41`) |
+| `POST /api/bots/:id/soul/apply-file`, `/discard-file` | settle drift | `server/index.ts:14566-14608` (at `551b3a887f`: `bot-soul-history.ts:42-83`) |
+| `GET /api/bots/:id/history` | the log | `server/index.ts:14622-14639` (at `551b3a887f`: `bot-soul-history.ts:98-115`) |
+| `POST /api/bots/:id/history/rollback` | soul Undo | `server/index.ts:14640-14667` (at `551b3a887f`: `bot-soul-history.ts:116-143`) |
+| `POST /api/internal/profile-requests` | `propose_profile` | `server/index.ts:13213-13242` (`:13237` at `551b3a887f`) |
 | `POST`, `DELETE /api/bots/:id/setup-request` | the setup card | `server/routes/setup-request.ts:25-70` |
 | `POST /api/bots` | new bot | `server/routes/bots-create.ts:111-313` |
-| `GET /api/bot-defaults` | template and `suggestedName` | `server/index.ts:14528` |
+| `GET /api/bot-defaults` | template and `suggestedName` | `server/index.ts:14528` (`:14402-14406` at `551b3a887f`) |
 | `GET /api/bot-presets`, `DELETE /api/bot-presets/:id` | presets | `server/routes/bot-presets.ts:11-19` |
 | `GET /api/bots/:id/overview`, `/system-prompt` | the Overview and the prompt preview | `src/components/bot-settings/useBotOverview.tsx:72-95` |
 
@@ -1445,7 +1600,7 @@ below becomes a Tauri command.
 | The profile fields, limits, one-line check | `shared/bot-profile.ts`, `server/bot-profile.ts` | `bot-protocol`, a new module `profile` (types and checks, no I/O) | new step |
 | The bot record with the profile, and its save | `server/store.ts:1518-1535` | `bot-core`, the store of step 8 | 8, then the new step |
 | The version log | `server/profile-versions.ts` | `bot-core`, a table in the SQLite store of step 8, written in the same transaction as the change | new step |
-| Revision and rollback | `server/profile-revision.ts`, `server/index.ts:14622-14667` | `bot-core`, `profile` module | new step |
+| Revision and rollback | `server/profile-revision.ts`, `server/index.ts:14622-14667` (at `551b3a887f`: `server/routes/bot-soul-history.ts:98-143`) | `bot-core`, `profile` module | new step |
 | `SOUL.md` mirror and drift | `server/bot-folder.ts` | `bot-core`, with the atomic write of step 6 | new step |
 | The soul in the prompt | `server/bot-folder.ts:75-87` | `bot-core`, where a turn's text is built | new step |
 | `propose_profile` | `server/profile-requests.ts`, `agents-catalog.ts:657-678` | `bot-engine`, our MCP server of step 12, and the change module of P142 | after the new step |
@@ -1480,7 +1635,9 @@ author decides (T1).
 - "Every state change in the runtime writes the row and its event in one
   transaction before anything acts on it." The reference saves the change,
   then puts the history row in a queue that drops errors
-  (`server/index.ts:14661-14664`, `server/profile-versions.ts:73-82`). A
+  (`server/index.ts:14661-14664`, at `551b3a887f`
+  `server/routes/bot-soul-history.ts:137-139`;
+  `server/profile-versions.ts:73-82`). A
   soul PATCH saves in two steps (`server/routes/bot-patch.ts:747-753`).
 - "Engine behaviour is gated by capability flags on the driver, never by a
   driver's name." The panel tests `driverKind === "antigravityAgent"`
@@ -1548,7 +1705,8 @@ author decides (T1).
 6. **Rollback finds each row that the list shows, and the log has a size
    rule.** Look up a row by id in an index, not in the last 500 rows.
    - Why: rollback calls `readHistory(id, MAX_SAFE_INTEGER)`, but the read
-     stops at 500 rows and 8 MiB (`server/index.ts:14650`,
+     stops at 500 rows and 8 MiB (`server/index.ts:14650`, at `551b3a887f`
+     `server/routes/bot-soul-history.ts:126`,
      `server/profile-versions.ts:142`). Nothing trims the file. A SQLite
      table with an index fixes both.
 7. **The New-bot template is not a safe setting for a bot.** A bot change
@@ -1648,7 +1806,11 @@ release note does not name the profile, the soul or the history.
   `fromBotId`.
 - That no start sweep expires an open profile card. A search found none.
 - Whether an outer gate checks the caller of the rollback and the soul
-  routes, beyond loopback trust.
+  routes, beyond loopback trust. (Partly answered at `551b3a887f`: the
+  auth gate, the visibility check and `botAccess.accessRefusal` run
+  before these routes, `server/index.ts:12522`, `:12562`. What
+  `botAccess` refuses for these paths was not read. See "Changes up to
+  `551b3a887f`", item 1.)
 - Whether `loopbackMutationToken` is always set in the packaged desktop.
 - What an absent `toolScope` means for a team User's Duplicate.
 - Whether `store.deleteBot` removes the memory and skill files when a

@@ -5,6 +5,12 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Batch 25 (2026-12-09) read the range `741b0e8684..551b3a887f` (v0.1.199
+and after) for this file: the backend part of `34057b388f`, `d4b921748a`,
+`a33378df64` and `b84219e765`. See the section "Changes up to
+`551b3a887f` (v0.1.199 and after)". A line that it corrected in an older
+section has the mark "(corrected in batch 25)".
+
 Batch 24 (2026-12-08) read the range `68e42e6e61..741b0e8684` (upstream
 main of 2026-12-07, after the tag v0.1.198) for this file: the backend
 part of `c39e2af3fd`, the place proxy of an own server. It also applied
@@ -564,7 +570,7 @@ link now also links an own server and a computer.
 | A new gate `single()`: "this place is still one person's own". When it is false, `stillOwn()` unpairs every acceptor link and revokes its session. The route asks it before a pair, before each sync or file request, and again after a held exchange. The wiring is `!sharedMembership() && !HOSTED_WORKSPACE && (CLOUD_PERSONAL \|\| ownHome.takesMove())`. `takesMove` is `oneOwner(known) && !known.guests` | `9165ea9c54` | v0.1.196 | `routes/bot-link.ts:69-71`, `:94-98`, `:210`, `:226`, `:272`; `server/index.ts:3845`; `server/own-home.ts:51`; e2e `server/bot-link-own.e2e.test.ts:7-38` | bot-link rows |
 | The well-known descriptor says `botLink: 3` when `botLink.accepts()` is true and the place is not a Team Cloud | `9165ea9c54` | v0.1.196 | `server/environment.ts:145`; `server/index.ts:12398`, `:12433`; `server/host/bot-link-host.ts:197` | bot-link rows |
 | One dialer for each dialer link. A dialer that is not a Cloud has `sleeps: false`: it never parks on a 503 "asleep". `wanted(person, peer)` wakes only the dialer of that peer ("Security: work for another place never wakes this one"). Only traffic for its own peer ends a held exchange early. File transfer is kept for each peer, and "a link of its own never falls back to the first link's transfer, which would send its files to another place" | `9165ea9c54` | v0.1.196 | `server/bot-link/dial.ts:139-140`, `:146-148`, `:211`, `:310`, `:343-362`; `link.ts:144-147` | bot-link rows |
-| `dropPeer` ends one link and keeps the others. For a dialer link that was not told, it writes the target into `bot-link-ended.json`. `endDial` drops one dialer link, or calls `off` when it is the only link. `off` revokes the session of every peer, not only on an acceptor | `9165ea9c54` | v0.1.196 | `link.ts:459-461`, `:465-484`, `:487-491`, `:495-517` | bot-link rows |
+| `dropPeer` ends one link and keeps the others. For a dialer link that was not told, it writes the target into `bot-link-ended.json`. Since `34057b388f` only a Cloud link does this (corrected in batch 25: see "Changes up to `551b3a887f`", part 5). `endDial` drops one dialer link, or calls `off` when it is the only link. `off` revokes the session of every peer, not only on an acceptor | `9165ea9c54` | v0.1.196 | `link.ts:459-461`, `:465-484`, `:487-491`, `:495-517` | bot-link rows |
 | `role()` of the place gives `dialer` when the place dials any peer, then `acceptor` when a place asks it, else null: "one that asks any place answers `dialer`, so what limits work from the places it asks (far-side.ts) holds for a place that is also asked" | `9165ea9c54` | v0.1.196 | `link.ts:673-675` at `2bd09a761d`, `:719` at `68e42e6e61`; users `server/index.ts:1405`, `server/host/linked-roster.ts:92`, `:109` | bot-link rows |
 | `GET /api/bot-link` adds `links[]`: key, role, kind, environmentId, name, online, bots, seenAt, and for a dialer its address, account, `asleep` and `needsPairing`. It shows no token | `9165ea9c54` | v0.1.196 | `link.ts:688-696`; `routes/bot-link.ts:119-125` | bot-link rows |
 
@@ -639,7 +645,8 @@ read completely):
    last 10 entries (`link-peers.ts:142`, `link-state.ts:88`). A place can
    hold 10 dialer links (`protocol.ts:36`), and older untold ends add to
    them. So the oldest untold end can drop out, and its place is never
-   told. Plan P1591.
+   told. Plan P1591. Since `34057b388f` only a Cloud link writes an
+   entry, and a server keeps one Cloud link (corrected in batch 25: see "Changes up to `551b3a887f`", part 5).
 7. **A server that stops on one bad event.** Not seen. One link no longer
    ends the held exchange of another (`dial.ts:139-140`).
 8. **Names from untrusted input.** The name in a hello is still
@@ -764,7 +771,8 @@ a rule for each source, and adds rules for what may leave.
      link (`server/routes/bot-link.ts:38`, `:191-192`; `link.ts:758`,
      `:773`).
    - the pair body for a place that asks. With no `kind`, it is
-     `computer` (`routes/bot-link.ts:47`, `:216`; `link.ts:790-791`;
+     `computer` (since `34057b388f` only on a Cloud, for a caller that
+     says no level (corrected in batch 25: see "Changes up to `551b3a887f`", part 5)) (`routes/bot-link.ts:47`, `:216`; `link.ts:790-791`;
      `link-peers.ts:58`). A test keeps this default: "a server or a Cloud
      runs its work" (`far-side-places.test.ts:302-313`).
 
@@ -780,7 +788,8 @@ a rule for each source, and adds rules for what may leave.
    hand-offs then run here with the shell and the bot's level. This is
    wider than the risk of v0.1.197 (only the roster left). No code of the
    app in `electron/` or `src/` calls the switch with a `kind` or the pair
-   route with a `kind` (`git grep` of `api/bot-link`: only
+   route with a `kind` (no longer true at `551b3a887f`: the app pairs
+   servers with a kind (corrected in batch 25: see "Changes up to `551b3a887f`", part 5)) (`git grep` of `api/bot-link`: only
    `electron/bot-link-main.mjs`, which pairs a computer with its Cloud).
    Plan P1636 and P99.
 3. **Two tests of "someone else signs in here".** The gate `single()` of the
@@ -1014,6 +1023,270 @@ cited file of this feature changed in the range.
   `ROUTINE_FIELDS` (`server/cloud-send-kinds.ts:42`). The send list skips a
   routine while one of its bots stays (`:160`). The receiver refuses a
   routine with 409 when one of its bots is not there yet (`:331`).
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (upstream main,
+2026-12-08), unless it names another commit. The tag v0.1.199 is
+`e096d48b4c`. It is in the range. Batch 25 read the backend part of four
+commits for this file: `34057b388f`, `d4b921748a`, `a33378df64` and
+`b84219e765`. Their other parts are in `electron/`, `src/`, the locales and
+`scripts/`. They were not read (backend only).
+
+No file of the remote teammate changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts`, `server/routes/remote-teammates.ts`,
+`server/bot-api.ts` and `server/bot-api-host.ts` have no diff in the range.
+The bot link changes a lot. Three of the four commits are bot-link commits.
+The fourth adds one route to the place proxy.
+
+**Terms.**
+
+- **Dialer and acceptor:** the place that asks is the dialer. The place
+  that answers is the acceptor. Each place records the kind of the other
+  place: `cloud`, `server` or `computer`.
+- **Protocol level:** the version of the link protocol that a place reads.
+  It is 1, 2 or 3 (`PROTOCOL_LEVEL = 3`). The header `x-omb-bot-link`
+  carries it.
+- **One-time pairing (invite):** a sign-in that My Cloud makes for one
+  server of the person. It ends after 10 minutes or after one use.
+- **Fixed-term session:** a sign-in with a set end that never renews.
+
+### 1. `34057b388f` (PR #8931, v0.1.199): this computer links each own server
+
+The desktop app now links each server of the person. The feature is behind
+the flag `features.placesWorkTogether`, and the desktop list of places is
+behind `allPlaces`.
+
+| Change | File and line |
+|---|---|
+| The pair route needs `kind` on a server and on a computer. A Cloud needs it too when the caller says level 3 or more. Else the answer is 400 with the text `KIND_OWED`. A Cloud still takes a pairing with no kind and no level as a computer's: "as apps from before places had kinds send it" | `server/routes/bot-link.ts:51-57`, `:64`, `:349`; test `server/bot-link/multi-link.test.ts:435-459` |
+| The switch `PUT /api/bot-link` takes a new body `{tunnel: "up" \| "down", peer}`. The app sends "up" when the SSH tunnel is up and the server behind it answered as the linked server. It sends "down" when the tunnel is down | `routes/bot-link.ts:45-46`, `:278-282` |
+| A link with `via: "tunnel"` must have an http address on this computer (loopback). Else the answer is 400 | `routes/bot-link.ts:310` |
+| A dialer of a tunnel link waits until the app says "up". It waits again after a restart, because `released` is in memory only | `server/bot-link/dial.ts:82-85`, `:362-366` |
+| Before each new session to a server or a computer, the dialer asks `/.well-known/openmausbot/environment` with no sign-in and a 10 s limit. When another identity answers, the dialer sets `changed` and `needsPairing` and sends nothing. A Cloud link has no such check | `dial.ts:206-212`, `:223`, `:397` |
+| The end of a link to a server or a computer sends no `bye` and writes no entry in `bot-link-ended.json`. The app tells that place with the owner's own sign-in (`DELETE /api/bot-link/pair?computer=`). Only a Cloud is told by this place. The comment says why: "what answers there may not be the place the link was made with" | `routes/bot-link.ts:160-177`, `:171`; `:335-341` |
+| `GET /api/config` now lists `placesWorkTogether` in its features | `server/index.ts:11583` |
+| `link.dials()` gives `tunnel` and `dialed` for each dialer link. `identityOf(peer)` is new | `server/bot-link/link.ts:735` |
+
+An end-to-end test pairs the desktop with a server as kind `computer`. The
+server takes it as a computer's link, so work from the desktop runs there
+at the bot's own level (`server/bot-link-servers.e2e.test.ts`, read in
+the diff only).
+
+### 2. `d4b921748a` (PR #8993, v0.1.199): each own server links My Cloud itself
+
+The desktop app gets a one-time pairing from My Cloud and gives it to the
+server. The server then links My Cloud by itself, so the two work
+together while the computer is closed.
+
+1. **My Cloud makes the one-time pairing.** `POST /api/bot-link/pair` with
+   `invite: true` works only on a Cloud, only for `kind: "server"`, and only
+   for the owner's own sign-in (`routes/bot-link.ts:353-361`). The answer
+   is `{invite, place, expiresInMs}`. The sign-in has the user id
+   `bot-link-invite:<server id>` (`:74-75`) and ends after `INVITE_MS`
+   (10 minutes, `server/bot-link/protocol.ts:24`;
+   `server/host/bot-link-host.ts:178-179`).
+2. **The owner's own sign-in.** `ownersOwn` refuses a script token, a
+   fixed-term session, a sign-in from a share link, a move-in, a link
+   session and an invite. It refuses a caller on loopback too
+   (`routes/bot-link.ts:179-183`).
+3. **The invite does one thing.** `linkSessionRefusal` lets an invite ask
+   only `POST /api/bot-link/pair` (`routes/bot-link.ts:81-86`). The server
+   applies it to each request (`server/index.ts:12531`). The invite still
+   carries all the scopes of the owner (`bot-link-host.ts:179`). Only the
+   user id prefix limits it. Link sessions use the same pattern.
+4. **The invite is spent when it arrives.** The route adds it to `used`,
+   revokes it and removes it from `minted` before it reads the body. A
+   second use gets 403 (`routes/bot-link.ts:325-334`). The revoke is
+   saved (`server/sessions.ts:869-876`), so a later use fails at sign-in
+   with 401 (test `server/bot-link-mesh.e2e.test.ts:162`). The invite must
+   pair `kind: "server"` with the same server id (`routes/bot-link.ts:350`).
+5. **In-memory lists.** `used` and `minted` are in memory
+   (`routes/bot-link.ts:185-193`). `DELETE` of the pair route ends each
+   invite of that server that was not used (`:337-339`). After a restart
+   of My Cloud, `DELETE` cannot find them. Such an invite then stays valid
+   until its 10 minutes end.
+6. **Fixed-term sessions.** A session has the new field `fixedTerm`
+   (`sessions.ts:93-94`). `issue` takes `expiresInMs`. The end is the
+   smallest of the normal life, the maximum age and `expiresInMs`
+   (`:690-692`). `renew` refuses a fixed-term session (`:781`).
+7. **The server links My Cloud.** `GET` and `PUT /api/bot-link/dial` work
+   only on a server and only for the owner's own sign-in
+   (`routes/bot-link.ts:210-215`). `PUT {on: true, origin, invite, name,
+   cloud, account?}` asks the pair route of the Cloud with the invite, with
+   a 30 s limit and no redirect (`:233-235`). The place that answers must
+   have the Cloud id that the app read with no sign-in. Else the server
+   sends a `bye` with the new token and keeps nothing (`:241-245`). Then
+   the server turns the link on as `kind: "cloud", dialed: true` (`:246`).
+   It keeps one Cloud link: the route ends each other Cloud link
+   (`:248-250`). `PUT {on: false}` ends it. A third body passes the app's
+   word on the sleep of the Cloud (`:217-222`).
+8. **https only, except a test switch.** The address of the Cloud must be
+   https. Plain http to loopback is allowed only when
+   `OMB_TEST_LOOPBACK_CLOUD === "1"` (`routes/bot-link.ts:67-69`). The
+   switch is in shipped code. `scripts/control-omb.ts:181` passes it to a
+   child server. The box test failed on main until `66d931cf01` added the
+   name to its list (`server/bot-box/env.test.ts:58`).
+9. **A dialed server always holds the sending rules.** The record keeps
+   `dialed` on a link (`server/bot-link/link-state.ts:38`, `:53`).
+   `heldToOwner(flag, dials)` is true when the flag is on, or when a
+   dialer link is `dialed`. When the record cannot be read, it is true
+   (`server/bot-link/owner-lineage.ts:50-56`). The lineage uses it
+   (`server/index.ts:1401`). So a server that the app linked to My Cloud
+   sends only its owner's own work there, with secrets masked, even with
+   its flag off (test `server/bot-link/link-crossing.test.ts:141-176`).
+10. **Descriptor.** The well-known descriptor says `botLinkInvite: 1` on a
+    Cloud home, and `botLinkDial: 1` on a server that no desktop app
+    runs (`server/environment.ts:145`;
+    `packages/phone-protocol/src/environment.ts:52-57`).
+11. **Each side confines the other.** The end-to-end test runs a real
+    server, a stand-in My Cloud and the desktop main code. A bot on My
+    Cloud gives work to a bot on the server, and that turn runs with
+    `restricted: true`. The other way, the turn on My Cloud runs with
+    `restricted: true` too. A secret in a result does not reach the other
+    bot (`server/bot-link-mesh.e2e.test.ts:109-204`).
+
+### 3. `a33378df64` (PR #9088, after v0.1.199, in no tag yet): the level survives a restart
+
+Before this commit, a server that restarted read each linked place as
+level 1 until that place spoke again. So the first hello left out the kind
+(level 3) and the look of the bots (level 2) (`link.ts:197-205`).
+
+- The record keeps `level` for each place (`link-state.ts:25-26`).
+- A live entry starts at the stored level, or at 1
+  (`server/bot-link/link-peers.ts:61`).
+- `setLevel` saves the record when the level changes (`link.ts:840-846`).
+  The callers are the acceptor route (`routes/bot-link.ts:410`) and the
+  dialer (`dial.ts:269`).
+- Test: `multi-link.test.ts:659-673`.
+
+This fixes the problem "State lost at a restart" of section 5 of
+`changelog.md` for the level. A link that is made again starts at level
+1, because `turnOn` writes a new entry with no level (`link.ts:759-772`).
+An older version drops the unknown field when it reads the record,
+because the zod objects of `link-state.ts` are not strict.
+
+### 4. `b84219e765` (PR #8980, v0.1.199): a new bot on an own server
+
+Behind `allPlaces`. The place proxy gets one more route:
+`POST /api/places/<key>/bots`.
+
+- It forwards to `POST /api/bots` of that server only, with its own
+  session, with no query (`server/places/place-proxy.ts:19-21`,
+  `:366-377`, `:434-444`).
+- The body may have only `name`, a string of at most 80 characters.
+  Each other body is refused whole with 400 `place_unsupported`, never
+  trimmed (`:91-94`, `:440`).
+- The key `cloud` is refused with 404. A new bot on My Cloud is made on
+  its own page (`:510-511`).
+- Only `POST` is allowed (`:519`). Only the app's own window may ask
+  (`:303-305`, `:508`).
+- The answer has the ids of the page (`server:nova`). It does not show
+  the token or the address (test `server/places/place-proxy.test.ts:578-645`).
+- The path helpers are `placeBotsPath` and `placeOfBotsPath`
+  (`shared/place-ids.ts:42-48`).
+- The wait has the normal limit of 90 s (`REQUEST_MS`,
+  `place-proxy.ts:41`). The request has no request id. If the limit ends
+  after the server made the bot, the page gets 502 `place_offline`, and a
+  second try makes a second bot. That is not verified (see section 9).
+
+### 5. What these changes do to the older sections
+
+1. **P1636 is narrower, not closed.** Item 2 of "Changes up to
+   `68e42e6e61`" says that the pair body with no `kind` gives `computer`.
+   That is now true only on a Cloud, for a caller with no level header.
+   A server and a computer refuse it (`routes/bot-link.ts:349`). Three
+   paths stay open:
+   - The switch with `kind: "computer"` still admits each loopback caller
+     whose trust is not `service` (`routes/bot-link.ts:273`;
+     `server/index.ts:3843`, `local`). This is P99.
+   - The owner's app may pair with any kind. The desktop pairs with a
+     server as `computer`, so its work runs there at the bot's own level
+     (`server/bot-link/far-side.ts:146`).
+   - The record keeps no kind for a computer. A missing kind reads as
+     `computer` on the acceptor side (`link.ts:793`; `link-peers.ts:58`).
+     So a place that paired with no kind before the upgrade still reads as
+     a computer.
+   The same item says "No code of the app in `electron/` or `src/` calls
+   the switch with a `kind` or the pair route with a `kind`". That is now
+   wrong. The main code of the app pairs with `kind: "server"` and
+   `invite: true` (`server/bot-link-mesh.e2e.test.ts:155`), and with
+   `kind: "computer"` (the e2e test of item 1).
+2. **P1591 changes.** Only a Cloud link writes an untold end now
+   (`routes/bot-link.ts:165-177`). A server keeps one Cloud link
+   (`:248-250`), and the switch ends the Cloud link before it makes another
+   (`:305-306`). So the drop of the oldest of 10 entries is much harder to
+   reach. The end of a server or a computer link keeps nothing here. The
+   far place keeps its acceptor entry until it is told, or until
+   `LINK_EXPIRES_MS` (30 days, `protocol.ts:36`; `link.ts:468-474`). This
+   side deletes its token, so no one here can use that entry.
+3. **The row "dropPeer ... writes the target into `bot-link-ended.json`"**
+   of the table of `9165ea9c54` is now true only for a Cloud link.
+4. **The place proxy is in memory only.** No change: the sessions and the
+   names are in memory (`place-proxy.ts:276-282`).
+
+### 6. Lines that moved
+
+Each line was checked by its text at `551b3a887f`.
+
+- `server/routes/bot-link.ts` grew by about 114 lines. The switch body is
+  now `:35-50` (cited `:38`). The pair body is `:51-57` (cited `:47`). The
+  check `environmentId === peer.id` is `:308` (cited `:188`). The kind of
+  the switch is `:313-314` (cited `:191-192`). The owner check of the pair
+  route is `:334` (cited `:202`, `:214`). The pair call with `kind` is
+  `:363` (cited `:216`).
+- `server/bot-link/protocol.ts`: `LINK_EXPIRES_MS` is `:36`. `PEERS_MAX`
+  and `CLOUD_PEERS_MAX` are `:40-42`. `cloudOriginAllowed` is `:124`,
+  `linkOriginAllowed` `:130`.
+- `server/bot-link/link.ts`: `dials()` `:735`, `turnOn` `:759`, the kind
+  of a pairing `:793`, `turnOff` `:807`, `setLevel` `:840`.
+- `server/index.ts`, from `741b0e8684`. Lines 477 to 12342 move by -1.
+  Lines 12343 to 14184 move by +53. Commit `2501e7f04d` moves about 300
+  lines into `server/routes/`, so lines after 14185 move by other values:
+  - `DESKTOP_MANAGED` `:752` → `:751`. `linkLimits` and `linkLineage`
+    `:1402` → `:1401`. `home: Boolean(CLOUD_HOME)` `:2743` → `:2742`.
+  - `remoteHandoff` `:3830` → `:3829`. The host of the link with
+    `single`, `local` and `owner` `:3844` → `:3843`. `remoteHandoff.host`
+    `:3852` → `:3851`.
+  - `botApiThread(bot.threadId)` `:7378` → `:7377`. The typing session
+    `:7580` → `:7579`. `departmentDirectoryPrompt` is at `:8125`.
+    `apiFenced` `:8206` → `:8205`. The coordination text `:8230` →
+    `:8229`.
+  - `canConfine` `:9317` → `:9316`. `listenWebhookIngress` `:9331` →
+    `:9330`. The remote teammate routes `:9347` → `:9346`. `reportName`
+    `:9398` → `:9397`.
+  - The descriptor `:12396` → `:12449` and `:12431` → `:12484`.
+    `remoteHandoff.agents()` `:12984` → `:13037`. `linkSourceProblem`
+    `:13442` → `:13495`, and the room refusal "Coordination needs a room
+    you are a member of" is `:13499`. `handoffContext` `:13584` →
+    `:13637`.
+  - The relay with `linkAppWriteRefused` `:14202` → `:14254`.
+- `server/config.ts`: `placesWorkTogether` is at `:215` (cited `:214`).
+- `server/cloud-send-kinds.ts` gets two lines at `:42-43`
+  (`379ab3015c`). `ROUTINE_FIELDS` is `:44`, the send list `:162`, the
+  409 of the receiver `:333`.
+- `server/request-auth.ts` changes only at `:711-718`. The cited lines
+  `:313-330`, `:324` and `:440` do not move.
+
+### Notes from other groups and worktrees (checked at `551b3a887f`)
+
+- Security, batch 25 (`bot-box.md`): the test switch
+  `OMB_TEST_LOOPBACK_CLOUD` lets a server dial My Cloud over plain http to
+  loopback (`routes/bot-link.ts:67-69`; `scripts/control-omb.ts:181`).
+  Applied in item 8 of part 2.
+- Store, batch 25 (`C-server.md`): `placesWorkTogether` is in the
+  features of `GET /api/config` (`server/index.ts:11583`). Applied in
+  part 1. That group filed VS41 in
+  [`../../plan/environments-and-flags.md`](../../plan/environments-and-flags.md)
+  for test switches in shipped code.
+- Security, batch 25 (`security.md`): the summary of the four commits.
+  Applied in parts 1 to 4.
+- Engines, batch 24 (`approvals.md`): a limited link turn cannot write
+  through an app (`linkAppWriteRefused`, `far-side.ts:87`). The relay that
+  calls it moved to `server/index.ts:14254`.
+- Security, batch 25, and Team, batch 24: the device-link protocol of
+  `electron/device-link-protocol.mjs`. Refused: it is in `electron/`,
+  outside the backend.
 
 ## 2. Files read completely
 
@@ -1885,7 +2158,7 @@ The problems of section 5 that the reference has here:
 | A secret or an access right in the wrong place | Partly. The key is plain text with mode 0600 (point 5). Every bot can use it (point 6). The reference does well here too: no redirect, the DNS check, the key out of answers and backups |
 | State lost at a restart | Partly. The markers survive. The rework counts do not (point 8) |
 | "Busy" and races between bots | No. The runtime holds a second hand-off in the same thread (`server/runtime/runtime.ts:389-403`). The other server answers 409 and 429, and the sending side tries again |
-| A secret or an access right across the bot link (v0.1.198) | Partly. A computer confines each place with no grant (P1587 fixed there). A server or a Cloud runs a `computer` source at the bot's own level, and that kind is a one-time claim with `computer` as the default (`server/bot-link/far-side.ts:146`, `link-peers.ts:58`, P1636). Two different tests of "someone else signs in here" (P1640) |
+| A secret or an access right across the bot link (v0.1.198) | Partly. A computer confines each place with no grant (P1587 fixed there). A server or a Cloud runs a `computer` source at the bot's own level, and that kind is a one-time claim with `computer` as the default (`server/bot-link/far-side.ts:146`, `link-peers.ts:58`, P1636). Since `34057b388f` a server and a computer refuse a pairing with no kind (corrected in batch 25: see "Changes up to `551b3a887f`", part 5). Two different tests of "someone else signs in here" (P1640) |
 | A file written over after a failed read | Yes for `remote-teammate-work.json`: the next save writes over a damaged file (`remote-teammate-handoff.ts:89-100`, point 4). No for `remote-teammates.json`, which refuses each change while it cannot be read (`remote-teammates.ts:193-195`) |
 
 ## 9. Not verified
@@ -1978,3 +2251,20 @@ The problems of section 5 that the reference has here:
   which line `lastLine` reads in a room with a far member
   (`server/index.ts:1403`). Read from the diff only.
 - v0.1.198: no test of the reference was run.
+- Batch 25: a second bot when `POST /api/places/<key>/bots` passes its
+  90 s limit after the server made the bot (`place-proxy.ts:41`,
+  `:434-444`). The check that `POST /api/bots` has no request id was a
+  grep of `server/routes/bots-create.ts` only. Whether the page tries
+  again (`src/lib/place-chat.ts:106`) was not read (UI).
+- Batch 25: a crash of the server between the pairing on My Cloud and its
+  own `turnOn` (`routes/bot-link.ts:233-246`). My Cloud then keeps an
+  acceptor entry with no dialer. A new pairing of the same server
+  replaces the entry and revokes its old session (`:363-366`), but no
+  test runs the crash.
+- Batch 25: the main code of the app that brokers the pairing
+  (`electron/server-cloud-links.mjs`, `electron/own-server-links.mjs`) and
+  the tests `server/bot-link/link-dial.test.ts` (read by the test names
+  only) and `server/bot-link-servers.e2e.test.ts` (read in the diff only).
+- Batch 25: whether the app tells each server when a link to it ends
+  (`DELETE /api/bot-link/pair?computer=`). The server side keeps nothing
+  to tell it later (`routes/bot-link.ts:160-177`).

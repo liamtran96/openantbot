@@ -13,6 +13,10 @@ after v0.1.198. The range `68e42e6e61..741b0e8684` does not change the
 bot API files. No proposal is new or overtaken. The section "Changes up to
 `741b0e8684` (after v0.1.198)" at the end of this file lists the new facts
 and the lines that moved.
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, after v0.1.199.
+The range `741b0e8684..551b3a887f` does not change the bot API files. No
+proposal is new or overtaken. The section "Changes up to `551b3a887f`
+(v0.1.199 and after)" lists one new fact and the lines that moved.
 The sections "Where the proposals of both features go" and "Facts for other
 research files" stay at `eb9059671`.
 The steps, the pull requests and the order are in [`README.md`](README.md).
@@ -327,6 +331,26 @@ numbers on the right are at `741b0e8684`.
   - `server/message-file.ts:19` is `:20`, and `:443-480` is `:444-481`.
   - The cites of `server/request-auth.ts` in the two sections that stay at
     `eb9059671` were not mapped.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The research of this update is the section "Changes up to `551b3a887f`
+(v0.1.199 and after)" of [`bot-api.md`](../research/features/bot-api.md).
+Line numbers on the right are at `551b3a887f`.
+
+- **P1373 (the fence):** one new line of the fence. At Full access on an
+  unboxed self-hosted install, `attach_file` can now open any readable
+  file, and the gate of that reach is false for a Bot API thread
+  (`server/index.ts:13054`; commit `00ad8bb789`, in v0.1.199). Our fence
+  type covers it: a Bot API turn never gets a file reach outside its
+  private folder.
+- **Lines that moved** in the proposals of this file:
+  - `server/index.ts:2748` is `:2747`, and `:7102-7130` is `:7101-7129`.
+  - The list of the fence in P1373: `:7495-7497`, `:7693`, `:7750`,
+    `:7764` are now `:7494-7496`, `:7692`, `:7749`, `:7763`. `:9317`
+    (P1376) is now `:9316`.
+  - `server/routes/bot-messages.ts`, `server/message-file.ts` and
+    `server/bot-api-host.ts` have no diff, so their cites hold.
 
 ## Where the proposals of both features go when the author decides
 

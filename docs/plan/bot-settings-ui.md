@@ -735,3 +735,21 @@ The research of this update is the section "Changes up to `741b0e8684`
 | P291 (`app-settings.md`) | The memory map of Undo now also holds the look change of up to all bots in one card. See P1733 | `server/app-settings/host.ts:92`, `:153`; `server/app-settings/registry-bots.ts:15-19`, `:60-63` |
 
 No proposal of this file is overtaken in this range.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research of this update is the section "Changes up to `551b3a887f`
+(v0.1.199 and after)" of the research file. It reads only the range
+`741b0e8684..551b3a887f` (batch 25). No commit of the range changes a fact
+of the dialog, so no proposal changes and no proposal is new. Each line of
+the reference here is at `551b3a887f`.
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P681 | Stays right. Only lines moved: `checkedTaskModelSwitch` (`:2613` before), the desktop channel and its error text (`:3383-3384`, `:3389` before), and the switch with no `try` (`server/routes/tasks.ts:439-442` before) | `server/index.ts:2612`, `:3382-3383`, `:3388`; `server/routes/tasks.ts:460-463` |
+| P680 and P1088 | The guest refusal moved (`:311-313` before) | `server/routes/tasks.ts:332-334` |
+| P1089 | The start of a new thread moved (`:244-247` before). The rule did not change | `server/routes/tasks.ts:264-267`; `server/host/own-threads.ts:74-80` |
+| P1090 | A blank chat can now make its thread while the person types (`prepare: true`, `bfefcb28e6`). That thread takes the start model at that moment, and the send reuses it through its creation key. A pick in another thread during the wait changes `newThreadModel`, but not the thread made ahead. So what the blank chat shows and where the thread starts can differ in one more case. Derived from the code, not run. The window part was not read | `server/routes/tasks.ts:237-252`, `:264-267`; `server/store.ts:2052-2053`; `server/prepared-threads.ts:9` |
+| P1575 | `healThreadModel` moved (`server/index.ts:2678-2686` at `26a102f16`) | `server/index.ts:2676` |
+| P1318 | The cited lines moved: the task `cwd`, the Library route and the published-apps route | `server/index.ts:4033`, `:11913`, `:12120` |
+| P445 (`tool-selection.md`) | No move: `memberBotCreateViolation` and the client fields | `server/request-auth.ts:606-609`, `:662-666` |

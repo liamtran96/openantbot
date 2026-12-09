@@ -14,6 +14,11 @@ these parts:
   includes the release v0.1.184. Each path below is relative to its clone.
   The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
   commits from `238f2c67e` to `fa1a92378`.
+- Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, upstream
+  `main` after the tag v0.1.199, backend only. The section "Changes up to
+  `551b3a887f` (v0.1.199 and after)" reads `741b0e8684..551b3a887f`. Two
+  items change this file: the broker limit counts IPv6 by its /64, and the
+  import has the skip reason `conflict-stale`.
 - Updated on 2026-12-08 (batch 24) to commit `741b0e8684`, upstream
   `main` after the tag v0.1.198. The section "Changes up to `741b0e8684`
   (after v0.1.198)" reads `2bd09a761d..741b0e8684`, which no worktree read
@@ -382,7 +387,9 @@ section 3.16 says. The range replaces the tunnel and adds four tools.
      socket. A new link counts against the registration limit, and the
      service refuses it while registration is closed (`:44-71`). (Changed
      after v0.1.198: the limit counts by the caller's address only. See
-     item 1 of "Changes up to `741b0e8684`".)
+     item 1 of "Changes up to `741b0e8684`". Changed in v0.1.199: an IPv6
+     address counts by its /64. See item 1 of "Changes up to
+     `551b3a887f`".)
    - The service answers `initialize`, `ping` and `tools/list` from a
      manifest that the desktop sends at each attach. The manifest has no
      personal data (`server/grok-link.ts:210`,
@@ -604,7 +611,9 @@ the commits below. This file records only what they change for a first
 run.
 
 1. **The registration limit of the hosted link counts by address only.**
-   Commit `f3d952b8d1` keys the limit of a new link on the caller's
+   (Changed in v0.1.199: an IPv6 address now counts by its /64, through
+   one function of the broker. See item 1 of "Changes up to
+   `551b3a887f`".) Commit `f3d952b8d1` keys the limit of a new link on the caller's
    address, not on the address and the User-Agent
    (`cloudflare/composio-broker/src/grok-link.ts:60-62`). The comment
    says why: "a caller writes its own User-Agent, so a rotating one would
@@ -680,6 +689,148 @@ for each call. Item 2 touches "A file written over after a
 failed read" only at its border: the read now keeps the good values, and
 the save rule did not change. No item is work done two times, a wait
 that does not end, state lost at a restart, or a reversal.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the range `741b0e8684..551b3a887f` (batch 25, 37
+backend commits; the tag v0.1.199 is `e096d48b4c`, inside the range),
+backend only. Each line number in this section is at `551b3a887f`. No
+commit of the range was given to this file. The work was a check of each
+citation and of the notes of other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 741b0e8684..551b3a887f -- <the 88 cited paths>
+```
+
+It gives 18 commits. Some entries of the list are name prefixes
+(`server/cli`, `server/grok-`, `shared/grok-`, `server/host/first-hour`),
+which a plain path does not match, so a second run used globs for them
+(`':(glob)server/cli*'` and the others). It adds two commits that touch
+files this file does not cite: `da215c747c` (`server/cli-probe-cache.test.ts`,
+test ports) and `74723688cc` (the new `server/cli-updates.ts`, updates of
+the AI command-line apps). Neither is part of the wizard. Two commits
+change what this file says (items 1 and 2). The others change other features, or move lines only (items 3 and 4).
+The welcome, the wizard, the guided start, the first hour and the move
+did not change.
+
+1. **The registration limit counts an IPv6 caller by its /64**
+   (`016ad5873d`, in v0.1.199; the security worktree owns it). This
+   corrects item 1 of "Changes up to `741b0e8684`". The broker now has
+   one function for the key of its registration limit, `registrationKey`
+   (`cloudflare/composio-broker/src/common.ts:76-80`). It hashes the
+   header `cf-connecting-ip`. An IPv6 address is cut to its first four
+   groups, the /64 that one subscriber usually holds, and an IPv4 address
+   in IPv6 form reads as the IPv4 address (`addressBucket`, `:82-92`). The
+   doc comment says that the key is "never a header the caller chooses,
+   such as its User-Agent" (`:77`). The new link of the move
+   (`cloudflare/composio-broker/src/grok-link.ts:60-62`) and the
+   registration of a new installation
+   (`cloudflare/composio-broker/src/index.ts:442-444`) both call it. The
+   limit is still 30 in 60 s (`cloudflare/composio-broker/wrangler.jsonc:23`).
+   Tests: one address with two User-Agents, one /64 in three forms, and a
+   mapped IPv4 address (`cloudflare/composio-broker/src/common.test.ts:9-25`).
+   The old test of a second registration with a new User-Agent did not
+   change (`cloudflare/composio-broker/src/index.test.ts:18-33`). From the
+   code only: a caller can no longer get a new bucket for each address
+   of its /64. A request with no `cf-connecting-ip` falls in one shared
+   bucket, `"unknown"`, as before (`common.ts:79`).
+2. **The import says why it skips a skill whose old source is gone**
+   (`c03c158aeb`, in v0.1.199; the security worktree reads it for
+   `skills.md`). This changes item 8 of section 3.9 and the wire type
+   `SetupImportResult` of section 4.
+   - A skill skip has a new reason: `SkillSkip` is now `"conflict" |
+     "conflict-stale" | "failed"` (`shared/setup-import.ts:18`). The doc
+     comment on the next line is for `ToolSkip`, so the new reason has no
+     doc comment (`:19`).
+   - The import gives `conflict-stale` when another folder already holds
+     the name and `sourceFolderGone(held)` is true. Else it gives
+     `conflict` (`server/setup-import.ts:443-446`, the function is now
+     exported at `server/imported-skills.ts:108`).
+   - `sourceFolderGone` is true when the stored copy has no `origin`, or
+     when the `SKILL.md` of its source folder is missing (`ENOENT` or
+     `ENOTDIR`). It is false when the skill root of the source tool (for
+     example `~/.codex/skills`) is missing or is not a folder on this
+     computer, as in a workspace that moved to a Cloud, and for any other
+     read error (`server/imported-skills.ts:108-123`).
+   - Detection still does not offer the name. Only the result of an
+     import shows the reason (`server/setup-import.ts:393-396`, test
+     `server/setup-import.test.ts:210-216`).
+   - The same function also decides when a person may remove the shared
+     copy (`server/imported-skills.ts:484`). That rule is in
+     [`skills.md`](skills.md).
+   - The window text for the new reason is in `src/`, not read
+     (section 9).
+3. **Changes to other features in files that this file cites.** None
+   changes a first run.
+   - `server/request-auth.ts` (`016ad5873d`, `74723688cc`): `GET
+     /api/mcp/servers` and `/api/updates/clis` join the list of routes that
+     a local program cannot call as the loopback owner
+     (`server/request-auth.ts:711-718`). See
+     [`custom-mcp-servers.md`](custom-mcp-servers.md) and
+     [`security-model.md`](security-model.md).
+   - `server/sessions.ts` (`d4b921748a`): a sign-in can now have a fixed
+     term that never renews (`fixedTerm`). Lines after 92 move by +2,
+     and by more after 636.
+     `:25` and `:26` (`PAIRING_CODE_TTL_MS = 10 * 60_000`) do not move.
+   - `server/config.ts` (`d7ece5d3b3`): `PUT /api/config` now takes a
+     `decider` patch. It changes two lines in place, so no cite moves.
+   - `server/config-backup.ts` (`a0a5de52d4`): the prune of old copies now
+     also keeps the copy that a restore uses. The copy of section 4 and the
+     fact for P19 (`:88-103`) do not move. At most 10 copies stay
+     (`:16`), so a key can stay in a backup after the person changes it.
+   - `server/workspace-backup-policy.ts` (`13808e49bb`): one line changes
+     in place. The rule that keeps the key file of the move out of a backup
+     is still `:73`.
+   - `cloudflare/composio-broker/src/app-events.ts` (`68d1b50d7e`,
+     `96bbe8b7ef`): a trigger of the connected apps. The path matched the
+     cited folder `cloudflare/composio-broker` only.
+   - `server/index.ts` (11 commits, among them `2501e7f04d`, which moves
+     the routes of routines, connectors and the soul and history of a bot
+     to `server/routes/`): no route that this file cites moved out. Lines
+     476 to 12342 move by -1, so the display name of a pairing label is
+     `:812` (`:813` at `741b0e8684`). The older cites of `server/index.ts`
+     in sections 3 and 4 are at their own commits (section 9).
+4. **Line moves of the cites of "Changes up to `741b0e8684`".**
+
+   | Cite at `741b0e8684` | At `551b3a887f` |
+   |---|---|
+   | `cloudflare/composio-broker/src/grok-link.ts:60-62` | `:60-62`, now the call of `registrationKey` (item 1) |
+   | `cloudflare/composio-broker/src/index.ts:441-443` | `:442-444` |
+   | `server/setup-import.test.ts:498-499` | `:500-501` |
+   | `server/index.ts:813` | `:812` |
+
+   These files of that section have no diff in the range:
+   `server/stored-config.ts`, `server/config.test.ts`, `server/cli.ts`,
+   `server/cli-lifecycle.test.ts`, `server/config-reload.ts`,
+   `server/skill-folder.ts`, `shared/skill-md.ts`, `shared/redact.ts`,
+   `server/routes/config.ts` and `cloudflare/composio-broker/wrangler.jsonc`.
+   `server/config.ts` and `server/workspace-backup-policy.ts` change in
+   place only.
+
+Problems of `changelog.md` section 5: item 1 is "A secret or an access
+right in the wrong place" at its border. It closes the IPv6 gap of the
+limit that batch 24 recorded for the connected-apps files. Item 2 is not
+a problem; the import now names a state that it hid. No item is work
+done two times, a wait that does not end, state lost at a restart, or a
+reversal.
+
+### Notes from other groups and worktrees
+
+- Batch 24 (team `B-team-setup.md:89`): `3e98032cd6` makes `listBotFiles`
+  throw on a read error other than `ENOENT`. Refused: this file does not
+  cite `listBotFiles` or `server/cloud-send-files.ts`. The move to the
+  Cloud of section 3.14 is the window side only.
+- Batch 24 (security `lead.md:109`, `connected-apps.md:103`): "the
+  broker limit key is the address only". Applied in batch 24. It is now
+  corrected by item 1.
+- Batch 25 (security `lead.md:47`, `:54`, `connected-apps.md:88`,
+  `security.md:175`): the broker limit cuts IPv6 to its /64. Checked at
+  `551b3a887f` and applied in item 1.
+- Batch 25 (security `lead.md:60`, `skills-memory.md:106`): the skip
+  reason `conflict-stale`. Checked at `551b3a887f` and applied in item 2.
 
 ## 2. Files read completely
 
@@ -1327,7 +1478,10 @@ Error paths of the end:
      (`setup-import.test.ts:483-507`).
    - A bot's own skill with the same name wins for that bot (`:521-532`).
 8. Name clashes. A name that an import from another folder holds gives
-   `conflict`, with no rename (`server/setup-import.ts:443-446`). A new
+   `conflict`, with no rename (`server/setup-import.ts:443-446`). (Changed
+   in v0.1.199: when the source folder of the stored copy is gone, the
+   reason is `conflict-stale`. See item 2 of "Changes up to
+   `551b3a887f`".) A new
    import of a changed skill from the same folder replaces the copy
    (`server/imported-skills.ts:278-280`).
 
@@ -1776,6 +1930,8 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 - `SetupImportResult`: names and counts, `review`, `filesLeftOut`, and the
   skips. A skill skip is `conflict` or `failed`. A tool skip is `limit`,
   `policy`, `busy`, `conflict` or `failed` (`shared/setup-import.ts:18-26`).
+  (Changed in v0.1.199: a skill skip can also be `conflict-stale`. See
+  item 2 of "Changes up to `551b3a887f`".)
 - `SetupIo {log, ask, secret, choose, confirm}`: all wizard input and output
   goes through it, so tests pass a script (`server/cli-prompts.ts:6-12`).
 
@@ -2303,6 +2459,17 @@ The plan file has the proposals P1570 to P1574 for the facts of the section
 | One slow or stuck part blocks the others | partly | The import detection has a 2 s time box, so it never holds the intro (`src/lib/setup-import.ts:24-52`). A FIFO in place of a file does not hang (`server/setup-import.ts:65`) |
 
 ## 9. Not verified
+
+- At `551b3a887f` (batch 25):
+  - The window text and the result line of the skip reason
+    `conflict-stale` (`src/`, not read by the backend rule).
+  - Whether a person who sees `conflict-stale` can find the removal of the
+    stale copy (`server/imported-skills.ts:484`) from the import screen.
+    Inferred from code only.
+  - The cites of `server/index.ts` in sections 3 and 4 were not mapped
+    to `551b3a887f`. They are at their own commits. Only the cite of
+    "Changes up to `741b0e8684`" was mapped (item 4).
+  - The broker test of the /64 rule was read, not run.
 
 - After v0.1.195: the window side of the connector (the Settings row, the
   dialog, the import of pages and files) was not read. The backend rule of

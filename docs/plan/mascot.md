@@ -253,7 +253,8 @@ research file has the full notes.
   - Share and the team manifest carry only the body (`server/share.ts:93`,
     `server/team-manifest.ts:44`). The team backup and bot links keep all
     the fields (`server/team-backup.ts:118`, `:188`,
-    `server/bot-link/link.ts:217-218`).
+    `server/bot-link/link.ts:217-218`). At `551b3a887f` the restore is at
+    `server/team-backup.ts:189-191` and the link at `link.ts:183-184`.
   - `patchBot` changes the memory before the save, so a failed save shows a
     look that a restart loses (`server/store.ts:1483-1484`, `:1499`).
   - The load casts `bots.json` and does not parse it
@@ -461,3 +462,25 @@ research file has the full notes.
   the generator places the face of each body. On the desktop it now does
   this for the `cursor` body only (section 3.2 of the research file). The
   record of batch 14 corrects the row.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The facts are in the section with the same name in the research file. No
+commit of the range `741b0e8684..551b3a887f` changes the mascot. No
+proposal of this file is overtaken, and there is no new proposal.
+
+- **P729:** the team backup still keeps each look field. The restore lines
+  moved by one line (`server/team-backup.ts:189-191`), because
+  `379ab3015c` added a comment line above them (`:131`). The bot link
+  still sends each look field (`server/bot-link/link.ts:183-184`).
+- **P1732:** one more caller of `POST /api/bots`, behind a flag
+  (`b84219e765`). The window can make a new bot on a server of the
+  person's own. The proxy sends only the name, and that server makes the
+  bot with its own defaults (`server/places/place-proxy.ts:89-94`,
+  `:434-441`). So the bot gets the first look of the other server, Matte
+  when its New bot defaults name no finish
+  (`server/routes/bots-create.ts:241-245`). The package import still gives
+  no finish (`server/package-import.ts:299-307`), so the gap of P1732 is
+  the same.
+- **P727 and D24 (the NOTICE):** `NOTICE` did not change. It still names
+  Open Bot Avatar 0.3.0 (`NOTICE:140`), and the vendored code is 0.4.0.

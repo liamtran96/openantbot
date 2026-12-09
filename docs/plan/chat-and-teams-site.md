@@ -18,6 +18,10 @@ the reference project.
 - **Update of 2026-12-08 (batch 24):** the range `68e42e6e61..741b0e8684`
   changes no behaviour of this feature. One old note gives P1736, in the
   section "Changes up to `741b0e8684` (after v0.1.198)" at the end.
+- **Update of 2026-12-09 (batch 25):** the range `741b0e8684..551b3a887f`
+  changes no behaviour of this feature. No new proposal. The section
+  "Changes up to `551b3a887f` (v0.1.199 and after)" at the end moves the
+  lines of P1668, P1736 and the others.
 - **The main finding:** most features of the docs page are a second view of
   state that already exists: a reaction is a reply, an inbox line is a card
   or a message, a usage chip is a sum of turn rows, a map edge is an open
@@ -347,3 +351,23 @@ not move. `server/workspace-people.ts` has no change.
 - Source: `server/bot-cwd.ts:36-62`; old note
   `batch-24/security/lead.md:83` and `security.md:169`, checked at
   `741b0e8684`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `551b3a887f`. The commits of this group change the
+bot link and the place proxy. No file that this plan cites changes its
+behaviour. No new proposal.
+
+- **P1668.** No change of behaviour. The lines move again:
+  `server/index.ts:863-864` at `741b0e8684` (`workspaceTeam` and
+  `reactorFor`) is now `:862-863`. The session answer `:12532` is now
+  `:12585`, and `speaker` and `reactor` `:12546` are now `:12599`.
+  `server/workspace-people.ts` has no change.
+- **P1736.** No change. `server/bot-cwd.ts` has no commit in the range.
+  The text test `!inside.startsWith("..")` is at `bot-cwd.ts:51`.
+- **Other cites.** The cites of this plan that name an older commit
+  (`96ff84455`, `54a74441f`, `eb9059671`, `26a102f16`) stay at that
+  commit. The research section lists where some of them are now: the
+  room refusal of `report_back` is `server/index.ts:13894`, and the team
+  map route starts at `:14347`.

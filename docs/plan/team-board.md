@@ -23,6 +23,10 @@ the reference project.
   `main` after the tag v0.1.198). The board files have no diff from
   `68e42e6e61`. The section "Facts at `741b0e8684` (batch 24)"
   is at the end. No new proposal. One new case for P484 c.
+- **Batch 25 (2026-12-09):** checked against `551b3a887f` (upstream
+  `main` after the tag v0.1.199). The board files have no diff from
+  `741b0e8684`. The section "Facts at `551b3a887f` (batch 25)" is at the
+  end. No new proposal.
 - **The main finding:** the board is a second record of work beside the
   runtime. `board.json` holds the claim, and the runtime holds the turn. The
   lease is the turn: a thread that is idle 20 s after the take counts as a
@@ -604,3 +608,35 @@ Batch 24 read `68e42e6e61..741b0e8684`. Each line below is at
   carries an identifier that the turn makes, and a second write with it is
   a no-op. So this is not a new proposal. No test or release note of the
   reference shows a repeated `board_add`.
+
+## Facts at `551b3a887f` (batch 25)
+
+Batch 25 read `741b0e8684..551b3a887f`. Each line below is at
+`551b3a887f`. The board files, the catalog and the goldens have no diff in
+this range.
+
+- **P493 and P817.** The board part of a tool list is still 2,089 bytes:
+  `server/drivers/agents-catalog-goldens/profiles.json` has no commit in
+  the range.
+- **P484 c and D17.** Commit `37e62952ef` runs the agents tools of a
+  Chat Completions engine in the server process
+  (`server/drivers/chat-direct-mcp.ts:1-4`). Its commit message says that
+  a Stop now cancels such a call at the fetch of the harness. A cancel
+  can come after the board route saved its items. Then the bot does not
+  know that the items exist, and a later `board_add` can make them two
+  times. The commit message says that this is as before, when a Stop
+  killed the proxy process. So this is the case of batch 24, and not a
+  new cause. D17
+  covers it if P484 c makes the items rows of the runtime. The code path
+  of a cut `board_add` was not run.
+- **P494.** `board_list` is a reviewed read-only tool
+  (`server/agent-tool-policy.ts:19`). On a Chat Completions engine, two
+  or more read-only calls of one round now run at the same time
+  (`server/drivers/chat-parallel-tools.ts:69-92`). The cost of each
+  `board_list` (a read of all items) does not change.
+- **P1163.** Cites that moved: `server/index.ts:4416` (`groupTurnsForBot`)
+  is `:4415`, `:4427` (`activeGroupTurnForBot`) is `:4426`, and the board
+  wiring `:11342` is `:11341`.
+- **Cites that moved.** The refusal of a local request with no session
+  outside `SERVICE_ALLOW` is `server/request-auth.ts:820-823` (`:818-821`
+  at `741b0e8684`). The board entries stay at `:573-577`.
