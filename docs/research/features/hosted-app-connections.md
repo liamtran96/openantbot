@@ -10,7 +10,12 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** seven commits.
+- **Reference commit:** eight commits.
+  - `551b3a887f` (2026-12-08, `main` after the tag v0.1.199): the section
+    "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
+    file. This update read the broker part of `016ad5873d`, `68d1b50d7e`
+    and `96bbe8b7ef` of batch 25. None changes a file of this feature. It
+    read the backend only.
   - `741b0e8684` (2026-12-07, `main` after the tag v0.1.198, with no
     release yet): the section "Changes up to `741b0e8684` (after
     v0.1.198)" at the end of this file. This update read the owned
@@ -1787,7 +1792,10 @@ section "Changes up to `741b0e8684` (after v0.1.198)".
    installation now count by the address of the caller only, not by the
    address and the user agent
    (`cloudflare/composio-broker/src/grok-link.ts:61`;
-   `cloudflare/composio-broker/src/index.ts:442`). The app connection
+   `cloudflare/composio-broker/src/index.ts:442`) (changed in v0.1.199:
+   an IPv6 caller now counts by its /64, and the limits are at
+   `grok-link.ts:60-62` and `index.ts:442-444`. See the section "Changes
+   up to `551b3a887f` (v0.1.199 and after)", point 2). The app connection
    routes of this file do not change. Lines that moved in
    `cloudflare/composio-broker/src/index.ts`: the redirect `:835` is
    `:836`, the link routes `:840-842` are `:841-843`, and the sweep `:892`
@@ -1801,3 +1809,57 @@ section "Changes up to `741b0e8684` (after v0.1.198)".
    smaller from 5298 to 5309). The second caller of the hold is still
    `server/meetings/routes.ts:101`. `server/config.ts` gets one line at
    `:33`, so a line from 33 to 510 is 1 higher.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This section reads the owned commits of batch 25 for this feature. Each
+line is at `551b3a887f` (2026-12-08, `main` of the reference project),
+unless it has another commit as a prefix. The tag v0.1.199
+(`e096d48b4c`) contains `016ad5873d` and `96bbe8b7ef`, and no tag
+contains `68d1b50d7e` yet. Only the backend was read (`MEMORY.md`,
+2026-12-02). [`connected-apps.md`](connected-apps.md) has the whole
+commits in its section "Changes up to `551b3a887f` (v0.1.199 and
+after)".
+
+1. **No file of this feature changes.** `git diff --stat
+   741b0e8684..551b3a887f` on `server/postiz/`, `shared/postiz.ts`,
+   `server/mcp-oauth.ts`, `server/mcp-oauth-store.ts`,
+   `server/auto-approve.ts`, `packages/phone-protocol/src/outbound.ts`,
+   `server/outbound-hold.ts`, `server/meetings/routes.ts`,
+   `server/chat-apps-mcp.ts`, `server/team-connections.ts`,
+   `server/host/team-connections-host.ts` and `server/routes/config.ts`
+   gives no change.
+2. **The broker counts a new hosted MCP link of an IPv6 caller by its
+   /64** (`016ad5873d`). The same Worker serves the hosted MCP link (point
+   5 of the section "Changes up to `26a102f16` (v0.1.195)"). The key of a
+   new link and of a new installation now comes from one helper,
+   `registrationKey` (`cloudflare/composio-broker/src/common.ts:78-80`).
+   It uses the address of the caller. It cuts an IPv6 address to its /64
+   and reads an IPv4-mapped address as IPv4 (`:82-92`). The limit of a
+   new link is at `cloudflare/composio-broker/src/grok-link.ts:60-62`.
+   The app connection routes of this file do not change.
+   [`mcp-server.md`](mcp-server.md) owns the hosted link.
+3. **The routes of a Composio card moved** (`2501e7f04d`, read only in
+   its diff). The status read and the card routes moved from
+   `server/index.ts` to `server/routes/connectors.ts`, with no change of
+   behaviour. The status read and its settle are at `:70-71`, and the
+   card route calls `card(slug, alias)` at `:161-162`. Point 2 of the
+   section "Changes up to `741b0e8684` (after v0.1.198)" stays true: a
+   sign-in to the posting service or to a hosted app does not settle a
+   routine question.
+4. **Not this feature.** `68d1b50d7e` changes the idle sweep of app
+   triggers in the broker
+   (`cloudflare/composio-broker/src/app-events.ts:577-603`).
+   [`automations.md`](automations.md) owns the app events. `96bbe8b7ef`
+   changes only the timing of the broker tests.
+5. **Lines that moved** from `741b0e8684` to `551b3a887f`:
+   - `server/index.ts:11436` (the curated names and `personApps()`) is
+     `:11435`.
+   - `server/index.ts:14646` and `:14705` are
+     `server/routes/connectors.ts:70-71` and `:161-162`.
+   - The outbound hold of the Composio path `server/index.ts:14218` is
+     `:14270`. `server/meetings/routes.ts:101` does not move.
+   - `server/index.ts:6434-6439` (P892) is `:6433-6438`.
+   - In `cloudflare/composio-broker/src/index.ts`, the redirect `:836` is
+     `:835`, the link routes `:841-843` are `:840-842`, and the sweep
+     `:893` is `:892`. In `grok-link.ts`, the limit `:61` is `:60-62`.

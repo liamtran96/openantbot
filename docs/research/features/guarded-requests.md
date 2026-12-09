@@ -25,6 +25,14 @@ link that a Cloud does not read, and no redirect for the secret. The
 section also has the effect of three other commits on the guarded send,
 and the lines that moved. Only that range was read.
 
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f` (the upstream
+main, after the tag v0.1.199 = `e096d48b4c`). The section "Changes up to
+`551b3a887f` (v0.1.199 and after)" at the end of this file has the new
+facts: a second build of the network connector in Rust (`34d3316e67`),
+the follow-ups of the Node connector (`bed4ea486b`), a check of the
+release note about old copies of the connector, and the lines that
+moved. Only that range was read.
+
 The rows of [`../reference-features.md`](../reference-features.md) that this
 file covers:
 
@@ -1296,7 +1304,9 @@ nothing. The comment of `route` says that a site an admin listed "never
 goes out to the internet" (`:214`). A stale form is not a listed site for
 `route`, so the gate treats a target of that site as a target with no
 connector. The store does not report it. The connector also drops such an
-entry of its own list with no log (`scripts/network-connector.mjs:151`).
+entry of its own list with no log (`scripts/network-connector.mjs:151`;
+`:177` at `551b3a887f`, and the gate side is in part 3 of the section
+"Changes up to `551b3a887f`").
 A new save refuses it (`server/network-connectors.ts:53-62`). Whether the
 window of an admin shows such an entry is not verified.
 
@@ -1332,7 +1342,10 @@ it:
   says that `mode` applies only to a new file. So an old config file that
   everyone could read is narrowed. Between the write and the `chmod`, the
   new secret is in a file with the old mode for a short time. On Windows
-  the file is not narrowed.
+  the file is not narrowed. (Changed at `551b3a887f`: the Node connector
+  now writes a new 0600 file and renames it, so this window is gone. The
+  Rust build still has it. See the section "Changes up to
+  `551b3a887f`", parts 1 and 2.)
 - The log escapes control and non-ASCII characters of a host from the
   Cloud and cuts it to 253 characters (`shown`, `:46-47`). Before, a host
   with a new line could write a false line in the log.
@@ -1340,7 +1353,9 @@ it:
 An older fact of the same code, not changed by this commit: a new
 enrolment writes the site list of the Cloud as the `allow` list of the
 connector (`scripts/network-connector.mjs:144`, since `1cd841ae0e`). A
-list that the IT of the team narrowed by hand is replaced. The comment of
+list that the IT of the team narrowed by hand is replaced. (Still true at
+`551b3a887f`, at `:172`, and the Rust build does the same: section
+"Changes up to `551b3a887f`", part 1.) The comment of
 the rules says that "neither side alone widens what is reached"
 (`shared/network-sites.ts:3-4`), but at a new code the side of the Cloud
 sets both lists.
@@ -1420,4 +1435,332 @@ From `68e42e6e61` to `741b0e8684` (hunk headers of `git diff -U0`):
 - Whether the side of the Cloud limits what waits unsent for a connector
   that does not read. Only the side of the connector was read.
 - How long the new secret stays in an old file with a wide mode before the
-  `chmod` (`scripts/network-connector.mjs:145-147`).
+  `chmod` (`scripts/network-connector.mjs:145-147`). (At `551b3a887f` the
+  Node build has no such window. The Rust build has one:
+  `connector/rust/src/main.rs:67-91`.)
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This update reads the commits from `741b0e8684` to `551b3a887f`
+(2026-12-08, the upstream main after the tag v0.1.199 = `e096d48b4c`) that
+change the network connector. It also checks the release note of
+v0.1.199 about old copies of the connector, and the notes that batch 24
+and the first wave of batch 25 left for this file. Each line number in
+this section is at `551b3a887f`. The guarded send, the request fence, the
+external runtime and loopback trust do not change in behaviour. Only
+their lines move (see "Lines that moved").
+
+The commits `e46ad1b918` (described in the section for `741b0e8684`),
+`bed4ea486b` and `34d3316e67` are all in the release v0.1.199.
+
+| Change | Commit | File and line |
+|---|---|---|
+| A second build of the connector, in Rust, with the same wire and the same allow list | `34d3316e67` (#8853) | `connector/rust/README.md:3-14`; `connector/rust/src/*.rs` |
+| The Node connector keeps a half-closed target open, saves its secret through a new 0600 file, stops after three links that never close, and escapes all text from the Cloud | `bed4ea486b` (#8989) | `scripts/network-connector.mjs:24`, `:50`, `:74`, `:85`, `:91-101`, `:103-120`, `:148-151`, `:187` |
+| The release note asks each office to download the connector again | `b25a7d4e28` (the note) | `announcements/releases.json:56-61` |
+
+### 1. The Rust connector
+
+**What it is.** `connector/rust` is a program named `omb-connector`. Its
+README calls it a "standalone Rust replacement" of
+`scripts/network-connector.mjs`: one binary that needs no Node on the
+machine of the office (`connector/rust/README.md:3`). It is built from
+about 160 crates, "so it is not dependency-free" (`:3`). No release
+workflow ships the binary, and no page of the server names it. At
+`551b3a887f`, CI builds it and tests it. No commit after `34d3316e67`
+changes `connector/`.
+
+**The crates** (`connector/rust/Cargo.toml`; the versions are from
+`connector/rust/Cargo.lock`; the licence is from the metadata of the
+crate in the local cargo registry, or from `cargo info <crate>@<version>`
+for the three versions that the registry did not have). Each licence is
+on the list that `AGENTS.md` prefers:
+
+| Crate | Version | Licence |
+|---|---|---|
+| `bytes` | 1.12.2 | MIT |
+| `futures-util` | 0.3.34 | MIT OR Apache-2.0 |
+| `reqwest` (no default features; `json`, `rustls-tls`) | 0.12.28 | MIT OR Apache-2.0 (from `cargo info`) |
+| `serde` (`derive`) | 1.0.229 | MIT OR Apache-2.0 |
+| `serde_json` | 1.0.154 | MIT OR Apache-2.0 |
+| `tokio` (`rt-multi-thread`, `macros`, `net`, `time`, `sync`, `io-util`, `signal`) | 1.54.1 | MIT |
+| `tokio-tungstenite` (`rustls-tls-webpki-roots`) | 0.26.2 | MIT (from `cargo info`) |
+| `url` | 2.5.9 | MIT OR Apache-2.0 (from `cargo info`) |
+
+The crate is `omb-connector` 0.1.0, edition 2024, `publish = false`. The
+release profile uses thin LTO and `panic = "abort"`.
+
+**The same rules as the Node build** (the README lists them at `:7-14`):
+
+1. **Command line.** `--cloud`, `--code`, `--config`. The default config
+   is `network-connector.json` beside the binary
+   (`connector/rust/src/main.rs:60-65`).
+2. **The address of the Cloud.** `https`, or `http` only to a loopback
+   host with no path, query or fragment
+   (`connector/rust/src/link.rs:71-92`).
+3. **Enrolment.** `POST /api/network-connectors/enrol` with no redirect
+   and a limit of 20 s (`link.rs:120-158`). The check "was my secret
+   refused" also follows no redirect, and only a 401 is a refusal
+   (`:161-184`).
+4. **The allow list** (`connector/rust/src/sites.rs`). An address is only
+   the plain dotted quad (`:45-67`). A host that looks like a number in
+   another form is refused before any lookup (`:70-77`). A range is /8 to
+   /32 with no leading zero (`:133-148`). A wildcard needs a longer host,
+   and a name never matches a range (`:187-205`). A name inside a listed
+   range on that port is looked up. Every address must be IPv4 and inside
+   a range. Any IPv6 address refuses it. The first checked address is the
+   one connected, with no second lookup (`:220-262`). The log text of a
+   host escapes control and non-ASCII characters and is cut to 253
+   characters (`:277-287`).
+5. **The link** (`connector/rust/src/mux.rs`). A window of 256 KiB, a
+   chunk of 64 KiB, 128 streams, and 10 s to connect (`:27-30`). An empty
+   data frame is dropped (`:196-199`). Bytes past the window close the
+   stream (`:208-219`), and so does a credit past the window
+   (`:463-483`). The stream limit answers "busy" (`:238-241`). A request
+   for `chrome` or an empty host is "unsupported", and a port outside 1 to
+   65535 is refused (`:268-276`). A host that is not allowed gets
+   "not-allowed" and a log line (`:277-291`). A checked address is
+   connected as a socket address. A listed name is connected by name, so
+   it is looked up again at connect time (`:294-304`).
+6. **Bounded memory.** A control frame goes into a queue of 4096 with
+   `try_send`. A full queue ends the link (`connector/rust/src/outgoing.rs:13-14`,
+   `:53-62`). Data waits for room in a queue of 64 (`:65-67`). Control
+   frames go first (`:77-84`). The library answers a WebSocket Ping
+   itself and keeps one Pong (`link.rs:275-279`). A message from the
+   Cloud is at most 4 bytes plus 64 KiB (`link.rs:114-118`).
+7. **Life of a link.** 20 s to open (`link.rs:209-218`), an `about` frame
+   with the list it reaches (`:230-235`), a ping each 20 s, and a close
+   after 60 s of silence (`:253-259`). Close 4003, or a 401 before the
+   link opened, ends the program with an error. Close 4001 waits 150 s.
+   Each other end waits 2 s, then twice as long each time, up to 60 s
+   (`:311-345`).
+
+**Where the Rust build differs from the Node build at `551b3a887f`.**
+
+1. **A Cloud that does not read.** The Node build stops with exit 1
+   (`scripts/network-connector.mjs:185`). The Rust build ends the link
+   with 1008 (`LINK_OVERFLOWED`, `link.rs:29`, `:262`) and dials again
+   (`:311-345`). The Rust build drops the socket and stops its writer task
+   (`:300-302`), so the old link does not stay open. The Node comment
+   gives the reason that Node cannot do this (`:183-184`).
+2. **The write of the secret.** The Node build now writes a new 0600 file
+   and renames it over the old one (part 2). The Rust build opens the
+   file with `create`, `truncate` and mode 0600, writes it, and then sets
+   the mode to 0600 (`main.rs:67-91`). Its comment says that `mode`
+   applies only to a new file. So an old file with a wide mode holds the
+   new secret until the `set_permissions` call. If the write fails after
+   the truncate, the old config is gone. Off Unix it is a plain
+   `fs::write` with no narrowing (`:88-90`). The test checks a file that
+   was 0644 before (`:185-218`).
+3. **A config that cannot be read.** The Rust build reads a config that
+   it cannot read or parse as "none" (`main.rs:119-122`). With `--code`
+   it then writes a new one over it (`:137`). The Node build does the
+   same (`scripts/network-connector.mjs:167`, `:173`).
+4. **Text from the Cloud in the log.** The Rust build prints the error of
+   an enrolment (`link.rs:138-145`) and the name of the connector
+   (`main.rs:140-144`, `link.rs:220-223`) as received. The Node build
+   escapes both since `bed4ea486b` (part 2).
+5. **A new enrolment replaces the allow list.** Both builds set `allow`
+   to the list of the Cloud (`link.rs:156`;
+   `scripts/network-connector.mjs:172`). This is the open problem of
+   P1698.
+6. **The version.** Both builds send the version `"1"` in the `about`
+   frame (`link.rs:18`, `:233`; `scripts/network-connector.mjs:18`,
+   `:139`).
+
+**Tests.**
+
+- `connector/rust/tests/review_allow_list.rs:22-51`: a host with a leading
+  zero or a hex part never passes a range. `:55-110` (Linux only): with
+  `127.0.10.0/24` listed, `127.0.010.1` is refused, and nothing reaches
+  `127.0.8.1`.
+- `review_empty_frames.rs:35-84`: two million empty frames and a window
+  of one-byte frames on 16 streams to a target that does not read. Memory
+  grows less than 40 MB.
+- `review_open_flood.rs:14-57`: a Cloud that floods opens and never
+  reads. The link ends with 1008, and memory grows less than 100 MB.
+- `review_ping_flood.rs:16-60`: two million Pings that are never read do
+  not end the link, and memory grows less than 40 MB.
+- `connector/rust-interop.test.ts:111-150`: the built binary against the
+  real Cloud side. It enrols, carries HTTP and `CONNECT` through the box
+  gate, echoes 1 MiB whole, keeps a list narrowed by hand after a restart
+  with no code, and exits 1 when the admin removes it. `:154-176`
+  (Linux): the octal form is refused end to end.
+- `.github/workflows/connector-rust.yml:1-60`: format, clippy with
+  `-D warnings`, the tests, a release build, the interop test with
+  `CONNECTOR_BIN`, and a build of the container. The actions are pinned by
+  commit, the token can only read, and the checkout keeps no credentials.
+- `connector/Dockerfile.rust`: a build image pinned by digest, then a
+  distroless image that runs as user 65532.
+
+### 2. The follow-ups of the Node connector
+
+`bed4ea486b` (#8989, in v0.1.199). The whole file
+`scripts/network-connector.mjs` (197 lines) and its test (261 lines) were
+read.
+
+1. **A half-closed target.** The socket to a target opens with
+   `allowHalfOpen: true` (`:74`). When the target ends its side, the bytes
+   that still wait for it are written before the end of the peer.
+2. **The secret goes into a new file.** `saveConfig` removes any old temp
+   file, writes `.<name>.<pid>.tmp` in the same folder with mode 0600 and
+   the flag `wx`, then renames it over the config (`:89-101`). An error
+   removes the temp file and stops the program with "Could not save"
+   (`:97-100`). The test checks a new inode, mode 0600, no temp file left,
+   and the exit on a folder that does not exist
+   (`scripts/network-connector.test.ts:82-106`). This replaces the write
+   and `chmod` of the section for `741b0e8684`, part 3.
+3. **Links that never finish their close.** A link that the program ends
+   itself (silence, or answers that the Cloud does not read) counts as
+   "lingering" until its connection really closes (`:103-105`, `:118-120`,
+   `:148-151`). Past three (`MAX_LINGERING`, `:24`), the program stops
+   instead of dialling again (`:187`). The commit text gives the reason:
+   the WebSocket of the runtime cannot drop a connection whose close is
+   never read. Test: `scripts/network-connector.test.ts:108-134`.
+4. **All text from the Cloud is escaped.** `shown` takes a length and
+   cuts again after it escapes, so an escaped value never passes its
+   length (`:48-50`). The error of an enrolment is escaped and cut to 500
+   characters (`:85`). The name is escaped in both log lines (`:138`,
+   `:174`). Tests: `scripts/network-connector.test.ts:74-80`, `:233-236`,
+   `:243`.
+5. **What did not change.** A new enrolment still sets `allow` to the list
+   of the Cloud (`:172`). The connector still drops an entry of its own
+   list that does not parse, with no log (`:177`). The version is still
+   `"1"` (`:18`).
+
+### 3. The release note about old copies
+
+The tag v0.1.199 is a light tag on the version commit `e096d48b4c`. It has
+no message. The release note is in `announcements/releases.json`, added
+after the tag by `b25a7d4e28`. Its part "Before you update" says:
+"**Office network connector:** allow-list entries written with leading
+zeros now fail closed. If your office runs a connector downloaded before
+this release, download it again." (`announcements/releases.json:58`).
+
+**Check in the code.**
+
+1. The Cloud serves the connector as one file that the office downloads
+   (`server/network-connector-script.ts:8-20`). An old copy keeps its own
+   copy of `shared/network-sites.ts`.
+2. In that old copy, `IPV4` was `^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$`,
+   so `10.10.010.5` read as `10.10.10.5`, and the connector connected the
+   text as sent (the diff and the message of `e46ad1b918`).
+3. So the claim is confirmed for #8961 (`e46ad1b918`). #8989
+   (`bed4ea486b`) does not change the allow list. An old copy also lacks
+   its fixes: the new 0600 file, the limit of lingering links and the
+   escaped text.
+4. A new Cloud does not route such a host to a connector, because its
+   matcher uses the new rule (`server/network-connectors.ts:212-221`). So
+   an old copy is open only to a Cloud that is hostile or broken. That is
+   the case that its own list is there for
+   (`scripts/network-connector.mjs:6-7`).
+5. **No way to find an old copy.** Each build of the connector sends
+   `"1"` as its version (part 1, item 6). The status of a connector shows
+   the version (`server/network-connectors.ts:185`, `:209`). It is the
+   same for a copy from before the release.
+
+**The side of the Cloud: a stored site in an old form.** The note
+speaks only of the downloaded program. It says nothing of a site that an
+admin saved in a form that is now refused.
+
+1. The store keeps each site as a plain string
+   (`server/network-connectors.ts:33-43`). It does not parse the sites at
+   load.
+2. `route` parses each stored site again. An old form gives `null` and
+   matches nothing (`:216-217`).
+3. The gate then treats the target as a target with no connector. It
+   checks it with the default policy, public addresses only
+   (`server/bot-box/egress-gate.ts:19-20`, `:108`, `:126-129`). So a
+   private address of a stale site is refused, not sent out to the
+   internet. A public address in a stale site goes out directly. This
+   follows from the code. It is not tested.
+4. Nothing reports the stale site. This is P1699.
+
+### 4. Old notes
+
+| Note (source) | Result |
+|---|---|
+| The link protocol: 64 writes per stream, bytes in blocks, an empty frame dropped (batch 24, `security/bot-box.md`, "For other files") | Refused: already in part 2 of the section for `741b0e8684`. `electron/` was not read (backend only) |
+| WX21, WX22 of batch 24 (a new enrolment keeps the list, a stale stored site) | Already in the plan as P1698 and P1699. New facts in the plan |
+| The request-auth line shift (batch 24, `store/E-shell.md`) | Applied in "Lines that moved" |
+| The other notes of batch 24 and of the first wave of batch 25 | Not for this file |
+
+### 5. Problems of `changelog.md` section 5
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | Fixed in the Node build: the secret is never in a file with a wide mode. Still in the Rust build: the secret is in the old file until the mode changes, and Windows gets no narrowing. Still open in both: a new code replaces the narrowed list. New: an old copy keeps the old address rule, and the Cloud cannot see which copy runs | `scripts/network-connector.mjs:89-101`; `connector/rust/src/main.rs:67-91`; `link.rs:156`; `announcements/releases.json:58` |
+| A turn or a wait that does not end | The Node build stops after three links that never close | `scripts/network-connector.mjs:24`, `:187` |
+| A file written over after a failed read | Both builds read a config that cannot be parsed as "none". With a code, they write over it. The Rust build also truncates before it writes | `scripts/network-connector.mjs:167`, `:173`; `connector/rust/src/main.rs:119-122`, `:67-91` |
+| The same work done two times, or lost | A stored site in an old form routes nothing, with no notice. No change | `server/network-connectors.ts:216-217` |
+| A feature added, then removed or reversed | Two builds of one program, and the Rust build lacks the follow-ups of the next day | part 1 |
+| The approval model changed | No | |
+
+### 6. Corrections in place
+
+- Section "Changes up to `741b0e8684`", part 3, the bullet of the write
+  with mode `0600` and `chmod`: a note points to part 2.
+- Section "Changes up to `741b0e8684`", part 3, the old fact of a new
+  enrolment (`:144`): a note gives the line `:172` at `551b3a887f`.
+- Section "Changes up to `741b0e8684`", part 1, the stored site in an old
+  form (`scripts/network-connector.mjs:151`): a note gives `:177` and
+  points to part 3.
+- Section "Changes up to `741b0e8684`", "Not verified", the time of the
+  secret in an old file: a note says that the Node build no longer has
+  this window.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f` (hunk headers of `git diff -U0`):
+
+- `scripts/network-connector.mjs` (197 lines, `bed4ea486b`): from 23, +2.
+  From 48, +3. From 86, +21. From 97, +24. From 125, +28. From 149, +26.
+  From 161, +27. So `:23-43` is `:25-45`, `:46-47` is `:48-50`,
+  `:53-76` is `:56-79`, `:80` is `:83`, `:101-106` is `:125-130` (the
+  limit check is `:128`), `:128-130` is `:156-158`, `:144` is `:172`,
+  `:151` is `:177`, `:157-159` is `:183-185`. `:145-147` (the write and
+  `chmod`) is gone: `saveConfig` (`:89-101`) is in its place.
+- `scripts/network-connector.test.ts` (261 lines): from 78, +2. From 80,
+  +54. From 167, +56. From 177, +61. So `:44-59` does not move, the check of
+  40 MiB is `:207` (it was `:153`, cited as `:151`), and `:187-200` is
+  `:248-261`.
+- `server/request-auth.ts` (845 lines, `016ad5873d`, `74723688cc`): lines
+  up to 712 do not move. Each line from 713 moves by 2. So `:715-718` is
+  `:717-720`, `:750` is `:752`, `:771-774` is `:773-776`, `:803-805` is
+  `:805-807`, `:806-829` is `:808-831`, `:819-822` is `:821-824`,
+  `:824-832` is `:826-834`, `:836-842` is `:838-844`. `:26-28`, `:43-68`,
+  `:83-85`, `:104-127`, `:206-209`, `:357-359`, `:388-389`, `:407-409`,
+  `:470` and `:596-603` do not move.
+- `server/index.ts` (14,915 lines): each line from 477 to 12342 moves by
+  -1. So `:753` is `:752`, `:1050-1064` is `:1049-1063`, `:1614-1639` is
+  `:1613-1638`, `:1878-1884` is `:1877-1883`, `:2187-2190` is
+  `:2186-2189`, `:7577` is `:7576`, `:8126` is `:8125`, and `:11896` is
+  `:11895`. The route of a guarded request
+  moves from `:14598-14622` to `:14461-14485` (so `:14612-14615` is
+  `:14475-14478`). The log line of the loopback trust moves from
+  `:14947-14950` to `:14712-14715`, and `:14927-14932` is
+  `:14692-14697`. `2501e7f04d` moved other routes out of the file.
+- `server/routes/tasks.ts` (508 lines, `897e11112c`, `bfefcb28e6`): from
+  26, +1. From 61, +3. From 204, +5. From 208, +9. From 229, +17. So
+  `:215-222` is `:224-231` and `:218-221` is `:227-230`.
+- `server/workspace-backup-policy.ts`: line 56 changes in place. `:72-73`
+  does not move.
+- `shared/network-sites.ts`, `server/network-connectors.ts`,
+  `server/routes/network-connectors.ts`, `server/network-route.ts`,
+  `server/bot-box/egress-gate.ts`, `server/guarded-requests.ts`,
+  `server/external-runtime.ts`, `server/admission.ts` and
+  `server/host/bot-access-gate.ts`: no change.
+
+### Not verified
+
+- The licences of the dependencies of the eight crates (about 160 crates
+  in `Cargo.lock`). The lead of batch 25 checked the licences of
+  `reqwest` 0.12.28, `tokio-tungstenite` 0.26.2 and `url` 2.5.9 with
+  `cargo info`.
+- Whether a person can download the Rust build anywhere. No release
+  workflow of the reference ships it at `551b3a887f`.
+- Whether a stale stored site shows in the window of an admin (no
+  change from the section for `741b0e8684`).
+- The Rust and the interop tests were read, not run.
+- The `electron/device-link-protocol.mjs` part of `bed4ea486b` (backend
+  only).

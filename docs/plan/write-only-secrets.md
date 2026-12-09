@@ -20,6 +20,10 @@ file.
 - **Updated on 2026-12-07 (batch 24) to commit `741b0e8684`** (after
   v0.1.198, no tag). New proposal P1702, new facts and the lines that moved
   are in the part "Update to `741b0e8684` (after v0.1.198)" at the end.
+- **Updated on 2026-12-09 (batch 25) to commit `551b3a887f`** (after
+  v0.1.199). New proposal P1787 (the main session gives its P-number), new
+  facts for P40, P1549, P20 and P1184, and the lines that moved are in the
+  part "Update to `551b3a887f` (v0.1.199 and after)" at the end.
 
 ## Proposals
 
@@ -579,3 +583,103 @@ From `68e42e6e61` to `741b0e8684`:
   `server/bot-box/env.ts`, `server/composio-project.ts`,
   `shared/redact.ts` and `server/routes/config.ts` have no diff in the
   range.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f`
+(2026-12-08, the `main` of the reference after the tag v0.1.199 =
+`e096d48b4c`). The main session gives the P-numbers. The agent numbered
+the new proposal P1787.
+
+### New proposals
+
+- **P1787 (step 9, with P40 and P1549). A value from the person's own
+  config reaches the command line of a child only when its key is on an
+  allow list of keys that are not secret.** Every other value goes into
+  the child's environment, or is left out.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a background call of Codex copies the
+    provider table of the person's `config.toml` into `-c` options of its
+    command line. Only the bearer token and the string headers move into
+    the environment. Every other key is copied as written
+    (`server/drivers/codex-config-provider.ts:167-172`). Until
+    `016ad5873d` (v0.1.199) an inline table was one value, so a token or
+    a header written inline went into argv, where `ps` shows it. That
+    path was in the releases v0.1.150 to v0.1.198. A key in
+    `query_params` still goes into argv (a stub run at `551b3a887f`). In
+    the same release, `bfefcb28e6` wrote the person's MCP keys into
+    `engine-launches.json`, because a list of secret shapes did not know
+    their names. `d29f7bbd14` fixed it one day later
+    (`server/engine-prestart-saved.ts:27-30`). Both are deny lists. The
+    release problem: "A secret or an access right in the wrong place",
+    with credentials in "process arguments" (v0.1.19).
+  - What: when we pass the person's own config of an engine to its CLI,
+    a table in `bot-engine` lists the keys that may go on the command
+    line (for example the address and the name of the model). A key that
+    the table does not list goes into the environment of that child only
+    (P40), or the call refuses it with a typed error. A test feeds a
+    config with a secret in each key that is not listed, also in inline
+    and nested tables, and checks that argv has no secret.
+  - Options:
+    - a. Follow the reference: move the known secret keys, copy the rest.
+    - b. This proposal: copy only the listed keys. (Recommended.)
+    - c. Do not copy the person's config. Ask the person to set the
+      provider in our settings, where P20 keeps the key.
+  - P562 of [`vault-bitwarden.md`](vault-bitwarden.md) already says that a
+    secret of the Vault is a typed field outside argv. P1787 is the same
+    rule for a value that we copy from a file of the person.
+
+### New facts for the proposals that exist
+
+- **P40** (a key only for the child of an engine): since `016ad5873d` a
+  token or a header of the person's Codex provider goes into the child's
+  environment also when it is written in an inline table
+  (`server/drivers/codex-config-provider.ts:112-148`, `:164-181`; tests
+  `server/drivers/codex-background-text.test.ts:168-193`). The variables
+  are set only on the environment of that call
+  (`server/drivers/codex.ts:1422`, `:1456`). That is the rule of P40.
+- **P1549** (the child environment is built from an allow list): the
+  Codex fix and the kept launches are two more cases where a list of the
+  bad names or shapes missed a secret (research file, section "Changes
+  up to `551b3a887f`", items 1 and 2). P1787 applies the allow list to
+  argv too.
+- **P20 and P1184** (a secret type that cannot leave, one redaction):
+  `bfefcb28e6` wrote a launch of the bot's own MCP servers, with the keys
+  from the Vault, to `engine-launches.json`. `d29f7bbd14` keeps no such
+  launch and cleans an older file at load
+  (`server/engine-prestart-saved.ts:27-30`, `:77-86`), and the file is
+  out of the workspace backup (`server/workspace-backup.ts:50`). Each
+  other launch is kept when no regular expression matches
+  (`server/engine-prestart-saved.ts:21-23`, `:53`). With P20 a `Secret`
+  has no `Serialize`, so a record that holds one cannot be written. The
+  engines reader of batch 25 proposes a kept launch as a typed record
+  with no secret field (VE-turn2, for
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)). This file
+  does not repeat it.
+- **P20** (the window gets only `configured`): `016ad5873d` makes
+  `GET /api/mcp/servers` a route of the window only, because it "hands
+  out" the keys in the URL or the arguments of an MCP server
+  (`server/request-auth.ts:711-714`). So the reference has one more route
+  that returns a stored secret. Another file owns that part of the
+  commit.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`:
+
+- `server/request-auth.ts`: from 713, +2. So `:702-729` (P20 and P1184,
+  batch 24) is `:702-731`, and `:803-805` is `:805-807`.
+- `server/index.ts:12182` (P20, P1184 and P1236, batch 24) is `:12181`.
+- `server/config-backup.ts`: from 146, +1. `:43-58` (P1271) stays.
+- `server/drivers/openai-chat.ts`: no move before 565 or from 895. So
+  `:248`, `:256`, `:971`, `:983` and `:985` stay.
+- `server/config.ts`, `server/drivers/claude.ts` and
+  `server/bot-box/env.ts` change only in place. Each cite of them stays.
+- No other cite of the batch 24 part moves: `server/stored-config.ts`,
+  `server/config-switches.ts`, `server/config-reload.ts`,
+  `server/bot-box/broker-mcp.ts`, `server/bot-box/box.ts`,
+  `server/host/browser.ts`, `server/instance-fleets.ts`,
+  the driver of the SDK coding engine, `server/composio-sign-in.ts`,
+  `server/routes/composio-users.ts` and `server/routes/secret-cards.ts`
+  have no diff in the range.

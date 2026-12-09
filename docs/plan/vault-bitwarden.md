@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md)
-(batch 11, reference commit `42f86aefd`). Updated on 2026-12-07 (batch 24)
+(batch 11, reference commit `42f86aefd`). Updated on 2026-12-09 (batch 25)
+to commit `551b3a887f`, after the tag v0.1.199: the part "Update to
+`551b3a887f` (v0.1.199 and after)" at the end. Updated on 2026-12-07 (batch 24)
 to commit `741b0e8684`, after v0.1.198 with no tag: the part "Update to
 `741b0e8684` (after v0.1.198)" at the end. Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195. Only what the range from `eb9059671` changes
@@ -605,3 +607,38 @@ no new proposal here.
   The range changes only the widget text of this file.
 - `server/vault-store.ts`, `server/bot-logins.ts`, `server/login-fill.ts`
   and `server/host/secret-cards.ts` have no diff in the range.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f` (after the
+tag v0.1.199 = `e096d48b4c`). No commit of the range changes the Vault
+code or the two providers. This update has no new proposal here.
+
+### New facts
+
+- **P562** (the secrets are a typed field, so they cannot go into the
+  argument list): a value that the Vault filled into a bot's own MCP
+  server travels with the launch of the engine. For one day of `main`
+  (`bfefcb28e6`), the code that keeps the last launch of each bot wrote
+  that value to `engine-launches.json`. Its patterns of secret shapes did
+  not know the names. `d29f7bbd14` keeps no launch with such a server and
+  cleans an older file at load (`server/engine-prestart-saved.ts:27-30`,
+  `:77-86`). Both are inside v0.1.199, so no tagged release wrote the
+  values. A typed secret field with no `Serialize` (P20 of
+  [`write-only-secrets.md`](write-only-secrets.md)) makes this write fail
+  to compile. P1787 of that file asks for an allow list of the values that
+  may go on a command line.
+
+### Lines that moved
+
+- `server/index.ts:748` (the hold of a linked value) is `:747`, and
+  `:3921` (the result of a hand-off) is `:3920`.
+- `server/index.ts`: the two waits for `fresh()` of P561 (`:7765` and
+  `:9638` at `741b0e8684`) are `:7764` and `:9637`. `:14928-14933` of
+  P975 is `:14693-14698`.
+- `server/system-prompt.ts`: `:18-28` does not move. The range changes
+  only `computerPrompt` (`:188`, `:190`).
+- `server/vault-store.ts`, `server/bot-logins.ts`, `server/login-fill.ts`,
+  `server/host/secret-cards.ts`, `server/host/bitwarden-cli.ts` and
+  `server/host/bitwarden-vault.ts` have no diff in the range.

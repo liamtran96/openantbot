@@ -622,3 +622,20 @@ WX numbers go on from `docs/plan/skills.md` (P1689 to P1694).
   (`server/workspace.ts:231`, `:255`). A bot that drops out is indexed in
   full again at its next sync (`:241`). If our runtime keeps that date in
   the store of step 8, it needs no cap. No proposal changes.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". No commit of the range `741b0e8684..551b3a887f` changes the
+behaviour of memory, so this update has no new proposal.
+
+### New facts for the proposals that exist
+
+- **P206, P923, P1695, P1696.** `server/memory-journal.ts`,
+  `server/memory-store.ts`, `server/routes/bot-memory.ts` and
+  `companion/src/routes.ts` have no commit in the range. Their cites do
+  not move.
+- **The cites of `server/index.ts`.** The research file gives the new
+  lines in its table "Cited lines that move" of the section for
+  `551b3a887f`. For example, `ownersAsk` is at `:12900` and `readCrossed`
+  at `:13402`. No proposal changes.

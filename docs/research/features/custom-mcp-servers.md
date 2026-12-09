@@ -56,6 +56,12 @@ it yet. The section "Changes up to `741b0e8684` (after v0.1.198)", at the end
 of this file, has the changes 53 to 55, the old notes and the lines that
 moved. The lines that it makes wrong have a mark in place.
 
+Updated on 2026-12-09 to commit `551b3a887f` (batch 25). This commit is on
+the upstream `main` after the tag v0.1.199 (`e096d48b4c`). The section
+"Changes up to `551b3a887f` (v0.1.199 and after)", at the end of this
+file, has the changes 56 and 57, the old notes and the lines that moved.
+The lines that it makes wrong have a mark in place.
+
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project.
 
@@ -1320,7 +1326,10 @@ completely: `server/mcp-start-time.ts` (8), `src/lib/hosted-mcp-apps.ts`
      protected-resource document means "sign in" (`:37-39`, `:144-184`).
    - A 401 after a Bearer that it sent marks "needs sign-in". A 401 with no
      Bearer only marks "requires sign-in", so a probe never signs anyone
-     out (`server/host/mcp-config.ts:286-290`).
+     out (`server/host/mcp-config.ts:286-290`). (Changed in v0.1.199: a
+     refused Bearer first gets one refresh and one more probe. Only a
+     renewed token that the server refuses again marks "needs sign-in",
+     `server/host/mcp-config.ts:289-297`. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", change 56.)
 8. When the test passes, the window sends PATCH `{enabled: true}`
    (`McpServersPanel.tsx:215-236`). A click on the switch in the next 1.5 s
    is ignored ("{name} is on: it passed its test a moment ago.", `:54`,
@@ -1838,7 +1847,10 @@ session (`server/index.ts:4622-4623`).
 6. A new sign-in during a refresh wins. The late reply is ignored
    (`:494`, `:497`).
 7. After an engine gets a 401, `tokenRefused` forces a refresh, at most once
-   in 60 s (`:416-426`).
+   in 60 s (`:416-426`). (At `551b3a887f`: `:450-458`, and
+   `REFUSED_RENEW_MS` is `:54`. Since v0.1.199 the Test of Settings, of a
+   bot and of the Team Cloud check also calls it. See the section "Changes up to `551b3a887f` (v0.1.199 and after)", change
+   56.)
 8. A server whose token cannot be refreshed is dropped from the turn (`:851`).
 
 **Sign out** deletes the record first and then revokes the token, best
@@ -2461,7 +2473,9 @@ From the update to `26a102f16` (v0.1.195):
 ## 9. Not verified
 
 - The admin scope that guards `/api/mcp/servers*`. The route file does no
-  scope check.
+  scope check. (Since v0.1.199, on a packaged desktop, a loopback
+  `GET /api/mcp/servers` with no session needs the desktop capability.
+  See the section "Changes up to `551b3a887f` (v0.1.199 and after)", change 57. The scope of a session is still not verified.)
 - The path "a schema-invalid `config.json` loads as `{}`, and the next Add
   replaces the whole `mcpServers` map". It is derived from
   `server/config.ts:543-546`, `:698-713`, `:932-934` and
@@ -2934,3 +2948,209 @@ These files did not change in the range: `server/mcp-registry.ts`,
   `2d13d4193d`, `900da38195`, `6d20303b69`, `5fba4afc6a`, `93a473ee5d`,
   `adbf675dcf`, `258bb4dfda`, `482be8c488` and the other commits of
   `server/index.ts` in the range.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+The range is `741b0e8684..551b3a887f` on the upstream `main`. The tag
+v0.1.199 (`e096d48b4c`) is inside the range. Each line number in this
+section is at `551b3a887f`, unless it names another commit. Batch 25 gave
+two commits of the range to this file: `6dc967dce3` and the "MCP listing
+auth" part of `016ad5873d`. Both are in v0.1.199
+(`git merge-base --is-ancestor`). This update read their backend diffs and
+checked each cited line of `server/index.ts` by its content. It mapped the
+cited lines of the other changed files by the diff. The report is
+`.research/mcp.md` in the batch-25 worktree.
+
+56. **The Test renews a refused sign-in before it ends it**
+    (`6dc967dce3`, #8557). Before, the Test of a URL server that sent a
+    Bearer and got a 401 called `markNeedsSignIn` at once. That dropped
+    the tokens, also the refresh token. Section 3.1 item 7 is marked in
+    place.
+    1. The Test probes the server (`server/host/mcp-config.ts:285-288`).
+       When the answer is "auth required" for a URL server (`:289`):
+    2. If the Test sent a Bearer, it calls `oauth.tokenRefused`
+       (`:292`). This is the same call as after a 401 of an engine
+       (section 3.7, Refresh item 7).
+    3. `tokenRefused` gives one of four outcomes
+       (`server/mcp-oauth.ts:46`, `:450-458`):
+       - `"refreshed"`: the refresh worked;
+       - `"ended"`: the server refused the refresh, or the token expired,
+         or the record already needs a sign-in;
+       - `"again"`: a refresh after a refusal ran less than 60 s before
+         (`REFUSED_RENEW_MS`, `:54`, `:454`);
+       - `"unknown"`: no record, or the refresh failed in another way.
+    4. Only on `"refreshed"`, the Test reads the renewed server entry
+       (`withMcpSignIn`) and probes again with it
+       (`server/host/mcp-config.ts:293-294`).
+    5. The Test marks "needs sign-in" only when it got a renewed token and
+       the server refused that token too (`:295`, `:297`). A refresh that
+       the server refused ends the sign-in in the refresh itself.
+    6. A Test that sent no Bearer still marks only "requires sign-in", and
+       never signs anyone out (`:290`, `:296`).
+    7. The Test has three callers. All three get the change:
+       - Settings: `POST /api/mcp/servers/<name>/test`
+         (`server/routes/mcp-servers.ts:107`);
+       - the `mcp_server` tool of a bot, action `test`
+         (`server/routes/internal-mcp.ts:447`). On "auth required" the bot
+         hears "Test: needs sign-in. Call mcp_server with action sign_in
+         ..." (`:465`);
+       - the background check of a Team Cloud
+         (`server/host/connection-health-host.ts:103`).
+    8. Tests: `server/host/mcp-config.test.ts:202-238` (the refresh
+       passes; another Test renewed it in the last 60 s; the refresh is
+       refused; the renewed token is refused) and
+       `server/index.test.ts:9128-9165` (a refresh that failed on the
+       network keeps the sign-in).
+    - Derived from the code, not run: on `"again"` and `"unknown"` the
+      Test shows "auth required", and the sign-in stays "signed in". So
+      two Tests within 60 s of a real refusal show "sign in" while the
+      list of servers still says "signed in".
+    - Problem of changelog section 5: it fixes a case of "Sign-in to an
+      engine …": a brief refusal no longer counts as signed out, as in
+      v0.1.177 and v0.1.178.
+57. **The list of servers needs the desktop capability on a packaged
+    desktop** (`016ad5873d`, "MCP listing auth"). The commit says: "On a
+    packaged desktop, GET /api/mcp/servers returned each server's URL and
+    arguments as saved, so any local process, a bot's shell included,
+    could read keys kept in them without the desktop's capability."
+    1. `GET /api/mcp/servers` answers with the saved entries of all
+       servers, with their addresses, commands and arguments
+       (`server/routes/mcp-servers.ts:81-83`).
+    2. `mutatingPublicRoute` now holds this route, with the address of a
+       webhook and the password of a Local VM: "Hand out a stored secret
+       to a loopback reader" (`server/request-auth.ts:711-714`).
+    3. A loopback request with no session and no desktop header to such a
+       route gets 403 with the text key `serverError.auth.desktopOrPaired`
+       (the locale text was not read in this update). This applies only when the server holds a desktop
+       capability (`options.loopbackMutationToken`, `:805-807`), so only on
+       the packaged desktop. On a headless server, loopback rules do not
+       change.
+    4. Two routes stay open to a loopback reader, because they hold no
+       secret (`server/request-auth.test.ts:493-494`):
+       - `GET /api/bots/<id>/mcp-servers` gives only the name, `enabled`,
+         `on` and `offFor` of each server. Its comment says "built field
+         by field, never spread" (`server/routes/mcp-servers.ts:17-26`,
+         `:92-96`);
+       - the state of a sign-in flow,
+         `GET /api/mcp/servers/<name>/sign-in/<flow id>`.
+    5. Tests: `server/request-auth.test.ts:486-496` and
+       `server/request-auth.e2e.test.ts:68-88` (a real server: with no
+       desktop header 403 and no key in the body; with it 200 and the
+       key).
+    - Problem of changelog section 5: "A secret or an access right in the
+      wrong place". Section 8 item 15 (the loopback owner gap) is the same
+      kind of gap, for writes.
+
+Small changes:
+
+- From the notes of batch 25 (`store/D-settings.md:7`, `:171`), read at
+  `551b3a887f`, the diffs not read: between `bfefcb28e6` and `d29f7bbd14`,
+  `engine-launches.json` could keep the launch of a bot's own MCP servers
+  with their keys. Both commits are in v0.1.199, so no release had the
+  gap. Now a launch that mounts the
+  `custom` server is never kept (`server/engine-prestart-saved.ts:27-30`,
+  `:45`). A file that an earlier build wrote is cleaned at once, and the
+  file is written again with mode 0600 (`:77-85`). A workspace backup
+  leaves out `engine-launches.json` (`server/workspace-backup.ts:49-50`).
+- From the notes of batch 25 (`store/C-server.md:56`, `:186`), read at
+  `551b3a887f`, the diff of `bfefcb28e6` not read: on a Claude turn, the
+  stdio proxy of a person's own server (the gate) can answer the first
+  lists of the CLI from the answers of the last start, while the real
+  server starts (`server/mcp-list-front.ts:1-11`,
+  `server/mcp-list-cache.ts:1-6`, `:61-70`, `server/drivers/claude.ts:812`).
+  - A saved list never makes a tool callable. A call waits for the real
+    list, at most `OMB_MCP_LIST_WAIT_MS` (90 s by default)
+    (`server/mcp-list-front.ts:9-10`, `:20-24`).
+  - A record is used for at most 7 days (`LIST_MAX_AGE_MS`, `:23`). It is
+    not written when a credential value of the proxy is in it (`:95-97`).
+  - The gate removes `OMB_MCP_LIST_CACHE` from the environment of the
+    real server (`server/mcp-gate.ts:247`).
+  - An observer mount of the gate (the mount that an MCP app view uses)
+    gets no list cache file. The comment says that "an MCP app's view
+    needs the live handshake", so such a mount always waits for the real
+    server (`server/mcp-gate.ts:403-405`). The chat-apps reader of batch
+    25 found this, and the lead checked the lines.
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 25 `store/D-settings.md:7`, `:171`: `engine-launches.json` kept the keys of a bot's own servers | applied (small changes) |
+| batch 25 `store/C-server.md:56`, `:186`: `OMB_MCP_CLOCK_DIR`, `OMB_MCP_LIST_CACHE` and `OMB_MCP_LIST_WAIT_MS` | applied for the list front (small changes). `OMB_MCP_CLOCK_DIR` (`server/mcp-start-clock.ts:9`) is a timing record: not read |
+| batch 25 `store/C-server.md:9`, `:66`, `:180`: `mutatingPublicRoute` adds `GET /api/mcp/servers` | applied as change 57 |
+| batch 24 `security/bot-box.md:198`, `security/security.md:173`: a reload revokes changed grants | already in the file (change 54) |
+| batch 24 `engines/FINAL.md:192`, `engines/acp.md:109`, `security/lead.md:141`: MiniMax Code loads its own servers | already in the file (change 55) |
+| batch 24 `security/connected-apps.md:107`: `MAX_MCP_SERVERS_TOTAL` | already in the file (change 44) |
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`. The cites of `server/index.ts` were
+found by their text. Some of them had moved before `741b0e8684`, and the
+right column gives the line of the text that the sentence names:
+
+| Cite in this file | Line at `551b3a887f` |
+|---|---|
+| `server/index.ts:1354` (`startsServers`, `customMcp`) | `:1356` |
+| `server/index.ts:1358` (`McpOAuthManager`, `onRefresh`) | `:1357` (the manager), `:1360` (`onRefresh`) |
+| `server/index.ts:1927-1932` (`reconcileParkedNode`, `parkedAnswer`) | `:1924-1929` |
+| `server/index.ts:2013-2025` (`stopCards`) | `:2011-2023` (the connector card at `:2016`) |
+| `server/index.ts:2868-2874` (`toolScopeForTurn`) | `:2867-2873` |
+| `server/index.ts:4622-4623` (logout cancels the flows) | `:4619` (`mcpOAuth.revokeOwner`) |
+| `server/index.ts:6378` (`engineFailed`) | `:6359` |
+| `server/index.ts:6392`, `:6391` (a tool step counts) | `:6390` |
+| `server/index.ts:7774`, `:9646` (the prepare of the turn) | `:7764`, `:9637` |
+| `server/index.ts:7766`, `:7765`, `:7791-7792` (`turnMcp`, `lentMcp.mounts`) | `:7764-7765` |
+| `server/index.ts:9638` | `:9637` |
+| `server/index.ts:11679-11682` (`persistMcpServers`) | `:11633-11636` |
+| `server/index.ts:12182` (the reload signal) | `:12181` |
+| `server/host/mcp-config.ts:286-290` | `:289-297` (change 56) |
+| `server/mcp-oauth.ts:416-426` | `:450-458` |
+
+The rows below were mapped by the diff from `741b0e8684`, not by their
+content. A cite that was already wrong at `741b0e8684` stays wrong:
+
+| Cite in this file | Line at `551b3a887f`, by the diff |
+|---|---|
+| `server/drivers/chat-mcp-tools.ts:88`, `:148-153`, `:206-229`, `:275-289` | `:92`, `:168-173`, `:226-249`, `:295-309` (from 17: +2, from 77: +4, from 110: +13, from 143: +20) |
+| `server/drivers/chat-mcp-tools.ts:543`, `:556`, `:562-567`, `:577-594`, `:584-589` | `:563`, `:576`, `:582-587`, `:597-614`, `:604-609` |
+| `server/drivers/chat-mcp-tools.ts:631`, `:676`, `:705-719`, `:742-744` | `:651`, `:696`, `:725-739`, `:762-764` |
+| `server/drivers/chat-mcp-tools.ts:777-779`, `:803-810`, `:826-829`, `:884-895`, `:926-929` | `:811-815`, `:839-846`, `:862-865`, `:930-941`, `:972-975` |
+| `server/mcp-gate.ts:45`, `:49`, `:51-53`, `:191-200`, `:229-233` | `:47`, `:51`, `:53-55`, `:193-202`, `:231-235` |
+| `server/mcp-gate.ts:291-426`, `:298`, `:310-323`, `:363` | `:295-438`, `:303`, `:315-328`, `:368` |
+| `server/mcp-gate.ts:410-412`, `:420-426`, `:432-435`, `:438`, `:465` | `:422-424`, `:432-438`, `:444-447`, `:450`, `:477` |
+| `server/mcp-tool-menu.ts:36-39`, `:43-70`, `:50`, `:59-62` | `:41-44`, `:48-80`, `:58`, `:68-72` (the order now puts pinned servers first) |
+| `server/tool-schema-profile.ts:351-359`, `:463-467` | `:360-369`, `:473-477` |
+| `server/connector-proxy.ts:37-38` | `:39-40` |
+| `server/drivers/pi-mcp-servers.ts:38`, `:47-49` | `:45`, `:54-56` |
+| `server/drivers/pi-mcp-extension.ts:12` | `:11` |
+| `server/drivers/openai-chat.ts:613-614` | `:615-616` |
+| `server/drivers/antigravity-acp.ts:786-797`, `server/drivers/antigravity.ts:221` | `:790-801`, `:227` |
+
+The cited lines of these changed files do not move: `electron/main.mjs`,
+`server/bot-box/env.ts`, `server/config-backup.ts`, `server/config.ts`,
+`server/drivers/claude.ts`, `server/drivers/pi.ts`,
+`server/harness-mcp-proxy.ts`, `server/mcp-bridge.ts`,
+`server/request-auth.ts` (the cites of this file), `server/setup-import.ts`,
+`server/system-prompt.ts`, `server/workspace-backup-policy.ts` and
+`shared/setup-import.ts`.
+
+### Not verified in this update
+
+- `37e62952ef` (#8982, in v0.1.199) changes how the chat drivers and Pi
+  start the person's servers: a 3 s start grace before the first request,
+  a lazy catalog of MCP tools, a direct MCP client in Pi, and tool calls in
+  parallel. New files: `server/drivers/chat-direct-mcp.ts`,
+  `server/drivers/mcp-lazy-catalog.ts`, `server/drivers/pi-direct-mcp.ts`,
+  `server/drivers/chat-parallel-tools.ts`. Batch 25 did not give it to
+  this file. Section 3.4 and the cites of `chat-mcp-tools.ts` and
+  `mcp-tool-menu.ts` may now miss facts.
+- `db1507639c` (Antigravity, "Gemini-safe enums"), `3da8392808` (Claude
+  session names) and `bfefcb28e6` change cited files. Only the lines were
+  mapped.
+- The rows of "Lines that moved" that are mapped by the diff. Some cites
+  of this file had moved before `741b0e8684`, for example
+  `server/drivers/chat-mcp-tools.ts:584-585` (the bridges).
+- Whether a paired session with the `client` scope can read
+  `GET /api/mcp/servers`.
+- Whether the Settings window shows "signed in" after a Test that got
+  `"again"`.

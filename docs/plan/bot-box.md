@@ -27,6 +27,11 @@ the reference project.
   facts for P868 (its predicted failure came), P582, P583, P584, P585,
   P1547 and P61, and the lines that moved, are in the part "Update to
   `741b0e8684` (after v0.1.198)" at the end.
+- **Updated on 2026-12-09 to commit `551b3a887f` (v0.1.199 and after,
+  batch 25).** One new proposal, P1778 (the main session gives its
+  P-number). New facts for P576, P581, P869, P61 and P508, and the lines
+  that moved, are in the part "Update to `551b3a887f` (v0.1.199 and
+  after)" at the end.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -1054,3 +1059,111 @@ From `68e42e6e61` to `741b0e8684`, for the cites of this file:
   is `:127-133`, `:125-133` is `:132-140`, `:140-152` is `:147-159`.
 - `server/bot-box/broker-mcp.ts`: `:34-39` is `:46-49`. `:57` is `:67`,
   `:59` is `:69`, `:95` is `:105`.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f`. The
+release v0.1.199 (`e096d48b4c`) is inside the range. `affd470475` came
+after it, so no release has it yet.
+
+### New proposal
+
+The main session gives the P-number.
+
+- **P1778 (the box step of P576 b, refines P869; it applies to a server, and
+  we have no Local VM: P308). The socket of a container engine is held by
+  a host service behind the harness gate. No bot process reaches it,
+  boxed or not.** The server starts a desktop through that service. A bot
+  process gets no socket path, no client program and no
+  `CONTAINER_HOST`. Then a Local VM and the box can be on at the same
+  time.
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:** the Podman installer's `--local-vm`
+    binds the socket folder of the user's Podman into the service
+    container at `/run/omb-podman`, with a Podman client at
+    `/usr/local/bin/podman` (`deploy/podman/install.sh:397-399`). Under
+    that service the box is off by default
+    (`server/bot-box/detect.ts:87`, `install.sh:490`), and the unit says
+    that bots run unboxed (`install.sh:479-483`). So each bot process can
+    reach the socket. The unit itself says: "That socket controls every
+    container of this user" (`install.sh:394-395`). By inference, a bot
+    can then start a container that binds the user's home on the host. The
+    reference refuses a Local VM inside the box, because such a socket
+    "would be root-equivalent" (`server/local-vm-box.ts:1-3`, `:28-29`).
+    So it refuses the socket where the box could hide it (`/run` is a
+    `tmpfs` in the box, `server/bot-box/plan.ts:258`), and gives it where
+    no box runs. The release problem: "A secret or an access right in the
+    wrong place" (`changelog.md` section 5; v0.1.113 "Web pages no longer
+    get owner access", v0.1.181). No release names this case, because the
+    commit is after v0.1.199.
+  - Options:
+    - a. Follow the reference: the socket is in the server's container,
+      and the person runs the service as a user that runs nothing else.
+    - b. A host service holds the socket. It takes only the requests of
+      the server: start, stop and inspect one desktop with a fixed image
+      and a fixed set of mounts. (Recommended for a server.)
+  - Our design for b: the pattern of P869. A type in `bot-engine` owns the
+    connection to the container engine. The process runner of step 9 never
+    passes its path or its variables to a child: a test spawns a fake bot
+    process and checks that its environment has no `CONTAINER_HOST` or
+    `DOCKER_HOST`, and that the plan of a box has no line for the socket
+    folder. The refusal of a desktop when this cannot hold is a typed
+    refusal (P581), and its text names the engine that it found (Podman or
+    Docker), not always "Docker".
+
+### New facts for open proposals
+
+- **P576 (what our desktop does about the box).** The reference now has
+  one more server with no box: the Podman service. The box stays off there
+  unless `OMB_BOT_BOX` is set (`server/bot-box/detect.ts:47-49`, `:87`).
+  With `--local-vm`, that server gets a container engine too. This
+  supports option b for a server: a server that runs a Local VM needs the
+  rule of P1778, with or without a box.
+- **P581 (a box that is wanted but off is a typed refusal).** The Local VM
+  in the box is still refused with 409 `bot_box` when the mount is made
+  (`server/local-vm-box.ts:22-32`, the throw at `:29`). Its text names
+  "the Docker socket" also on Podman (`:11-12`).
+- **P869 (a helper that a boxed engine needs is a host service).** The
+  Local VM is a second case. The server drives the container engine
+  itself (`server/container-computer.ts:801-802`), but the socket is in
+  reach of the bots because the box is off. P1778 asks for the same host
+  service.
+- **P61 and P508 (the allow list of environment variables).**
+  - Main was red for 14 commits: `d4b921748a` read
+    `OMB_TEST_LOOPBACK_CLOUD` in production code
+    (`server/routes/bot-link.ts:69`) with no box decision, until
+    `66d931cf01` put it on the server-only list
+    (`server/bot-box/env.test.ts:58`). Both are in v0.1.199. The release
+    problem "Tests that fail by chance, and a red main branch"
+    (`changelog.md` section 5) has this as a new example. The guard is a
+    test that reads the source (`env.test.ts:72-78`, `:152-159`), not a
+    type, so a new name breaks main after its merge, not at its build.
+  - `affd470475` put its new name `OMB_LOCAL_VM_PATH_MAP` on the
+    server-only list in the same pull request (`env.test.ts:47`).
+  - The server-only list has 333 entries at `551b3a887f`
+    (`env.test.ts:9-67`), and `OMB_COMPOSIO_WEB` is in it two times
+    (`:13`, `:36`). Nothing refuses a second entry. A decision next to each
+    variable, as P61 proposes, has no list to keep.
+  - The test asks only about `OMB_` names. `CONTAINER_HOST` (P1778) is not
+    one, and it is not on the allow list of the box
+    (`server/bot-box/env.ts:6-19`, `:48-53`). An unboxed spawn starts from
+    the environment of the server (`server/procs.ts:405-406`), and no strip
+    list names it (`server/credential-env.ts:5-48`). This is more evidence
+    for an allow list on each process, boxed or not.
+  - `bfefcb28e6` (owned by another worktree) adds `OMB_MCP_CLOCK_DIR` to
+    the names that pass the box (`server/bot-box/env.ts:32`).
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for the cites of this file:
+
+- `server/container-computer.ts`: `:783` is `:781`. Lines 35 to 571 move
+  by 1, and each line from 577 moves by -2.
+- `server/local-vm-box.ts`: `:21-28` (P581 at `238f2c67e`) is `:22-32`,
+  with the throw at `:29`.
+- `server/bot-box/env.test.ts`: `:9-66` is `:9-67`. Each line
+  from 10 moves by 3, so `:14` and `:17` (P61 at `54a74441f`) are `:17`
+  and `:20`.
+- `server/bot-box/env.ts`, `plan.ts`, `box.ts`, `bridge.ts`,
+  `egress-gate.ts` and `broker-mcp.ts`: no line moves in the range.

@@ -66,6 +66,14 @@ self-check.
   Node bridge under Electron, the hint for the browser libraries) and the
   notes of batches 23 and 24 for this file. Each fact there is at
   `741b0e8684`. Only those commits were read for this file.
+- Updated on 2026-12-09 (batch 25) to commit `551b3a887f` (the upstream
+  main of 2026-12-08, after the tag v0.1.199, `e096d48b4c`). The section
+  "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
+  file has two commits of the range (the Local VM on the Podman service,
+  and one name in the test of the environment), one commit of another
+  owner that changes `env.ts`, and the notes of batches 24 and 25 for this
+  file. Each fact there is at `551b3a887f`. Only those commits were read
+  for this file.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -307,7 +315,8 @@ no VPS, a new container, and a child that stops.
 
 **The Local VM under the box** (`ed020447b`). `server/local-vm-box.ts` did
 not change since `42f86aefd`. It throws 409 `bot_box` when the mount is
-made (`server/local-vm-box.ts:21-28`). A search of `server/index.ts` for
+made (`server/local-vm-box.ts:21-28`; `:22-32` with the throw at `:29` at
+`551b3a887f`). A search of `server/index.ts` for
 `botBox`, `bot_box` and `LOCAL_VM_IN_BOX`, and of `server/` for
 `boxOn|botBox\.enabled\(\)` (tests left out), found no earlier check. No
 other user of `botBox.enabled()` refuses the Local VM, and
@@ -467,7 +476,7 @@ other changes are in files that this file cites around the box.
    (`2576853d6`, `2bfb07681`). `OMB_BOAT_SIGN_IN`
    (`server/bot-box/env.test.ts:14`) and `OMB_CARTESIA_API_KEY` (`:17`) are
    in the server-only set. No line moves. The set has about 308 names
-   (`:9-66`), not 306. The box passes names from an allow list, so these
+   (`:9-66`), not 306. At `551b3a887f` it has 333 entries (`:9-67`) (changed after v0.1.198: see the section "Changes up to `551b3a887f`"). The box passes names from an allow list, so these
    names never reached a box. Problem of `changelog.md` section 5: none
    fixed. It is one more example of the upkeep of the `OMB_` part (P61 and
    P508 in section 8).
@@ -518,7 +527,8 @@ other changes are in files that this file cites around the box.
    the wrong place": a value for the server only does not reach the bots.
 5. **A Local VM on Linux Docker gets a name for the host** (`bc9ccf459`).
    `containerRunArgs` adds `--add-host host.docker.internal:host-gateway`
-   for Docker on Linux only (`server/container-computer.ts:783`; test
+   for Docker on Linux only (`server/container-computer.ts:783`; `:781`
+   at `551b3a887f`, see the section "Changes up to `551b3a887f`"; test
    `server/container-computer.test.ts:1300-1313`). The name adds no reach:
    the docs say that a desktop made before can use the gateway address
    directly (`apps/docs/content/docs/computers/local-vm.mdx:74`). No port
@@ -610,6 +620,8 @@ with no `engine`. The relay forward moves from `:643-644` to `:644-645`.
    `container=podman` or a set `OMB_PODMAN_SERVICE` (`:47-48`). The
    comment says that the self-check and the profiles are proven under
    Docker only (`:44-46`).
+   After v0.1.199, `--local-vm` of the Podman installer puts the socket of
+   the user's Podman in that container, where this step keeps the box off (changed after v0.1.198: see the section "Changes up to `551b3a887f`").
 4. The platform is not Linux: off, reason `not-linux` (`:88`). The steps
    after this one did not change.
 
@@ -1660,7 +1672,8 @@ The test "every OMB_ name the server knows has a decision"
 fails on an `OMB_` name that is on neither list. The server-only list in the
 test has about 306 names (`env.test.ts:9-66`). At `54a74441f` it has about
 308, with `OMB_BOAT_SIGN_IN` and `OMB_CARTESIA_API_KEY` (changed in
-v0.1.190). There is no such test for the prefixes.
+v0.1.190). At `551b3a887f` it has 333 entries (`env.test.ts:9-67`), and a
+production name with no decision made main red for 14 commits (changed after v0.1.198: see the section "Changes up to `551b3a887f`"). There is no such test for the prefixes.
 
 ### 3.5 The egress gate
 
@@ -2258,7 +2271,8 @@ The limits that apply to a boxed bot are outside the box:
   into words (`server/drivers/acp/exit-report.ts:14-24`).
 - With the box on, the Local VM computer (Docker) is refused at once with
   409 and code `bot_box`: "The Local VM needs the Docker socket, which the
-  bot box does not expose" (`server/local-vm-box.ts:11-12`, `:21-29`). The
+  bot box does not expose" (`server/local-vm-box.ts:11-12`, `:21-29`; at
+  `551b3a887f` the function is `:22-32` and the throw `:29`). The
   reason: the Docker socket "would be root-equivalent" (`:1-3`). It is all
   or nothing for the server. Correction at `238f2c67e`: the refusal comes
   when the mount is made, not at once. In the claimed path the turn first
@@ -2270,10 +2284,13 @@ The limits that apply to a boxed bot are outside the box:
   finds no check of the Local VM before the mount.
 - At `54a74441f` a new Local VM on Linux Docker gets
   `--add-host host.docker.internal:host-gateway`
-  (`server/container-computer.ts:783`). It is a name for the gateway of
+  (`server/container-computer.ts:783`; `:781` at `551b3a887f`). It is a name for the gateway of
   the host, which the desktop could reach before. The box still refuses
   the Local VM (`server/local-vm-box.ts` has no diff) (changed in
   v0.1.190).
+- After v0.1.199 the Podman installer of the reference can run the Local
+  VM on its service with `--local-vm`, and bots there run with no box.
+  The socket of the user's Podman is then in reach of each bot process (changed after v0.1.198: see the section "Changes up to `551b3a887f`").
 
 ### 3.16 What this file adds to the files that are done
 
@@ -2872,6 +2889,9 @@ from the update to `26a102f16`" of [`../../plan/bot-box.md`](../../plan/bot-box.
 - At `238f2c67e`: whether a Cloud home or a Team Cloud has a container
   runtime, so that the Local VM path of section 3.15 can run there at all.
   A self-hosted Linux server with `OMB_BOT_BOX=1` and Docker can run it.
+  At `551b3a887f` the Podman service with `--local-vm` has a container
+  runtime, but there the box is off by default, so the 409 of the box
+  does not come (changed after v0.1.198: see the section "Changes up to `551b3a887f`").
 - At `238f2c67e`: whether the VPS proxy child on the host needs the full
   environment of the server, or only `PATH` and its SSH settings
   (`server/vps-computer-rpc.ts:173`).
@@ -3224,7 +3244,8 @@ are now:
 
 A Local VM is not a bot box (section "Changes up to `54a74441f`"). This
 fact is about a secret near it. The run command of a Local VM has
-`-e VNC_PW=<password>` (`server/container-computer.ts:805-806`). When an
+`-e VNC_PW=<password>` (`server/container-computer.ts:805-806`; `:803-804`
+at `551b3a887f`, see the section "Changes up to `551b3a887f`"). When an
 update of the desktop fails, the text of the failure goes to a card, to
 the turn note of the bot and to the log (`server/desktop-updates.ts:208`,
 `:225`). Now `failureText` masks the value of `VNC_PW=` first
@@ -3300,3 +3321,259 @@ From `68e42e6e61` to `741b0e8684` (hunk headers of `git diff -U0`):
   that the bot starts. No test covers it.
 - Which other engines run an SDK over `fetch` in the box and still get no
   switch. Only the two named engines were read.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This update reads the commits from `741b0e8684` to `551b3a887f`
+(2026-12-08, the upstream main) that change the box or the parts around
+it. The release v0.1.199 (`e096d48b4c`) is inside the range. Each line
+number in this section is at `551b3a887f`. One reader read each diff
+completely, and the changed functions with their callers and their tests.
+It also checked the notes that batches 24 and 25 left for this file.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The Podman installer gets `--local-vm`. The service container gets the socket folder of the user's Podman at `/run/omb-podman`, a pinned Podman client at `/usr/local/bin/podman`, `CONTAINER_HOST` and `OMB_LOCAL_VM_PATH_MAP`. The server names the folder of a desktop by its path on the host | `affd470475` (#9110) | after v0.1.199 | `deploy/podman/install.sh:332-415`, `:490`; `server/container-host-path.ts:1-12`; `server/container-computer.ts:573`, `:801-802`; tests `server/container-computer.test.ts:374-401`, `scripts/testing/podman-installer.test.ts` | 3.15, "Who tries the box, and who refuses", 9 |
+| `OMB_LOCAL_VM_PATH_MAP` is server-only in the test of the environment | `affd470475` | after v0.1.199 | `server/bot-box/env.test.ts:47` | 3.4 |
+| `OMB_TEST_LOOPBACK_CLOUD` is server-only in the test of the environment. The test failed on main without it | `66d931cf01` (#9032) | v0.1.199 | `server/bot-box/env.test.ts:58`; reader `server/routes/bot-link.ts:69` | 3.4 |
+| One more `OMB_` name passes the box, and two more are server-only (owned by another worktree) | `bfefcb28e6` (#8996) | v0.1.199 | `server/bot-box/env.ts:32`; `server/bot-box/env.test.ts:10-12`; `server/mcp-start-clock.ts:9` | 3.4 |
+| A stored office site in the old leading-zero form matches no connector, so the box gate uses its own policy for it (a fact from the security reader) | `e46ad1b918` (#8961) | v0.1.199 | `server/network-connectors.ts:213-218`; `server/bot-box/egress-gate.ts:74`, `:108`; `server/bot-box/box.ts:397` | 3 (egress gate) |
+
+### 1. The Local VM on the Podman service (`affd470475`)
+
+The commit text names the problem. The rootless Podman service of the
+reference has no container client. So Settings, Local VM said "Install a
+supported container runtime first", also on a machine with Podman. The
+installer now has `--local-vm` and `--no-local-vm`. A run with neither
+keeps what the unit already does (`deploy/podman/install.sh:141-143`).
+
+What `--local-vm` does:
+
+1. It refuses before a change: a machine that is not x86-64, a host with
+   SELinux, and a server image that does not know `OMB_LOCAL_VM_PATH_MAP`
+   (`install.sh:336-341`).
+2. It starts the Podman socket of the user with `systemctl --user enable
+   --now podman.socket` (`:352-353`).
+3. It places the client `podman-remote` 5.8.3 in `<install folder>/bin`.
+   The download has a pinned SHA-256 (`:43-44`, `:365-375`), or the person
+   names a copy with `OMB_INSTALL_PODMAN_REMOTE` (`:356-360`).
+4. It writes four lines into the unit (`:397-400`):
+   - `Volume=$SOCKET_DIR:/run/omb-podman`. The folder of the socket, not the
+     socket, because systemd makes a new socket at a restart of
+     `podman.socket` (`:342-343`).
+   - `Volume=$CLIENT:/usr/local/bin/podman:ro`.
+   - `Environment=CONTAINER_HOST=unix:///run/omb-podman/podman.sock`.
+   - `Environment=OMB_LOCAL_VM_PATH_MAP=/data:$DATA_DIR`.
+5. The comment of the unit says: "That socket controls every container of
+   this user: use a user that runs nothing else" (`:394-395`).
+6. A new client takes a restart, because the unit binds the file. The
+   installer writes a marker `<client>.restart` before it moves the new
+   client in, and removes the marker only after the restarted server
+   answers. So a run that stops between the two still restarts on the next
+   run (`:348-350`, `:378-385`; test "A run that places a new client and
+   stops before the restart").
+7. `--no-local-vm` and `--uninstall` print how to remove the desktops that
+   still run, and how to stop the socket (`:409-415`).
+
+The server side is one function. `engineHostPath`
+(`server/container-host-path.ts:7-12`) reads `OMB_LOCAL_VM_PATH_MAP` as
+`<path here>:<path on the host>`. With exactly two absolute parts, a path
+that is the first part or below it gets the second part in its place. Else
+the path stays as it is (`:9-11`). Two callers use it:
+
+- The bind of the desktop's folder in `containerRunArgs`
+  (`server/container-computer.ts:801-802`). The container engine runs on
+  the host, so it needs the host path of the folder, not `/data`.
+- The check that the folder of a running desktop is the right one
+  (`dockerWorkspaceMountIsSafe`, `:573`). Without the map a desktop on the
+  Podman service would show as "unsafe".
+
+The test `server/container-computer.test.ts:374-401` checks the map, a path
+outside it (`/database/vm-home` stays), a map with three parts, and the
+`--mount` argument with the map set.
+
+### 2. The socket and the box
+
+The box and the Local VM still cannot be on at the same time:
+
+1. Under the Podman service the box is off by default. The unit sets
+   `OMB_PODMAN_SERVICE` (`install.sh:490`), and `detectBox` gives the
+   reason `podman` when `OMB_BOT_BOX` is not set
+   (`server/bot-box/detect.ts:47-49`, `:87`). The comment of the unit says
+   that "bots run unboxed beside the data folder that holds the engines'
+   logins" (`install.sh:479-483`).
+2. With the box on, `/run` in the box is a `tmpfs` (`server/bot-box/plan.ts:258`),
+   so the socket folder is hidden. `CONTAINER_HOST` is not on the allow list
+   of the box: no name and no prefix matches it
+   (`server/bot-box/env.ts:6-19`, `:48-53`). But with the box on, the mount
+   of a Local VM is refused with 409 `bot_box` (`server/local-vm-box.ts:28-29`).
+   Its reason: such a socket "would be root-equivalent" (`:1-3`). Its text
+   still names "the Docker socket" (`:11-12`), also for Podman.
+3. So `--local-vm` works only with the box off. Then each bot process in
+   the service container can reach `/run/omb-podman/podman.sock`, and the
+   client is on its `PATH` at `/usr/local/bin/podman`. A process does not
+   need `CONTAINER_HOST` for this: it can name the socket itself.
+
+What a bot gets from the socket, by inference from the comment of the unit
+(`install.sh:394-395`): it can start, stop and remove each container of
+that user. It can also start a container that binds a folder of the user's
+home on the host. Before `--local-vm`, a bot on the Podman service could
+reach the data folder and the host network (`install.sh:479-483`). With
+`--local-vm`, it can probably reach each file of that user on the host.
+Nobody ran this.
+
+Whether `CONTAINER_HOST` itself reaches a bot's process is not verified. An
+unboxed spawn starts from the environment of the server
+(`server/procs.ts:405-406`). The strip lists of the drivers do not name it
+(`server/credential-env.ts:5-48`). Each driver builds its own environment,
+and those builds were not read.
+
+The reference refuses the socket in the box, where the box could hide it,
+and gives it to the Podman service, where no box runs. The documentation
+of the commit says that preparing the image and opening a desktop on the
+Podman service were not run yet (`docs/self-hosting.md:378-380`, read only
+for context).
+
+### 3. The environment test
+
+- `66d931cf01` adds `OMB_TEST_LOOPBACK_CLOUD` to the server-only names
+  (`server/bot-box/env.test.ts:58`). The commit text: `d4b921748a` (#8993)
+  "added the test-only variable without a box decision, so
+  server/bot-box/env.test.ts fails on main".
+  - The name is read in production code: a server may dial My Cloud over
+    plain http only when it is `1` (`server/routes/bot-link.ts:69`). The
+    comment says "a test's own switch, which no install sets". The test
+    launcher passes it on (`scripts/control-omb.ts:180-181`).
+  - The test reads each `OMB_` name in the files of `server`, `shared`,
+    `packages`, `enterprise/server` and `electron`, except tests and
+    `/testing/` (`env.test.ts:72-78`). A name that is on neither list
+    fails it (`:152-159`). So a name read only in a test file needs no
+    decision.
+  - Main was red for 14 commits on the path from `d4b921748a` (2026-12-07
+    21:49 +0530) to `66d931cf01` (2026-12-08 03:04 +0530). Both are in
+    v0.1.199.
+- `affd470475` put its own new name, `OMB_LOCAL_VM_PATH_MAP`, on the
+  server-only list in the same pull request (`env.test.ts:47`). The
+  commit text: the server reads it, "never inside a bot's box".
+- `bfefcb28e6` (owned by another worktree) adds `OMB_MCP_CLOCK_DIR` to the
+  `OMB_` names that pass the box (`server/bot-box/env.ts:32`). It names a
+  folder where each stdio MCP server writes the time of its first tool
+  list (`server/mcp-start-clock.ts:1-9`). The same commit puts
+  `OMB_MCP_LIST_CACHE` and `OMB_MCP_LIST_WAIT_MS` on the server-only list,
+  with the comment that the box does not show the data folder
+  (`env.test.ts:10-12`).
+- The server-only list has 333 entries at `551b3a887f` (`env.test.ts:9-67`),
+  332 different names: `OMB_COMPOSIO_WEB` is in it two times (`:13`,
+  `:36`). It had 308 at `54a74441f` and 329 at `741b0e8684` (a count by a
+  script, not an estimate).
+- The test checks only `OMB_` names. `CONTAINER_HOST` (section 2) is not an
+  `OMB_` name, so no test asks for a decision about it.
+
+### 4. The `under` rule of the plan (old note, checked again)
+
+`under(child, parent)` in the plan says "not inside" when the relative path
+starts with `..` (`server/bot-box/plan.ts:162-165`). So a folder
+`<data folder>/..x` counts as outside the data folder. `3ecad1cabe` fixed
+the same rule in the sentinel, not here. `plan.ts` has no diff from
+`741b0e8684` to `551b3a887f`.
+
+The places where "outside" gives more reach in the box:
+
+- `:280`: a path counts as covered by a writable root, unless it is in the
+  hidden data folder.
+- `:318`: a configured MCP server's path value in the data folder is
+  skipped.
+- `:368`: a path of the command line in the data folder shows only when
+  the caller names it.
+- `:387`: a sign-in folder in the data folder is not hidden by the HOME
+  rule.
+
+For each of them, a path under `<data folder>/..x` gets the "outside"
+branch. Whether any code makes such a folder while the box is on is not
+verified. A boxed bot can write only its own folders of the data folder.
+
+### 5. Old notes of batch 24 and batch 25
+
+- The line of `VNC_PW` in the run command of a Local VM is now
+  `server/container-computer.ts:803-804` (was `:805-806`, item 7 of the
+  section "Changes up to `741b0e8684`").
+- `--add-host host.docker.internal:host-gateway` is now
+  `server/container-computer.ts:781` (was `:783`).
+- The 409 of the Local VM in the box is `server/local-vm-box.ts:22-32`,
+  with the throw at `:29`. The file has 32 lines.
+
+### 6. Problems of `changelog.md` section 5 and section 6
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | New: with `--local-vm`, the socket of the user's Podman is in reach of each bot process of the Podman service, where the box is off | `install.sh:397-399`, `detect.ts:87`, `local-vm-box.ts:1-3` |
+| Tests that fail by chance, and a red main branch | Main was red for 14 commits: a new `OMB_` name had no box decision | `env.test.ts:58`, `:152-159` |
+| The same work done two times, or lost | Fixed in the installer: a new client is not lost when a run stops before the restart | `install.sh:348-350`, `:382` |
+| A turn or a wait that does not end | Not seen | |
+| A file written over after a failed read | Not seen | |
+| The approval model changed | No | |
+| A feature added, then removed or reversed | No reversal | |
+
+### 7. Corrections of this file
+
+Each place below has a note that points to this section.
+
+- Section "Changes up to `54a74441f`", item 5, and section 3.15:
+  `container-computer.ts:783` is `:781`.
+- Section 3.4 and section "Changes up to `54a74441f`", item 1: the count of
+  the server-only names.
+- Section "Who tries the box, and who refuses", step 3: the Podman service
+  with `--local-vm`.
+- Section "Changes up to `741b0e8684`", item 7: `:805-806` is `:803-804`.
+- Section 3.15 and section "Changes up to `238f2c67e`": the lines of
+  `local-vm-box.ts`.
+- Section 9: the item about a container runtime on a Cloud home.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f` (`git diff -U0`):
+
+- `server/container-computer.ts` (1,148 lines): lines up to 34 do not
+  move. Lines 35 to 571 move by 1. Lines 572 to 576 become `:573-574`.
+  Each line from 577 moves by -2.
+- `server/bot-box/env.ts`: no line moves. `:32` gets one name.
+- `server/bot-box/env.test.ts` (167 lines): each line from 10 moves by 3.
+- `server/bot-box/` other files, `server/local-vm-box.ts`,
+  `server/credential-env.ts` and `server/procs.ts`: no change.
+
+### 8. Not verified
+
+- That a bot on the Podman service with `--local-vm` can start a container
+  that binds the user's home. It comes from the comment of the unit and
+  from how a rootless Podman socket works. Nobody ran it.
+- Whether `CONTAINER_HOST` reaches the environment of an unboxed bot
+  process through each driver.
+- Whether the Local VM on the Podman service works end to end. The
+  documentation of the reference says that it was not run past the point
+  where the server finds Podman.
+- Whether any code makes a folder whose name starts with `..` in the data
+  folder (item 4).
+
+### 9. A stale office site falls back to the policy of the box gate
+
+The security reader of batch 25 found this fact. The lead checked it in
+the code at `551b3a887f`. Nobody ran it.
+
+1. The box gate asks the office network connectors first. It calls
+   `upstream`, which is `networkRoute` (`server/bot-box/box.ts:397`,
+   `server/bot-box/egress-gate.ts:108`).
+2. `route()` parses each stored site with `parseNetworkSite` and skips a
+   site that gives `null` (`server/network-connectors.ts:213-218`). Since
+   `e46ad1b918` (#8961, v0.1.199), a site in the old leading-zero form
+   (for example `10.10.010.5`) gives `null`.
+3. So a target that only such a site names gets no route. The gate then
+   uses `decide`, which is the public-only policy of the Cloud by default
+   (`server/bot-box/egress-gate.ts:20-21`, `:74`). A private address is
+   refused (403). A public address goes out directly, not through the
+   office.
+4. Nothing tells the admin that a stored site no longer matches. The
+   release note asks offices to download the connector again, but it
+   says nothing about the sites that the Cloud stores
+   (`announcements/releases.json:58`). See
+   [`guarded-requests.md`](guarded-requests.md), section "Changes up to
+   `551b3a887f`".

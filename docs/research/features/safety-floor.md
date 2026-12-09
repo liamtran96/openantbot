@@ -40,6 +40,14 @@ from `e1cc6a290` to `238f2c67e`. The section "Changes up to `741b0e8684`
 (after v0.1.198)" at the end has the cases of the two new tests and the
 lines that moved in `index.ts`.
 
+**Updated on 2026-12-09 to commit `551b3a887f`** (the upstream main
+after the tag v0.1.199 = `e096d48b4c`, batch 25). The ten files of the
+floor, the decision log and the digest again have no change. A chat
+turn now marks a person's "no" on a card like a floor block, and the
+flag has a new name. The section "Changes up to `551b3a887f` (v0.1.199
+and after)" at the end has the facts. It also maps the cited lines of
+`index.ts` and of four other files from `96ff84455` to `551b3a887f`.
+
 This file adds to [`approval-levels.md`](approval-levels.md) (sections 3.12
 and 3.13) and [`approval-cards.md`](approval-cards.md). It does not repeat
 them. The approval levels and the cards are out of scope.
@@ -538,7 +546,7 @@ writers.
 | `host/skill-switch-host.ts:150-151` | `card-shown` | `skill` | Before |
 | `host/skill-switch-host.ts:164-190` | `user-approved`, `user-denied` | `user` | After |
 | `app-settings/host.ts:149` | `auto-approved` | `app-settings` | After |
-| `read-and-draft.ts:144-183` | `auto-denied` | `routine` | Before (a refusal) |
+| `read-and-draft.ts:144-183` | `auto-denied` | `routine` | Before (a refusal). (At `551b3a887f` also for a call to another account and for a tool name in lower case: section "Changes up to `551b3a887f`", item 2) |
 | `team-memory-requests.ts:64-65`, `:82-83` | `auto-approved` or `card-shown`, then `user-*` | the apply, `team-memory`, `user` | After, before |
 | `host/lending-lifts.ts:148`, `:195` | `card-shown`, `user-*` | `question`, `user` | Before, after |
 | `host/outside-writes.ts:51`, `:81` | `card-shown`, `user-*` (the result) | `outside-write`, `user` | Before, after |
@@ -1031,7 +1039,9 @@ of a command, the folders, the floor on ACP under the Linux platform
   One notice, one `auto-denied` row with `rule: "delete-root"`
   (`:160-178`).
 - New: a turn whose only failure is a floor block after the model wrote text
-  ends with `blockedAfterReply: true` (`:180-208`).
+  ends with `blockedAfterReply: true` (`:180-208`). (Changed in v0.1.199:
+  the flag is now `refusedAfterReply`, and a person's "no" on a card also
+  sets it. See the section "Changes up to `551b3a887f`", item 1.)
 - Unreadable at Full: refused, `rule: "unreadable"` (`:210-224`). A person's
   Allow at Ask is not changed (`:226-238`). A session grant does not cover a
   never-list command (`:240-253`).
@@ -1152,7 +1162,7 @@ None of our crates has approval code yet. `bot-protocol` has `event.rs`,
 
 | Problem | In this feature | Where |
 |---|---|---|
-| The approval model changed | Yes. Since `ed8cb7278`: the en dash rule for `-Recurse`, the stricter file-edit check, and `blockedAfterReply` on a chat turn. Also: the floor came in v0.1.111 (`changelog-check.md:622`), and its Windows reader was made inert the same day (`approval-levels.md` P49). The decision values have no single meaning (3.3) | 3.2, 3.3, 3.8 |
+| The approval model changed | Yes. Since `ed8cb7278`: the en dash rule for `-Recurse`, the stricter file-edit check, and `blockedAfterReply` on a chat turn (v0.1.199: now `refusedAfterReply`, and a person's "no" on a card counts too, see the section "Changes up to `551b3a887f`", item 1). Also: the floor came in v0.1.111 (`changelog-check.md:622`), and its Windows reader was made inert the same day (`approval-levels.md` P49). The decision values have no single meaning (3.3) | 3.2, 3.3, 3.8 |
 | A secret or an access right in the wrong place | Yes. The receipt route skips the privacy filter. A filtered row keeps the actor. A webhook prompt is stored in full. The CLI actor is a header that any local owner can set. Handled: the label has no command, the log rows are redacted, the admin values are redacted | 3.5, 3.6 |
 | Process control on Windows | Yes. The floor does nothing on a Windows server. The file modes do nothing on Windows. The admin e2e suite and the link tests are skipped on Windows | 3.2, 4, 6 |
 | A file written over after a failed read | Not in the decision log or the admin log: both only append. Yes nearby: `watch.json` of the proactive bot becomes `{}` after any read error, and the next save writes over it. Then the default routine can be made again (`host/proactive.ts:195-212`). That belongs to the automations feature | 3.5 |
@@ -1278,7 +1288,10 @@ proposal.
 - The commits from `e1cc6a290` to `238f2c67e` are still not read. (None changes the ten files of the floor, batch 24: see the section "Changes up to `741b0e8684` (after v0.1.198)")
 - The other cited files of this page (for example `index.ts`,
   `activity.ts`, `read-and-draft.ts`, `connector-gate.ts`) were not mapped
-  to `68e42e6e61`.
+  to `68e42e6e61`. (batch 25: `index.ts`, `request-auth.ts`,
+  `routes/tasks.ts`, `read-and-draft.ts`, `host/proactive.ts` and the chat
+  gate test are mapped to `551b3a887f` in the section "Changes up to
+  `551b3a887f` (v0.1.199 and after)")
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 
@@ -1344,7 +1357,8 @@ Case 5 of `bots-text.test.ts` is the test of the exception that section
 
 `server/index.ts`: each line from 453 to 8077 moves by -1. Lines from 8078
 do not move (hunk headers of `git diff -U0`). The other cited files of
-this page were not mapped.
+this page were not mapped. (batch 25: mapped to `551b3a887f` in the section
+"Changes up to `551b3a887f` (v0.1.199 and after)")
 
 ### For our design
 
@@ -1356,3 +1370,109 @@ No change. No new proposal.
   `e1cc6a290` to `238f2c67e`.
 - What the reference digest of `bot-safety-digest.test.ts` is. Only the
   names of the cases were read.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+This update reads the diff from `741b0e8684` to `551b3a887f` (2026-12-08,
+the upstream main) for the files of this feature. The tag v0.1.199 =
+`e096d48b4c` is in the range. Each line number in this section is at
+`551b3a887f`, unless a line says another commit.
+
+### The floor, the decision log and the digest have no change
+
+`git diff 741b0e8684 551b3a887f` is empty for the ten files of the floor
+(`safety-floor.ts`, `safety-floor-gate.ts`, `decision-log.ts`,
+`drivers/permission-command.ts`, `auto-approve.ts`, `admin-activity.ts`,
+`admin-audit-plan.ts`, `routes/status.ts`, `bot-safety-digest.ts`,
+`bots-text.ts`), and for `activity.ts` and `connector-gate.ts`. Sections
+3.1 to 3.8 stay true for these files.
+
+### Changes near the floor
+
+1. **A person's "no" on a card now counts like a floor block in a chat
+   turn** (`9ad7c8677e`, v0.1.199, another group owns it). The flag
+   `blockedAfterReply` of the event `runtime.error` is now
+   `refusedAfterReply` (`packages/phone-protocol/src/runtime-events.ts:215-218`).
+   - The chat gate asks a card with `askWithSource`. The answer has a
+     source: `user` for a person's answer, `timeout` after 15 minutes,
+     `system` for a closed turn or a session grant
+     (`drivers/chat-tool-approval.ts:40-67`).
+   - A refused step counts as a refusal when the floor blocked it or when
+     a person said "no" (`drivers/openai-chat.ts:849`). A timeout or a
+     closed turn is not a refusal.
+   - The flag is now narrower. The reply must come in the same message
+     as the refused step. A preamble from an earlier round does not count
+     (`drivers/openai-chat.ts:782`, `:793`, `:893-894`).
+   - A routine run completes, partly done, when the turn stopped with
+     `tool_error`, `partial`, `refusedAfterReply` and an output
+     (`routines.ts:1293`, `routine-recovery.ts:41-44`, `:143-144`). Before,
+     only a floor block completed the run. A person's "no" made it fail.
+   - The test is one case, "marks a refusal after the reply only when the
+     reply came in the message that carried the refused step"
+     (`drivers/openai-chat-safety-floor.test.ts:180-217`). It has five
+     parts: the reply beside the block, a preamble from an earlier round
+     (no flag, and the message says the preamble "isn't proof"), a block
+     before any text, a step that broke beside the block, and a person's
+     "no" on a card (the flag is set).
+   - The floor itself does not change. It still never changes the answer
+     of a person (`:235-247`).
+2. **The confined read-and-draft run refuses more calls**
+   (`read-and-draft.ts`, another group). It writes the same row as before
+   (`auto-denied`, source `routine`, `:165-166`, `:175`).
+   - A call to a mail or calendar app must name the account that the
+     checks of the run read, or its alias. A call that names none or
+     another is refused (`wrongAccountCall`, `:58-68`; called at
+     `:116-117`).
+   - Tool names are now matched in upper case, so a lower-case name meets
+     the same rules (`:69-73`, `:120`).
+3. **Problems of `changelog.md` section 5.** "The approval model
+   changed": yes, item 1. A routine run that a person refused in part now
+   completes instead of failing. "A secret or an access right in the
+   wrong place": item 2 closes one more route of the confined run (a call
+   to another account). No other theme of section 5 is in the range for
+   this feature.
+
+### Notes from older batches
+
+- Batch 24 note ON7 (`batch-24/security/bot-box.md:104`): "the
+  `index.ts` cites of this page are not mapped". Applied now: the table
+  below maps each cited line of `index.ts` from `96ff84455` (the base
+  read) to `551b3a887f` by a match of the line text. The commits from
+  `e1cc6a290` to `238f2c67e` were closed in batch 24 for the ten files.
+- Batch 24 note ON4 (`bot-safety-digest.test.ts` exists): already in the
+  section "Changes up to `741b0e8684`".
+- Batch 25 note `engines/approvals.md:37` (the "no" on a card): applied
+  as item 1.
+
+### Lines that moved
+
+From `96ff84455` (the base read) to `551b3a887f`, by a match of the
+line text. Each pair is "old: new".
+
+| File | Lines |
+|---|---|
+| `index.ts` | `:746`: `:751`. `:781`: `:786`. `:1087-1096`: `:1089-1098`. `:1112-1128`: `:1114-1130`. `:1213-1330`: `:1215-1332`. `:1214-1216`: `:1216-1218`. `:1218-1222`: `:1220-1224`. `:1224-1230`: `:1226-1232`. `:1232`: `:1234`. `:1251-1274`: `:1253-1276`. `:1258-1264`: `:1260-1266`. `:1276-1330`: `:1278-1332`. `:1303`: `:1305`. `:1311-1314`: `:1313-1316`. `:4782-4791`: `:4783-4792`. `:9125-9126`: `:9091-9092`. `:9132-9133`: `:9098-9099`. `:9198-9237`: `:9164-9203`. `:9323-9325`: `:9289-9291`. `:9327-9330`: `:9293-9296`. `:11195-11208`: `:11155-11168`. `:11199-11208`: `:11159-11168`. `:11226-11305`: `:11186-11265`. `:11581`: `:11535`. `:11913`: `:11870`. `:11929`: `:11886` (the line changed, the call is the same). `:12182`: `:12139`. `:13180-13190`: `:13194-13204`. `:13246-13309`: `:13260-13323`. `:13295`: `:13309`. `:13309`: `:13323`. `:13999-14001`: `:14013-14015`. `:14157-14197`: `:14171-14211`. `:14162`: `:14176`. `:14207-14216`: `:14221-14230`. `:14236-14260`: `:14249-14273`. `:14245-14248`: `:14258-14261`. `:15063-15067`: `:14718-14722`. `:15224`: `:14881` |
+| `request-auth.ts` | `:311-312` (the comment of `CLIENT_ALLOW`): `:343-344`. `:331-334`: `:366-369`. `:378-381`: `:426-429`. `:380`: `:428`. `:480-552`: `:530-615`. `:509-516`: `:569-576`. `:539-546`: `:602-609` |
+| `routes/tasks.ts` | `:241-250`: `:293-302`. `:270-330`: `:322-383`. `:272-277`: `:324-329`. `:368-400`: `:421-453`. `:380-386`: `:433-439` |
+| `read-and-draft.ts` | `:144-183`: `:171-210`. `:147`: `:174` |
+| `host/proactive.ts` | `:195-212` (the read of `watch.json`): `:227-244`. A read error still gives `{}` (`:232-234`), and the next save writes over the file (`:238-245`) |
+| `drivers/openai-chat-safety-floor.test.ts` | `:1-177` do not move, so `:98-99` and `:175-177` hold. `:180-208`: `:180-217` (the case changed, item 1). `:210-224`: `:219-233`. `:226-238`: `:235-247`. `:240-253`: `:249-262` |
+
+Four cites of `index.ts` in section 3.1 and the table of section 3.2
+(`:6312`, `:6468`, `:6561-6562`, `:11946`) may be at `e1cc6a290`, not at
+`96ff84455`. They are not mapped.
+
+### For our design
+
+No change to a proposal. Item 1 is an approval-model change of the
+reference, not of the floor. Our runtime has no routine runs yet. When
+they come, the record of a refused step must say who refused it (the
+floor, a person, a timeout) as a typed value, not as one flag. The plan
+file has this note.
+
+### Not verified in this update
+
+- Whether other drivers (Claude, Codex, ACP) also set `refusedAfterReply`
+  for a person's "no". The rule is in the chat driver only.
+- The behaviour of the commits of other groups in the range, outside the
+  hunks named above.

@@ -8,6 +8,12 @@ goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
 - **Reference commit:** six commits.
+  - Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, the `main`
+    of the reference after the tag v0.1.199 = `e096d48b4c`. The section
+    "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
+    file says that no commit of the range changes the Vault code. It adds
+    one fact: for one day of `main`, values that the Vault filled went
+    into a file of kept engine launches. It maps the cited lines.
   - Updated on 2026-12-07 (batch 24) to commit `741b0e8684`, the `main`
     of the reference after v0.1.198, with no tag. The section "Changes
     up to `741b0e8684` (after v0.1.198)" at the end of this file says
@@ -2121,3 +2127,73 @@ behaviour.
   The two script files above change only for the moves of a bot between
   places (`8b86feb987`, `c39e2af3fd`). The fake `bw` of the fixture
   (`:156-166` at `42f86aefd`) is now `:162-172`.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (2026-12-08, the
+`main` of the reference after the tag v0.1.199 = `e096d48b4c`). Batch 25
+found no backend commit of the range `741b0e8684..551b3a887f` that
+changes the Vault code, the two Bitwarden providers or the masks.
+`server/vault-store.ts`, `server/secret-vault.ts`, `server/bot-logins.ts`,
+`server/login-fill.ts`, `server/browser-secret-hold.ts`,
+`server/browser/login-frames.ts`, `server/vault/providers.ts`,
+`server/host/secret-cards.ts` and `server/routes/secret-cards.ts` have no
+diff in the range. The commit `b2425ca601` ("Vault: a section in each
+bot's settings for the logins and secrets it may use") changes only files
+of the window, which this project does not read.
+
+1. **Values from the Vault in the file of kept engine launches**
+   (`bfefcb28e6` and `d29f7bbd14`, both in v0.1.199, another group owns
+   them).
+   - `bfefcb28e6` keeps the last launch of each bot in
+     `engine-launches.json`, so that the first conversation after a
+     restart can start its engine early. It replaces the bearers of the
+     server with placeholders and drops a launch that still matches a
+     secret pattern (`server/engine-prestart-saved.ts:1-4`, `:19-23`,
+     `:43-55`).
+   - The launch of the bot's own MCP servers carries "the person's own
+     keys after the Vault lookup", in names and shapes that no pattern
+     knows (`:27-29`). So between the two commits these values went into
+     the file, with the mode `0600`.
+   - `d29f7bbd14` never keeps a launch that mounts a `custom` server
+     (`:30-41`, `:45`). At load it drops such a launch from an older file
+     and writes the file again (`:77-86`). The workspace backup leaves out
+     `engine-launches.json` (`server/workspace-backup.ts:50`).
+   - Both commits are after `741b0e8684` and before the tag v0.1.199. No
+     tagged release wrote the values. Details:
+     [`write-only-secrets.md`](write-only-secrets.md), section "Changes
+     up to `551b3a887f`", item 2.
+2. **What this changes here.** The table of section 8.1 says that each
+   secret goes in the environment of `bw`, never in its arguments. That
+   stays true: `server/host/bitwarden-cli.ts` and
+   `server/host/bitwarden-vault.ts` have no diff in the range. Item
+   1 is a path after the lookup: the resolved value travels with the
+   launch of an engine, and the code that keeps launches did not know
+   that it held one. P562 of the plan keeps the secret in a typed field.
+   The plan has the fact.
+3. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": item 1, opened and closed inside one release. No
+   other theme of section 5 is in the range for this feature.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for each file that this file cites and
+that changed. Other groups own the commits. This batch did not read their
+behaviour, except as item 1 says.
+
+| File (lines at `551b3a887f`) | Rule | Commits |
+|---|---|---|
+| `server/config.ts` (1191) | edits in place (`:34`, `:389`), no shift | `d7ece5d3b3` |
+| `server/index.ts` (14915) | many hunks. The cites below were checked by the line text | many |
+| `server/request-auth.ts` (845) | from 713: +2 | `016ad5873d`, `74723688cc` |
+| `server/routine-recovery.ts` (297) | edits in place (`:41-44`, `:143-144`), no shift | `9ad7c8677e` |
+| `server/system-prompt.ts` (362) | edits in place (`:188`, `:190`: `computerPrompt` can leave out the sign-in text), no shift. `savedSecretsPrompt` (`:185-186`) does not change | `37e62952ef` |
+| `server/workspace-backup.ts` | edits in place (`:20`, `:41`, `:49-50`, `:92`, `:415-419`, `:421`), no shift | `d29f7bbd14`, `a9229c37c4`, `13808e49bb`, `c4ec7ec5c6` |
+
+- `server/index.ts` at `741b0e8684` to `551b3a887f`: `:748` (the hold of a
+  linked value) is `:747`, `:2739` is `:2738`, `:3921` is `:3920`, the
+  two waits for `fresh()` (`:7765`, `:9638`) are `:7764` and `:9637`, and
+  `:14928-14933` (P975) is `:14693-14698`.
+- `server/workspace-backup.ts:34-35` (no backup carries `tools/`) holds.
+- `server/routine-recovery.ts:224` holds.
+- `server/system-prompt.ts:18-28`, `:40-50`, `:162-183` hold.

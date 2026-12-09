@@ -11,6 +11,10 @@ The MCP server and the hosted link did not change. The section "Update to
 Updated on 2026-12-07 to commit `741b0e8684`, after v0.1.198 (batch 24).
 For this feature only the limit of new hosted links changed. The section "Update to
 `741b0e8684` (after v0.1.198), batch 24" at the end gives the facts.
+Updated on 2026-12-09 to commit `551b3a887f`, after v0.1.199 (batch 25).
+With a token, the MCP process now finds the port in a file of the data
+folder. The section "Update to `551b3a887f` (v0.1.199 and after), batch
+25" at the end gives the facts and the new proposal P1788.
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -168,7 +172,9 @@ or a choice, and its text leaves this file. A path that starts with
 
 If P1384 plans the feature, these parts follow the reference:
 
-- no token during port discovery (`scripts/mcp-server.ts:112-114`), no
+- no token during port discovery (`scripts/mcp-server.ts:112-114`;
+  changed in v0.1.199: with a token, the port comes from `listen-url.json`.
+  See P1788 and the section "Update to `551b3a887f`"), no
   credentials in the address, plain `http` only to loopback and private
   networks (`:9-30`);
 - the token only in the environment of the MCP client, never logged, never
@@ -336,4 +342,95 @@ From `68e42e6e61` to `741b0e8684`:
 - `server/index.ts:7096-7124` is `:7095-7123`.
 - `cloudflare/composio-broker/src/index.ts:886` is `:887`.
 - `server/headless/main.ts`, `server/routes/channels.ts` and
+  `server/grok-link.ts` did not change.
+
+
+## Update to `551b3a887f` (v0.1.199 and after), batch 25
+
+The research file has the changes in its section "Changes up to
+`551b3a887f` (v0.1.199 and after)". The three commits of this batch are in
+v0.1.199. The projection and the desktop side
+of the hosted link did not change. One fact of P1394 is now wrong (marked
+in place), and this update makes one new proposal, P1788.
+
+### New facts for the proposals that exist
+
+- **P1384** (the scope): option (b) gives a local transport in the data
+  folder. The reference now does a part of this. The server writes the
+  port that it bound to `listen-url.json` in the data folder, with mode
+  0600 (`server/listen-url.ts:19-33`). With a token and no address, the
+  MCP process reads that file before each request
+  (`scripts/mcp-base-url.ts:122-140`). P1788 is about how the client proves
+  the server.
+- **P1385** (a token for each tool): on the packaged desktop, a loopback
+  `GET /api/mcp/servers` with no token now gets 403, because the list
+  holds the keys in the addresses and arguments of the person's servers
+  (`server/request-auth.ts:711-714`, `:805-807`; `016ad5873d`). Each other
+  GET of the tools from loopback still works with no token. So the
+  reference closes routes one at a time, when a route holds a secret. D10
+  (option a) closes all of them.
+- **P1394** (the rest follows the reference): the first item is now
+  wrong. With a token and no address, the process sends the token to the
+  port in `listen-url.json`, after a health check with no token that
+  checks only the app name (`scripts/mcp-base-url.ts:85-97`, `:131`).
+  The other items do not change. The token is still only in the
+  environment, and it is never logged (`scripts/mcp-base-url.ts:47-53`).
+  A bot box still never gets it (`server/bot-box/env.test.ts:107-118`).
+- **P1484** (a credential that is not in the address): the service now
+  counts an IPv6 caller by its /64, for new links and new installations
+  (`cloudflare/composio-broker/src/common.ts:76-92`,
+  `cloudflare/composio-broker/src/grok-link.ts:60-62`). The key in the
+  address stays the same. The limit does not change the problem of P1484.
+
+### New proposals
+
+#### P1788. The MCP client proves the core before it sends the token (the step of P1384, if (b))
+
+- **Problem in the reference:** with a token and no address, the MCP
+  process sends the token to the port that `listen-url.json` names. Before
+  that, it checks only that `/api/health` answers `app: "<product>"`
+  (`scripts/mcp-base-url.ts:85-97`, `:122-135`). The server gives that
+  answer to each caller with no sign-in (`server/index.ts:12541-12544`).
+  So a local process that takes the port after a crash, while the recorded
+  pid lives, gets the token (derived from the code, not run). The branch
+  had a health challenge with a nonce and a proof on disk. The review
+  removed it, and the trust "rests on the file alone" (the message of
+  `a9229c37c4`). Theme: "A secret or an access right in the wrong place".
+- **Step:** the step of P1384, only if P1384 takes option (b).
+- **Options:**
+  - (a) A Unix socket or a named pipe whose path is in the data folder.
+    The OS checks who can open it, and no other process can take a port.
+    Recommended: it is P1384 option (b), with no port to prove.
+  - (b) A port file and a challenge: the core proves that it knows a
+    secret in the data folder before the client sends the token. This is
+    the design that the reference removed.
+  - (c) Follow the reference: a port file and a health check of the app
+    name.
+- **References:** `server/listen-url.ts:1-4`, `:43-68`,
+  `scripts/mcp-base-url.ts:119-140`, `docs/mcp-server.md:68-73`,
+  `docs/mcp-server.md:117-124`.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`:
+
+- The code that finds the server moved to `scripts/mcp-base-url.ts`:
+  `scripts/mcp-server.ts:9-30` is `scripts/mcp-base-url.ts:6-27`.
+  `:36-38` is `:33-35`. `:52-58` is `:47-53`. `:112-114` is `:123`, in the
+  new `resolveBaseUrl` (`:122-140`).
+- The other lines of `scripts/mcp-server.ts` from line 124 move by -101.
+  `:2-3` does not move. `:189-204` is `:88-103`. `:734-740` is `:633-639`.
+  `:755-780` is `:654-679`. `:782-1183` is `:681-1082`. `:841` is `:740`.
+  `:929` is `:828`. `:1360-1396` is `:1259-1295`.
+- `server/request-auth.ts:803-805` is `:805-807`. `:702-729` is
+  `:702-731`. `:715-718` is `:717-720`. `:787-834` is `:789-836`.
+  `:343-344`, `:376-480` and `:419` do not move.
+- `server/index.ts:7095-7123` is `:7094-7122`.
+- `server/bot-box/env.test.ts:104-115` is `:107-118`.
+- `docs/mcp-server.md:122-148` is `:125-151`.
+- `cloudflare/composio-broker/src/grok-link.ts:60-64` is `:60-62`.
+  `cloudflare/composio-broker/src/index.ts:441-444` is `:442-444`, and
+  `:887` is `:886`.
+- `server/routes/bot-patch.ts`, `server/routes/channels.ts`,
+  `server/routes/jobs.ts`, `server/send-idempotency.ts` and
   `server/grok-link.ts` did not change.

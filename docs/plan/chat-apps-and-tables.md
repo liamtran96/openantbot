@@ -19,6 +19,11 @@ Updated on 2026-12-07 to `741b0e8684` (after v0.1.198). The section "New
 proposals from the update to `741b0e8684` (after v0.1.198)" at the end has
 P1703 to P1705 and new facts.
 
+Updated on 2026-12-09 to `551b3a887f` (v0.1.199 and after). The section
+"New proposals from the update to `551b3a887f` (v0.1.199 and after)" at the
+end has new facts for P1101 to P1104 and older proposals. It has no new
+proposal.
+
 - **Steps:** none yet. P644 decides the scope. With its option a, bot pages
   get a new step after step 12 (or after the step of P394), with P646,
   P647, P648, P649, P654, P655 and P657. P645 goes to step 10. P650, P651,
@@ -759,7 +764,9 @@ The main session gives these proposals their P-numbers. The research is in
 the section "Changes up to `741b0e8684` (after v0.1.198)" of
 [`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
 Line numbers here are at `741b0e8684`, the `main` of the original project
-on 2026-12-07. No release contains these commits yet. P1703 and P1705 apply
+on 2026-12-07. No release contains these commits yet. (Changed in
+v0.1.199: the tag v0.1.199 contains every commit of this section. See the
+section "New proposals from the update to `551b3a887f`" at the end.) P1703 and P1705 apply
 only if the author puts the Data tools or publishing in scope with P644.
 
 ### P1703 (plan, the new step of P644, `bot-core`). Each Data result table has one owner in the store.
@@ -786,7 +793,8 @@ only if the author puts the Data tools or publishing in scope with P644.
   The release problem: "The same work done or delivered two times, or
   lost" (section 5 of `../research/changelog.md`, for example v0.1.186 "a
   result the store couldn't save is kept and retried."). This instance has
-  no release note yet.
+  no release note yet. (Changed in v0.1.199: `7eb96f177e` is in v0.1.199,
+  and its release note still has no line for it.)
 - **Follow the reference for the rest:** an edit writes a new table and
   drops the old one only after the card points to the new one
   (`tools.ts:719`, `:751-756`). A table that was not committed is dropped
@@ -839,7 +847,8 @@ only if the author puts the Data tools or publishing in scope with P644.
      `server/pages/` finds no listing of the folder.
   The release problem: "State lost at a restart or a crash" (section 5,
   for example v0.1.165 "a crash restarts cleanly"). This instance has no
-  release note yet.
+  release note yet. (Changed in v0.1.199: `3c67e759f5` is in v0.1.199, and
+  its release note still has no line for it.)
 - **Follow the reference:** the swap with a backup, the check for
   `index.html` before the swap, and the delete of the backup on remove
   (`owner-files.ts:21-51`, `:76-80`).
@@ -864,5 +873,42 @@ only if the author puts the Data tools or publishing in scope with P644.
 `68e42e6e61`) is `:683-685`, and its SQL `:681` is `:682`.
 `server/request-auth.ts:459-460` is `:466`. `server/index.ts:11914` and
 `:12406` do not move.
+
+No proposal of this file is overtaken.
+
+## New proposals from the update to `551b3a887f` (v0.1.199 and after)
+
+The research is in the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+Line numbers here are at `551b3a887f`, the `main` of the original project
+on 2026-12-08. The tag v0.1.199 (`e096d48b4c`) is in this range. It
+contains the commits of the section before this one and `2fcfc4ec9a`.
+
+This update makes no new proposal. The one change to a page record,
+`2fcfc4ec9a`, fits P1101 and P1103. So it gives new facts for them.
+
+### New facts for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P1101 | When a publish gives a page a new link, the cards of the old link now follow it. A page moves when its old record was owner-only, or when the new page id is not the old one. Then the new record gets the cards of the old one, and the server marks those cards with the new link. Before `2fcfc4ec9a` (v0.1.199) this was done only for an owner page that became public. The store keeps at most 50 cards for each record, the old ones first | `server/pages/publisher.ts:243-252`, `server/pages/store.ts:28`, `:76`, `server/pages/published-pages.test.ts:129-148` |
+| P1103 | A public page that is gone gets a new link in a second publish. The server forgets the old record before the second publish (`:219`). If the second publish fails, the server returns with no new record (`:229-239`). So the old record and its cards are lost, and the old cards are not marked. If the second publish is uncertain, the new record has no old cards (`:206-207`, `:223-227`). This was so before `2fcfc4ec9a`, which did not change these lines. Read from the code, not run. P1103 writes the old and the new record in one transaction, after the result is known | `server/pages/publisher.ts:206-207`, `:218-221`, `:223-239` |
+| P1103 | The second publish runs only for a publish with no `page_id` (`:218`). A live refresh gives the `page_id`, and a gone page is then marked unpublished. So the same gone page gets a new link or not, by the path of the call | `server/pages/publisher.ts:218`, `:319-322` |
+| P1102 | Lines moved, the fact stays right. An unpublish with no record calls `has` at `:267`. The unpublish by `page_id` is `:333-336` and `:352-354`. The unpublish by path is `:337-351`, and its check of the bot is `:348`, the only check of the bot | `server/pages/publisher.ts:267`, `:333-336`, `:337-351`, `:348`, `:352-354` |
+| P1104 | `server/pointed.ts` now takes one list of page picks and file comments, at most 100 in all. The page pick schema is `:14-26` and the records block is `:110-121`. The block is written only when the message has page picks. The limit for the total text of one message is still not there | `server/pointed.ts:14-26`, `:45`, `:82`, `:110-121`, `:125` |
+| P650, P652 | A list of the tools of an observer mount (an app with no model tools) no longer writes a cache file. The gate refuses an app-only tool to the model, and filters the list (`bfefcb28e6`) | `server/mcp-gate.ts:369`, `:403-405`, `:461-464`, `server/mcp-list-front.ts:1-14` |
+| P921 | The file of the MCP client moved its lines (`37e62952ef`). The comment on `initialize` is at `:327`, and the tool list with its filter for model tools is `:363-388` | `server/drivers/chat-mcp-tools.ts:327`, `:363-388` |
+| P646 | The release note of v0.1.199 says "Asked for a small tool, a bot opens it working in the chat, and bots use charts, choice cards and pages without being asked." This is the cue of `show_html` from the section before this one | `announcements/releases.json:25` |
+
+**Lines that moved.** `server/pages/publisher.ts:266` (at `741b0e8684`) is
+`:267`. `:332-335` is `:333-336`, and `:336-347` is `:337-348` (the whole branch is `:337-351`). Lines before
+`:243` do not move. `server/index.ts:8235` is `:8234`, `:9999` is `:9998`,
+`:11914` is `:11913` and `:12406` is `:12459`. `server/pointed.ts:12-24`
+and `:47-58` (at `54a74441f`) are `:14-26` and `:110-121`.
+For P33, `server/drivers/chat-mcp-tools.ts:19` is `:21`, `:346-368` is
+`:363-388`, `:549` is `:569` and `:840` is `:886`.
+`server/pages/store.ts`, `server/request-auth.ts:466` and
+`server/system-prompt.ts:323-324` do not move.
 
 No proposal of this file is overtaken.

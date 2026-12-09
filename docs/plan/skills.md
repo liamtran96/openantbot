@@ -1140,3 +1140,76 @@ commits are `3541e318b8`, `5d3c56774d`, `2d13d4193d`, `482be8c488` and
 - **P1460, P1042, P1044.** `server/routes/bot-skills.ts` moved again: the
   PATCH of the library is at `:233-271`; the library list is at
   `:178-206`.
+
+## Update to `551b3a887f` (v0.1.199 and after)
+
+The research file has the section "Changes up to `551b3a887f` (v0.1.199
+and after)". Each line of the reference here is at `551b3a887f`. The one
+commit of the range for this feature is `c03c158aeb` (#8529), in
+v0.1.199.
+
+### New proposals
+
+- **P1785 (plan, P853 and P631, later part of P428, `bot-protocol`,
+  `bot-core`). The import gives a typed skip reason, and one check
+  decides "the source is gone".** The result of an import of skills from
+  this computer has a skip enum: another folder holds the name, another
+  folder holds the name and its source is gone, or the save failed. The
+  runtime uses one function for "the source is gone". The same function
+  picks the skip reason and allows the removal of the copy for every bot
+  (P853).
+  - Why: follows the reference. It now tells the two conflicts apart
+    (`shared/setup-import.ts:18`; `server/setup-import.ts:443-446`), with
+    the function that also gates the removal
+    (`server/imported-skills.ts:108`, `:484`). So the import never sends
+    the person to a removal that the runtime then refuses. A failed
+    `stat` is not "gone" (`:117-121`), so a read error never allows a
+    delete.
+  - Tests: a fake folder with the old source present gives "conflict". The
+    same with the old source deleted gives the stale reason. A source
+    folder that cannot be read gives "conflict".
+- **P1786 (plan, P853, later part of P428, `bot-core`). A stale copy is
+  replaced in one command, and no bot loses the new skill.** When the
+  import meets a stale copy from another folder, the desktop offers
+  "Replace the old copy". The runtime checks again that the old source is
+  gone, deletes the old copy, stores the new one, and writes the rows and
+  their event in one transaction. A removal row of a bot binds to the
+  copy it removed (its origin and hash), not only to the name. A new copy
+  with the same name does not match an old removal row.
+  - **Problem in the reference:** the person must remove the old copy in
+    the Skills settings of one bot, and then bring the skill in again
+    (commit message of `c03c158aeb`). The removal route also writes the
+    name into the removal list of that bot
+    (`server/routes/bot-skills.ts:165-167`). That list filters by name
+    (`server/imported-skills.ts:377-378`, `:399-400`), and only a switch-on
+    for that bot clears it (`:451-452`). Inference from the code: the new
+    skill reaches every bot except the bot where the person pressed
+    Remove. No test covers it. Between the two steps, no bot has the
+    skill. The release problem: none of section 5 of `changelog.md` fits
+    exactly. The nearest is "The same work done two times or lost". A
+    judgment call.
+  - Options: (a) follow the reference: two steps, the removal row by name.
+    (b) This proposal.
+  - Tests: with a fake store, remove the stale copy through bot A, bring
+    in the new skill, and check that bot A and bot B both list it. A
+    "Replace" while the old source came back gives the plain conflict and
+    changes nothing.
+
+### New facts for the proposals that exist
+
+- **P853.** At `551b3a887f` `sourceFolderGone` is exported and also picks
+  the skip reason of the import (`server/imported-skills.ts:106-123`;
+  `server/setup-import.ts:15`, `:443-446`). The removal for every bot is
+  at `server/routes/bot-skills.ts:160-168` (an older cite gave
+  `:129-141`). The removal row of the acting bot stays after that removal
+  (`:167`). P1786 changes that.
+- **P631.** The import still never writes over a copy from another
+  folder, stale or not (`server/setup-import.ts:443-446`). Detection does
+  not offer such a name (`:393-396`). The reason shows only after the
+  person presses import (test `server/setup-import.test.ts:210-216`). The
+  onboarding text is in `src/` (not read).
+- **P1694 and P428 (the department share).** The cites of
+  `server/index.ts` move: the routine gate `:5276` is `:5275`, the propose
+  path `:5298`, `:5309` is `:5297`, `:5308`, the count `:5328` is `:5327`.
+  `server/app-settings/registry-config.ts:40-44` is `:42-46`. The other
+  cited files of these proposals have no commit in the range.

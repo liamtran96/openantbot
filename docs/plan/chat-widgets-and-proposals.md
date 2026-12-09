@@ -16,6 +16,9 @@ the reference project.
 - Updated on 2026-12-07 to `741b0e8684` (after v0.1.198): the cue of
   `show_widget` and the queued press. New proposal: P1706, at the end of this
   file.
+- Updated on 2026-12-09 to `551b3a887f` (v0.1.199 and after): no file of
+  the widget path changes. New facts and moved lines, at the end of this
+  file. No new proposal.
 - **State:** all open.
 - **The main finding:** a bot shows an interactive card with `show_widget`,
   and a press becomes the next message. The server builds the text of a
@@ -328,7 +331,9 @@ The research is in the section "Changes up to `741b0e8684` (after
 v0.1.198)" of
 [`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
 Each line of the reference here is at `741b0e8684`, the `main` of the
-original project on 2026-12-07. No release contains these commits yet. The
+original project on 2026-12-07. No release contains these commits yet.
+(Changed in v0.1.199: the tag v0.1.199 contains both commits. See the
+section "New facts at `551b3a887f`" at the end.) The
 main session gives the P-numbers.
 
 - **P1706 (plan, step of P394, with P401). A cue that tells the bot to
@@ -391,3 +396,33 @@ No older proposal is wrong or not needed after this range.
 - `server/request-auth.ts:405-406` is `:410-411`.
 - `server/routes/bot-messages.ts` at `68e42e6e61`: `:211` is `:218`,
   `:327` is `:334`, `:398` is `:424`, `:431` is `:457`.
+
+## New facts at `551b3a887f` (v0.1.199 and after) for proposals that exist
+
+The research is in the section "Changes up to `551b3a887f` (v0.1.199 and
+after)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+Each line of the reference here is at `551b3a887f`, the `main` of the
+original project on 2026-12-08. This update makes no new proposal, and no
+older proposal is wrong or not needed.
+
+- **P1706.** The release note of v0.1.199 says "bots use charts, choice
+  cards and pages without being asked" (`announcements/releases.json:25`).
+  The cue code does not change (`server/drivers/agents-tool-cues.ts`,
+  `server/drivers/agents-catalog.ts:855`). The cue block is at
+  `server/index.ts:8234` and `:9998`. So the problem of P1706 is now in a
+  release.
+- **P396 and P397.** The tag v0.1.199 contains `81a5674fea`, the queued
+  press. Its release note has no line for it. `server/routes/bot-messages.ts`
+  and `server/admission.ts` do not change in `741b0e8684..551b3a887f`.
+- **P395 and P404.** No change. The widget path files, the proposal cards
+  and the Gmail draft card do not change in `741b0e8684..551b3a887f`.
+
+**Lines that moved.**
+
+- `server/index.ts:1050-1064` (`cardAnswerRefusal`, at `741b0e8684`) is
+  `:1049-1063`. `:1056-1057` is `:1055-1056`. `:3037-3038` is
+  `:3036-3037`. `:13382` is `:13435`. `:8127` is `:8126`, `:8235` is
+  `:8234` and `:9999` is `:9998`.
+- `server/request-auth.ts:410-411` and `server/system-prompt.ts:323-324` do
+  not move.

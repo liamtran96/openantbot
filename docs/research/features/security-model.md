@@ -8,8 +8,15 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at ten commits:
+Read at eleven commits:
 
+- Updated on 2026-12-09 to commit `551b3a887f` (the `main` of the
+  reference after v0.1.199 = `e096d48b4c`, with no tag), batch 25: the
+  section "Changes up to `551b3a887f` (v0.1.199 and after)", at the end
+  of this file. It reads the request-auth part of `016ad5873d` (the list
+  of MCP servers needs the proof of the desktop window), checks the
+  release note about old copies of the office network connector, and
+  applies the notes of batch 24 and of the first wave of batch 25.
 - Updated on 2026-12-07 to commit `741b0e8684` (the `main` of the
   reference after v0.1.198, with no tag), batch 24: the section "Changes
   up to `741b0e8684` (after v0.1.198)", at the end of this file. It reads
@@ -3035,6 +3042,9 @@ Other groups own these commits. Notes at the older statements point here.
      names a server where a guest can sign in. This batch did not read
      `electron/` (backend only), so how the flag gates the list is not
      verified.
+   - (Changed at `551b3a887f`: an own server now takes one more route, a
+     new bot by name only, and the lines of this item move. See the
+     section "Changes up to `551b3a887f`", part 6.)
 7. **A reload of `config.json` revokes the changed MCP grants, and a
    signal can start it** (`4632e41b01`).
    - `reloadConfig` now revokes the broker tokens of each changed or
@@ -3096,7 +3106,9 @@ Other groups own these commits. Notes at the older statements point here.
 
 From `68e42e6e61` to `741b0e8684`, for each file that this file cites and
 that changed. Other groups own the commits that are not in the table at
-the top. This batch did not read their behaviour.
+the top. This batch did not read their behaviour. (At `551b3a887f` the
+rows of `server/request-auth.ts` are `:702-731`, `:805-807` and
+`:717-720`. See the section "Changes up to `551b3a887f`", part 11.)
 
 | File (lines at `741b0e8684`) | Rule | Commits |
 |---|---|---|
@@ -3176,6 +3188,10 @@ Each line was checked again at `741b0e8684`.
    not from a test. The details and the proposal are in
    `automations.md` (section for `741b0e8684`, point 2) and in
    `docs/plan/automations.md` (P1680).
+   (Still open at `551b3a887f`. The check of a routine body moved to
+   `server/routes/routines.ts:66-72`, and `botIds` is at
+   `server/routine-input.ts:121`. See the section "Changes up to
+   `551b3a887f`", part 11.)
 2. **A hint asks root to run a program from the user's `PATH`**
    (`0d72f9bb76`). The text is
    `sudo env "PATH=$PATH" <product> browser install --with-deps`
@@ -3222,3 +3238,377 @@ Each line was checked again at `741b0e8684`.
 - The relay commit `c726416471` changes the close of a socket and the
   time limit of a request head (`relay/rust/src/server.rs:31-33`,
   `:562-574`). Pass 2 read only its hunks, not the whole relay.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (2026-12-08, the
+`main` of the reference project after the tag v0.1.199 = `e096d48b4c`).
+That commit has no tag. The tag v0.1.199 is a light tag on the version
+commit, with no notes. The notes of the release are in
+`announcements/releases.json` (added after the tag by `b25a7d4e28`).
+Batch 25 reads one security commit for this file (`016ad5873d`, the
+request-auth part) and the two commits of the office network connector
+that the file [`guarded-requests.md`](guarded-requests.md) describes in
+full. It also checks the notes of batch 24 and of the first wave of batch
+25. The report is `.research/security.md` in the worktree
+`update-security-b25`.
+
+| Change | Commit | File and line | Part below |
+|---|---|---|---|
+| The list of MCP servers needs the proof of the desktop window | `016ad5873d` | `server/request-auth.ts:711-714` | 1 |
+| Codex keys in an inline table stay out of argv; the broker limits a registration by address | `016ad5873d` | `server/drivers/codex-config-provider.ts:1-4`; `cloudflare/composio-broker/src/common.ts:76-92` | 2 |
+| A saved engine launch keeps no key of the bot's own MCP servers | `bfefcb28e6`, `d29f7bbd14` | `server/engine-prestart-saved.ts:1-4`, `:27-41` | 3 |
+| The MCP command sends its token only to the port that the app recorded | `a9229c37c4` | `scripts/mcp-base-url.ts:86-97`, `:122-135`; `server/listen-url.ts:1-4` | 4 |
+| A code file is stored and served as plain text | older than this range (a note of batch 24) | `server/bot-attachment.ts:33`; `server/code-files.ts:11-18` | 5 |
+| The places proxy can make a new bot on an own server | `b84219e765` | `server/places/place-proxy.ts:19-25`, `:434-441` | 6 |
+| The office network connector: a Rust port, follow-ups, and a release note for old copies | `34d3316e67`, `bed4ea486b`, `e46ad1b918` | see `guarded-requests.md`, section "Changes up to `551b3a887f`" | 7 |
+| A webhook patch, the Podman socket of a Local VM, and a test switch in the bot link (facts from the other readers of this group) | `3ac7ae16e9`, `affd470475`, `66d931cf01` | `server/routes/webhooks.ts:57-70`; `deploy/podman/install.sh:394-400`; `server/routes/bot-link.ts:67-69` | 13 |
+
+### 1. The list of MCP servers needs the proof of the desktop window
+
+1. **What changed** (`016ad5873d`, #8626, in v0.1.199). The function
+   `mutatingPublicRoute` lists `GET /api/mcp/servers` as a route that
+   hands out a stored secret (`server/request-auth.ts:711-714`). The
+   comment names three secrets of this kind: the address of a webhook,
+   the viewer password of a Local VM, and "the keys an MCP server's URL
+   or arguments hold". The function is now `:702-731`.
+2. **What the gate does with it.** On the packaged desktop (when the
+   server has a loopback mutation token), a loopback request to a listed
+   route needs the desktop owner header. With no header, the answer is
+   403 `serverError.auth.desktopOrPaired` (`:805-807`). A session with a
+   cookie only also needs proof of the same origin (`:767`).
+3. **What the route gives.** The handler returns
+   `mcpServerResponse()` for each server
+   (`server/routes/mcp-servers.ts:81-83`;
+   `server/host/mcp-chat.ts:130-142`). The URL and the arguments are as
+   saved. The environment and the headers are only flags that say "set"
+   (comment at `server/routes/mcp-servers.ts:40`). So a key in a URL or in
+   an argument went to each local process before this commit, a bot shell
+   included.
+4. **What did not change.**
+   - The list of one bot, `/api/bots/:id/mcp-servers`, stays open to a
+     loopback caller. It is built field by field and has no URL or
+     argument (`server/routes/mcp-servers.ts:18-27`, `:91-96`). The test
+     says so (`server/request-auth.test.ts:494-497`).
+   - The rule acts only on the packaged desktop. A self-hosted server
+     with no desktop token still trusts a loopback caller as the owner by
+     default (`server/request-auth.ts:126`). There, each local process
+     still gets the list. This is the theme of P99 in
+     [`../../plan/security-model.md`](../../plan/security-model.md).
+   - `GET /api/connectors/composio-sign-in` is still not in the list. The
+     fact of the batch 23 section, item 5, stays true.
+5. **No bypass by an encoded path.** The gate and the handler read the
+   same `url.pathname` (`server/index.ts:12406`, `:12522`). A path with a
+   percent escape matches neither, so it cannot reach the handler past
+   the gate.
+6. **Tests.** The path list is tested in
+   `server/request-auth.test.ts:486-497`. An end-to-end test with the
+   desktop token checks that a caller with no token gets no key
+   (`server/request-auth.e2e.test.ts:68-88`).
+7. **Another commit changes the same function.** `74723688cc` adds
+   `/api/updates/clis` to the rule of `/api/updates/engines`
+   (`server/request-auth.ts:718`). So a local program also gets 403 for
+   the check of the AI command-line apps on the packaged desktop.
+
+### 2. The other parts of `016ad5873d`
+
+Other files own these parts. They are here because the commit is a
+security commit of the release.
+
+1. **Codex keys in an inline table stay out of the process arguments.**
+   A custom Codex provider can write its bearer token or headers as an
+   inline table (`http_headers = { Authorization = "..." }`). Before this
+   commit, only a key written on its own line moved into the environment
+   of the child. Now each form moves, and a value that is not a string is
+   left out (`server/drivers/codex-config-provider.ts:1-4`, `:112`,
+   `:127`, `:171`). The release problem: credentials in "process
+   arguments" (v0.1.19) comes again.
+2. **The broker limits a registration by the address of the caller.**
+   The key of the limiter is the hash of `cf-connecting-ip`. An IPv6
+   address is cut to its /64. The comment says that the key is never a
+   header that the caller chooses
+   (`cloudflare/composio-broker/src/common.ts:76-92`; used at
+   `cloudflare/composio-broker/src/index.ts:442`).
+3. **Added and then reverted in the same pull request.** The commit
+   message lists tar 8, the overrides of dompurify and katex, a digest pin
+   of the connector image and a list of known risks in `SECURITY.md`. The
+   final diff of the merge has none of them. Theme: "a feature added, then
+   removed or reversed".
+
+### 3. A saved engine launch keeps no key of the bot's own MCP servers
+
+1. **What the feature does** (`bfefcb28e6`, in v0.1.199). The server
+   keeps the last launch of each bot in `engine-launches.json`, so that
+   the first conversation after a start can start its engine while the
+   person types (`server/engine-prestart-saved.ts:1-4`; the file is named
+   at `server/index.ts:1652`).
+2. **The security rule.** No bearer is written. Each bearer becomes a
+   placeholder, and a launch that still holds a value shaped like a secret
+   is not kept (`server/engine-prestart-saved.ts:19-24`, `:43-55`). The
+   file has mode 0600 (`:99`).
+3. **The hole, and its fix in the same release.** The launch of the
+   bot's own MCP servers carries the person's keys after the Vault lookup,
+   in names that no pattern knows (the comment gives `NOTION_KEY`, a
+   database URL with its password, an `x-api-key` header). From
+   `bfefcb28e6` to `d29f7bbd14` such a launch could be kept. The fix
+   never keeps a launch that mounts a server of the kind `custom`
+   (`KEYED_SERVERS`, `:27-41`, `:45`). At load, it drops such a launch
+   that an earlier build wrote and writes the file again at once
+   (`:77-86`). Both commits are in v0.1.199, so no release shipped the
+   hole.
+4. **Backups.** A workspace backup leaves out `engine-launches.json`,
+   `prepared-threads.json`, `listen-url.json` and the cached tool lists
+   (`server/workspace-backup.ts:49-50`).
+5. **What stays.** The check for other launches is a list of patterns
+   (`server/engine-prestart-saved.ts:21-23`). If a server of a kind other
+   than `custom` carries a key of a shape that no pattern knows, that key
+   is still written. This is derived from the code, not tested. The
+   comment says that connected apps and "this computer" carry only the
+   bearers of the app.
+
+### 4. Where the MCP command sends its token
+
+`a9229c37c4` (in v0.1.199). The MCP command of the reference runs with a
+token in its environment. Before, with a token and no address set, it
+stopped and asked for an address, so that the token never went out during
+a probe of ports. Now, in that case, it reads only
+`listen-url.json` in the data folder of the person
+(`scripts/mcp-base-url.ts:122-135`).
+
+1. The server writes that file with mode 0600, through a new file and a
+   rename. It holds the bound loopback address and the process id, and no
+   secret (`server/listen-url.ts:1-4`, `:19-33`).
+2. The reader takes the record only when the process id is alive and the
+   address is `http://127.0.0.1:<port>` (`server/listen-url.ts:40-58`,
+   `:60-68`).
+3. Before the token goes to the port, the command asks `/api/health`
+   with no token. It sends the token only if the answer names the app
+   (`scripts/mcp-base-url.ts:86-97`).
+4. **What stays.** The health answer is public, so any program on the
+   port can give the same answer. The check of the process id closes the
+   case of a crashed server. It does not close the case of a reused
+   process id. A note of the first wave of batch 25 says that the command
+   "checks the app name only". That is not complete: it also checks the
+   process id. The details belong to `mcp-server.md`.
+
+### 5. A code file is stored and served as plain text
+
+A note of batch 24 (from the team group), checked again at
+`551b3a887f`. `00ad8bb789` changes these files in the range. Each cite
+here was read at `551b3a887f`.
+
+1. A file that a bot attaches and that has a code extension is stored
+   and served as `text/plain; charset=utf-8`
+   (`server/bot-attachment.ts:33`, `:212`;
+   `server/code-files.ts:1-2`, `:3-9`). So a browser never runs it.
+2. A download keeps the code name only for the extensions that no
+   installed interpreter runs on a double-click (`SAFE_TO_OPEN`,
+   `server/code-files.ts:11-18`, `:27`). Each other code file downloads
+   as `.txt` (`server/message-file.ts:690`).
+3. `.html`, `.svg`, `.exe`, `.ps1` and `.bat` stay refused with 415
+   (`server/bot-attachment.test.ts:157-160`).
+4. `00ad8bb789` (in v0.1.199) lets `attach_file` send a file from
+   outside the folders at Full access on a self-hosted install. This
+   batch did not read it. See "Not verified".
+
+### 6. The places proxy can make a new bot on an own server
+
+`b84219e765` ("behind a flag", in v0.1.199). This corrects part 4,
+item 6, of the section "Changes up to `741b0e8684`", which says that a
+bot on an own server goes "through the same routes and no more".
+
+1. The comment now says "through the same routes, and one more": a new
+   bot made there (`server/places/place-proxy.ts:19-25`).
+2. `POST /api/places/<key>/bots` is forwarded as `POST /api/bots` of
+   that server and nothing else (`create`, `:434-441`; the branch
+   `making`, `:504`, `:518`).
+3. The body may hold only `name`, at most 80 characters
+   (`NEW_BOT_FIELDS`, `newBotAsked`, `:89-94`). The comment says that
+   nothing else of this computer (its defaults, a model, a folder, tools,
+   an id) goes to the server.
+4. My Cloud never takes this route (`:510-511`).
+5. The rules of part 4, item 6, stay, at new lines: only the app's own
+   window (`ownWindow`, `:303-305`), a key with no session gets 404
+   (`:512-515`), a 401 drops the session (`spent`, `:295-300`), and
+   `setSession` is for the main process only (`:526-529`).
+
+### 7. The office network connector
+
+The file [`guarded-requests.md`](guarded-requests.md) has the facts, in
+its section "Changes up to `551b3a887f`". Three of them change the
+security model:
+
+1. **A second build of the connector.** `34d3316e67` adds a Rust program
+   that does the same work as `scripts/network-connector.mjs`
+   (`connector/rust/README.md:3`). Both builds run on a machine of the
+   office, outside the Cloud. Each keeps its own allow list, and "the
+   Cloud can ask for anything, so its word is never taken"
+   (`scripts/network-connector.mjs:6-7`).
+2. **Old copies keep the old rule.** The release note of v0.1.199 says:
+   "allow-list entries written with leading zeros now fail closed. If your
+   office runs a connector downloaded before this release, download it
+   again" (`announcements/releases.json:58`). The connector is one file
+   that the office downloads (`server/network-connector-script.ts:8-20`).
+   So an old copy keeps the parser that read `10.10.010.5` as
+   `10.10.10.5` and then connected the text as sent (`e46ad1b918`). The
+   claim is confirmed for #8961 (`e46ad1b918`). #8989 (`bed4ea486b`) does
+   not change the allow list; an old copy also lacks its fixes.
+3. **The Cloud cannot find an old copy.** Each build sends the version
+   `"1"` (`scripts/network-connector.mjs:18`, `:139`;
+   `connector/rust/src/link.rs:18`, `:233`). The value has not changed
+   since the first connector (`1cd841ae0e`). The Cloud shows it
+   (`server/network-connectors.ts:185`, `:209`), but it cannot tell a
+   copy from before the release.
+
+### 8. Notes of other batches, checked at `551b3a887f`
+
+| Note (source) | Result |
+|---|---|
+| A routine for several bots skips the access checks (batch 24, `security/automations.md:157`, `lead.md:120`) | Already in part 8, item 1, of the section "Changes up to `741b0e8684`". The gap stays: the gate files have no diff in the range. Only lines move (part 11) |
+| Code files are plain text (batch 24, `team/lead.md:132`, `team/A-files-chat.md:110`) | Applied: part 5 |
+| The places proxy forwards the key of an own server (batch 24, `team/F-remote-site.md:215`) | Refused: already in part 4, item 6, of the section for `741b0e8684`. The new route is part 6 |
+| `memberBotCreateViolation` for P445 (batch 24, `team/D-bot-look.md:195`) | Refused: P445 is not in this file or its plan. The function is at `server/request-auth.ts:662` |
+| `botByThread` for a room thread (batch 24, `team/C-coordination.md:280`, `store/B-threads.md:154`) | Refused: already applied by batch 24 (part 4, item 1, of the section for `741b0e8684`) |
+| The sudo hint, a reload that revokes MCP grants, the owner trust by default (batch 24, `security/bot-box.md:197-200`) | Refused: already in this file (sections for `741b0e8684` and `b73c43d5e`) |
+| A failed `ATTACH` returns its connection string (batch 24, `security/chat-apps.md:162`) | Refused: already in part 8 of the section for `741b0e8684` |
+| `mutatingPublicRoute` adds `/api/updates/clis` and `GET /api/mcp/servers` (batch 25, `store/C-server.md`) | Applied: part 1. The note gives `:712-715`; the lines are `:711-714` (comment `:711-712`, rule `:713-714`) and `:717-718` |
+| The line shift of `request-auth.ts` is +2 and comes from `016ad5873d` only (batch 25, `store/E-shell.md`) | Applied with a correction: `016ad5873d` adds the two lines; `74723688cc` changes line 718 in place |
+| The MCP command trusts the recorded port after a health check with no token (batch 25, `store/C-server.md`) | Applied with a correction: part 4 |
+| `engine-launches.json` kept MCP keys between two commits (batch 25, `store/D-settings.md`) | Applied: part 3 |
+
+### 9. Problems of `changelog.md` section 5
+
+- **A secret or an access right in the wrong place.** Part 1 (a list
+  that hands out keys to a local process), part 2 (keys in argv, a
+  limiter keyed by a header), part 3 (keys in a file of saved launches),
+  part 4 (where a token goes), and part 7 (an access rule in a copy that
+  the server cannot see).
+- **A feature added, then removed or reversed.** Part 2, item 3: five
+  changes added and reverted inside `016ad5873d`. Part 3: a saved launch
+  of a custom MCP server, added and taken back in the same release.
+- **A turn or a wait that does not end.** The Node connector now stops
+  after three links that never finish their close
+  (`scripts/network-connector.mjs:24`, `:187`). See
+  `guarded-requests.md`.
+- **A file written over after a failed read.** The Rust connector reads
+  a config that it cannot parse as "none" and, with a code, writes over
+  it (`connector/rust/src/main.rs:119-122`, `:137`). See
+  `guarded-requests.md`.
+- **The approval model changed.** `00ad8bb789` (attach a file from
+  outside the folders at Full access). Not read by this batch.
+
+### 10. Corrections in place
+
+- Section "Changes up to `741b0e8684`", part 4, item 6 (the places
+  proxy): a note points to part 6.
+- Section "Changes up to `741b0e8684`", part 7, the rows of
+  `server/request-auth.ts`: a note gives the lines at `551b3a887f`.
+- Section "Changes up to `741b0e8684`", part 8, item 1 (routines for
+  several bots): a note points to part 11 for the new lines.
+
+### 11. Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for each file that the sections for
+`741b0e8684` and `68e42e6e61` cite and that changed. "from N: +d" means
+that each line from N moves by d. This batch did not read the behaviour of
+the commits that are not in the table at the top.
+
+| File (lines at `551b3a887f`) | Rule | Commits |
+|---|---|---|
+| `server/request-auth.ts` (845) | from 713: +2 (line 718 changes in place) | `016ad5873d`, `74723688cc` |
+| `server/request-auth.test.ts` (1038) | from 494: +1 | `016ad5873d`, `74723688cc` |
+| `server/places/place-proxy.ts` (558) | from 20: +2, from 87: +9, from 357: +10, from 423: +21, from 485: +22, from 488: +24, from 495: +25 | `b84219e765` |
+| `server/index.ts` (14915) | from 477: -1, from 12343: +53, from 14188: +51, from 14197: +52, from 14395: -19, from 14565: -137, from 14722: -235 | `897e11112c`, `a9229c37c4`, `2501e7f04d`, `bfefcb28e6`, `d4b921748a`, `379ab3015c`, `74723688cc`, `37e62952ef`, `8dfc8b0f8d`, `34057b388f`, `00ad8bb789` |
+| `server/routine-input.ts` (148) | from 114: +3, from 140: +4 | `379ab3015c` |
+| `server/routes/bot-link.ts` (424) | from 12: +2, from 42: +5, from 48: +17, from 50: +20, from 53: +25, from 57: +27, from 74: +29, from 80: +30, from 87: +32, from 125: +33, from 129: +36, from 131: +37, from 135: +38, from 141: +114, from 145: +115, from 163: +120, from 190: +121, from 195: +123, from 203: +132, from 206: +134, from 213: +138, from 215: +137, from 216: +147 | `d4b921748a`, `34057b388f` |
+| `server/bot-link/dial.ts` (412) | from 25: +6, from 64: +10, from 72: +14, from 190: +30, from 193: +31, from 296: +32, from 329: +44, from 339: +45, from 351: +49, from 358: +50 | `34057b388f` |
+| `server/bot-link/link.ts` (890) | from 736: +2, from 842: +3 | `a33378df64`, `d4b921748a`, `34057b388f` |
+| `server/bot-link/link-state.ts` (96) | from 25: +2, from 35: +4, from 48: +6 | `a33378df64`, `d4b921748a` |
+| `server/bot-link/protocol.ts` (139) | from 21: +4 | `d4b921748a` |
+| `server/bot-link/link-peers.ts` (178) | no move (changes in place) | `a33378df64` |
+| `server/bot-link-own.e2e.test.ts` (40) | from 23: +2 | `34057b388f` |
+| `server/sessions.ts` (904) | from 93: +2, from 638: +3, from 689: +4 | `d4b921748a` |
+| `server/sessions.test.ts` (938) | from 96: +14 | `d4b921748a` |
+| `server/remote-sessions.test.ts` (628) | from 237: +2 | `d4b921748a` |
+| `server/drivers/chat-mcp-tools.ts` (977) | from 17: +2, from 75: +4, from 89: +6, from 104: +15, from 128: +20, from 749: +35, from 765: +34, from 779: +36, from 833: +46 | `37e62952ef` |
+| `server/drivers/claude.ts` (1794), `server/drivers/pi.ts` (1000), `server/bot-box/env.ts` (97) | no move (changes in place) | `3da8392808`, `bfefcb28e6`, `37e62952ef` |
+| `server/engine-prestart.ts` (236) | from 16: +7, from 20: +8, from 65: +10, from 75: +2, from 78: +5, from 105: +6, from 189: +7 | `bfefcb28e6` |
+| `server/host/browser.test.ts` (946) | from 26: +1, from 188: +15 | `37e62952ef` |
+| `server/routes/instances.ts` (708) | from 31: +1, from 32: +2, from 135: -3, from 541: -2, from 549: -1 | `74723688cc` |
+| `server/routes/tasks.ts` (508) | from 26: +1, from 61: +3, from 204: +5, from 208: +9, from 229: +17, from 233: +20, from 251: +21 | `897e11112c`, `bfefcb28e6` |
+| `server/routes/update-check.ts` (141) | from 5: +2, from 11: +4, from 23: +5, from 82: +17, from 112: +19, from 121: +20 | `74723688cc` |
+| `server/workspace-backup.ts` (1000), `server/workspace-backup-policy.ts` (187) | no move (changes in place) | `d29f7bbd14`, `a9229c37c4`, `13808e49bb`, `c4ec7ec5c6` |
+
+Cites of the section for `741b0e8684` that change:
+
+| Cite at `741b0e8684` | Line at `551b3a887f` |
+|---|---|
+| `server/request-auth.ts:702-729`, `:803-805` | `:702-731`, `:805-807` |
+| `server/request-auth.ts:715-718` | `:717-720` (the rule of `:718` now also names `/api/updates/clis`) |
+| `server/places/place-proxy.ts:19-22`, `:294-296`, `:286-292`, `:489-491`, `:501-503` | `:19-25`, `:303-305`, `:295-300`, `:512-515`, `:526-529` |
+| `server/routine-input.ts:118` | `:121` |
+| `server/index.ts:14331` (`standInAmong` of a routine body) | moved out of `index.ts` by `2501e7f04d`: `server/routes/routines.ts:66-72`. It still reads only `botId` |
+| `server/index.ts:1402` (the link limits) | `:1401`; the lineage switch now also asks `botLink.link.dials()` (`d4b921748a`) |
+
+### 12. Not verified
+
+- The own-server pairing of the bot link (`d4b921748a`, `34057b388f`,
+  `a33378df64`). It changes `server/routes/bot-link.ts` (+114 lines in
+  one place) and `server/sessions.ts`, which older sections of this file
+  cite. This batch did not read it. The owner is the bot-link or
+  remote-site reader.
+- The in-process built-in MCP of `37e62952ef`. It changes
+  `server/drivers/chat-mcp-tools.ts`, which older sections cite for the
+  bearers of the built-in tools. Not read.
+- `00ad8bb789`: `attach_file` at Full access on a self-hosted install
+  reaches a file outside the folders through the guarded opener of the
+  owner. The commit message says that hidden folders, secret files and
+  the data folder stay refused, and that a boxed turn gets no outside
+  reach. Not read.
+- Whether a reused process id can make the MCP command send its token to
+  another program (part 4).
+- The licences of the dependencies of the Rust connector. The eight
+  direct crates are checked (see `guarded-requests.md`).
+
+### 13. Facts from the other readers of this group
+
+The lead of batch 25 checked these facts at `551b3a887f`. Other files of
+this group give the full detail.
+
+1. **A webhook patch checks the target that it leaves** (`3ac7ae16e9`,
+   #8955, after v0.1.199). `PATCH /api/webhooks/<id>` now merges the
+   patch with the stored row. Then it runs `webhookVisible` on the bot
+   and the room of the result, with the ids trimmed as the store trims
+   them (`server/routes/webhooks.ts:57-66`). A target that the viewer
+   cannot see gets 404 "no such webhook", and nothing changes. Before
+   the fix, the route checked only the stored row. So a viewer could
+   move a webhook onto a bot or a room that is hidden from them. The
+   routine routes moved to `server/routes/routines.ts` (`2501e7f04d`).
+   Their checks still read only `body.botId`
+   (`server/routes/routines.ts:66-72`), so the gap of part 8, item 1, of
+   the section for `741b0e8684` stays open. See
+   [`automations.md`](automations.md), section "Changes up to
+   `551b3a887f`", point 3.
+2. **A Local VM on the Podman service gives the Podman socket to the
+   server** (`affd470475`, #9110, after v0.1.199). With `--local-vm`, the
+   unit mounts the socket folder of the user's Podman, and a `podman`
+   client, into the server container. It sets `CONTAINER_HOST`
+   (`deploy/podman/install.sh:394-400`). The unit says: "That socket
+   controls every container of this user: use a user that runs nothing
+   else" (`:395`). Under the Podman service the box is off by default
+   (`server/bot-box/detect.ts:87`), and the unit warns that "bots run
+   unboxed" (`deploy/podman/install.sh:479-483`). So a bot process can
+   reach a socket that controls every container of the user. This is the
+   reverse of the box rule: the box refuses the Local VM because a Docker
+   socket is root-equivalent (`server/local-vm-box.ts:1-3`). That an
+   unboxed bot process gets `CONTAINER_HOST` in its environment is
+   derived from the code, not run. See [`bot-box.md`](bot-box.md),
+   section "Changes up to `551b3a887f`", parts 1 and 2.
+3. **A test switch in production code of the bot link.** A server dials
+   My Cloud over plain `http` when `OMB_TEST_LOOPBACK_CLOUD` is `"1"`
+   (`server/routes/bot-link.ts:67-69`). The comment says that no install
+   sets it. The test runner passes it to its child
+   (`scripts/control-omb.ts:180-181`). `66d931cf01` (#9032, in v0.1.199)
+   puts the name on the server-only list of the box, so a boxed bot does
+   not get it (`server/bot-box/env.test.ts:58`). Main failed its tests for
+   14 commits before that fix. See [`bot-box.md`](bot-box.md).

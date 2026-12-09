@@ -40,6 +40,12 @@ reference after v0.1.198, with no tag): the section "Changes up to
 `741b0e8684` (after v0.1.198)" at the end of this file. It reads the
 secret-card fix `3da2f0278f` and the backend of the Composio sign-in, and
 maps the cited lines to `741b0e8684`.
+Updated on 2026-12-09 (batch 25) to commit `551b3a887f` (the `main` of the
+reference after the tag v0.1.199 = `e096d48b4c`): the section "Changes up
+to `551b3a887f` (v0.1.199 and after)" at the end of this file. It reads
+the Codex part of the security fix `016ad5873d`, applies the notes of the
+first wave of batch 25 (the kept engine launches) and maps the cited lines
+to `551b3a887f`.
 
 ## 1. In short
 
@@ -62,7 +68,9 @@ an event, a log line, or a command line that `ps` can show.
 The code does not obey the rule exactly. An admin client also gets the last
 four characters of each key that has 12 characters or more
 (`server/key-hint.ts:4-15`). A comment in the route still says "booleans
-only" (`server/routes/config.ts:135`).
+only" (`server/routes/config.ts:135`). (Since v0.1.199 the reference also
+says that `GET /api/mcp/servers` hands out the keys in the URL or the
+arguments of an MCP server: section "Changes up to `551b3a887f`", item 3.)
 
 Terms used in this file:
 
@@ -880,7 +888,11 @@ section adds the path of the key.
    process, for example `ANTHROPIC_API_KEY` (`server/drivers/claude.ts:764-765`,
    `server/config.ts:1118`). A key never goes on the command line. Codex gets
    only the name of the variable on its command line
-   (`server/drivers/codex-endpoint-config.ts:19-35`).
+   (`server/drivers/codex-endpoint-config.ts:19-35`). (Not true for every
+   path until v0.1.199: from v0.1.150 to v0.1.198 a background call of
+   Codex copied a provider table of the person's `config.toml` that was
+   written inline, with its token, into argv. One kind of value still goes
+   to argv. See the section "Changes up to `551b3a887f`", item 1.)
 6. Each child process loses the workspace variables first
    (`stripWorkspaceCredentialEnv`, `server/credential-env.ts:4-5`, `:57-60`).
 
@@ -1422,7 +1434,10 @@ details of the three commits of the security group are in
    - On the packaged desktop, a loopback request needs the header of the
      window only for a route in `mutatingPublicRoute`
      (`server/request-auth.ts:803-805`). That list has no row for this GET
-     (`:702-729`). So a local program that polls first after the approval
+     (`:702-729`). (At `551b3a887f` the lines are `:805-807` and
+     `:702-731`, and the list still has no row for this GET. It has a new
+     row for `GET /api/mcp/servers`: section "Changes up to
+     `551b3a887f`", item 3.) So a local program that polls first after the approval
      gets the key, and the window gets `none`. This is derived from the
      code and not tested. P99 of [`../../plan/security-model.md`](../../plan/security-model.md)
      has the same fact.
@@ -1555,3 +1570,162 @@ other groups.
   only in the log.
 - The behaviour of the commits of other groups in the table above. Pass
   2 read only the hunks of the cited lines, and item 7.
+
+## Changes up to `551b3a887f` (v0.1.199 and after)
+
+Each line number in this section is at `551b3a887f` (2026-12-08, the
+`main` of the reference after the tag v0.1.199 = `e096d48b4c`). Batch 25
+reads the Codex part of the security fix `016ad5873d` (v0.1.199) for this
+file. The other two parts of that commit (the limit of the broker for each
+`/64` and the auth of the MCP listing) belong to other files. Item 3 only
+points to the second one. This batch also applies the notes of the first
+wave of batch 25.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| A token or a header in an inline table of `config.toml` no longer goes to argv | `016ad5873d` | `server/drivers/codex-config-provider.ts:1-4`, `:100-148`, `:160-183` | 3.6 item 5 |
+| A kept engine launch never holds the bot's own MCP servers | `bfefcb28e6`, `d29f7bbd14` (another group) | `server/engine-prestart-saved.ts:1-4`, `:27-30`, `:77-86` | 5.1 |
+| The MCP listing is a loopback route for the window only | `016ad5873d` (another file) | `server/request-auth.ts:711-714` | 1 |
+
+1. **Codex: the provider table of `config.toml` and argv** (`016ad5873d`,
+   v0.1.199).
+   - A background call of Codex (for example the memory text) runs
+     `codex exec --ignore-user-config`. That flag skips the person's
+     `config.toml`. So the server copies the provider table of that file
+     into `-c` options of the command line
+     (`server/drivers/codex-config-provider.ts:1-4`, `:20-39`). The call
+     uses this copy only when the bot has no local provider and no plan
+     sign-in (`server/drivers/codex-background-text.ts:84-86`,
+     `server/drivers/codex.ts:1422`, `:1456`).
+   - The bearer token (`experimental_bearer_token`) goes into a variable
+     of the child's environment, and argv gets only the name of that
+     variable as `env_key` (`:164-165`, `:178-181`). Each header of
+     `http_headers` that is a string goes into its own variable, and argv
+     gets `env_http_headers.<name>` with the name of the variable
+     (`:169`, `:174-176`). The names start with the product prefix, then
+     `_CODEX_<provider>_TOKEN` or `_HEADER_<n>` (`:162`).
+   - **The bug that the commit closes.** Before, the parse kept an inline
+     table as one value. A provider written as
+     `mygw = { ..., experimental_bearer_token = "..." }`, or headers
+     written as `http_headers = { Authorization = "..." }`, went into argv
+     as written, with the token. `ps` shows argv to each user of the
+     computer. The file came in `6bb2f019b7` (2026-11-08, first in the tag
+     v0.1.150), and its first version had this path. So the releases
+     v0.1.150 to v0.1.198 had it.
+   - Now an inline table splits into one entry for each key, nested ones
+     too (`leaves`, `:112-124`; `splitInline`, `:127-148`). A table that
+     does not parse gives no entry (`:114-115`, `:120`). A header that is
+     not a string is left out, not copied (`:170-171`). The comment now
+     states it as a security rule (`:1-4`).
+   - Tests: `server/drivers/codex-background-text.test.ts:168-186` (an
+     inline header and an inline token stay out of argv) and `:188-193`
+     (an odd header and a broken inline table are left out).
+   - **What still goes to argv.** Each other key of the table is copied as
+     written (`:167-172`). The rule is a deny list: only the bearer and
+     `http_headers` move. A stub run of the function at `551b3a887f` with
+     `query_params = { "api-key" = "..." }` gave
+     `-c model_providers.mygw.query_params.api-key="..."` in argv. Whether
+     Codex sends `query_params` as a credential is not verified.
+   - Before v0.1.199 the claim of section 3.6 item 5 ("A key never goes
+     on the command line") was wrong for this path. A note there points
+     here.
+2. **A kept engine launch and the person's keys** (`bfefcb28e6` and
+   `d29f7bbd14`, both in v0.1.199; note of `batch-25/store/D-settings.md:171`
+   and `batch-25/engines/turn-lifecycle.md:55`, `:58`).
+   - `bfefcb28e6` keeps the last launch of each bot in
+     `engine-launches.json`, so that the first conversation after a
+     restart can start its engine early. Its rule: "no bearer is ever
+     written". Each bearer of the server becomes a placeholder, and a
+     launch that still holds anything shaped like a secret is not kept
+     (`server/engine-prestart-saved.ts:1-4`, `:43-55`). The shapes are
+     regular expressions for the value and for the name of a variable
+     (`:19-23`).
+   - But the launch of the bot's own MCP servers holds the person's keys
+     after the Vault lookup, "in names and shapes no pattern can know"
+     (`:27-29`). The patterns did not catch them, so `bfefcb28e6` wrote
+     them to the file (mode `0600`).
+   - `d29f7bbd14` (the next day) never keeps a launch that mounts a
+     `custom` server (`:30-41`, `:45`). At load it drops such a launch
+     from an older file and writes the file again at once (`:77-86`). The
+     file, `prepared-threads.json` and `mcp-lists` are now left out of
+     the workspace backup (`server/workspace-backup.ts:50`).
+   - Both commits are after `741b0e8684` and before the tag v0.1.199. So
+     no tagged release wrote the keys. A build of `main` between the two
+     commits did.
+   - What stays: each other launch is kept when no pattern matches. The
+     rule is again a deny list (`:21-23`, `:53`).
+3. **The MCP listing is a route of the window only** (`016ad5873d`,
+   another file owns it). On the packaged desktop, `GET /api/mcp/servers`
+   now needs the header of the window from a loopback client. The
+   comment says the listing hands out "the keys an MCP server's URL or
+   arguments hold" (`server/request-auth.ts:711-714`). So that route sends
+   stored secrets to a client. It is one more exception to the rule of
+   section 1 ("No endpoint may return a key"). This batch did not read the
+   route itself.
+4. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": items 1, 2 and 3. Item 1 closes a path that
+   released versions had. Item 2 opened and closed a path inside one
+   release. In both, a list of the bad shapes let a secret out, and a
+   list of the good names would not have. No other theme of section 5 is
+   in the range for this file.
+5. **Notes that this file has already.** Batch 24 item 8 (the tests of the
+   card fix and the doctor check) is in the section "Changes up to
+   `741b0e8684`". `server/routes/secret-cards.ts`,
+   `server/routes/secret-cards.test.ts` and
+   `server/doctor/checks/secret-modes.ts` have no diff in the range, so
+   their lines hold.
+
+### Lines that moved
+
+From `741b0e8684` to `551b3a887f`, for each file that this file cites and
+that changed. This batch did not read the behaviour of the commits of
+other groups, except as items 2 and 3 say.
+
+| File (lines at `551b3a887f`) | Rule | Commits |
+|---|---|---|
+| `server/bot-box/env.ts` (97) | one line changed in place (`:32`), no shift | `bfefcb28e6` |
+| `server/config-backup.ts` (196) | from 146: +1 | `a0a5de52d4` |
+| `server/config.ts` (1191) | edits in place (`:34`, `:389`), no shift | `d7ece5d3b3` |
+| `server/decider/config.ts` (100) | from 3: +1, from 12: +2, from 69: +3, from 71: +5, from 93: +7 | `d7ece5d3b3` |
+| `server/drivers/claude.ts` (1794) | edits in place, no shift | `3da8392808`, `bfefcb28e6` |
+| `server/drivers/openai-chat.ts` (995) | from 565: +2, from 779: +4, from 781: +29, from 791: +28, from 796: +26, from 809: +22, from 817: +21, from 821: +22, from 825: +20, from 840: +8, from 867: -1, from 895: +0 | `37e62952ef`, `9ad7c8677e` |
+| `server/drivers/pi.ts` (1000) | edits in place, no shift | `37e62952ef` |
+| `server/host/browser.test.ts` (946) | from 26: +1, from 188: +15 | `37e62952ef` |
+| `server/index.test.ts` (15405) | from 9132: +1, from 9153: +2, from 9161: +3, from 13733: +5, from 13770: +37 | `6dc967dce3`, `34057b388f`, `00ad8bb789` |
+| `server/index.ts` (14915) | many hunks, see the note below | many |
+| `server/remote-sessions.test.ts` (628) | from 237: +2 | `d4b921748a` |
+| `server/request-auth.ts` (845) | from 713: +2 | `016ad5873d`, `74723688cc` |
+| `server/routes/instances.ts` (708) | from 31: +1, from 32: +2, from 135: -3, from 541: -2, from 549: -1 | `74723688cc` |
+
+- `server/request-auth.ts:702-729` and `:803-805` (item 2 of the section
+  "Changes up to `741b0e8684`") are `:702-731` and `:805-807`.
+- `server/index.ts:12182` (the `SIGHUP` reload, item 7 of the section
+  "Changes up to `741b0e8684`") is `:12181`.
+- `server/routes/instances.ts:469-594` is `:466-593`, and `:544-566` is
+  `:542-565`. `:78-85` stays.
+- `server/drivers/openai-chat.ts:84-87`, `:248`, `:293`, `:467`, `:517`,
+  `:526` and `:933-949`, `:986-991` do not move.
+- `server/remote-sessions.test.ts:490-566` is `:492-568`.
+- No cite moves in `server/config.ts`, `server/drivers/claude.ts`,
+  `server/drivers/pi.ts` or `server/bot-box/env.ts`.
+- These files have no diff in the range: `server/bot-box/box.ts`,
+  `server/bot-box/broker-mcp.ts`, `server/cli-probe.ts`,
+  `server/config-reload.ts` and its two tests, `server/config.test.ts`,
+  `server/contracts.ts`, `server/drivers/acp/core.ts`,
+  `server/drivers/agents-catalog.ts`, the driver of the SDK coding engine,
+  `server/drivers/openai-compat.ts`, `server/harness/registry.ts`,
+  `server/host/browser.ts`, `server/instance-fleets.ts`,
+  `server/routes/secret-cards.ts` and its test,
+  `server/composio-sign-in.ts`, `server/routes/composio-users.ts`,
+  `server/stored-config.ts`, `server/config-switches.ts`, `server/cli.ts`
+  and `server/doctor/checks/secret-modes.ts`.
+
+### Not verified
+
+- Whether Codex sends `query_params` as a credential, and whether a
+  person puts a key there. The stub run shows only that the value reaches
+  argv.
+- What `GET /api/mcp/servers` returns. This batch read only the row and
+  the comment in `server/request-auth.ts`.
+- Whether a build between `bfefcb28e6` and `d29f7bbd14` reached people,
+  for example as a nightly build.
