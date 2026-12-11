@@ -43,6 +43,12 @@ counts an IPv6 caller by its /64. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)", at the end of this file, has the facts and the
 lines that moved.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (batch 26): the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", at the end of this
+file. The security group checked new fact 3 against the code. It
+corrected one line of "Not verified in this update": only a Team Cloud
+confines the hand-off turn.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
@@ -132,7 +138,7 @@ v0.1.194 adds a third door: the hosted link of section 3.8. An agent on any
 computer calls one address on the connected-apps service, with the key in
 the address. It can only hand a task to the main bot and read that task
 back, or move bots from the other bot product. The task runs as an outside
-webhook turn (`server/host/grok-handoff.ts:3-8`, `:127`).
+webhook turn (`server/host/grok-handoff.ts:3-8`, `:127`). (Changed in v0.1.201: see "Changes up to `3597bf62b6`", new fact 3.)
 
 The deliberate limits: the server "cannot approve requests, remember
 permission grants, delete data, import teams, change credentials, or control
@@ -796,9 +802,11 @@ version "1.2.0" (`:409`).
       agent" (`:65-66`, `:121-122`).
    3. The task id is `task_` and 12 random bytes in base64url (`:124`).
    4. It marks the conversation as driven from outside, before the turn
-      starts (`:125-126`).
+      starts (`:125-126`). (Removed in v0.1.201: the conversation keeps no
+      mark. See "Changes up to `3597bf62b6`", new fact 3.)
    5. It starts the turn as a webhook turn: unattended, with the origin
-      "outside" (`:127`).
+      "outside" (`:127`). (Since v0.1.201 the origin is `OUTSIDE_EVENT`,
+      `:123` at `3597bf62b6`.)
    6. It waits up to 1.5 s for a fast refusal, for example a paused bot. A
       refused start with no line in the conversation deletes it and refuses
       (`:31-32`, `:129-135`).
@@ -965,7 +973,8 @@ the note that the bot trusts (`server/host/grok-handoff.ts:7-8`, `:59`,
   link (`server/grok-move-mcp.ts:145-148`), and up to 200 handed-off tasks
   with their thread ids (`server/host/grok-handoff.ts:30`, `:45`, `:92`).
 - **In the conversation:** a normal task of the main bot, marked as driven
-  from outside (`server/host/grok-handoff.ts:122`, `:126`). No new field on
+  from outside (`server/host/grok-handoff.ts:122`, `:126`). (Since v0.1.201
+  there is no mark: see "Changes up to `3597bf62b6`", new fact 3.) No new field on
   the task or the message.
 - **Constants:**
 
@@ -1071,7 +1080,7 @@ restart.
 | Idempotent sends | `server/send-idempotency.ts` | D17: the caller makes each identifier, and a write with the same id is a no-op (`bot-core`, step 8) |
 | Our own MCP server for engines | the `agents` server, another server (`agent-tools.md` section 3.1) | Step 12: "Our own tools for engines, given as an MCP server". Do not mix the two |
 | The hosted link (section 3.8) | a Cloudflare Worker with a D1 table and one Durable Object for each link, and one socket from the desktop (`cloudflare/composio-broker/src/grok-link.ts`, `server/grok-link.ts`) | None. We plan no hosted service, and D14 has no HTTP server. A link needs a public relay that the project runs |
-| A task from an outside agent | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:118-139`) | None. The runtime in `bot-core` (step 13) would own it. The row "Who sent a message" of changelog section 7 gives the sender and the authority |
+| A task from an outside agent | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:118-139`). Since v0.1.201 the turn has an outside event's origin and the conversation has no mark (`:116-135` at `3597bf62b6`, see "Changes up to `3597bf62b6`") | None. The runtime in `bot-core` (step 13) would own it. The row "Who sent a message" of changelog section 7 gives the sender and the authority |
 
 Our crates have no code for this feature (`crates/bot-cli/src/main.rs` is a
 skeleton).
@@ -1225,7 +1234,10 @@ Problems of changelog section 5 that the reference has here:
   only a hash of the key. The secret leaves the desktop only in the header of an
   attach or a turn-off. A hand-off is information only, and it runs as an outside
   webhook turn that asks the person for each approval
-  (`server/host/grok-handoff.ts:3-8`). A turn-off removes the key file first,
+  (`server/host/grok-handoff.ts:3-8`). (Not exact since v0.1.201: off a
+  Cloud the turn hands the level of the Chief's conversation down to
+  teammates. See
+  "Changes up to `3597bf62b6`", new fact 3.) A turn-off removes the key file first,
   so the old address cannot come back.
 
 ## 9. Not verified
@@ -1253,7 +1265,8 @@ Problems of changelog section 5 that the reference has here:
 - Whether a turn of the main bot that a hand-off started can use the bot's
   own tools at its level. The prompt says to use "your own tools and
   permissions" (`server/host/grok-handoff.ts:25`). What `markOutside` and
-  the origin `OUTSIDE` remove was not read.
+  the origin `OUTSIDE` remove was not read. (Partly answered in
+  "Changes up to `3597bf62b6`", new fact 3.)
 - What `clean` removes from `from` and `to_bot`
   (`server/records-block.ts`, only lines 1-60 read).
 - Whether the Cloudflare rate limits hold across data centres. The README
@@ -1670,3 +1683,183 @@ From `741b0e8684` to `551b3a887f`, found by their text:
   `server/index.ts`), `74723688cc`, `d4b921748a`, `bfefcb28e6`,
   `affd470475`, `66d931cf01` and the other commits of `server/index.ts`
   in the range.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The range is `551b3a887f..3597bf62b6` on the upstream `main`. The tags
+v0.1.200 (`a475ee0999`) and v0.1.201 are inside the range. Each line
+number in this section is at `3597bf62b6`, unless it names another commit.
+Batch 26 gave two commits to the reader of this file: `0db1c787b2` and
+`06283592b4`. Both are in v0.1.200 and v0.1.201 (`git tag --contains`).
+Neither commit changes the stdio MCP server or the hosted link. The first
+changes the Composio bridge, and the second changes the proxy client of
+the person's own servers and the sign-in mail. Their facts are in
+[`custom-mcp-servers.md`](custom-mcp-servers.md), changes 58 and 59. This
+update also read the diffs of the cited files that other commits changed:
+`server/host/grok-handoff.ts` (`fc917b752e`), `server/routes/bot-patch.ts`
+(`372ee8c9fb`), `server/request-auth.ts`, `server/sessions.ts` and
+`server/routes/threads.ts`. It checked each cited line of
+`server/index.ts` by its content. The report is `.research/mcp.md` in the
+batch-26 worktree.
+
+### What did not change
+
+These files have an empty `git diff 551b3a887f 3597bf62b6`:
+`scripts/mcp-server.ts`, `scripts/mcp-base-url.ts`,
+`server/listen-url.ts`, `server/routes/jobs.ts`, `server/job-view.ts`,
+`server/send-idempotency.ts`, `server/routes/channels.ts`,
+`server/grok-link.ts`, `server/grok-move-mcp.ts`, `shared/grok-link.ts`,
+`cloudflare/composio-broker/src/grok-link.ts` and
+`cloudflare/composio-broker/src/grok-link-relay.ts`. So the tools, the
+projection, the address search and the relay of the hosted link are the
+same as at `551b3a887f`.
+
+### New facts
+
+1. **The two commits of the batch do not touch this feature.** In
+   `scripts/`, only the bundle list names `connector-proxy.ts`
+   (`scripts/bundle-server.mjs:73`). No file of `scripts/` names
+   `plainHttpProxyFetch` or `sign-in-mail`. The hosted-link files did not
+   change.
+2. **A paired device with only the `client` scope keeps the old rule for
+   `PATCH /api/bots/:id`** (`372ee8c9fb`, v0.1.201). Section 3.2 item 7
+   is still true.
+   1. The commit gives a wider field list to the owner's phone that
+      reaches the desktop through its companion: `hidden`,
+      `approvalMode`, `acknowledgeLocalAuto`, `fallback` and `mcpServers`,
+      in addition to the "look" fields
+      (`server/request-auth.ts:678-687`).
+   2. The route uses that list only when the request has the companion
+      header and `ownerOrAdmin(auth)` is true
+      (`server/routes/bot-patch.ts:131`, `:135`).
+   3. A session without the `admin` scope is not `ownerOrAdmin`
+      (`server/request-auth.ts:92-94`). So an MCP client with a `client`
+      session still gets 403 "this session may change how a bot looks,
+      not ..." (`server/routes/bot-patch.ts:143`). This is also true when
+      it sends the companion header itself.
+   4. The 403 text for a companion device is now "Set on the computer: a
+      bot's "\<field\>"." (`:140`).
+3. **An outside agent's hand-off now hands a level down on a desktop**
+   (`fc917b752e`, v0.1.201, "Webhooks: no confinement on a solo Cloud or
+   desktop; on a Team Cloud only the turn a webhook starts"). Section 3.8.7
+   item 3 is marked in place.
+   1. The host no longer marks the conversation. `markOutside` is gone
+      from its dependencies, and the turn starts with the origin
+      `OUTSIDE_EVENT` (`server/host/grok-handoff.ts:36-41`, `:123`,
+      `server/peer-provenance.ts:22-23`). The task row has no `outside`
+      flag (`server/host/grok-handoff.test.ts:68`).
+   2. The security comment of the host no longer says "hands no level
+      down". It says: the task "approves nothing, gets no automation's
+      address, and what needs the person is asked of the person here"
+      (`server/host/grok-handoff.ts:3-5`).
+   3. `handsNoLevel` is now
+      `cloudGuestDriven(threadId) || (deps.home && !deps.solo() && eventTurn(threadId))`
+      (`server/host/outside-lineage.ts:136`). Off a Cloud, `home` is
+      false and `cloudGuestDriven` is false (`:86-87`), so the result is
+      false. At `551b3a887f` it was
+      `outsideDrivenThread(threadId) || cloudGuestDriven(threadId)`, and
+      the mark made it true.
+   4. The level of a Chief of Staff flows to each teammate that gets the
+      work. `handedDown` refuses it only for `handsNoLevel` and for
+      bridge-only hops (`server/host/delegated-level.ts:1-2`, `:49-57`).
+      Its callers check no origin (`server/host/delegated-level.ts:63-94`,
+      `server/index.ts:13536`, `:13545`). The contract of the reference
+      says the same: "On a Cloud only its owner uses, and on a desktop,
+      an outside event's work hands its level on as the owner's own
+      would" (`docs/runtime-contract.md:55`). The first half of that line
+      still says a level is inherited "only when the origin is `person` or
+      `routine`", so the document contradicts itself. The main bot of a
+      hand-off is the default bot, or else the Chief of Staff
+      (`server/host/grok-handoff.ts:67-70`). So on a desktop a task from
+      an outside agent can now give a teammate the level of the Chief's
+      conversation, for example Full access (derived from the code, not
+      run). The test says the same: "off a Cloud its level is the
+      owner's, so it hands that down as their own work would"
+      (`server/host/grok-handoff.test.ts:73-74`).
+   5. The turn itself was not confined on a desktop before either
+      (`cloudGuestDriven` gave false off a Cloud at `551b3a887f`). The
+      reference now says that such work "runs at the owner's level, as
+      their own scheduled routine would" (`docs/team-cloud.md:311`).
+   6. What still holds: the turn is an unattended webhook turn
+      (`server/host/grok-handoff.ts:123`), it never gets an automation's
+      address (`server/host/grok-handoff.test.ts:75-76`), and its text
+      says "information only".
+   7. On a Team Cloud the turn of an outside event and the work that it
+      hands on stay confined (`server/host/outside-lineage.ts:78`,
+      `:91`, `:102-103`). Whether the hosted link runs on a Cloud was not
+      checked.
+   - Problem of changelog section 5: "The approval model changed". The
+     reference widens the level of outside work on a desktop, and v0.1.194
+     had added the hosted link with the opposite rule.
+4. **The extension sign-in adds a session kind** (`15d2d6af85`,
+   v0.1.201, not read in full). A session with an `installation` gets
+   only the `client` scope and only the routes that `mausbotMayReach`
+   allows (`server/request-auth.ts:837-847`). The session file now also
+   keeps the ended sessions and the removed installations
+   (`server/sessions.ts:342`). The pairing route checks an
+   `installation` and a `verifier` (`server/index.ts:12462-12464`). The
+   MCP tools do not use these fields.
+5. **The line reader of stdin decodes with `TextDecoder`** (`b0b1bb2148`,
+   v0.1.200). The stdio server reads its requests with `readStdioLines`
+   (section 3.1). The reader used `node:string_decoder` before. The
+   comment says that its `DecodeData` "aborts the process (SIGABRT) when
+   its incomplete-character state is inconsistent (Node 24.22)", and that
+   `TextDecoder` replaces those bytes (`server/stdio-lines.ts:3-4`, `:8`,
+   `:23`, `:25`). The split on `\n` only and the buffer with no limit do
+   not change (`:13-22`). The commit names the bridge of another engine,
+   but the same reader serves this server, the gate and the remote proxy.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`. The rows of `server/index.ts`,
+`server/request-auth.ts`, `server/sessions.ts` and
+`server/routes/threads.ts` were found by their text:
+
+| Cite at `551b3a887f` or older | Line at `3597bf62b6` |
+|---|---|
+| `server/index.ts:1438-1449` (the desktop capability message) | `:1442-1452` (the token is set at `:1449`) |
+| `server/index.ts:2854-2858`, `:2856-2860` (the wire bot drops `resumeCursors`) | `:2865-2867` |
+| `server/index.ts:7075` (`directSendRefusal`, "restarting") | `:7065` |
+| `server/index.ts:7094-7122`, `:7101-7108` (the dedupe of a send) | `:7082-7113` (a cancelled `sendId` `:7090`, a conflict `:7094` and `:7109`, the queued receipt `:7111`) |
+| `server/index.ts:12408-12440`, `:12460-12492` (`POST /api/auth/pair`) | `:12444-12478` |
+| `server/index.ts:12541-12544` (`/api/health` gives `{app}`) | `:12527-12529` |
+| `server/index.ts:14780`, `:14782` (`listenHost`, `publishListenUrl`) | `:14753`, `:14755` |
+| `server/request-auth.ts:50-68` (`SERVICE_ALLOW`) | `:59-77` |
+| `server/request-auth.ts:125-126` (the `owner` default) | `:134-135` |
+| `server/request-auth.ts:343-344`, `:376-480`, `:419` (`CLIENT_ALLOW`) | `:352-353`, `:392-496`, `:435` |
+| `server/request-auth.ts:702-731`, `:711-714`, `:717-720` (`mutatingPublicRoute`, the MCP list) | `:766-795`, `:775-778` |
+| `server/request-auth.ts:752-754` (`omb_sess_`), `:769-772`, `:774`, `:778` (renew) | `:816-818`, `:831-834`, `:842`, `:846` |
+| `server/request-auth.ts:789-836`, `:804-820`, `:805-807`, `:824-829` (loopback) | `:859-906`, `:874-895`, `:875-877`, `:894` |
+| `server/sessions.ts:176`, `:297-299`, `:331-332`, `:571` | `:195`, `:304-306`, `:341-343`, `:618`. `:1` does not move |
+| `server/routes/threads.ts:543-547` (the search limit) | `:560-564` |
+| `server/routes/bot-patch.ts:131-143`, `:134` | `:131-144`, `:134` |
+| `server/host/grok-handoff.ts` lines 40 to 124 | minus 2. For example `:92` is `:90`, `:95-110` is `:93-108`, `:118-139` is `:116-135` |
+| `server/host/grok-handoff.ts` lines from 128 | minus 4. For example `:129-135` is `:125-131`, `:136-137` is `:132-133`, `:141-150` is `:137-146`, `:147` is `:143`, `:152-155` is `:148-151`. `:125-126` (the mark) are gone, and `:127` is `:123`. Lines 1 to 34 do not move |
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 25 `security/lead.md:26-27` (EN5 and the broker /64 limit) | already in the file (batch 25 new facts 2 and 3) |
+| batch 25 `team/G-mentions.md:60`: `GET /api/mcp/servers` and `/api/updates/clis` are in `mutatingPublicRoute` | already in the file (batch 25 new fact 2). The lines are now `server/request-auth.ts:775-778` and `:782`. `/api/updates/clis` is not a route of a tool: refused here again |
+| batch 25 `team/D-coordination.md:25`: `scripts/mcp-server.ts` (`a9229c37c4`) for the bot API | refused: a list of files for another reader, with no fact. The file did not change in this range |
+
+### Not verified in this update
+
+- The code path of the level of the hand-off turn itself. Only the
+  reference document says that it is the owner's level
+  (`docs/team-cloud.md:311`).
+- Whether the hosted link runs on a Cloud home. If it does, only a Team
+  Cloud confines the hand-off turn: the turn starts with the origin of an
+  outside event, and `cloudGuestDrivenHandoff` is true for that origin
+  only where `eventsConfined` is true (`server/host/outside-lineage.ts:78`,
+  `:102-103`; `server/index.ts:7484`, `:7567`). (Corrected in batch 26:
+  this line said "and on a Cloud that more than one person used".) On a
+  personal Cloud that a guest used, the turn runs at the bot's own level
+  and hands no level down (`server/host/outside-lineage.ts:86-98`,
+  `:136`). On a solo Cloud it runs at its own level and hands the level
+  down, as on a desktop (`:92`, `:136`). This is derived from the code,
+  not run.
+- `15d2d6af85` (the extension sign-in) and `4af3a242ed` change
+  `server/request-auth.ts` and `server/sessions.ts`. Only the cited lines
+  and the session checks were read.

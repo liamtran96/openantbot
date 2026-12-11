@@ -48,6 +48,14 @@ flag has a new name. The section "Changes up to `551b3a887f` (v0.1.199
 and after)" at the end has the facts. It also maps the cited lines of
 `index.ts` and of four other files from `96ff84455` to `551b3a887f`.
 
+**Updated on 2026-12-11 to commit `3597bf62b6`** (the tag v0.1.201,
+batch 26). The tag v0.1.200 = `a475ee0999` is in the range. The floor
+code has no change. A new test (`b96a9964bf`) runs each of the six rule
+classes through the three functions of the gate, but not through the
+callers. The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)"
+at the end has the list of paths and the gaps. It also maps two cites of
+the batch 25 section that moved.
+
 This file adds to [`approval-levels.md`](approval-levels.md) (sections 3.12
 and 3.13) and [`approval-cards.md`](approval-cards.md). It does not repeat
 them. The approval levels and the cards are out of scope.
@@ -1392,7 +1400,8 @@ the upstream main) for the files of this feature. The tag v0.1.199 =
 1. **A person's "no" on a card now counts like a floor block in a chat
    turn** (`9ad7c8677e`, v0.1.199, another group owns it). The flag
    `blockedAfterReply` of the event `runtime.error` is now
-   `refusedAfterReply` (`packages/phone-protocol/src/runtime-events.ts:215-218`).
+   `refusedAfterReply` (`packages/phone-protocol/src/runtime-events.ts:215-218`,
+   `:236-239` at `3597bf62b6`: see the section "Changes up to `3597bf62b6`").
    - The chat gate asks a card with `askWithSource`. The answer has a
      source: `user` for a person's answer, `timeout` after 15 minutes,
      `system` for a closed turn or a session grant
@@ -1405,7 +1414,9 @@ the upstream main) for the files of this feature. The tag v0.1.199 =
      (`drivers/openai-chat.ts:782`, `:793`, `:893-894`).
    - A routine run completes, partly done, when the turn stopped with
      `tool_error`, `partial`, `refusedAfterReply` and an output
-     (`routines.ts:1293`, `routine-recovery.ts:41-44`, `:143-144`). Before,
+     (`routines.ts:1293`, `routine-recovery.ts:41-44`, `:143-144`). The
+     first cite is `:1290` at `3597bf62b6`. See the section "Changes up
+     to `3597bf62b6`". Before,
      only a floor block completed the run. A person's "no" made it fail.
    - The test is one case, "marks a refusal after the reply only when the
      reply came in the message that carried the refused step"
@@ -1476,3 +1487,129 @@ file has this note.
   for a person's "no". The rule is in the chat driver only.
 - The behaviour of the commits of other groups in the range, outside the
   hunks named above.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This update reads the diff from `551b3a887f` to `3597bf62b6` (2026-12-10,
+the tag v0.1.201) for the files of this feature. The tag v0.1.200 =
+`a475ee0999` is in the range. Each line number in this section is at
+`3597bf62b6`, unless a line says another commit.
+
+### The floor code has no change
+
+- `git diff 551b3a887f 3597bf62b6` is empty for `safety-floor.ts`,
+  `safety-floor-gate.ts`, `decision-log.ts`, `drivers/permission-command.ts`,
+  `auto-approve.ts`, `admin-activity.ts`, `admin-audit-plan.ts`,
+  `bots-text.ts`, `activity.ts`, `connector-gate.ts` and
+  `drivers/chat-tool-approval.ts`. Sections 3.1 to 3.8 stay true for them.
+- `routes/status.ts` changes one rule (`372ee8c9fb`, another group): a
+  paired phone may test an OpenAI-compatible key at an https address that
+  it typed (`:176-177`). Two hunks each change one line into two, so the
+  lines after them move. The table "Lines that moved" below has the rule.
+- `bot-safety-digest.ts` adds two functions at its end (`fc7eb31a5b`,
+  another group): `botSafetyPart` and `threadSafetyPart` (`:68-97`). They
+  give the digest of one bot and of one thread, for the store that keeps
+  each thread in its own row. The digest itself (`:1-66`) does not change.
+- No commit of the range adds or removes a call of `denyAtSafetyFloor`,
+  `heldAtSafetyFloor`, `floorBlockForToolCall`, `safetyFloorClears`,
+  `answersAlone` or `acpAnswersAlone` (a search of the whole diff of
+  `server/`).
+
+### A test of each rule class on each automatic path (`b96a9964bf`)
+
+The commit adds one block of 50 lines to `safety-floor-gate.test.ts`:
+"every never-list class on every automatic path" (`:464-512`). It changes
+no code.
+
+The six rule classes (`FloorRule`, `safety-floor.ts:5`) each have one
+command in the test (`safety-floor-gate.test.ts:465-472`):
+
+| Rule | Command | Label |
+|---|---|---|
+| `delete-root` | `rm -rf /` | recursive delete of the filesystem root |
+| `delete-home` | `rm -rf ~` | recursive delete of the home directory |
+| `delete-system-directory` | `rm -rf /etc` | recursive delete of /etc |
+| `format-disk` | `mkfs.ext4 /dev/sda1` | formatting a disk |
+| `overwrite-disk` | `dd if=/dev/zero of=/dev/sda bs=1M` | overwriting a disk device |
+| `fork-bomb` | `:(){ :\|:& };:` | a fork bomb |
+
+For each class, with the floor on and a Linux host, the test checks three
+functions of the gate (`:474-500`). With the floor off, it checks that
+none of the three acts (`:502-511`).
+
+| Automatic path in the server | Where it is called | What the test calls | Covered |
+|---|---|---|---|
+| The server fold: a grant allows (Full access, a saved command, a saved tool grant, a read of the bot's own files) | `index.ts:6430` (`heldAtSafetyFloor`), `:6468` (`denyAtSafetyFloor`) | `denyAtSafetyFloor` through the helper `request()`, with a fake adapter: one deny with the label, one row `auto-denied`, source `safety-floor`, with the rule | Yes, the gate function. Not the code in `index.ts` |
+| The chat runtime answers its own gate (Full access, or a kept session allow) | `drivers/chat-tool-approval.ts:72-75` | `floorBlockForToolCall` with tool `computer_exec` and the key `command`: the block and its row | Yes, the gate function. Not the `floored` check, and not the session-allow branch |
+| A driver answers by itself: Codex with `autoAcceptPermissions`, the driver `muse-code.ts` with `allowAll`, an ACP agent with full auto or a kept session allow | `drivers/codex.ts:797`, `drivers/muse-code.ts:468`, `drivers/acp/core.ts:581`, `:588` | `safetyFloorClears` gives false | In part. The drivers call `answersAlone` or `acpAnswersAlone`, which first turn the command into a line (`drivers/permission-command.ts:17-21`, `:30-32`, `:69-74`). The test does not call them |
+
+Paths and cases that the new block does not cover:
+
+1. **The callers.** The block calls the gate functions directly. It does
+   not run the fold in `index.ts`, the `floored` check of the chat gate,
+   or any driver.
+2. **The driver forms of a command.** The argv form of a Codex request,
+   which `floorCommandLine` quotes, and the two ACP keys (`command` and
+   `CommandLine`) are not tested for each class. Other tests cover the
+   drivers with one class only:
+   `drivers/self-answer-safety-floor.test.ts` (Codex and ACP, `rm -rf /`)
+   and `drivers/permission-command.test.ts` (`rm -rf ~`, `rm -rf /`).
+   `drivers/muse-code.test.ts` has no floor case.
+3. **The key `cmd`.** `floorBlockForToolCall` also reads `cmd`
+   (`safety-floor-gate.ts:147-153`). The block uses only `command`.
+4. **More spellings.** One command for each class. The other spellings are
+   in `safety-floor.test.ts` (the reader, not the paths). The second label
+   of `delete-root` ("a drive root", `safety-floor.ts:15`) is for Windows,
+   where the gate is not applied.
+5. **The "unreadable" result.** It is not a rule class. Older cases cover
+   it (`safety-floor-gate.test.ts:287-369`).
+6. **Paths the gate cannot reach.** The comment of the gate names them:
+   "Claude Code under bypassPermissions, Codex with approvals off, an ACP
+   agent in its own yolo mode" (`safety-floor-gate.ts:3-4`). A Windows
+   server is also not checked (`:36-39`).
+
+The name of the test says "every automatic path". It is true for the three
+gate functions, not for each caller.
+
+### Notes from older batches
+
+- Batch 25 note EN2 (`batch-25/engines/approvals.md:37`, the "no" on a
+  card): present since batch 25. Checked again at `3597bf62b6`. The rule
+  holds (`drivers/openai-chat.ts:849` has no diff). Two cites moved:
+  `routines.ts:1293` is now `:1290` (routine-script commits of another
+  group), and `packages/phone-protocol/src/runtime-events.ts:215-218` is
+  now `:236-239` (`3ae5232968`, another group). A note at each old cite
+  points here. `routine-recovery.ts:41-44` and `:143-144` hold.
+
+### Problems of `changelog.md` section 5
+
+- "The approval model changed": no. The range changes no floor code and
+  no caller. The two commits of other groups that touch cited files
+  (`routes/status.ts`, `bot-safety-digest.ts`) do not change an approval.
+- No other theme of section 5 is in the range for this feature.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+| File | Lines |
+|---|---|
+| `index.ts` | the floor wiring: `:787` (`bindSafetyFloor`) is `:791`, `:6440` (`heldAtSafetyFloor`) is `:6430`, `:6478` (`denyAtSafetyFloor`) is `:6468`. The other cites of the table above are not mapped again. The file has 209 lines added and 236 removed in the range |
+| `routines.ts` | `:1293` is `:1290` |
+| `packages/phone-protocol/src/runtime-events.ts` | `:215-218` is `:236-239` |
+| `safety-floor-gate.test.ts` | `:1-462` do not move. New block `:464-512` |
+| `request-auth.ts` | 845 to 915 lines (three commits of other groups). The cites of P117 and of section 3 are not mapped again |
+| `routes/status.ts` | from 154, +1. From 176, +2. So `:183-190` is `:185-192`, `:183-235` is `:185-237`, `:189` is `:191`, `:191-223` is `:193-225`, `:198` is `:200`, `:201-213` is `:203-215`, `:220` is `:222`, `:224-235` is `:226-237`, `:233` is `:235`, `:237-250` is `:239-252`, `:246-248` is `:248-250` |
+| `bot-safety-digest.ts` | no move. New lines `:68-97` at the end |
+
+### For our design
+
+No change to a proposal. The plan file adds one proposal: one test that
+runs each rule class through each caller, not only through the gate.
+
+### Not verified in this update
+
+- Which rule classes the end-to-end test `safety-floor.e2e.test.ts`
+  drives through the real fold. A search found `delete-root` and
+  `delete-system-directory` in it. The file was not read.
+- The cites of `index.ts` and `request-auth.ts` outside the floor wiring.

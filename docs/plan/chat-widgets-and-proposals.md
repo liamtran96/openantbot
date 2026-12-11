@@ -19,6 +19,9 @@ the reference project.
 - Updated on 2026-12-09 to `551b3a887f` (v0.1.199 and after): no file of
   the widget path changes. New facts and moved lines, at the end of this
   file. No new proposal.
+- Updated on 2026-12-11 to `3597bf62b6` (the tag v0.1.201): a routine
+  card with a script can be confirmed again. P1834, new facts and moved
+  lines, at the end of this file.
 - **State:** all open.
 - **The main finding:** a bot shows an interactive card with `show_widget`,
   and a press becomes the next message. The server builds the text of a
@@ -426,3 +429,89 @@ older proposal is wrong or not needed.
   `:8234` and `:9999` is `:9998`.
 - `server/request-auth.ts:410-411` and `server/system-prompt.ts:323-324` do
   not move.
+
+## New proposals and facts at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research is in the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+Each line of the reference here is at `3597bf62b6`, the tag v0.1.201
+(2026-12-10). The agent numbered the new proposal with the prefix VX. The
+main session gives the P-number.
+
+- **P1834 (plan, step of P394). Each kind of card says in its type whether it
+  waits for the person.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the answer route decides by the kind of
+    card, not by what the card waits for. Since Triggers v2 it expired each
+    open routine card with 410. Then a script card had to wait for the
+    person, but the route still expired it, so "at the default level a
+    script could never be confirmed" (`36f5e324bc`). The fix adds one more
+    test of the payload, `awaitsScriptApproval`
+    (`server/index.ts:9137-9147`,
+    `packages/phone-protocol/src/routine-request.ts:139-147`). The release
+    problems: "The approval model changed" and "A feature added, then
+    removed or reversed" of `changelog.md` section 5.
+  - In our port a card has a typed state that the runtime writes with its
+    row in one transaction: `Waiting { answerers }`, `Applied`, `Expired`
+    or `Answered`. Only the runtime moves a card from `Waiting`. The answer
+    route reads the state and never expires a card by its kind. A card
+    that applies on its own is written as `Applied` and shows Undo.
+  - Done when: a test with the fake driver and the in-memory store makes
+    a routine card with a script at the default level. It confirms the
+    card, and the routine has the script. A card written as `Applied` gets
+    the typed refusal `CardNotWaiting` on an answer.
+
+### New facts for proposals that exist
+
+- **P395 (one function decides every answer).** A routine card with a
+  script can be confirmed again (`36f5e324bc`). Its answer goes through
+  `cardAnswerRefusal` (`server/routes/bot-messages.ts:712-714`,
+  `:786-787`). Like most card kinds, it does not go through `ownerReview`,
+  which only the team setup card and the MCP card use (`:214-218`,
+  `:724-725`, `:834`, `:840`). On a headless server with owner trust,
+  loopback may answer by design (`server/card-answerers.e2e.test.ts:248-259`),
+  so the bot's own shell can confirm its own script. The gap is older. What
+  is new is the effect: the script then runs its tools on each tick with
+  nobody watching (`server/index.ts:1054-1057`, `:9143`). Read from the
+  code, not run. P395 fixes it: an answer comes only from the window,
+  through the desktop shell.
+- **P395, the Chrome extension (batch 26).** The sign-in of the Chrome
+  extension of the reference (`15d2d6af85`, v0.1.201) gives one more
+  caller of the answer routes. Its session records the scopes `admin` and
+  `client` (`server/routes/extension-login.ts:231-233`). It reaches the
+  routes of a chat device, and the two answer routes are among them
+  (`server/request-auth.ts:453-454`, `:653-656`). On a server with one
+  owner, `cardAnswerRefusal` lets it answer because there are no members
+  (`server/index.ts:1063`). On a personal Cloud it answers because the
+  recorded scopes have `admin` (`:1048-1050`, `:1062`). So a browser
+  extension can confirm a script card where the owner can. Read from the
+  code, not run. P395 already covers it: an answer comes only from the
+  window, through the desktop shell. The research has the detail, item
+  2.5 of its section "Changes up to `3597bf62b6`".
+- **P404.** A skill that an MCP server serves waits for the person's card
+  at every level, Full access too (`skillImportApplies`,
+  `server/direct-apply.ts:30-34`, called at `server/index.ts:13391`;
+  `abb4627265`). A webhook's turn is no longer confined on the desktop or
+  on a Cloud that only its owner has used. On a Team Cloud only the turn
+  that a webhook starts is confined (`server/host/outside-lineage.ts:83-97`;
+  `fc917b752e`). P404 does not change.
+- **P396 and P397.** A press is still queued
+  (`server/routes/bot-messages.ts:437`). A press cannot carry a page from
+  the browser or tag apps (`:250-251`, `:439`).
+- **P1706.** No change to the cues. The cue block is at
+  `server/index.ts:8223` and `:9994`.
+
+**Lines that moved.**
+
+- `server/index.ts:1049-1063` (`cardAnswerRefusal`, at `551b3a887f`) is
+  `:1053-1067`. `:1055-1056` is `:1059-1060`. `:3036-3037` is
+  `:3047-3048`. `:13435` is `:13391`. `:8126` is `:8115`, `:8234` is
+  `:8223` and `:9998` is `:9994`.
+- `server/request-auth.ts:410-411` is `:426-427`.
+  `server/system-prompt.ts:323-324` is `:340-341`.
+- `server/routes/bot-messages.ts:218` is `:220`, `:334` is `:342-345`,
+  `:424` is `:442`, `:426` is `:437` and `:457` is `:470`.
+- `server/drivers/agents-catalog.ts:855` is `:888`.
+
+No proposal of this file is overtaken.

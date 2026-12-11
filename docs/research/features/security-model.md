@@ -8,8 +8,19 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at eleven commits:
+Read at twelve commits:
 
+- Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201, with
+  v0.1.200 in the range), batch 26: the section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)", at the end of this file. It reads
+  the sign-in of the browser extension (`15d2d6af85`), the new webhook
+  confinement (`fc917b752e`), the phone setup of the owner (`372ee8c9fb`),
+  members on a Local VM (`4af3a242ed`), year-shaped mail codes
+  (`f5f87de1ef`), and applies the notes of batch 25. The notes of the
+  other readers of batch 26 are applied in place (parts 1 to 4) and in
+  part 12: the member flag of the gate, the script card that the browser
+  extension can confirm, the key test of a phone and the sign-in mail URL
+  (`06283592b4`).
 - Updated on 2026-12-09 to commit `551b3a887f` (the `main` of the
   reference after v0.1.199 = `e096d48b4c`, with no tag), batch 25: the
   section "Changes up to `551b3a887f` (v0.1.199 and after)", at the end
@@ -1689,7 +1700,10 @@ server run from source with owner trust and `OMB_DEV_TRUST_LOCAL_BROWSER=1`
    5. A missing scope: 403. A route not in `CLIENT_ALLOW` needs `admin`.
       This is default deny (`:694-697`, `:310`). The rows match the
       encoded path, with its percent escapes (see "Changes up to
-      `741b0e8684`", part 3).
+      `741b0e8684`", part 3). (At `3597bf62b6` a session with an
+      installation id of the browser extension is narrowed first, and
+      some rows count only for a session with an email. See the section
+      "Changes up to `3597bf62b6`", parts 1 and 4.)
    6. Renew the session, except for a stream ticket (`:699`).
 3. **A credential that is not valid** gives 401. It never falls back to
    loopback (`:704-708`).
@@ -1839,7 +1853,10 @@ and neither one equals the code. Use the code list above.
 **Pairing:**
 
 1. An owner or an admin opens a code with `POST /api/auth/pairing`
-   (`server/index.ts:12618-12650`). The code has 12 symbols (60 bits). A link
+   (`server/index.ts:12618-12650`). (At `3597bf62b6` the route body is
+   `server/routes/pairing-code.ts`, called at `server/index.ts:12599`. A
+   code can also carry the installation id of the browser extension. See
+   the section "Changes up to `3597bf62b6`", part 1.) The code has 12 symbols (60 bits). A link
    credential is `omb_pair_` plus 32 bytes. Both are kept only as hashes
    (`sessions.ts:160-176`, `:380-381`).
 2. A code lives 10 minutes by default, up to 24 hours on request, and works
@@ -2153,7 +2170,10 @@ Earlier files read commits `3aec210` and `d6660e2d7`. The diff to `ed8cb7278`
 on the files that they cite:
 
 1. `server/routes/config.ts`: a request from a paired phone can change only
-   API keys (`:142-145`). (Changed in v0.1.193: also the owner's profile
+   API keys (`:142-145`). (At `3597bf62b6` the phone of the owner may also
+   name the `https` address of an OpenAI-compatible server with its key,
+   set up engines, and set the approval level of a bot. See the section
+   "Changes up to `3597bf62b6`", part 3.) (Changed in v0.1.193: also the owner's profile
    photo, and nothing else, `server/routes/config.ts:130-137`, `:161-162`
    at `eb9059671`, commit `564862dfad`.) A phone's key goes into
    `config.json` as plain
@@ -2195,7 +2215,7 @@ Other changes to security rules, found in the git history:
 
 | Data | Where | Form | Evidence |
 |---|---|---|---|
-| Sessions | `<data>/sessions.json` | `{version: 1, sessions: [...]}`. Each session has `id`, `tokenHash` (64 hex), `label`, `scopes`, `createdAt`, `lastSeenAt`, `expiresAt`, and some optional fields | `server/sessions.ts:64-94` |
+| Sessions | `<data>/sessions.json` | `{version: 1, sessions: [...]}`. Each session has `id`, `tokenHash` (64 hex), `label`, `scopes`, `createdAt`, `lastSeenAt`, `expiresAt`, and some optional fields. (At `3597bf62b6` a session can also have `installation`, and the file has `ended` and `removedInstallations`. See the section "Changes up to `3597bf62b6`", part 1.) | `server/sessions.ts:64-94` |
 | Session fields of "share this computer" (new in v0.1.195) | `<data>/sessions.json` | `homeAddress` (at most 64 characters), `audience` (`own` or `guest`), `pairedAgainAt` | `server/sessions.ts:97-103` (at `26a102f16`) |
 | Open pairings, stream tickets, lockout counters | memory | lost at a restart | `server/sessions.ts:240-244` |
 | Terminal sign-in requests | memory | `{id, code, verifierHash, state, expiresAt, ...}` | `server/routes/cli-login.ts:70` |
@@ -3271,7 +3291,9 @@ full. It also checks the notes of batch 24 and of the first wave of batch
    hands out a stored secret (`server/request-auth.ts:711-714`). The
    comment names three secrets of this kind: the address of a webhook,
    the viewer password of a Local VM, and "the keys an MCP server's URL
-   or arguments hold". The function is now `:702-731`.
+   or arguments hold". The function is now `:702-731`. (At
+   `3597bf62b6` the lines are `:775-778` and `:766-795`. See the section
+   "Changes up to `3597bf62b6`", part 10.)
 2. **What the gate does with it.** On the packaged desktop (when the
    server has a loopback mutation token), a loopback request to a listed
    route needs the desktop owner header. With no header, the answer is
@@ -3612,3 +3634,485 @@ this group give the full detail.
    puts the name on the server-only list of the box, so a boxed bot does
    not get it (`server/bot-box/env.test.ts:58`). Main failed its tests for
    14 commits before that fix. See [`bot-box.md`](bot-box.md).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (2026-12-10, the
+version commit of the tag v0.1.201). The range starts at `551b3a887f`.
+It holds the tag v0.1.200 (`a475ee0999`, 2026-12-09). The six commits
+that this batch reads are only in v0.1.201 (`git tag --contains` names
+v0.1.201 only). One fact of part 12 comes from `06283592b4`, which is in
+v0.1.200 and v0.1.201. The notes of v0.1.200 are in
+`announcements/releases.json:1-40`. The notes of v0.1.201 are not in that
+file at `3597bf62b6`. The report is `.research/security.md` in the
+worktree `update-security-b26`.
+
+Only the server part of each commit is read. Tests are read by their
+names, not run. "The browser extension" is the extension of the reference
+project for the Chrome browser.
+
+| Change | Commit | File and line | Part below |
+|---|---|---|---|
+| The browser extension signs in to each place of the person, with a session that the gate narrows | `15d2d6af85` (#9163) | `server/request-auth.ts:634-656`, `:837-857`; `server/routes/extension-login.ts:1-5` | 1 |
+| A webhook confines its work only on a Team Cloud, and only the turn it starts | `fc917b752e` (#9223) | `server/host/outside-lineage.ts:1-6`, `:78`, `:86-100`, `:136` | 2 |
+| A phone paired to the owner's computer sets up engines, keys, memory, skills and the approval level of a bot | `372ee8c9fb` (#9126) | `server/request-auth.ts:678-687`; `server/routes/instances.ts`; `companion/src/routes.ts` | 3 |
+| A signed-in member views and controls the Local VM of a bot | `4af3a242ed` (#8984) | `server/request-auth.ts:610-616`, `:619-631`; `server/desktop-viewer-targets.ts:103-132` | 4 |
+| A sign-in code from mail can be a 4-digit number that looks like a year | `f5f87de1ef` (#9123) | `server/email-code.ts:81-87`, `:101-105` | 5 |
+| The fetch of a routine script reaches public addresses only | `36f5e324bc` (#9256) | see [`guarded-requests.md`](guarded-requests.md), section "Changes up to `3597bf62b6`" | 6 |
+| A stray `%` in the mail server URL of the sign-in no longer stops the sign-in | `06283592b4` (#9030) | `server/sign-in-mail.ts:33`, `:46`, `:50` | 12 |
+
+### 1. The sign-in of the browser extension
+
+**Who may start it.** `POST /api/auth/extension-login` runs before the
+gate (`server/index.ts:12443`). The route refuses each of these
+(`server/routes/extension-login.ts:146-154`):
+
+1. A body that is not JSON, or an `Origin` that is not one of the
+   trusted extension origins. The trusted origins come from
+   `OMB_EXTENSION_IDS` (`server/index.ts:2340`). Each id must be 32
+   letters from `a` to `p`, and with no value, no extension is trusted
+   (`shared/mausbot-protocol.ts:1-10`).
+2. A hosted workspace, a server that the desktop app does not run, and a
+   loopback caller under `service` trust.
+3. A request through a proxy, or to a host that is not loopback.
+
+The file says why the origin is not a proof: "The pinned extension origin
+filters out web pages; it proves nothing about the caller"
+(`:1-5`). Any program on the computer can start a sign-in.
+
+**How the session is made** (`server/routes/extension-login.ts`):
+
+1. The extension sends a PKCE challenge (S256), a grant challenge, its
+   installation id, a device name and its version. The installation id
+   is `mbx_` plus 22 base64url characters (`shared/session-end.ts:1-6`).
+2. The server keeps the request for 10 minutes (`:20`). At most 5
+   requests wait, and at most 2 from one source (`:25-26`, `:169`). A new
+   start from the same copy replaces its older request (`:164-166`).
+3. The extension shows a code to the person. The desktop never shows it.
+   The person types it in the desktop. Only Electron main can confirm it
+   (`desktopMain`, `:287`). The compare is in constant time (`:267`).
+   Three wrong codes deny the request (`:30`, `:272`).
+4. Main sends "allow" with at most 64 grants, in a body of at most 64 KiB
+   (`:27`, `:101`, `:314`). Each grant is a short code for one place of the person
+   (a Cloud, a team, a server) that the desktop made
+   (`shared/extension-login.ts:70-94`). A request that ended while the
+   body was read opens nothing (`:317`).
+5. For a first sign-in, the server opens a pairing with the scopes
+   `admin` and `client` and the installation id, and redeems it at once
+   (`:233`). The token stays in memory.
+6. The extension collects the token, the grants and the environment one
+   time only, with the PKCE verifier. The server compares the SHA-256 of
+   the verifier in constant time (`:196`). An allowed session that nobody collects
+   in 2 minutes is revoked (`:22`, `:130`).
+
+**Renewal.** A copy that is signed in sends
+`POST /api/auth/extension-login/renew` with its bearer token. The session
+must be of the same installation. The server asks main over the private
+parent port. Main answers with new codes for the places that it granted
+before. No card shows and the person does not click (`:311`, a renewal
+needs no confirm). At most 30 renewals an hour are allowed (`:28`,
+`:255`).
+
+**Other ways to sign in the extension.**
+
+1. `GET` and `POST /pair/extension` run before the gate
+   (`server/index.ts:12429`). A person who is signed in to a place in the
+   browser gets a code bound to the PKCE challenge and the installation,
+   for 60 seconds, with the scopes of that browser session
+   (`server/routes/pair-extension.ts:17`, `:98`). The route refuses a
+   session of a team portal, a session of the extension, a link session
+   and a token session. The code goes back in the URL fragment through a
+   meta refresh. The page has `default-src 'none'` and cannot be framed.
+2. `POST /api/auth/email/app-verify` gives the token in the body, never as
+   a cookie. It needs an origin from the trusted extension list, an
+   installation id and the platform `chrome`
+   (`server/routes/email-sign-in.ts:13`, `:46-49`, `:94`, `:97`).
+3. `POST /api/auth/member-code` (a new row of `CLIENT_ALLOW`,
+   `server/request-auth.ts:375`): an email session with no portal makes a
+   code with the scope `client` only, for 180 seconds, and only for its
+   own installation (`server/routes/member-code.ts:12`, `:33`).
+4. The Admin service of a Cloud can sign a pairing with an installation,
+   `renewal` and `fresh` (`server/cloud-home.ts:247-249`, `:275`).
+5. A pairing code that the extension redeems binds the installation of
+   the extension when the request has a trusted extension origin
+   (`server/index.ts:12464`; `server/sessions.ts:602`).
+
+**What the session may reach.** The gate narrows a session that has an
+installation id, whatever scopes it records
+(`server/request-auth.ts:634-656`, `:837-847`):
+
+1. The three own routes of the extension: renewal, and the ticket and
+   state of its browser link (`:640-644`).
+2. Else, a route that a `client` session reaches, minus five kinds that
+   make a code, a key, a sign-in or a lent computer: team phone pairing,
+   shared computers, `phones/self`, `bots/<id>/bot-api` and
+   `team-move-in` (`:647-651`).
+3. Each other route gets 403 (`:838-840`). The handlers see the scopes
+   `["client"]` (`:847`).
+
+| Caller | Route rule (new or changed) | What it gives |
+|---|---|---|
+| Any local program with a trusted extension origin, on a desktop-run server | `POST /api/auth/extension-login` (before the gate) | A request that waits for the person to type the code |
+| Electron main only (`desktopMain`) | confirm, allow, remove of a request | A session of the extension and codes for each granted place |
+| The desktop window or main (`desktopViewer`) | list, deny | The waiting requests, with no code or token |
+| A session of the extension | renew, browser link ticket and state; each `client` route except five | Chat device rights, approval answers included |
+| A person signed in to a place in a browser | `/pair/extension` | A 60-second code with the scopes of that browser session |
+| An email session with no portal | `POST /api/auth/member-code` | A 180-second `client` code for its own copy |
+| The Admin service of a Cloud (signed body) | `POST /api/cloud/installation-removed` | Ends the sessions of one copy, and on a Team Cloud only those of the signed member |
+
+**What the identity still reads.** The narrowing applies to `auth.scopes`.
+Some handlers read the scopes that the session records:
+`actorKey` (`server/index.ts:960`), `cloudOwnerSession` (`:1028`) and
+`cloudCardRefusal` (`:1048-1050`). So on a personal Cloud the extension
+session of the owner counts as the owner for identity, and it may answer
+the cards that only the owner may answer (`:1062`). The rows
+`POST /api/bots/<id>/respond` and `POST /api/threads/<id>/respond` are
+`client` rows (`server/request-auth.ts:453-454`). Their handler takes
+`allow`, `deny` or `answer` and checks only `cardAnswerRefusal`
+(`server/routes/bot-messages.ts:709-714`). The gate gives the extension
+the scopes `["client"]` (`server/request-auth.ts:847`). So that check
+refuses its answer to a card for team memory or for an outside write
+(`server/index.ts:1059-1060`). On a server with one owner it refuses no
+other card (`:1063`, `sharedMembership` at `:860-861`). So a token that
+the browser extension holds can approve a tool call of a bot.
+
+The same token can confirm the card of a routine script. A script card
+exists only below Full access: at Full access the script applies with no
+card (`server/routine-request-script.ts:1-3`,
+`server/routine-requests.ts:988`). `POST /api/threads/<id>/respond` finds
+the routine card and calls `resolveAndSendRoutine`
+(`server/routes/bot-messages.ts:786`, `:814-828`). When the card waits for
+script approval, that function calls `routineRequests.resolve`
+(`server/index.ts:9139-9143`). When the person confirms the card, the
+server applies the code that the card shows (`server/routine-request-script.ts:1-3`). The team setup
+and the MCP branches pass `ownerReview`
+(`server/routes/bot-messages.ts:724-725`). The routine branch does not
+(`:726-732`, `:822-828`). Each run of the script works in
+a turn of its own, on a thread that no conversation has
+(`server/host/routine-script-tools.ts:1-5`). How a tool call of that run
+behaves below Full access was not checked (part 11).
+
+**How a copy is removed.**
+
+1. Devices > Remove now calls `removeDevice`
+   (`server/index.ts:12628`). For a session of the extension it removes
+   every session of that copy for that person
+   (`server/sessions.ts:950-953`, `:937-948`).
+2. Electron main can remove a copy after the account signed the computer
+   out (`server/routes/extension-login.ts:34`, `:290-291`).
+3. The Admin service sends a signed removal
+   (`server/routes/cloud-signed.ts:38`, `:155-171`).
+4. A removal stays. A later code for that copy is refused with 403
+   `installation_removed` (`server/sessions.ts:603-604`), unless the code
+   comes from a fresh sign-in that the place trusts (`restore`). Such a
+   sign-in lifts the removal (`:957-962`). A lift by one person adds that
+   person to `except`, at most 100 names (`server/session-ends.ts:84-95`).
+5. A listing shows a copy by an opaque group key (`mbg_`, a SHA-256 of
+   the installation and the email), never by its installation id
+   (`server/sessions.ts:257`; `server/session-ends.ts:101`).
+
+**Why a credential ended.** A dead credential now gets a 401 with a
+`code`: expired, signed out, removed, left the team, unknown
+(`server/request-auth.ts:43-47`, `:851-857`; `server/sessions.ts:404-411`).
+The server keeps the reason for 30 days, at most 10,000 rows, by the
+SHA-256 of the token, never the token (`server/session-ends.ts:10-11`,
+`:38-52`).
+
+**What is on disk.** `sessions.json` now has `ended` and
+`removedInstallations` beside `sessions` (`server/sessions.ts:113-116`,
+`:342`). The file stays mode `0600`, written atomically (`:338-345`). No
+token or verifier is written. The token of an allowed sign-in stays in
+memory until it is collected.
+
+**Risks found** (derived from the code, not run):
+
+1. **A downgrade widens the session of the extension to admin.** The
+   session records `admin` and `client` (`server/routes/extension-login.ts:233`). Only
+   the optional field `installation` narrows it. v0.1.200 has no such
+   field (`a475ee0999:server/sessions.ts` has no `installation`), and its
+   `z.object` drops unknown fields. The data format stays `writes: 2`
+   (`server/data-format-released.json`), so v0.1.200 opens a data folder
+   that v0.1.201 wrote. After a downgrade, each session of the extension
+   is a full owner session.
+2. **A bad field fails open.** The field is
+   `.regex(...).optional().catch(undefined)` (`server/sessions.ts:110`).
+   A value that does not match becomes "no installation", and the session
+   keeps its recorded `admin` scope.
+3. **Removals can be lost.** `ended` and `removedInstallations` use
+   `.optional().catch(undefined)` (`:115`). One bad row drops the whole
+   list, and the next `persist()` writes the file without it (`:342`).
+   v0.1.200 also drops both lists on its next save. Then a removed copy
+   can pair again.
+4. **A renewal needs no person.** A thief who holds the token and the
+   installation id can ask for new codes for each granted place while the
+   desktop runs (`:311`). The limit is 30 an hour.
+5. **The token can approve.** See "What the identity still reads". It
+   can also confirm the code of a routine script below Full access.
+
+### 2. Webhook confinement on a solo Cloud, a desktop and a Team Cloud
+
+**Before** (at `551b3a887f`): a conversation that an outside event (a
+webhook, an app event) reached got a mark `outside` on its task, for
+good. `mark`, `carry` and `settle` set it, and `settle` ran at each start.
+On a Team Cloud each later turn in that conversation ran confined, a
+person's own line too. On a solo Cloud a routine made from outside ran
+confined. Off a Cloud nothing was confined, but the mark stopped a level
+from going down a hand-off.
+
+**After** (`server/host/outside-lineage.ts`):
+
+1. The record is on the work, not on the conversation. A run, and the
+   origin `{kind: "outside", event: true}` that each hand-off of that work
+   carries (`server/peer-provenance.ts:22-23`, `:49`).
+2. Only a Team Cloud confines what an outside event starts
+   (`eventsConfined`, `:78`).
+3. On a Team Cloud a turn is confined when its routine was written by
+   outside work, or when an outside event's run is the running turn
+   (`:91`). A person's own line in that conversation runs at the level of
+   that person. The words of the event stay in the history.
+4. On a solo Cloud only a routine that a Bot API key's conversation wrote
+   runs confined (`:92`).
+5. On a desktop and a self-hosted server nothing is confined. A webhook
+   turn can now hand its level down, because `handsNoLevel` needs a Cloud
+   home that is not solo (`:136`). The same is true on a solo Cloud.
+6. Confined work may now reach a conversation that holds work an outside
+   event handed there (`mayReach`, `:109-111`). This holds only on a Team
+   Cloud (`eventsConfined`, `:78`, `:110`).
+7. The lineage no longer reads the old mark. The Bot API host still
+   writes `outside: true` (`server/bot-api-host.ts:239`).
+
+| Place | Turn an outside event starts | What that turn starts (a routine, a hand-off) | A person's later line there | Level down a hand-off |
+|---|---|---|---|---|
+| Team Cloud | confined before and after | confined before and after | confined before, own level after | refused before and after |
+| Solo Cloud | own level before and after | confined before, own level after (a routine that a Bot API key's conversation wrote stays confined) | confined before, own level after | refused before, allowed after |
+| Personal Cloud with a guest | own level before and after | a routine it makes is outside work's and runs confined (`:113-122`) | own level | refused before and after (`:136`) |
+| Desktop or self-hosted | own level before and after | own level before and after | own level | refused before, allowed after |
+
+The solo Cloud cells come from the test expectations that the commit
+changed from `true` to `false` (`server/outside-lineage.e2e.test.ts`, the
+cases "solo-routine-run", "solo-brief" and "owner-line-solo").
+
+This is a change of the approval model. The commit removes a rule that
+older releases added (the permanent mark), so it is also "a feature added,
+then reversed".
+
+### 3. The phone of the owner sets up engines and bot settings
+
+A paired phone is a loopback request with a companion device, or with the
+header that the companion sets (`server/request-auth.ts:220-223`). It
+reaches only the list of the companion (`companion/src/routes.ts`).
+`372ee8c9fb` adds to that list:
+
+1. The install of an engine CLI, engine accounts and servers (add,
+   change, rename, hide, remove).
+2. The memory of a bot: read, write a file, revert a journal entry.
+3. Saved command permissions of a bot: add and remove.
+4. Skills of a bot: import from a link, switch, remove, write a command.
+   A folder upload stays refused (`server/routes/bot-skills.ts`).
+
+The bot patch of the owner's phone may now set `hidden`, `approvalMode`,
+`acknowledgeLocalAuto`, `fallback` and `mcpServers`
+(`server/request-auth.ts:678-687`). The handler still refuses a move out
+of Custom and Auto on This computer with no `acknowledgeLocalAuto`
+(`server/routes/bot-patch.ts:636-653`). That confirmation is only a field
+of the body, and the phone may now send it. This is a change of the
+approval model.
+
+A key that a phone sends goes only to an `https` address, or to plain
+`http` on this computer (`server/provider-key-check.ts:24-26`, `:61-64`,
+`:67`; `server/routes/instances.ts`). A search for Ollama from a phone
+looks only on this computer. A host on the private network over `https`
+is not refused. On the LAN listener, each route that carries a key must
+come through the encrypted session (`companion/src/proxy.ts`,
+`KEY_CARRYING`). The desktop save of a phone key does not pass the
+server check. So `electron/credential-patch.mjs` keeps a second copy of
+the same rules (`isPhoneProviderUrl`, `PHONE_KEY_FIELDS`).
+
+**The key test of a phone.** `POST /api/keys/test` from a phone must
+carry the key that the phone pasted, never a saved key
+(`server/routes/status.ts:153-156`). For an OpenAI-compatible key the
+test now goes to the address that the phone typed. That address must pass
+`isPhoneProviderUrl` (`https` only, `server/provider-key-check.ts:22-26`).
+For every other kind the test goes to the saved address. It also goes
+there when the typed address fails the rule
+(`server/routes/status.ts:176-177`). Before
+`372ee8c9fb` a phone's address was never used ("never its own URL" in
+the old comment). The computer records the result for the typed base
+(`:181-183`). As above, a host on the private network over `https`
+passes.
+
+### 4. A member views and controls the Local VM of a bot
+
+`CLIENT_ALLOW` rows now have a `feature` and a `memberOnly` flag
+(`server/request-auth.ts:353-358`). Five new rows give a session with an
+email the Local VM routes of a bot when the server runs one VM for each
+bot (`:610-616`). The flag is on only off a Cloud
+(`server/index.ts:12515`). The handlers check the level of the member on
+that bot (chat or edit), the bot is not hidden, and the computer is not a
+VPS, a team computer, a Cloud or This computer
+(`server/desktop-viewer-targets.ts:103-110`, `:114-132`). A member gets no
+setup commands (`:29-41`). Because the gate of the browser extension asks
+`requiredScope` with the member flag (`server/request-auth.ts:655`), an
+email session of the extension reaches these routes too.
+
+How the gate reads the rows (`server/request-auth.ts:619-632`):
+
+1. `requiredScope(method, path, features, member)` skips a row whose
+   `feature` is not `true` in `features` (`:627`), and a `memberOnly` row
+   when `member` is false (`:628`). With no row, it returns `admin`.
+2. `member` is true when the session has an email that is not empty after
+   a trim (`:837`).
+3. A session of the browser extension does not call `requiredScope` for
+   its needed scope. Its needed scope is always `client` (`:841`). The
+   reach check before it does call `requiredScope` with `member`
+   (`:838-840`, `:655`). So the trace of the paragraph above holds.
+4. The gate computes the flag in each request
+   (`perBotLocalVm: !CLOUD_HOME && localVmMode(cfg) === "per-bot"`,
+   `server/index.ts:12515`, inside `handleRequest`). So a change of the
+   Local VM mode opens or closes the five rows at the next request. This
+   is derived from the code, not run.
+
+### 5. A year-shaped sign-in code
+
+A code from 1900 to 2099 is now taken when a code word on the same line
+names it ("code is 2026") (`server/email-code.ts:81-87`, `:101-105`). The
+rules of the file stay: no model reads the mail, the sender must be of
+the site, and only one candidate counts (`:1-5`). No change of the
+security model.
+
+### 6. The public-only fetch of a routine script
+
+See [`guarded-requests.md`](guarded-requests.md), section "Changes up to
+`3597bf62b6`".
+
+### 7. Notes of other batches, checked at `3597bf62b6`
+
+| Note (source) | Result |
+|---|---|
+| The dial route of the bot link takes only the owner's own sign-in, never loopback (batch 25, `team/A-remote.md`, `team/lead.md:61`) | Applied: `ownersOwn` refuses a token, a fixed-term, a guest, a move-in, a link and an invite session (`server/routes/bot-link.ts:187-188`, `:236-239`). The switch stays local only (`:300`). `0065274935` adds a commands grant behind the same check (`:219-235`, `:286`, not read in full) |
+| A fixed-term session never renews (batch 25, `team/G-mentions.md`, `team/lead.md:121`) | Applied: `fixedTerm` (`server/sessions.ts:96-97`), set by `issue({expiresInMs})` (`:688-689`, `:742-744`), never renewed (`:837`) |
+| An invite sign-in is limited by its user id prefix (batch 25, `team/A-remote.md`) | Applied: an invite session reaches only the pair route, one time (`server/routes/bot-link.ts:80`, `:84-89`). It carries the scopes of the owner who made it, and lasts `INVITE_MS` (`server/host/bot-link-host.ts:176-179`). Only the user id prefix limits it |
+| `openFileSavedSince` refuses only dot parts and the data folder (batch 25, `team/C-files-chat.md`) | Applied: the function refuses a path with a part that starts with a dot, and a path in the roots it is given (the data folder) (`server/message-file.ts:538-567`). A file outside the folders that changed in this turn passes it. At Full access it runs before the guarded opener of outside files (`server/bot-attachment.ts:134-145`), so a secret-named file that a bot wrote in this turn passes with no check of its name. No change in the range |
+| The webhook patch checks visibility; the routine body checks `botId` only (batch 25, `team/B-places-team.md`, `security/lead.md:38`) | Already in part 13 of the section for `551b3a887f`. At `3597bf62b6` the stand-in check still reads only `botId` (`server/routes/routines.ts:66-72`). `routine-input.ts` changed for routines of several bots (`cb448ef3c0`), not read |
+| `GET /api/mcp/servers` and `/api/updates/clis` in `mutatingPublicRoute` (batch 25, `team/G-mentions.md`) | Already in part 1 of the section for `551b3a887f`. The lines are now `server/request-auth.ts:775-778`, `:782` |
+| The test switch `OMB_TEST_LOOPBACK_CLOUD` (batch 25, `security/lead.md`) | Already in part 13. The switch is now `server/routes/bot-link.ts:72` |
+
+### 8. Problems of `changelog.md` section 5
+
+- **A secret or an access right in the wrong place.** Part 1: the scope
+  that narrows the extension is an optional field, and the recorded scope
+  is `admin`. A token in a browser extension can approve a tool call,
+  and confirm the code of a routine script (part 1).
+  Part 3: the owner's phone sets the approval level.
+- **A file written over after a failed read.** Part 1, risk 3: a bad row
+  of `ended` or `removedInstallations` drops the list, and the next save
+  writes over it (`server/sessions.ts:115`, `:342`). The older case stays:
+  a JSON parse error at load gives an empty registry (`:315-324`).
+- **The approval model changed.** Part 2 (webhooks), part 3 (the phone
+  sets `approvalMode`), part 4 (members control a Local VM).
+- **A feature added, then reversed.** Part 2: the permanent `outside`
+  mark.
+- **A turn or a wait that does not end.** None found. The fetch of a
+  routine script has no time limit of its own (see
+  `guarded-requests.md`).
+- **Work done two times or lost.** None found in these commits.
+
+### 9. Corrections in place
+
+- Section 3.7, "Pairing", item 1: a note says that the route is now
+  `server/routes/pairing-code.ts` (`server/index.ts:12599`).
+- Section 3.10, item 1: a note says what a phone may now set (part 3).
+- Section 3.3, step 2, item 5: a note says that the gate narrows a
+  session of the browser extension, and that some rows need an email
+  (parts 1 and 4).
+- The table of stored data, the row "Sessions": a note gives the new
+  fields `installation`, `ended` and `removedInstallations` (part 1).
+- Section "Changes up to `551b3a887f`", part 1: a note gives the lines at
+  `3597bf62b6` (part 10).
+- Part 1, "What the identity still reads": the sentence "that check
+  refuses nothing" was not exact. It is replaced: the check still refuses
+  the extension's answer to a team memory card and an outside write card
+  (`server/index.ts:1059-1060`).
+
+### 10. Lines that moved
+
+From `551b3a887f` to `3597bf62b6` (hunk headers of `git diff -U0`).
+"changed" means that the line itself changed.
+
+| File (lines at `3597bf62b6`) | Rule | Commits |
+|---|---|---|
+| `server/request-auth.ts` (915) | from 7: +1, from 38: +3, from 40: +9, from 345: +14, from 360: +16, from 594: +23, from 597: +28, from 600: +29, from 605: +53, from 625: +64, from 775: +68, from 780: +69, from 787: +70. Lines 344, 596 (`requiredScope`, now `:619-631`), 684 and 773-774 (the scope check, now `:841-847`) changed | `15d2d6af85`, `372ee8c9fb`, `4af3a242ed` |
+| `server/sessions.ts` (989) | many hunks; read at `3597bf62b6` | `15d2d6af85` |
+| `server/index.ts` (14888) | from 401: +1, from 461: +3, from 632: +5, from 716: +4, from 1917: +5, from 1996: +6, from 2046: +7, from 2333: +8, from 2741: +9, from 2776: +11, from 4445: +19, from 4463: +20, from 4600: +8, from 4648: +4, from 4662: -3, from 4736: -9, from 6273: -8, from 6308: -10, from 7579: -11, from 8638: -7, from 9145: -6, from 9149: -5, from 9372: -4, from 11024: -5, from 11036: -9, from 11075: -10, from 11094: -27, from 11126: -25, from 11134: -24, from 11282: -22, from 11289: -20, from 11917: -19, from 12323: -18, from 12447: -17, from 12450: -16, from 12479: -14, from 12644: -43, from 13423: -44, from 13436: -33, from 13582: -34, from 14386: -33, from 14509: -32, from 14512: -31, from 14536: -30, from 14539: -29, from 14541: -28, from 14558: -27. A line inside a hunk changed | the six commits and others of the range (`git log` lists them) |
+
+Cites that change:
+
+| Cite at `551b3a887f` | Line at `3597bf62b6` |
+|---|---|
+| `server/request-auth.ts:702-731` (`mutatingPublicRoute`) | `:766-795` |
+| `server/request-auth.ts:711-714`, `:717-720` | `:775-778`, `:781-784` |
+| `server/request-auth.ts:805-807` (the window check) | `:875-877` |
+| `server/request-auth.ts:83-85` (`ownerOrAdmin`) | `:92-94` |
+| `server/request-auth.ts:126` (the owner default of a self-hosted server) | `:135` |
+| `server/request-auth.ts:662` (`memberBotCreateViolation`) | `:726` |
+| `server/index.ts:12406`, `:12522` (one `url.pathname`, the gate call) | `:12388`, `:12508` |
+| `server/index.ts:1652` | `:1656` |
+| `server/index.ts:1401` (the link limits) | `:1405` |
+| `server/index.ts:3843` | `:3854` |
+| `server/index.ts:12618-12650` (`POST /api/auth/pairing`) | moved out: `server/routes/pairing-code.ts`, called at `server/index.ts:12599` |
+| `server/routine-input.ts:121` | `:132` |
+| `server/routes/routines.ts:66-72` | no move |
+| `server/sessions.ts:93-94`, `:690-692`, `:781` (`fixedTerm`) | `:96-97`, `:742-744`, `:837` |
+
+### 11. Not verified
+
+- The tests of the six commits were read by name only, and not run.
+- The Electron side of the sign-in (main's card, the renew handler, the
+  grants that main makes) is out of scope (backend only).
+- That v0.1.200 runs with a data folder of v0.1.201 was derived from
+  `server/data-format.ts` and the old schema, not tried.
+- `server/host/bot-link-host.ts` (the scopes of an invite session) and
+  the commands grant of `0065274935` were not read.
+- Whether `levelOf` can return no level. Two member checks of part 4
+  accept `level === undefined` (`server/desktop-viewer-targets.ts:119`,
+  `:129`). The viewer check does not (`:108-109`).
+- The `enterprise/` side of the workspace sign-in of the extension
+  (never read, by rule). The seam file `server/enterprise.ts:84-90` gets
+  `extensionOrigins` and `environment`.
+- How a tool call of a routine script run behaves below Full access, and
+  whether a person sees it (part 1). Only
+  `server/host/routine-script-tools.ts:1-25` was read.
+- That a change of the Local VM mode opens the member rows at the next
+  request (part 4) was derived from the code, not run.
+
+### 12. Facts from the other readers of this group
+
+The readers of batch 26 checked these facts at `3597bf62b6`. The lead
+checked each line again.
+
+1. **The mail server URL of the sign-in keeps a stray `%`**
+   (`06283592b4`, #9030, in v0.1.200 and v0.1.201). The server reads the
+   SMTP login only from `OMB_SIGNIN_SMTP_URL`
+   (`server/account-signin.ts:57`). The user name and the password now go
+   through `decoded`: it tries `decodeURIComponent` and keeps the text as
+   typed when that throws (`server/sign-in-mail.ts:33`, `:46`, `:50`).
+   Each part is decoded all or nothing: in `100%user` the `%` stays, and
+   `p%40ss` becomes `p@ss` (`server/sign-in-mail.test.ts:18-19`). Before,
+   a `%` that starts no escape threw `URIError`. The throw came before any
+   contact with the mail server. The lines below are at `3597bf62b6`, and
+   the flow around them did not change:
+   - When `OMB_SIGNIN_SMTP_FROM` is not set, `from()` threw (`:62`).
+   - Else the transport threw when `send()` made it (`:76`). `send()`
+     awaits it in its `try` and throws the same error again (`:80-89`).
+   - The caller catches the error and writes its message to the log. It
+     answers 502 with the text "the mail server refused it", because a
+     `URIError` is not a `SignInMailError`
+     (`server/account-signin.ts:121-125`). The commit message says the
+   same. No secret reaches the answer. The same commit fixes the proxy
+   login of a remote MCP server (see
+   [`custom-mcp-servers.md`](custom-mcp-servers.md)).
+2. **The browser extension confirms a script card.** See part 1, "What
+   the identity still reads".
+3. **The member flag of the gate.** See part 4, "How the gate reads the
+   rows".
+4. **The key test of a phone.** See part 3, "The key test of a phone".

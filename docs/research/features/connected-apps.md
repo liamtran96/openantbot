@@ -16,7 +16,15 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** eleven commits.
+- **Reference commit:** twelve commits.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): the section "Changes up
+    to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end of this file, and
+    each statement marked "(changed in v0.1.201)". This update read four
+    owned commits of batch 26: `3d05444ccd` (a bot cannot remove a
+    connection), `1b9ba67698` (the old broker address is the same
+    service), `d60a95ba58` (the @ tag of a connected app) and
+    `8a0971f7ff` (the fit of a JSON-encoded list). It read the backend
+    only.
   - `551b3a887f` (2026-12-08, `main` after the tag v0.1.199): the section
     "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
     file, and each statement marked "(changed in v0.1.199)". This update
@@ -177,7 +185,9 @@ These terms are used in this file:
 - **Meta tools**: tools of Composio that are not app actions:
   `COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_GET_TOOL_SCHEMAS`,
   `COMPOSIO_MULTI_EXECUTE_TOOL` (runs one or more app tools in one call) and
-  `COMPOSIO_MANAGE_CONNECTIONS` (starts a sign-in).
+  `COMPOSIO_MANAGE_CONNECTIONS` (starts a sign-in). Since v0.1.201 a
+  routine script never calls them (see the section "Changes up to
+  `3597bf62b6`", point 9).
 - **Grants**: what one bot may do with the connected apps. There are three
   layers on the bot record:
   - `composio`: a switch. `false` turns all apps off for the bot.
@@ -685,7 +695,7 @@ lines), the reader read only the test names.
 | With a project key, the server can use the apps that another Composio user of the person's project already holds. A key save picks that user when the rules allow. A new route lists the users and switches between them | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:98-107`, `:136-154`, `:194-209`; `server/routes/composio-users.ts:1-57`; `server/routes/config.ts:447-458` | 3.1 (point 4), 3.2 (points 2 and 4), 4.5 |
 | A personal Composio key (`uak_`) is refused with a text that points to Composio Connect (changed in v0.1.198: accepted) | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:20-27`; `server/routes/config.ts:450-451` | 3.1 (point 4) |
 | "Remove" for an account of a user that the app did not make deletes nothing in Composio. The server leaves the account out of this computer's Session and inventory (changed in v0.1.198: under a personal key, Remove deletes in Composio) | `1df9e98ef` | v0.1.193 | `server/composio.ts:776-850`; `server/composio-user-choice.ts:75-119` | 3.3 (point 1), 3.7 (point 12), 4.2 |
-| A Session for such a user has `enable_connection_removal: false`. Reuse of a Session needs the same account limits | `1df9e98ef` | v0.1.193 | `server/composio-session.ts:132-135`, `:142`, `:147`, `:217`, `:307` | 3.2 (points 1 and 2) |
+| A Session for such a user has `enable_connection_removal: false` (changed in v0.1.201: false for each user, the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", point 1). Reuse of a Session needs the same account limits | `1df9e98ef` | v0.1.193 | `server/composio-session.ts:132-135`, `:142`, `:147`, `:217`, `:307` | 3.2 (points 1 and 2) |
 | A bot that a Chief makes copies the Chief's app grants when the two audiences are the same set of people. On a Team Cloud, a department's people count in the audience | `81bd2fee9` | v0.1.193 | `server/inherited-apps.ts:24-27`; `server/department-access.ts:108-116`; `server/bot-visibility.ts:122-129` | 3.10 (point 6) |
 
 1. **The Composio users of the person's project** (`1df9e98ef`, "Composio:
@@ -783,7 +793,9 @@ lines), the reader read only the test names.
      (`:173`). `prepareProjectSession` and `ensureProjectSession` reuse a
      Session only when `limitsReady` is true (`:132-135`, `:217`, `:307`).
      So a bot cannot remove an account of a foreign user through
-     `COMPOSIO_MANAGE_CONNECTIONS`.
+     `COMPOSIO_MANAGE_CONNECTIONS` (changed in v0.1.201: a new Session
+     has `false` for each user, but an old Session is still reused. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)",
+     point 1).
    - `withoutExcluded` hides excluded accounts in the inventory and in the
      status (`server/composio.ts:219-226`, `:466`, `:748`).
    - `authorizeService`: for a foreign chosen user, a new sign-in first
@@ -1338,7 +1350,10 @@ What changes:
    - A bot still cannot remove: the For You user is "foreign", so its
      Session has `enable_connection_removal: false`
      (`server/composio-session.ts:184`;
-     `server/composio-user-choice.ts:14-16`).
+     `server/composio-user-choice.ts:14-16`) (changed in v0.1.201: the
+     flag is false for each user, not only for a foreign one. See the
+     section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", point
+     1).
 7. **A project key adopts a user less often.** `decideUser`
    (`server/composio-users.ts:223-234`):
    - keeps the current user when it holds apps or when the person chose
@@ -1418,7 +1433,9 @@ map of the section "Changes up to `eb9059671` (v0.1.193)".
 
 ## 2. Files read completely
 
-Line counts are at `96ff84455`.
+Line counts are at `96ff84455`. The files read at `3597bf62b6` are in
+point 7 of the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)".
 
 **The connector service**
 
@@ -1704,7 +1721,9 @@ feature):
    - A file with invalid JSON reads as "none" (`:75`). Valid JSON of the
      wrong shape also reads as "none" when its version is 1 or missing
      (`:76-80`). The next registration then writes over the file.
-   - A token goes only to the broker that issued it (`:82-83`).
+   - A token goes only to the broker that issued it (`:82-83`) (changed
+     in v0.1.201: the old and the new address of the managed broker are
+     one service. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", point 2).
    - A saved project key wins, and then the home sends the broker nothing
      (`:150-153`).
    - `OMB_CLOUD_CONNECTED_APPS_GRANT` is a proof of a paid Cloud. The home
@@ -1733,7 +1752,9 @@ feature):
       `adoptProjectSession`).
 2. **Create.** `POST /tool_router/session`, 30 s, with `user_id`,
    `manage_connections {enable, enable_wait_for_connections,
-   enable_connection_removal}` all true (since v0.1.193,
+   enable_connection_removal}` all true (changed in v0.1.201:
+   `enable_connection_removal` is false for each user. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)",
+   point 1) (since v0.1.193,
    `enable_connection_removal` is false for a foreign user, and the
    request also carries the account limits of `composio-users.json`:
    `eb9059671:server/composio-session.ts:142`, `:147`) (changed in
@@ -1961,7 +1982,9 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    1. The bridge fits the arguments to the schema of that tool, if the tool
       was listed (section 3.7).
    2. A name that ends in `MANAGE_CONNECTIONS` is caught. It never reaches
-      Composio (section 3.6).
+      Composio (section 3.6) (changed: this holds only for the actions
+      `add`, `connect` and `initiate` and for `find`. Each other action
+      goes to the relay. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", point 1).
    3. A name that ends in `WAIT_FOR_CONNECTIONS` gets a local answer: the
       app "is handling connection completion and will continue the task
       automatically" (`:368-371`). The model cannot hold a turn open for a
@@ -1978,6 +2001,10 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
 7. **Limits.** A reply over 20 MiB fails with "connector response exceeded
    20 MB" (`:37`, `:84-103`). A call waits up to 10 min (`:39`). The bridge
    keeps one upstream `mcp-session-id` for its life (`:57`, `:137-138`).
+   At `3597bf62b6` the bridge replaces the id each time that an answer
+   carries one, also a refused answer, and it frees the body of a refused
+   answer. The lines are `:40`, `:90-110`, `:60` and `:145-146` (changed in
+   v0.1.200: see the section "Changes up to `3597bf62b6`", point 10).
 8. **Errors.** An error of `tools/call` becomes an `isError` text result.
    Other methods get JSON-RPC error -32000 (`:389-394`). stdin close ends the
    process with code 0 (`:434`).
@@ -2903,7 +2930,9 @@ reference has here come after the list.
      `:59-65`).
    - `people-connections/apps.json`: the same, and the next registration
      writes a file with only the new member. The tokens of the other
-     members are lost (`:161-163`, `:280-286`).
+     members are lost (`:161-163`, `:280-286`). (Changed in v0.1.201:
+     a file of the old broker address is no longer read as empty. A
+     failed read still is. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", point 2.)
    - `connected-apps-installation.json`: invalid JSON, or valid JSON of the
      wrong shape with version 1 or none, reads as "none"
      (`server/cloud-connected-apps.ts:75-80`).
@@ -3803,6 +3832,276 @@ tag, so no release has that commit yet. Only the backend was read
      A workbench or proxy call names no app, so this gate does not check
      it (`read-and-draft.ts:58-60`).
    - Tool names are now matched in upper case, in the fence and in the
-     gate (`server/read-and-draft.ts:56`, `:70-74`). So a lower-case read
+     gate (`server/read-and-draft.ts:56`, `:70-73`). So a lower-case read
      passes the fence as the upper-case name does. Whether Composio takes
      a lower-case tool name was not checked.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads four owned commits of batch 26. Each line is at
+`3597bf62b6` (2026-12-10, the tag v0.1.201), unless it has another commit
+as a prefix. The tag v0.1.200 contains `d60a95ba58` and `8a0971f7ff`. The
+tag v0.1.201 contains `3d05444ccd` and `1b9ba67698`. Only the backend was
+read (`MEMORY.md`, 2026-12-02). For `1b9ba67698`, this update read
+`electron/managed-composio.mjs` only because the server imports its
+address check.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| A new Session never lets a bot remove a connection, for each Composio user | `3d05444ccd` (#9286) (v0.1.201) | `server/composio-session.ts:183-184`; `cloudflare/composio-broker/src/index.ts:194-195` | 3.2 (point 2); 3.5 (point 5); the `eb9059671` table and its point on Sessions; the `68e42e6e61` section, point 6 (point 1 here) |
+| The old address and the new address of the managed broker are one service. A stored token of the old address is kept | `1b9ba67698` (#9265) (v0.1.201) | `electron/managed-composio.mjs:6`, `:9-15`; `server/cloud-connected-apps.ts:83`; `server/team-connections.ts:222-226` | 3.1 (point 9); section 8 (point 7) (point 2 here) |
+| A person can tag up to 5 connected apps with @ in one message. The bot gets a note to use those apps first, for that message only | `d60a95ba58` (#9082) (v0.1.200) | `shared/app-mentions.ts:1-10`; `server/system-prompt.ts:284-296`; `server/routes/bot-messages.ts:256-257`, `:439`; `server/index.ts:7042` | none. A new fact (point 3 here) |
+| A list argument that a bot sends as JSON text gets the same fit of each item as a real list | `8a0971f7ff` (#9034) (v0.1.200) | `server/connector-arguments.ts:81-86` | none (point 4 here) |
+| The bridge frees the body of each answer that it refuses: an HTTP error and a reply over 20 MB. It still takes the upstream `mcp-session-id` from a refused answer | `0db1c787b2` (#9035) (v0.1.200) | `server/connector-proxy.ts:90-110`, `:131-152`; test `server/connector-response-lifetime.test.ts:23-56` | 3.5 (point 7) (point 10 here) |
+| A routine script never calls a Composio meta tool or a connection card, also when the person approved it for each app | `7d819b013f` (#9331) (v0.1.201) | `server/routine-script-globals.ts:39-47`, `:68-76`; `server/routine-script.ts:108`; `server/routine-script-runner.ts:83-106` | section 1 ("Meta tools") (point 9 here) |
+
+1. **A bot can no longer remove a connection** (`3d05444ccd`, "Composio:
+   bots can no longer remove an app's connection"). Before this commit,
+   only a Session of a foreign user had `enable_connection_removal:
+   false`. A Session of a user that the app made had `true`, on the
+   server and in the broker
+   (`551b3a887f:server/composio-session.ts:184`;
+   `551b3a887f:cloudflare/composio-broker/src/index.ts:194`).
+   - **Now.** `createProjectSession` sends `enable_connection_removal:
+     false` for each user (`server/composio-session.ts:184`). The broker
+     sends the same, with the comment "Bots never remove a connection; a
+     person does, from Apps"
+     (`cloudflare/composio-broker/src/index.ts:194-195`). The comment on
+     the server still names only "the person's own Composio user"
+     (`server/composio-session.ts:183`). It is now narrower than the code.
+   - **The path that the flag closes.** The bridge shows a card only for
+     the actions `add`, `connect` and `initiate`
+     (`server/connector-proxy.ts:196-197`). Each other action of
+     `*_MANAGE_CONNECTIONS` goes on to the relay and to Composio
+     (`:356-391`). The relay reads `*_MANAGE_CONNECTIONS` as a
+     passthrough with no app call (`server/connector-verdict.ts:101-104`),
+     so no grant check, no sending rule and no outbound hold applies to it
+     (derived, not run). So before v0.1.201 a bot could ask Composio to
+     remove an account of an app that the app made. Composio's own flag
+     was the only stop (derived, not run). Which removal action Composio
+     offers was not checked.
+   - **An old Session is still reused.** The server keeps the Session id
+     in `config.json` (`composio.sessionId`, `server/config.ts:329`). It
+     reuses the Session when the multi-account echo, the auth configs and
+     the account limits agree (`server/composio-session.ts:169-172`,
+     `:255-263`, `:344-351`). The limits signature is `""` for a user
+     with no exclusions (`server/composio-user-choice.ts:118-135`). The
+     Session echo has no `manage_connections` field
+     (`server/composio-session.ts:26-38`), so the server cannot see the
+     flag of an old Session. The broker keeps the Session id in its
+     database row (`session_id`, `cloudflare/composio-broker/src/index.ts:62`).
+     `sessionReady`, `heldSession` and `verifySession` check the
+     multi-account echo, the auth configs and the user, not the flag
+     (`:293-296`, `:358-366`, `:401-430`). So a Session made before
+     v0.1.201 keeps `enable_connection_removal: true` until a limit or an
+     auth config changes (derived, not run). The commit title says that
+     bots "can no longer" remove a connection. For such a Session that is
+     not true yet.
+   - **Tests.** `server/composio-users.test.ts:530-535` and
+     `server/composio.test.ts:771-775` check the new request. No test
+     checks the reuse of an old Session.
+   - Problems of section 5 of `changelog.md`: "A secret or an access
+     right in the wrong place" (a bot could remove an account) and "The
+     approval model changed" (a removal had no card). The fix holds only
+     for new Sessions.
+2. **The managed broker keeps its old address as the same service**
+   (`1b9ba67698`, "Cloud: keep the connected-apps installation across
+   the service's address change").
+   - **The fault.** v0.1.194 (`6a8becb46a`) changed the address of the
+     managed broker (`electron/managed-composio.mjs:4`). A token is kept
+     only for the broker that issued it. So a Cloud home with a token of
+     the old address read its file as "none" and registered a new
+     installation. The registration writes over
+     `connected-apps-installation.json`
+     (`server/cloud-connected-apps.ts:83`, `:163-172`). The accounts of
+     the old installation stay on the broker, but the home lost its token
+     for them (derived, not run). On a Team Cloud, `apps()` gave an empty
+     list of people when the stored address was not the current one. The
+     next write of `people-connections/apps.json` then kept only the new
+     member (`551b3a887f:server/team-connections.ts:222-227`, derived,
+     not run). This was in v0.1.194 to v0.1.200.
+   - **The fix.** `sameManagedComposioBroker(issuedBy, current)` reads
+     each address of `EARLIER_MANAGED_COMPOSIO_BROKER_URLS` as the
+     current default address (`electron/managed-composio.mjs:6`, `:9-15`).
+     The comment says: "a token goes only to the service that issued it;
+     the service's own addresses are one service" (`:8`).
+     `readStored` uses it (`server/cloud-connected-apps.ts:83`), and so
+     does `apps()`, which now returns the file with the current address
+     (`server/team-connections.ts:222-226`). A token of another broker
+     still reads as "none".
+   - **What the fix does not do.** A home that already registered again
+     has the new file. The fix does not find the old installation. The
+     Cloud home file keeps the old address until the next registration,
+     because a held token causes no write
+     (`server/cloud-connected-apps.ts:160-172`).
+   - **Tests.** `server/cloud-connected-apps.test.ts:237-256` and
+     `:441-471`.
+   - Problems of section 5 of `changelog.md`: "A file written over after
+     a failed read" (a valid file read as "none", then written over) and
+     "State lost at a restart". The address change of v0.1.194 needed
+     this follow-up fix seven releases later.
+3. **The @ tag of a connected app** (`d60a95ba58`, v0.1.200).
+   - **The route.** `POST` of a bot message takes `apps`, a list of at
+     most 5 slugs. Each slug matches `^[a-z0-9][a-z0-9_-]{0,63}$`, and
+     the list loses its duplicates (`shared/app-mentions.ts:2`, `:5-10`).
+     A bad list gives 400 (`server/routes/bot-messages.ts:256-257`). The
+     route passes the list only when the send is not a button press and
+     not an app message (`:439`).
+   - **The note.** `appMentionPrompt` puts a line before the text of the
+     user turn: "The person tagged a connected app in this message. For
+     this message, use its tools first". For Gmail and Google Calendar it
+     names their own tools. For another slug it says "find its tools with
+     COMPOSIO_SEARCH_TOOLS (toolkit <slug>)"
+     (`server/system-prompt.ts:284-296`). The label of an unknown slug
+     comes from the slug (`:298-303`). The note goes into the queued
+     prompt and into the started turn (`server/index.ts:7042`, `:7051`).
+   - **Access does not change.** The server checks only the shape of the
+     slugs. It does not check that the app is connected, that the bot has
+     a grant for it, or that the bot has connected apps at all. The relay
+     still checks each call (section 3.9). So the tag changes the order in
+     which a bot tries its tools, not what it can reach, and not the
+     approval of a call (derived, not run).
+   - **Two small gaps.** The Gmail line names `gmail.create_draft` and
+     `gmail.update_draft` also for a bot that may only read, and it leaves
+     out the draft note of the system prompt ("Draft requests never
+     authorize sending", `server/system-prompt.ts:261`). A slug with
+     hyphens becomes words of the label, but only the sender's own words
+     reach the note.
+   - **Tests.** `server/index.test.ts:10050-10104`,
+     `server/routes/bot-messages.test.ts:1093-1113` and
+     `server/system-prompt.test.ts:754-772`.
+4. **A JSON-encoded list gets the fit of each item** (`8a0971f7ff`,
+   v0.1.200). When a bot sends a list argument as JSON text, `coerce`
+   now parses it and fits the parsed list with the same rules as a real
+   list (`server/connector-arguments.ts:81-86`). Before, each item got
+   only the fit of its own type, so a string item was not wrapped as
+   `{"<field>": …}`. The `changed` note names only "from text to a list".
+   The wrap of each item is not named, because the inner call gets a new
+   list (`:85`). No access changes. The tests are
+   `server/connector-arguments.test.ts:52-76` and
+   `server/connector-proxy.test.ts:849-887`.
+5. **Batch 25 notes, checked at `3597bf62b6`.**
+   - The account pin of a checked routine (point 7 of the section
+     "Changes up to `551b3a887f` (v0.1.199 and after)"): already in this
+     file. `server/read-and-draft.ts` and `server/host/proactive.ts:302`
+     do not move. One line is corrected: `mayRead` is
+     `server/read-and-draft.ts:70-73`, not `:70-74`. The relay gate is
+     at `server/index.ts:14214`.
+   - The connector routes in `server/routes/connectors.ts`: already in
+     this file. The file does not change in this range.
+6. **Lines that moved** from `551b3a887f` to `3597bf62b6`:
+   - `server/index.ts`: the relay route `:14158` is `:14124`. The outbound
+     hold `:14270` is `:14236`. The account gate `:14248-14250` is
+     `:14214-14216`. `:14250` and `:14254` (the batch 23 section) are
+     `:14216` and `:14220`. `personApps()` and the curated names `:11435`
+     are `:11415`. `:11884` is `:11864`, and `:12001` is `:11982`.
+   - `server/connector-proxy.ts` (`0db1c787b2`, #9035, v0.1.200, which
+     frees the body of a refused answer): line 107 is 2 higher, and
+     line 108 is gone. A line from 109 to 142 is 1 higher. Lines 143 to
+     146 become `:144-151`. A line from 147 is 5 higher. (Correction of
+     batch 26: before, this item said that a line from 111 to 149 is 1
+     higher and a line from 150 is 5 higher. The hunk headers of `git
+     diff -U0 551b3a887f 3597bf62b6` give the lines above.)
+   - `server/cloud-connected-apps.ts`: a line from 10 to 79 is 1 higher.
+     `server/team-connections.ts`: a line after 226 is 1 lower.
+   - `server/request-auth.ts`: the list of GETs that need the desktop
+     owner header is `:766-795`, with `GET /api/mcp/servers` at `:778`.
+     `/api/connectors/composio-sign-in` is still not on it. So point 27 of
+     section 8 stays true.
+   - `server/chat-apps-mcp.ts`: a line from 82 is 1 higher.
+   - These files do not change in `551b3a887f..3597bf62b6`:
+     `server/composio.ts`, `server/composio-users.ts`,
+     `server/routes/composio-users.ts`, `server/routes/connectors.ts`,
+     `server/host/connect-card-settle.ts`, `server/read-and-draft.ts`,
+     `cloudflare/composio-broker/src/common.ts` and `relay/src/limits.ts`.
+   - `server/meetings/routes.ts` loses 3 lines (`fc917b752e`). Its call of
+     the outbound hold `:101` is `:98`.
+7. **Files read completely at `3597bf62b6`.**
+   `server/composio-user-choice.ts` (145), `server/cloud-connected-apps.ts`
+   (228), `electron/managed-composio.mjs` (131),
+   `server/connector-arguments.ts` (217), `shared/app-mentions.ts` (10).
+   Read in ranges: `server/composio-session.ts` (379) 1-60, 160-360,
+   `cloudflare/composio-broker/src/index.ts` (912) 186-205, 285-430,
+   `server/connector-proxy.ts` (443) 30-40, 55-70, 86-153, 170-210,
+   350-392, `server/routine-script-globals.ts` 36-78,
+   `server/routine-script-runner.ts` 80-108, `server/routine-script.ts`
+   104-110. Read completely: `server/connector-response-lifetime.test.ts`
+   (56).
+   `server/system-prompt.ts` 255-303, `server/team-connections.ts`
+   210-228, `server/index.ts` 7029-7051, 7130-7210, 14124-14292.
+8. **Not verified for this section.**
+   - Which actions of `COMPOSIO_MANAGE_CONNECTIONS` Composio offers, and
+     whether Composio honours `enable_connection_removal` on a Session
+     that exists. No live call was made.
+   - That a Session made before v0.1.201 is still in use on a computer
+     after the update. It is derived from the reuse checks.
+   - Whether the message row stores the @ tags, so that a turn that
+     runs again after a restart keeps the note. Only the prompt path was
+     read.
+   - Whether the window offers only connected apps in the @ list. The UI
+     was not read (backend rule).
+   - When a Team Cloud took the new broker address, and so how many
+     teams lost member tokens. No deploy log was read.
+   - No test of the reference was run.
+9. **A routine script never calls a meta tool** (`7d819b013f`, #9331,
+   v0.1.201, "Routine scripts: no Composio meta tools, exact toolkits,
+   waiting turns"). The reason is in the doc comment: a multi-execute or
+   workbench call "runs any app's tools", so it reaches past the one app
+   that a call names (`server/routine-script-globals.ts:39-40`).
+   - `connectorMetaTool(app, tool)` is true when the app is `composio`,
+     or the tool name starts with `COMPOSIO_` or `COMPOSIO.`, or the tool
+     name ends with `_MANAGE_CONNECTIONS` or `_WAIT_FOR_CONNECTIONS`
+     (`:41-45`). The name is compared in upper case.
+   - The refusal text: "A routine script calls one app's own tools only:
+     Composio's tools (COMPOSIO_*) and connection cards can reach any
+     app, so a script never calls them." (`:47`).
+   - Three places check it:
+     1. The scan when the script is saved (`server/routine-script.ts:108`).
+     2. The globals in the worker, for each app call
+        (`server/routine-script-globals.ts:72`). This check comes before
+        the check of an approval for each app (`app:*`, `:73`). So an
+        approval for each app does not open a meta tool.
+     3. The server's thread, for each call that the worker let through
+        (`callRefusal`, `server/routine-script-runner.ts:83-93`). It
+        checks the slug that the call names and the slug that really
+        runs.
+   - The server reads the toolkits of the connected apps before the
+     check of an app call (`server/routine-script-runner.ts:97-106`).
+     They come from `composio.connectedServices`
+     (`server/index.ts:8629`). This list tells which app a tool slug
+     belongs to. It is not the meta-tool check.
+   - So the meta tools stay open to a bot in a turn (section 1, "Meta
+     tools"), but not to a routine script. [`automations.md`](automations.md),
+     section "Changes up to `3597bf62b6`", has the rest of the routine
+     script.
+10. **The bridge frees the body of a refused answer** (`0db1c787b2`,
+    #9035, v0.1.200, "fix(connectors): release rejected upstream response
+    bodies").
+    - `readBounded` reads the body in a `try` and releases its reader in
+      `finally` (`server/connector-proxy.ts:90-110`, the release at
+      `:108`). A reply over 20 MB throws inside the `try` (`:103`). A
+      Content-Length over 20 MB throws before the read (`:92`).
+    - `relay` puts its work after the fetch in a `try` (`:144`). Its
+      `finally` cancels the body and ignores an error of the cancel
+      (`:149-151`). So an HTTP error and a reply that is too large both
+      free the connection.
+    - The order inside the `try` did not change. The bridge reads
+      `mcp-session-id` (`:145`) and keeps it (`:146`) before it checks
+      the status (`:147`). So a refused answer that carries a session id
+      also replaces the id that the bridge sends next.
+    - The new test `server/connector-response-lifetime.test.ts` starts
+      the bridge as a child process. It has three cases: HTTP 503, a
+      Content-Length over 20 MB, and a chunked body over 20 MB
+      (`:23-27`). In each case the answer is an `isError` result, the
+      body of the fixture closes, and the bridge process stays alive
+      (`:52-55`).
+    - Before the fix, a refused answer left its body open. The over-size
+      path called `reader.cancel()`
+      (`96ff84455:server/connector-proxy.ts:97`). The HTTP error path and
+      a Content-Length over 20 MB did nothing (`:86`, `:137-140`). How long such a
+      body stayed open was not checked.
+    - The tool list goes through a front that answers from the last list
+      while the real list is read (`createListFront`, `:65-67`). Each
+      answer to the client goes through it (`send`, `:68`). This commit
+      does not change it.
+

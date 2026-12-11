@@ -613,7 +613,9 @@ number below is at `eb9059671`.
   make is never deleted by our app.** Follow the reference. For such a
   user, "Remove" leaves the account out of this computer's Session and
   inventory and deletes nothing in Composio. A bot cannot remove it
-  (`enable_connection_removal: false`). A failed Session undoes the
+  (`enable_connection_removal: false`) (changed in v0.1.201: the flag is
+  false for each user, and an old Session is still reused. See the section "The update to `3597bf62b6` (v0.1.200 and v0.1.201)").
+  A failed Session undoes the
   exclusion. A plan that would replace a dead account of that user keeps
   it and gives the new account another label. Our typed form: the account
   plan of P261 gets a field "owner: ours or the person's", and the plan
@@ -885,7 +887,9 @@ v0.1.198). The proposals have the prefix ZD of worktree
     `server/composio.ts:795-798`, `:847-849`). The person's other
     Composio programs use that store. Under a project key, Remove on a
     user that the app did not make only hides the account (v0.1.193). A
-    bot cannot remove in either case (`server/composio-session.ts:184`).
+    bot cannot remove in either case (`server/composio-session.ts:184`)
+    (changed in v0.1.201: for each user, also an app's own user, but only
+    in a new Session. See the section "The update to `3597bf62b6` (v0.1.200 and v0.1.201)").
   - Option a: P1297 for each key kind. Remove only hides an account that
     our app did not make.
   - Option b: follow the reference, and the card says "This also removes
@@ -1184,3 +1188,129 @@ line here is at `551b3a887f`.
   `:11884`, and `:12002` (P1646) is `:12001`.
 - `server/index.ts:14198` and `:14202` are `:14250` and `:14254`.
 - `server/composio.ts` and `server/composio-*.ts` do not change.
+
+## The update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read four commits for this feature: `3d05444ccd` and
+`1b9ba67698` (v0.1.201), `d60a95ba58` and `8a0971f7ff` (v0.1.200). The
+research file has the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)". The new proposals are P1835, P1836 and P1837. The main session
+gives the P-numbers. Each line here is at `3597bf62b6`.
+
+### New proposals
+
+- **P1835 (plan, step 16, with P257 and P1297). Our proxy allows a short
+  list of connection actions of a bot, and refuses each other one.** The
+  list: a connect (`add`, `connect` or `initiate`), which shows a card, a
+  search of the catalog (`find`), and the wait for a connection. Each
+  other action of a connection tool, such as a removal, is a typed
+  refusal in the one decision function of P257. We do not depend on a
+  flag of the vendor's Session for this.
+  - **Problem in the reference:** until v0.1.201 a Session of a user that
+    the app made let a bot remove a connection
+    (`551b3a887f:server/composio-session.ts:184`;
+    `551b3a887f:cloudflare/composio-broker/src/index.ts:194`). The bridge
+    turns only `add`, `connect` and `initiate` into a card, answers
+    `find` and the wait itself, and sends each other action to the relay
+    (`server/connector-proxy.ts:196-197`, `:356-391`). The relay reads `*_MANAGE_CONNECTIONS` as a passthrough
+    with no app call (`server/connector-verdict.ts:101-104`). The fix of
+    v0.1.201 sets the flag only in a new Session. The server and the
+    broker still reuse an old Session, because their reuse checks do not
+    read the flag (`server/composio-session.ts:169-172`, `:255-263`,
+    `:344-351`; `cloudflare/composio-broker/src/index.ts:293-296`,
+    `:401-430`) (derived, not run). The release problems: "A secret or an
+    access right in the wrong place" and "The approval model changed".
+  - Why: better than the reference. The rule holds in our code for each
+    Session, old or new.
+  - Source: `server/composio-session.ts:183-184`;
+    `cloudflare/composio-broker/src/index.ts:194-195`;
+    `server/connector-proxy.ts:178-210`, `:356-391`;
+    `server/connector-verdict.ts:101-104`.
+- **P1836 (plan, step 16 and step 6, extends P232 and P1495). A stored
+  token names its service as one typed value, and a token of another
+  address is kept, not written over.** The service of a token is a type
+  with a list of the addresses that belong to it. A stored file with a
+  token of an unknown address is a typed "held for another service"
+  state. A new registration writes a new file and keeps the old one. It
+  never writes over it.
+  - **Problem in the reference:** v0.1.194 changed the address of the
+    managed broker (`electron/managed-composio.mjs:4`). From v0.1.194 to
+    v0.1.200, a Cloud home read a token of the old address as "none",
+    registered again and wrote over its installation file
+    (`server/cloud-connected-apps.ts:83`, `:163-172`). A Team Cloud gave
+    an empty list of people, so its next write kept only one member
+    (`551b3a887f:server/team-connections.ts:222-227`) (derived, not run).
+    v0.1.201 adds a list of earlier addresses
+    (`electron/managed-composio.mjs:6`, `:9-15`). The installations that
+    were written over are not found again. The release problems: "A file
+    written over after a failed read" and "State lost at a restart".
+  - Why: better than the reference. An address change of a service
+    cannot lose a token, and the rule of `changelog.md` section 7 (a save
+    takes a value that only a good load can make) covers the case.
+  - Source: `electron/managed-composio.mjs:4-15`;
+    `server/cloud-connected-apps.ts:67-85`, `:160-172`;
+    `server/team-connections.ts:214-226`.
+- **P1837 (plan, step 16, a later step for the window). An @ tag of an app
+  is checked and stored.** Follow the reference for the result: a person
+  can tag up to 5 apps in one message, and the bot uses those apps first
+  for that message. Better: the core checks each tag against the bot's
+  grants and the connected apps, and gives a typed refusal for an app
+  that the bot cannot use. The note names only the tools that the grant
+  of the bot allows. The tags are a field of the stored message, and the
+  note is built from that field.
+  - **Problem in the reference:** the server checks only the shape of a
+    slug (`shared/app-mentions.ts:5-10`). The note tells a bot to "call
+    gmail.create_draft … and gmail.update_draft directly" also when its
+    grant is read only, and it leaves out the draft note of the system
+    prompt (`server/system-prompt.ts:261`, `:284-296`). The relay still
+    refuses a call that the grant does not allow, so this is a wasted
+    call, not a new access (derived, not run). Whether the message row
+    keeps the tags was not checked. A judgment call: no release problem
+    of section 5 names it. If the tags are not stored, a turn that runs
+    again after a restart loses the note ("The same work done or
+    delivered two times, or lost", not verified).
+  - Why: follows the reference for what the person sees. Better for the
+    note, which only names what the bot can do, and for a turn that runs
+    again after a restart.
+  - Source: `shared/app-mentions.ts:1-10`;
+    `server/routes/bot-messages.ts:256-257`, `:439`;
+    `server/system-prompt.ts:259-303`; `server/index.ts:7042`, `:7051`.
+
+### Notes for proposals that exist
+
+- **P1297 and P1647.** A new Session now has `enable_connection_removal:
+  false` for each user (`server/composio-session.ts:184`;
+  `cloudflare/composio-broker/src/index.ts:195`). So "a bot cannot
+  remove" is true for each new Session, not only for a foreign user. An
+  old Session is still reused (P1835). The options of P1647 do not change.
+- **P232 and P1495.** `1b9ba67698` closes one path where a valid file
+  was read as "none" and then written over: a token of the old broker
+  address. A file with invalid JSON, or of the wrong shape with version
+  1, still reads as "none" (`server/cloud-connected-apps.ts:75-81`).
+  `people-connections/apps.json` still reads as empty on any error
+  (`server/team-connections.ts:214-216`). P1836 adds the address case.
+- **P256.** Option a keeps the key in our server, so no broker address
+  is ours to change. If we ever run a broker (not planned, D12), P1836 is
+  the rule for its address.
+- **P257.** The @ tag changes no check of the relay. A JSON-encoded list
+  argument is now fitted item by item, as a real list is
+  (`server/connector-arguments.ts:81-86`). The `changed` note names only
+  "from text to a list" (`:84-85`). Our fit of arguments gives each
+  change in its note.
+- **P1637.** `/api/connectors/composio-sign-in` is still not in the list
+  of GETs that need the desktop owner header
+  (`server/request-auth.ts:766-795`). P1637 stays needed.
+
+**Lines that moved.** From `551b3a887f` to `3597bf62b6`:
+
+- `server/index.ts:14250` and `:14254` are `:14216` and `:14220`. The
+  relay route `:14158` is `:14124`, and the outbound hold `:14270` is
+  `:14236`. `:11435` (P1707) is `:11415`. `:11884` (P1662) is `:11864`,
+  and `:12001` (P1646) is `:11982`.
+- `server/request-auth.ts:702-731` and `:805` (P1637) are `:766-795` and
+  `:875`.
+- `server/connector-proxy.ts` (`0db1c787b2`): a line from 111 to 149 is 1
+  higher, and a line from 150 is 5 higher.
+- `server/composio.ts`, `server/composio-users.ts`,
+  `server/routes/connectors.ts` and
+  `server/host/connect-card-settle.ts` do not change.

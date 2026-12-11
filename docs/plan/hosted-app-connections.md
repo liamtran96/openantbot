@@ -473,3 +473,57 @@ has no new proposal. Each line here is at `551b3a887f`.
   `:841-843` are `:840-842`. In `grok-link.ts`, the limit `:61` is
   `:60-62`.
 - `server/chat-apps-mcp.ts:322-336` does not move.
+
+## The update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read four commits: `3d05444ccd` and `1b9ba67698` (v0.1.201),
+`d60a95ba58` and `8a0971f7ff` (v0.1.200). No commit changes a file of
+this feature. The research file has the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". The new proposal is P1841. The main
+session gives the P-number. Each line here is at `3597bf62b6`.
+
+### New proposals
+
+- **P1841 (decision, with P1053 and P1841 of `connected-apps.md`). One rule
+  for the connection actions of a bot, on each path to an app.** A bot
+  can ask for a connection, and it never removes one, on the Connected
+  apps path and on a custom MCP server that gives the same apps. If the
+  author chooses option b or c of P1053, the same decision function
+  refuses a removal tool of that server.
+  - **Problem in the reference:** v0.1.201 sets
+    `enable_connection_removal: false` only in the Sessions that the
+    server and the broker make (`server/composio-session.ts:184`;
+    `cloudflare/composio-broker/src/index.ts:195`). Composio Connect is a
+    hosted MCP server with no Session of the reference, so the new rule
+    does not reach it (derived, not run). The release problems: "A secret
+    or an access right in the wrong place" and "The approval model
+    changed". Section 6 of `changelog.md` has other pairs of paths with
+    two sets of rules.
+  - Why: better than the reference. A rule about what a bot may do to a
+    person's accounts does not depend on the path.
+  - Source: `server/composio-session.ts:183-184`;
+    `cloudflare/composio-broker/src/index.ts:194-195`;
+    `src/lib/hosted-mcp-apps.ts:107-116` (at `54a74441f`).
+
+### Notes for proposals that exist
+
+- **P1053.** The two paths to the person's Composio apps now differ also
+  in removal (P1841). The @ tag of v0.1.200 names only Composio toolkits
+  (`server/system-prompt.ts:284-296`), so it does not help a bot that
+  reaches the apps through Composio Connect.
+- **P365 and P366.** The outbound hold of the Composio path is at
+  `server/index.ts:14236`, and the meeting caller is at
+  `server/meetings/routes.ts:98`. In the thread of a routine script, the
+  hold now refuses a send that needs a card (`server/outbound-hold.ts:55-57`,
+  `36f5e324bc`). A custom MCP send has no hold, so this refusal does not
+  reach it (derived, not run). [`automations.md`](automations.md) owns
+  the routine scripts.
+
+**Lines that moved.** From `551b3a887f` to `3597bf62b6`:
+
+- `server/index.ts:14270` (the main finding and P365) is `:14236`.
+  `server/meetings/routes.ts:101` is `:98` (`fc917b752e`).
+- `server/index.ts:6433-6438` (P892) is `:6423-6428`.
+- `server/index.ts:11435` is `:11415`.
+- `server/chat-apps-mcp.ts:322-336` is `:323-337`.
+- `server/routes/connectors.ts:70-71` and `:161-162` do not move.

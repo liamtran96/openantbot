@@ -25,7 +25,10 @@ no release yet, batch 24). The section of that update has new facts for
 P763, P237 and P238, and no new proposal. Updated on 2026-12-09 to
 commit `551b3a887f` (upstream `main` after the tag v0.1.199, batch 25).
 The section of that update has new facts for P244, P245, P232 and P1488,
-and the new proposals P1779 and P1780. The line numbers of a
+and the new proposals P1779 and P1780. Updated on 2026-12-11 to commit
+`3597bf62b6` (v0.1.200 and v0.1.201, batch 26). The section of that
+update has new facts for P230, P232 and P757, and the new proposals P1838
+and P1839. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -1267,3 +1270,104 @@ From `741b0e8684` to `551b3a887f`, for the cites of this file:
 - `server/config-backup.ts:13-16` (P232), `server/routes/bot-patch.ts`,
   `server/mcp-registry.ts` and `server/drivers/claude.ts` (the cited
   lines) do not move.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" (changes 58 and 59). Each line of
+the reference below is at `3597bf62b6`. Both changes are in v0.1.200 and
+v0.1.201. No proposal of this file is now wrong.
+
+### New facts for the proposals that exist
+
+- **P230** (correct the references of D12). Still correct. The Composio
+  limit is now `server/connector-proxy.ts:40`. Since v0.1.200 the Composio
+  bridge cancels each answer body after use, also a refused one
+  (`server/connector-proxy.ts:144-151`; `0db1c787b2`, change 58). The
+  client of URL servers already did this (`server/mcp-http.ts:205-213`,
+  `:325-327`). P1839 makes it one rule for us.
+- **P232** (the store of tokens and server secrets). Each save of
+  `config.json` writes a dated copy of the old file first, and keeps 10
+  (`server/config.ts:953`, `server/config-backup.ts:16`, `:141-153`). So
+  a key that the person removes from a server stays in clear text in up
+  to 10 copies. With P232 the settings file holds only references, so a
+  copy holds no key. This is one more reason for P232.
+- **P757** (the line rule of stdio JSON-RPC). The reference now decodes
+  with `TextDecoder`, because `node:string_decoder` aborted the process on
+  Node 24.22 (`server/stdio-lines.ts:3-4`, `:8`; `b0b1bb2148`). Our reader
+  reads bytes and splits on `\n` before it decodes, so a broken UTF-8
+  sequence must give an error frame, never a crash. Add a test with a
+  sequence cut between two reads.
+
+### New proposals
+
+- **P1838 (plan, step 16, the URL client pull request). Proxy settings are
+  read one time, with a typed refusal.** The core reads `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NO_PROXY` one time, before it starts a server. A value
+  that it cannot use gives a typed refusal that names the variable and
+  never shows the password. A URL server that does not need that proxy
+  still connects. The user name and the password are decoded with one rule
+  for each escape, and the rule is in the doc comment of the config type.
+  - **Problem in the reference:** from v0.1.101 (`ddab4356bb`) to v0.1.200
+    a `%` that starts no escape in the proxy password threw `URIError`
+    while the remote proxy child loaded (`server/mcp-remote-proxy.ts:170`).
+    The child exited. Because the descriptor copies `HTTP_PROXY` for each
+    URL server (`server/mcp-gate-config.ts:113`, `:165`), each URL server
+    behind the remote proxy failed, also an `https://` one (derived from
+    the code, not run). The fix keeps a part as typed when it cannot be
+    decoded (`server/mcp-http.ts:524`, `:535-537`). That rule is all or
+    nothing for each part, so "a%z%20b" stays with "%20" (change 59).
+    The same fault was in the mail sign-in (`server/sign-in-mail.ts:33`).
+    The release problem: "One slow or stuck part blocks all the others"
+    (changelog section 5). v0.1.184 fixed the same kind of fault: "One
+    saved key with a stray character can no longer take a Cloud down".
+  - Why: better than the reference. A bad setting is a refusal that the
+    person can read, at one place, not a child process that exits at
+    load.
+  - Options:
+    - (a) This proposal: one parse, a typed refusal, one decode rule.
+    - (b) Follow the reference: parse in each child, keep a part as typed
+      when it cannot be decoded.
+  - Source: `server/mcp-http.ts:487-579`,
+    `server/mcp-gate-config.ts:102-124`, `:165`,
+    `server/mcp-remote-proxy.ts:170`, `server/mcp-http.test.ts:177-192`.
+- **P1839 (plan, step 16, the URL client pull request). One bounded read for
+  each HTTP client of MCP.** One function reads an answer body up to a
+  limit. It releases the body on each path out: a status that is not OK,
+  a declared length over the limit, a body that grows over the limit, a
+  parse error and a good read. Each HTTP client of MCP (the URL client, a
+  bridge of connected apps if we add one) uses it. A judgment call.
+  - **Problem in the reference:** two clients in one product had two
+    rules. The client of URL servers drained a refused body
+    (`server/mcp-http.ts:205-213`, `:325-327`). The Composio bridge left
+    the body of an HTTP error and of a declared oversize open until
+    v0.1.200 (`0db1c787b2`, change 58; now
+    `server/connector-proxy.ts:90-110`, `:144-151`). An open body can keep
+    its socket until the abort of the request, 10 minutes for a call
+    (`:42`, `:142`, derived from the code, not run). The nearest release
+    problem is "One slow or stuck part blocks all the others" (changelog
+    section 5).
+  - Why: better than the reference. In Rust the body is dropped at the
+    end of its scope, so one function with one owner of the body gives the
+    rule to each client.
+  - Options:
+    - (a) This proposal: one function, used by each client, with a test
+      for each path out.
+    - (b) Follow the reference: each client has its own read.
+  - Source: `server/connector-proxy.ts:90-110`, `:131-152`,
+    `server/connector-response-lifetime.test.ts`,
+    `server/mcp-http.ts:191-213`.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/connector-proxy.ts:39-40` is `:40`. P230 cites `:37` [`:38`]:
+  the limit is now `:40`.
+- `server/request-auth.ts:711-714` is `:775-778`. `:805-807` is
+  `:875-877` (P1779).
+- `server/index.ts:2011-2023` (`stopCards`) is `:2017-2029` (P245).
+- `server/drivers/chat-mcp-tools.ts:576` is `:586` (P1488).
+- `server/mcp-gate.ts`, `server/mcp-remote-proxy.ts`,
+  `server/mcp-oauth.ts`, `server/routes/mcp-servers.ts` and
+  `server/host/mcp-config.ts` did not change.

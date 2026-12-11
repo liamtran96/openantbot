@@ -43,6 +43,12 @@ step 10. The widget tool and its card fit a new step after step 12.
   v0.1.199):** the section "Changes up to `551b3a887f` (v0.1.199 and
   after)" at the end of this file. No file of the widget path changes. The
   section gives the release note of v0.1.199 and the lines that moved.
+- **Batch 26, at `3597bf62b6` (the tag v0.1.201, 2026-12-10, after the tag
+  v0.1.200 = `a475ee0999`):** the section "Changes up to `3597bf62b6`
+  (v0.1.200 and v0.1.201)" at the end of this file. It reads the card of a
+  routine script that a person can confirm (`36f5e324bc`), who can confirm
+  it, and the other changes to files of the widget path. A line that the
+  range made wrong has a mark "(changed in v0.1.201, ...)".
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -921,6 +927,11 @@ So:
   shell gets 403 (`server/request-auth.ts:42-60`, `:744-747`). In the
   desktop app, a change on a public route needs the desktop capability
   (`server/request-auth.ts:735-736`).
+  (At `3597bf62b6`, `ownerReview` guards only the team setup card and the
+  MCP card (`server/routes/bot-messages.ts:214-218`, `:724-725`, `:834`,
+  `:840`). The other card kinds do not use it. In v0.1.201 (`36f5e324bc`)
+  a routine card with a script can be confirmed again, also without
+  `ownerReview`. See the section "Changes up to `3597bf62b6`", item 2.)
 - the meeting card's Leave press has no check of its own. `_auth` is not
   used (`server/host/meetings-host.ts:154-161`). The brief card's dismiss
   checks the owner or an admin (`server/host/brief.ts:547-552`).
@@ -1423,10 +1434,19 @@ to `26a102f16` (v0.1.195)" did not have them.
      from outside, and for a guest's thread
      (`server/host/outside-lineage.ts:73-79`, `:81-94`). So a turn that a
      webhook started waits for the owner too, not only a guest's turn.
+     (Changed in v0.1.201, `fc917b752e`: a webhook's turn is no longer
+     confined on the desktop or on a Cloud that only its owner has used.
+     On a Team Cloud only the turn that a webhook starts is confined
+     (`server/host/outside-lineage.ts:83-97` at `3597bf62b6`). See the
+     section "Changes up to `3597bf62b6`", item 3.3.)
    - The exception: "all but the bot's own learned-skill writes" (`:4-5`).
      `ownSkillWriteApplies` applies a create, an update or a patch of the
      bot's own learned skill also in such a turn. An import keeps the rule
      of the conversation (`:23-27`; called at `server/index.ts:13382`).
+     (Changed in v0.1.201, `abb4627265`: the call is now
+     `skillImportApplies` at `server/index.ts:13391`. A skill that an MCP
+     server serves always waits for the person, Full access too. See the
+     section "Changes up to `3597bf62b6`", item 3.2.)
    - [`skills.md`](skills.md) has the skill side (its item 17 of the
      section "Changes up to `26a102f16`"). The proposal P1464 of
      `docs/plan/skills.md` is about this exception.
@@ -1628,3 +1648,190 @@ the `main` of the original project on 2026-12-08. The tag v0.1.199
   lines above. A change of the widget path in `index.ts` that keeps these
   lines was not looked for. `git log 741b0e8684..551b3a887f --
   server/index.ts` was not read commit by commit.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6`. The tag v0.1.200
+is `a475ee0999` (2026-12-09). The tag v0.1.201 is `3597bf62b6`
+(2026-12-10). Each line in this section is at `3597bf62b6`. Only the
+backend was read (`MEMORY.md`, 2026-12-02). The routine script itself is in
+[`automations.md`](automations.md), section "Changes up to `3597bf62b6`".
+This section gives only its card.
+
+1. **A routine card that a person can confirm again** (`36f5e324bc`,
+   v0.1.201, 2026-12-09).
+   1. Before. Since Triggers v2 a routine change applies on its own. The
+      server expired each open routine card with 410 "This routine request
+      is from before triggers applied on their own"
+      (`server/index.ts:9144-9145`).
+   2. The problem. A bot's new script, or new code or args for one, waits
+      on a Confirm/Cancel card outside Full access
+      (`server/routine-requests.ts:988`,
+      `server/routine-request-script.ts:52-59`). The commit says: "the
+      server expired every unanswered routine card with 410 ... so at the
+      default level a script could never be confirmed."
+   3. Now. `awaitsScriptApproval` is true for a create with a script and
+      for an update with `changes.script`
+      (`packages/phone-protocol/src/routine-request.ts:139-147`).
+      `resolveAndSendRoutine` sends such a card to
+      `routineRequests.resolve`. Each other open routine card still
+      expires (`server/index.ts:9137-9147`). `resolve` takes only `allow`
+      or `deny` (`server/routine-requests.ts:1178-1197`).
+   4. What the card shows. The whole code, the tools that it uses, its
+      args and a cadence line: "The script runs about 288 times a day with
+      no AI; the bot runs only when the script wakes it, at most 24 times a
+      day." (`server/routine-request-script.ts:73-96`,
+      `server/routine-requests.ts:691`, `:696`,
+      `server/routine-request-script.test.ts:59`).
+   5. What a confirm does. "The card holds the code it shows, and
+      confirming it applies that code (its fingerprint covers it), so what
+      runs is what was approved" (`server/routine-request-script.ts:1-3`).
+      The fingerprint is a hash of the code hash and the canonical args
+      (`:30-32`). After the confirm, the script runs on each tick with no
+      AI. It can use only the tools read from its code when it was saved
+      (see `automations.md`).
+   6. A script makes no card of its own. A call from a script that needs
+      "Send on your behalf?" is refused at once, because nobody reads the
+      thread of a script run (`server/outbound-hold.ts:56-57`,
+      `server/routine-script-thread.ts:1-12`).
+   7. An Undo of a script that a bot added at Full access removes the
+      script (`server/routine-request-restore.ts:37-38`, test
+      `server/routine-request-script.test.ts:104-113`).
+
+2. **Who can confirm a script card.** Read from the code, not run.
+   1. Both answer routes call `cardAnswerRefusal` first, for the thread
+      and for the thread of the card (`server/routes/bot-messages.ts:712-714`,
+      `:786-787`). Then the routine card goes to `resolveAndSendRoutine`
+      (`:726-731`, `:813-829`). So the rule of section 3.6 holds. On a
+      shared server, the starter of the conversation, the person who sent
+      the request or an admin answers. A personal Cloud guest cannot
+      answer. A local service can only decline
+      (`server/index.ts:1053-1067`).
+   2. Only the team setup card and the MCP card call `ownerReview`
+      (`server/routes/bot-messages.ts:214-218`, `:724-725`, `:834`,
+      `:840`). It says: "a bot's own shell must never approve its own
+      card, so a local request counts only from the desktop app, or from
+      a browser while every bot is idle" (`:214-215`). The routine branch
+      does not call it, like the skill, profile, model and trust branches.
+   3. So on a headless server with owner trust, a loopback call passes
+      `cardAnswerRefusal` (`server/index.ts:1054-1057`). The test
+      `server/card-answerers.e2e.test.ts:248-259` shows that owner-trust
+      loopback may answer by design. The bot's own shell is such a caller,
+      so it can confirm a script card like the other card kinds. What is
+      new is the effect: the confirm applies code that the bot wrote, and
+      the script then runs its tools on each tick with nobody watching. In
+      the desktop app the route needs the desktop capability (section
+      3.6). The tool result that tells the bot about the card does not
+      give the `requestId` (`server/drivers/agents-call-triggers.ts:371-374`).
+      That the shell can read it from the conversation was not checked.
+   4. Problems of section 5 of `changelog.md`: "The approval model
+      changed" (a routine card can be answered again) and "A secret or an
+      access right in the wrong place" (item 2.3, an older gap with a
+      larger effect).
+   5. **The Chrome extension of the reference project can answer a card
+      too** (`15d2d6af85`, #9163, v0.1.201, the sign-in of that
+      extension). Read from the code, not run.
+      1. The extension signs in to a session that is bound to an
+         installation. The session records the scopes `admin` and
+         `client`. The comment says that the recorded role is the role of
+         the owner of the computer, whom the extension acts for
+         (`server/routes/extension-login.ts:231-233`).
+      2. The request gate lets such a session reach only a route that a
+         paired chat device reaches, and its own routes
+         (`server/request-auth.ts:640-656`, `:838-841`). The two answer
+         routes are on the list of the chat device
+         (`POST /api/bots/:id/respond` and `POST /api/threads/:id/respond`,
+         `server/request-auth.ts:453-454`). The list of routes that the
+         extension never reaches does not name them (`:647-651`).
+      3. The handler gets `auth.scopes` as `["client"]` only
+         (`server/request-auth.ts:847`). `auth.session.scopes` keeps the
+         recorded `admin`. The security comment says that the recorded
+         role "only says whose it is (a personal Cloud's owner's lines,
+         cards and Chrome)" (`:634-637`). So the code means the extension
+         to answer the cards of the owner.
+      4. `cardAnswerRefusal` then gives these results
+         (`server/index.ts:1053-1067`):
+         - A card for team memory or an outside write: refused, because
+           `auth.scopes` has no `admin` (`:1059-1060`).
+         - A personal Cloud: `cloudCardRefusal` reads the recorded scopes
+           of the session, which have `admin` (`:1048-1050`, `:1062`). So
+           the extension answers.
+         - A server with one owner and no members: `sharedMembership()`
+           is false (`:860-862`), so the function returns null (`:1063`).
+           The extension answers.
+         - A Team Cloud or a server with members: `auth.scopes` has no
+           `admin`, so the rule of the starter or the requester applies
+           (`:1063-1067`).
+      5. So the extension can confirm a script card where the owner can,
+         except on a Team Cloud or a server with members. The routine
+         branch runs after the check (`server/routes/bot-messages.ts:786`,
+         `:813-829`, `resolveAndSendRoutine` at `:822`). This is a new
+         caller of an answer route, not a new rule. Problem of section 5:
+         "A secret or an access right in the wrong place" (an approval
+         from a browser extension, not from the window of the product).
+
+3. **Other changes to files of the widget path.**
+   1. `server/routes/bot-messages.ts`. A typed message can carry a page
+      from the browser (`72ec5f7865`). A press, an app message or a
+      guarded send cannot: "only a typed message can carry a page from the
+      browser" (`:250-251`). A message can tag connected apps with `@`
+      (`d60a95ba58`, `:256-257`), but a press does not pass them (`:439`).
+      A skill card can hold a batch of skills (`33b48293fd`, `:796-811`).
+      A press still passes `followUp: "queue"` (`:437`).
+   2. `server/direct-apply.ts`. A skill that an MCP server serves waits for
+      the person's card at every level, Full access too:
+      `skillImportApplies` (`abb4627265`, `:30-34`). The skill write of a
+      bot's own turn now calls it (`server/index.ts:13391`).
+   3. `server/host/outside-lineage.ts`. Webhooks are no longer confined on
+      a Cloud that only its owner has used, or on the desktop. On a Team
+      Cloud only the turn that a webhook starts is confined (`fc917b752e`,
+      `:83-97`). The meeting wake now uses the origin `OUTSIDE_EVENT`
+      (`server/host/meetings-host.ts:67`).
+   4. `server/drivers/agents-catalog.ts`. The trigger tool gets `script`,
+      `script_args` and `clear_script`, and `trigger_info` gets the action
+      `script` (`8f23bf6eab`). The skill tool gets the action `batch`
+      (`33b48293fd`). `ROOM_REFUSED_TOOL_NAMES` still does not hold
+      `show_widget` (`:888`).
+   5. `server/system-prompt.ts`. `WIDGET_PROMPT` moves to `:340-341`. Its
+      text does not change.
+
+4. **Lines that moved.** From the citations of the section before this one
+   to `3597bf62b6`:
+
+| Cite at `551b3a887f` | Line at `3597bf62b6` |
+|---|---|
+| `server/index.ts:8126` (`WIDGET_PROMPT` in a direct turn) | `:8115` |
+| `server/index.ts:8234` (the cue block of a direct turn) | `:8223` |
+| `server/index.ts:9998` (the cue block of a room member) | `:9994` |
+| `server/index.ts:1049-1063` (`cardAnswerRefusal`) | `:1053-1067` |
+| `server/index.ts:1055-1056` (only an admin answers a team memory card) | `:1059-1060` |
+| `server/index.ts:3036-3037` (`appliesDirectly`) | `:3047-3048` |
+| `server/index.ts:13435` (`ownSkillWriteApplies`) | `:13391`, now `skillImportApplies` |
+| `server/request-auth.ts:410-411` (`POST /api/email-draft`) | `:426-427` |
+| `server/system-prompt.ts:323-324` (`WIDGET_PROMPT`) | `:340-341` |
+| `server/routes/bot-messages.ts:218` (`pressesInFlight`) | `:220` |
+| `server/routes/bot-messages.ts:252` (a press cannot choose `followUp`) | `:258` |
+| `server/routes/bot-messages.ts:276` (a press in a room gives 409) | `:282` |
+| `server/routes/bot-messages.ts:334` (a second press gives 409) | `:342-345` |
+| `server/routes/bot-messages.ts:426` (a press is queued) | `:437` |
+| `server/routes/bot-messages.ts:457` (`reopenCancelledPress`) | `:470` |
+| `server/drivers/agents-catalog.ts:855` (`ROOM_REFUSED_TOOL_NAMES`) | `:888` |
+
+**Not verified in the update to `3597bf62b6`:**
+
+- The confirm by the bot's own shell (item 2.3) is read from the code. No
+  test runs it. That the shell can read the `requestId` of the card from
+  the conversation was not checked.
+- The answer of a card by the Chrome extension (item 2.5) is read from
+  the code. No test runs it. That the extension gets the `requestId` of
+  the card was not checked. The routes `GET /api/events` and
+  `GET /api/bots/:id` are on the list of the chat device, but the code of
+  the extension was not read. On a Team Cloud and on a server with
+  members, whose key `personKey` gives for an extension session was not
+  checked.
+- `server/routine-requests.ts` was read only at `:988` and `:1178-1230`.
+  The rest of `resolve` was not read.
+- The UI of the card (`src/components/ApprovalCard.tsx`,
+  `src/components/PendingApproval.tsx`) was not read (`MEMORY.md`,
+  2026-12-02).
+- `server/host/outside-lineage.ts` was read only at `:73-131`.

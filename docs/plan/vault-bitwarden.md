@@ -2,7 +2,10 @@
 
 The proposals from the research file
 [`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md)
-(batch 11, reference commit `42f86aefd`). Updated on 2026-12-09 (batch 25)
+(batch 11, reference commit `42f86aefd`). Updated on 2026-12-11 (batch 26)
+to commit `3597bf62b6`, the tag v0.1.201: the part "Update to
+`3597bf62b6` (v0.1.200 and v0.1.201)" at the end, with P1851 to P1853.
+Updated on 2026-12-09 (batch 25)
 to commit `551b3a887f`, after the tag v0.1.199: the part "Update to
 `551b3a887f` (v0.1.199 and after)" at the end. Updated on 2026-12-07 (batch 24)
 to commit `741b0e8684`, after v0.1.198 with no tag: the part "Update to
@@ -642,3 +645,109 @@ code or the two providers. This update has no new proposal here.
 - `server/vault-store.ts`, `server/bot-logins.ts`, `server/login-fill.ts`,
   `server/host/secret-cards.ts`, `server/host/bitwarden-cli.ts` and
   `server/host/bitwarden-vault.ts` have no diff in the range.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6` (the
+tag v0.1.201). The tag v0.1.200 = `a475ee0999` is in the range. One
+commit changes this feature: `08143731d8`. A Bitwarden login now fills
+only where one of its saved URIs matches the page address, with the match
+mode of that URI. The numbers P1851 to P1853 are for this file only. The
+author gives the P-numbers.
+
+### New proposals
+
+- **P1851 (when `fill_login` comes into the plan). A "starts with" rule
+  matches the whole origin first, then the path at a `/`.**
+  - Kind: better than the reference. The theme is "A secret or an access
+    right in the wrong place".
+  - **Problem in the reference:** "starts with" is a raw prefix test of
+    the address (`server/host/bitwarden-uri-match.ts:182-183`). A saved
+    `https://example.com` is a prefix of
+    `https://example.com.evil.net/login`. The place of the candidate is
+    made from the page host (`:201-209`), so the origin check cannot
+    refuse it (`shared/logins.ts:194-198`). The password goes to the
+    other site.
+  - What: parse the saved URI and the page address. The scheme, the host
+    and the port must be equal. Then the path of the page must equal the
+    saved path, or start with it at a `/`. A saved URI that does not
+    parse matches nothing.
+  - Test: a saved URI with no path, and the pages `example.com.evil.net`,
+    `example.com:8443` and `example.com/pathology` for a saved `/path`.
+- **P1852 (when `fill_login` comes into the plan). The origin check of a
+  candidate comes from the saved rule, not from the page.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** `bitwardenPlaceForPage` returns
+    `hosts: [pageHost]` (`server/host/bitwarden-uri-match.ts:201-209`).
+    So `loginOriginCheck` (`server/login-fill.ts:479`) agrees with the
+    page in all cases, and `acceptsPage` is the only check. A wrong
+    match in one function fills the wrong site. The two checks are not
+    independent.
+  - What: the place of a candidate holds the host of the saved URI (for
+    host, starts with and exact) or its registrable site (for base
+    domain). A regular-expression rule must also name the host that it
+    may fill, or it fills nothing. Then a second check can refuse a
+    match that the first got wrong.
+- **P1853 (decision, when linked managers come into the plan). An unknown
+  default match mode is the strict mode.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a URI with no `match` uses the default
+    of the account. `bw` does not give that default, so the code uses
+    base domain, the widest mode with a host (`:1-3`, `:17-18`). An
+    account whose default is host or exact gets a wider fill than in
+    Bitwarden.
+  - What: when the default is not known, use host. Show the person one
+    line in Settings that says so, and let the person choose base domain
+    for the account.
+  - Also: an unanchored regular expression (`:186-187`) matches a page
+    whose query holds the text. Say this in Settings next to a
+    regular-expression login, or anchor the pattern to the whole address.
+
+### New facts for the proposals that exist
+
+- **P1623** (a frame only on the origin of the top page or a saved host):
+  for a Bitwarden login with a host, starts-with, exact or
+  regular-expression rule, the reference now keeps a frame on the host of
+  the top page (`exactHost` true, `server/host/bitwarden-uri-match.ts:208`)
+  and checks the frame address with `acceptsPage`
+  (`server/login-fill.ts:553-555`). A base-domain rule still fills a frame
+  on any host of the site. 1Password and Secrets Manager do not change.
+  So the problem of P1623 stays for base domain and for the other
+  providers.
+- **P1625** (each outcome of a fill is a typed value): a refusal by the
+  match mode of a URI uses the same free text as a refusal by the host:
+  "This page's host (...) is not one the saved login for ... fills on"
+  (`server/login-fill.ts:479-480`). The text names the host also when the
+  host is correct and only the path or the mode refuses. An enum value
+  for each cause (wrong host, no URI rule matches) makes the two cases
+  clear.
+- **A note, not a proposal.** The second commit inside `08143731d8` bound
+  each write to the document address that passed the match. The third
+  commit removed that change, so the type of the fill stays as before
+  (commit message). This is a feature that was added and then removed
+  inside one pull request.
+
+### Lines that moved
+
+- `server/login-fill.ts`: +2 from line 20. `:620` (P1623) is `:622`, and
+  `:567-568` is `:569-570`.
+- `server/host/bitwarden-vault.ts:246` (the old `exactHost: false`) is
+  gone. The places of a login are now at `:245-258`. The other lines,
+  from `551b3a887f`: 14 to 110, +1. 111 to 119 removed. 120 to 252, -8.
+  261 to 361, -1. From 363, +26. So `:142-147` is `:134-139`, `:164` is
+  `:156`, `:184-186` is `:176-178`, `:191-193` is `:183-185`, `:196` is
+  `:188`, `:207` is `:199`, `:262-265` is `:261-264`, `:275-293` is
+  `:274-292`, `:348` is `:347`, `:358` is `:357`, `:377` is `:403`.
+  `:2`, `:3-4` and `:16` hold, and `:72-85` is `:73-86`.
+- `server/vault/providers.ts`: up to 29 hold. 30 to 39, +4. `:40-49` is
+  `:44-58`. From 41, +9, so `:68-71` is `:77-80` and `:82-87` is
+  `:91-96`. `:16-30`: the interface grows by 4 lines at `:30-33`.
+- `server/bot-logins.ts`: up to 99 hold, from 100, +6. So `:101-103` is
+  `:107-109`, `:107` is `:113`, `:128-131` is `:134-137`, `:145` is
+  `:151`, `:146` is `:152`, `:195-210` is `:201-216`, `:224` is `:230`,
+  `:225` is `:231`, `:230` is `:236`. `:69` and `:78` hold.
+- `server/host/fill-login-turn.ts`: up to 58 hold, from 59, +1. So
+  `:82-114` (P1625) is `:83-115`, and `:45-116` is `:45-117`.
+- `shared/logins.ts`, `server/vault-store.ts` and
+  `server/host/secret-cards.ts` have no diff in the range.

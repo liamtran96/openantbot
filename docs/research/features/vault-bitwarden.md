@@ -7,7 +7,14 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** six commits.
+- **Reference commit:** seven commits.
+  - Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`, the tag
+    v0.1.201. The tag v0.1.200 = `a475ee0999` is in the range. The
+    section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" at the
+    end of this file reads `08143731d8`: a Bitwarden login now fills by
+    the match mode of each saved URI. Two modes can now fill a password
+    on another site. The statements that it makes wrong have the mark
+    "(Changed by v0.1.200)".
   - Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, the `main`
     of the reference after the tag v0.1.199 = `e096d48b4c`. The section
     "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
@@ -123,7 +130,10 @@ Terms used in this file:
 - **TOTP**: a one-time code for a sign-in. The item keeps the key, and the
   code is made from the key and the time (`server/host/bitwarden-vault.ts:145-147`).
 - **Login place**: one login for one site in the Vault list. A Bitwarden
-  login with three sites gives three login places.
+  login with three sites gives three login places. (Changed by v0.1.200:
+  a Bitwarden login is listed by its URIs, but it fills by a match of the
+  page address. A login with only regular-expression URIs has no place
+  and still fills. See the section "Changes up to `3597bf62b6`", item 2.)
 - **`fill_login`**: the tool that types a saved password and code into the
   browser of a bot. The bot never sees them.
 - **Collection** (the vault provider) and **project** (Secrets Manager):
@@ -556,7 +566,11 @@ for v0.1.198 yet, so no release text is quoted.
         subdomain of the site can get the password (test
         `server/login-fill.test.ts:155-166`: top `app.example.com`, frame
         `accounts.example.com`). A vault-provider login has `exactHost`
-        false (section 3.8).
+        false (section 3.8). (Changed by v0.1.200: a Bitwarden candidate
+        has `exactHost` false only when a base-domain URI matched. Else a
+        frame must be on the host of the top page, and `acceptsPage` also
+        checks its address. See the section "Changes up to `3597bf62b6`",
+        items 2 and 3.)
      4. Each script into a frame runs only when `globalThis.origin` and
         `location.origin` both equal the origin of the frame URL that was
         listed (`server/login-fill.ts:567-568`). A sandboxed frame (origin
@@ -1050,7 +1064,10 @@ the session and tries one more time (`:310-311`).
    5. The main field: none for a secure note with text, else the first
       hidden field, else the first custom field (`:127-129`).
    6. Each login with a password becomes one login place for each site of
-      its URIs, with `exactHost: false` (`:243-248`). A login with a
+      its URIs, with `exactHost: false` (`:243-248`). (Changed by
+      v0.1.200: the place comes from the match mode of each URI, and
+      `exactHost` is false only for a base-domain URI. See the section
+      "Changes up to `3597bf62b6`", item 2.) A login with a
       password and no `http`/`https` URI makes no place. It goes into the
       set `unplaced` and is listed as a secret (changed after v0.1.187,
       `:254-260`, `:363-367` at `fa1a92378`).
@@ -1292,7 +1309,11 @@ registers the password and the TOTP key as "password", and the typed code
 as "code" (`server/login-fill.ts:665`, `:679-682`). A vault-provider login
 fills on any host of its site, because `exactHost` is false
 (`server/host/bitwarden-vault.ts:246`, `shared/logins.ts:162-167`). The
-URI match setting of Bitwarden is not read.
+URI match setting of Bitwarden is not read. (Changed by v0.1.200: a
+Bitwarden login now fills only where one of its saved URIs matches the page
+address, with the match mode of that URI. Only 1Password and Secrets
+Manager still fill on any host of the site. See the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)", items 1 to 3.)
 
 ### 3.9 Masking of a linked value
 
@@ -2197,3 +2218,183 @@ behaviour, except as item 1 says.
 - `server/workspace-backup.ts:34-35` (no backup carries `tools/`) holds.
 - `server/routine-recovery.ts:224` holds.
 - `server/system-prompt.ts:18-28`, `:40-50`, `:162-183` hold.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This update reads the range from `551b3a887f` to `3597bf62b6` (2026-12-10,
+the tag v0.1.201). The tag v0.1.200 = `a475ee0999` is in the range. Each
+line number in this section is at `3597bf62b6`. One commit of the range
+changes this feature: `08143731d8` ("respect Bitwarden URI match modes for
+autofill", v0.1.200). The release note of v0.1.200 says: "Bitwarden
+autofill follows each login's own match rule"
+(`announcements/releases.json:36`).
+
+| Change | File and line | Sections it changes |
+|---|---|---|
+| Each saved URI of a login has a match mode, and the fill reads it | `server/host/bitwarden-uri-match.ts` (new, 254 lines) | 3.5 item 6, 3.8, glossary "Login place" |
+| A Bitwarden login is found from the page address, not from the host | `server/host/bitwarden-vault.ts:367-387`, `server/vault/providers.ts:44-55` | 3.8 |
+| The fill checks the page address again before it types and in each frame | `server/login-fill.ts:20-21`, `:479`, `:553-555` | 3.5 (the frame list) |
+
+### 1. The six match modes
+
+Bitwarden keeps a number `match` on each saved URI of a login. The new
+file reads it (`server/host/bitwarden-uri-match.ts:1-3`, `:8-15`). The
+page address is the `href` of the browser.
+
+| Mode | Number | What matches now | Lines |
+|---|---|---|---|
+| Base domain | 0 | the registrable site of the saved URI equals the site of the page. The port is not compared. `localhost`, an IP address and a public suffix compare as the whole host | `:171-177` |
+| Host | 1 | the host name and the port are equal. A default port counts as no port | `:178-181`, `:137-144` |
+| Starts with | 2 | the page address starts with the saved text, as a raw string | `:182-183` |
+| Exact | 3 | the page address equals the saved text, as a raw string | `:184-185` |
+| Regular expression | 4 | the pattern matches the page address, with no case and no anchor | `:186-187`, `:91-135` |
+| Never | 5 | nothing | `:188-189` |
+| No number | null | the default of the account. The tool `bw` does not give that default, so the code uses base domain | `:1-3`, `:17-18` |
+| Another value | | nothing. A value that is not an integer becomes -1 | `:146-153`, `:190-191` |
+
+- A regular expression runs in a separate `vm` context with a time limit
+  of 200 ms. The pattern has a limit of 1000 characters and the page
+  address a limit of 4096. A pattern that does not compile, is too long or
+  runs out of time matches nothing. A pattern that ran out of time is
+  kept in a set of up to 256 and does not run again (`:91-135`).
+- A login with more than one URI fills when one URI matches. A URI marked
+  "never" does not stop another URI of the same item
+  (`bitwardenItemMatches`, `:196-198`).
+- Production code never passes another default. Only the tests do
+  (`server/host/bitwarden-uri-match.test.ts:74-79`).
+
+### 2. Which logins are listed, and which are found
+
+- Each login gets a disposition (`:228-232`):
+  - `login` when one rule can match a web page (`qualifies`, `:211-218`).
+  - `unplaced` when no rule names a web page. The login is listed as a
+    secret, as before (`:220-226`).
+  - `skip` for all other logins. A login with only "never" rules, or with
+    a match value that is not a number, is not listed and is not a secret
+    (test `server/host/bitwarden-vault.test.ts:273-282`, `:293-297`).
+- The list of sites ("login places") has one row for each site of a
+  base-domain, host, starts-with or exact rule (`:235-253`). A
+  regular-expression rule makes no row. A login with only such rules gets
+  the id `bitwarden:<item>:uri` and `listed: false`. It fills, but the
+  Settings list does not show it (`server/host/bitwarden-vault.ts:253-256`,
+  `:353-357`).
+- `exactHost` of a row is now false only when the row has a base-domain
+  rule (`server/host/bitwarden-uri-match.ts:250`). The old text in
+  section 3.5 item 6 and section 3.8 said "always false".
+- The fill does not use the rows. It asks the provider for candidates of
+  the page address (`candidatesForPage`,
+  `server/host/bitwarden-vault.ts:367-387`). `linkedCandidates` gives no
+  Bitwarden candidate when it has no page address
+  (`server/vault/providers.ts:44-49`). 1Password and Secrets Manager still
+  match by host (`:50-58`).
+- Each candidate has a place made from the page:
+  `hosts: [pageHost]`, `exactHost` true unless a base-domain rule matched
+  (`server/host/bitwarden-uri-match.ts:201-209`). It also has
+  `acceptsPage`, which runs the rules of the item again
+  (`server/host/bitwarden-vault.ts:378`).
+- `fillLogin` refuses the login when `loginOriginCheck` fails or when
+  `acceptsPage` is false (`server/login-fill.ts:479`). `stillHere` checks
+  both for each frame and before it types (`:553-555`, used at `:622`,
+  `:625` and `:827`).
+
+### 3. Can a wrong match fill a secret into the wrong site?
+
+Yes, for two modes. Base domain, host and exact cannot.
+
+1. **Starts with, and a saved URI with no path.** The test is a raw
+   string test (`:182-183`). A saved `https://example.com` is a prefix of
+   `https://example.com.evil.net/login` and of
+   `https://example.com:8443/`. A copy of the logic, run with Node, gave
+   true for both. The place of the candidate is made from the page host
+   (`:201-209`), so `loginOriginCheck` (`shared/logins.ts:194-198`) cannot
+   refuse it. `acceptsPage` is then the only check, and it gives the same
+   answer. So the password goes to the other site. Before `08143731d8`,
+   this rule acted as base domain, and the other site did not match. The
+   test of starts-with uses a saved URI with a slash at the end
+   (`server/host/bitwarden-uri-match.test.ts:93-100`). No test uses a
+   saved URI with no path.
+2. **Regular expression with no anchor.** The pattern `github.com` matches
+   `https://evil.test/?github.com`, because the test searches the whole
+   address (`:186-187`). Before `08143731d8`, a regular-expression URI
+   never filled. A person who wrote a loose pattern in Bitwarden now gets
+   a fill on any page whose address holds that text.
+3. **Frames.** `exactHost` is true for these two modes, so a frame must
+   be on the host of the top page (`server/login-fill.ts:553-555`). The
+   wrong site is only the top page. For base domain a frame on any host of
+   the site can still get the password, as before (section 3.5).
+4. **The default of the account.** A URI with no `match` uses base domain
+   (`server/host/bitwarden-uri-match.ts:1-3`). An account whose default is
+   host or exact gets a wider fill here than in Bitwarden.
+5. **Exact and a saved URI with no path.** A browser address always has a
+   path (`https://example.com/`), so a saved `https://example.com` with
+   exact mode never fills. This is a missed fill, not a wrong one.
+
+Not verified: whether the clients of Bitwarden also use a raw prefix for
+"starts with" and an unanchored search for a regular expression.
+
+### 4. Added and removed inside one pull request
+
+The commit is a squash of three commits. The second bound each write to
+the document address that passed the match check. The third removed that
+change: "Back out the password-typing change in login-fill.ts ... typing
+stays as on main" (commit message of `08143731d8`). So the type of the
+fill did not change. Only the choice of the login and the check of the
+page changed.
+
+### 5. Problems of `changelog.md` section 5
+
+- "A secret or an access right in the wrong place": yes. The fix closes
+  wrong matches of host, exact and never rules. It opens item 3.1 and 3.2
+  above.
+- "A feature added then removed": the binding of the write to the
+  document address (item 4), inside one pull request.
+- No other theme of section 5 is in the range for this feature.
+
+### 6. The tests
+
+- `server/host/bitwarden-uri-match.test.ts` (195 lines, new): each mode,
+  the limits of a regular expression, the dispositions.
+- `server/host/bitwarden-vault.test.ts:196-322` (new cases): a regular
+  expression only on its address, the default as base domain, localhost
+  and IP addresses as before, host with its port, starts with, exact,
+  never, an invalid pattern, a match that is not a number, no page
+  address, and no login after the credentials are gone.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/host/bitwarden-vault.ts` (rules from `551b3a887f`):
+  - lines 1-6 and 10-13 hold. Line 9 is `:8`.
+  - from 14 to 110, +1. Lines 111-119 (a helper of the credentials key)
+    are removed.
+  - from 120 to 252, -8. So `:121` is `:113`, `:139-150` is `:131-142`,
+    `:145-147` is `:137-139`, `:164` is `:156`, `:184-191` is
+    `:176-183`, `:196` is `:188`, `:207` is `:199`, `:236` is `:228`.
+  - `:253-258` (the places of a login) is replaced by `:245-258`. So
+    `:243-248` (one place for each site) is `:235-258`, and `:246` (the
+    old `exactHost: false`) is gone.
+  - from 261 to 361, -1. So `:262-265` is `:261-264`, `:275-293` is
+    `:274-292`, `:348` is `:347`, `:358` is `:357`.
+  - `:362-388` is new (`hasAutofillLogins`, `candidatesForPage`). From
+    363, +26. So `:377` is `:403`.
+- `server/login-fill.ts`: +2 from line 20. So `:551-553` is `:553-555`,
+  `:567-568` is `:569-570`, `:620` is `:622`, `:665` is `:667`, and
+  `:679-682` is `:681-684`.
+- `server/vault/providers.ts`: lines up to 29 hold. From 30 to 39, +4.
+  `:40-49` (`linkedCandidates`) is `:44-58`. From 41, +9, so `:68-71` is
+  `:77-80` and `:82-87` is `:91-96`.
+- `server/bot-logins.ts`: lines up to 99 hold. From 100, +6.
+- `server/host/fill-login-turn.ts`: lines up to 58 hold. From 59, +1.
+  So `:82-114` is `:83-115`.
+- `shared/logins.ts`, `server/vault-store.ts` and
+  `server/host/secret-cards.ts` have no diff in the range.
+  `server/secret-vault.ts` changes. See
+  [`write-only-secrets.md`](write-only-secrets.md), section "Changes up to
+  `3597bf62b6`".
+
+### Not verified in this update
+
+- What the clients of Bitwarden do for "starts with" and for a regular
+  expression (section 3).
+- The window part of the commit, if any. This batch reads the server only.

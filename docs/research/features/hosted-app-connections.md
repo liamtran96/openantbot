@@ -10,7 +10,12 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** eight commits.
+- **Reference commit:** nine commits.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): the section "Changes up
+    to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end of this file.
+    This update read `3d05444ccd`, `1b9ba67698`, `d60a95ba58` and
+    `8a0971f7ff` of batch 26. None changes a file of this feature. It
+    read the backend only.
   - `551b3a887f` (2026-12-08, `main` after the tag v0.1.199): the section
     "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
     file. This update read the broker part of `016ad5873d`, `68d1b50d7e`
@@ -1863,3 +1868,78 @@ after)".
    - In `cloudflare/composio-broker/src/index.ts`, the redirect `:836` is
      `:835`, the link routes `:841-843` are `:840-842`, and the sweep
      `:893` is `:892`. In `grok-link.ts`, the limit `:61` is `:60-62`.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the owned commits of batch 26 for this feature. Each
+line is at `3597bf62b6` (2026-12-10, the tag v0.1.201), unless it has
+another commit as a prefix. Only the backend was read (`MEMORY.md`,
+2026-12-02). [`connected-apps.md`](connected-apps.md) has the whole
+commits in its section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)".
+
+1. **No file of this feature changes in an owned commit.** `git log
+   551b3a887f..3597bf62b6` on `server/postiz/`, `shared/postiz.ts`,
+   `server/mcp-oauth.ts`, `server/mcp-oauth-store.ts`,
+   `server/key-rejections.ts`, `server/auto-approve.ts`,
+   `server/provider-tool-allow.ts`,
+   `packages/phone-protocol/src/outbound.ts`, `server/connector-gate.ts`
+   and `server/host/team-connections-host.ts` gives no commit. Three
+   commits of other owners touch files that this file cites. They do not
+   change a rule of this file:
+   - `fc917b752e` removes the outside mark of a meeting
+     (`server/meetings/routes.ts`). The meeting call of the outbound hold
+     is still there (`:98`).
+   - `c241ac559c` adds one line to `server/credential-env.ts` for a new
+     engine.
+   - `abb4627265` gives the skills import a signed-in copy of an MCP
+     server (`server/chat-apps-mcp.ts:82`, `:155`, `:482`). The rule of
+     the app view does not change (`:323-337`).
+2. **The removal flag of v0.1.201 does not cover Composio Connect**
+   (`3d05444ccd`). The flag `enable_connection_removal: false` is in the
+   Sessions that the server and the broker make
+   (`server/composio-session.ts:184`;
+   `cloudflare/composio-broker/src/index.ts:195`). Composio Connect is a
+   hosted MCP server of Composio that a person signs in to as a custom MCP
+   server (point 15 of section 8). The reference makes no Session for
+   it. So the new rule "bots can no longer remove a connection" holds
+   on the Connected apps path and not on this path (derived, not run).
+   Whether Composio Connect offers a removal tool was not checked.
+   - Problems of section 5 of `changelog.md`: "A secret or an access
+     right in the wrong place". This adds one more difference between
+     the two paths to the same apps (P1053 of the plan).
+3. **The @ tag of an app is for Composio apps only** (`d60a95ba58`).
+   `appMentionPrompt` gives Gmail and Google Calendar their own tools,
+   and for each other slug it says "find its tools with
+   COMPOSIO_SEARCH_TOOLS (toolkit <slug>)"
+   (`server/system-prompt.ts:284-296`). It has no case for a custom MCP
+   server. The server checks only the shape of the slug
+   (`shared/app-mentions.ts:5-10`). So the posting service, the hosted app
+   and Composio Connect get no useful note from a tag (derived, not run).
+   The tag changes no access and no approval.
+4. **The broker address fix is not this feature** (`1b9ba67698`). It
+   keeps the token of the connected apps installation when the managed
+   broker changes its address (`electron/managed-composio.mjs:6`,
+   `:9-15`; `server/cloud-connected-apps.ts:83`). The posting service and
+   the hosted app keep their tokens in `mcp-oauth.json` (section 4), not
+   with the broker. Whether the hosted MCP link of the same Worker stores
+   the broker address was not checked.
+5. **The argument fit is not this feature** (`8a0971f7ff`). It changes
+   only the bridge of the Composio apps
+   (`server/connector-arguments.ts:81-86`). A custom MCP server gets the
+   arguments of the bot as they are.
+6. **Lines that moved** from `551b3a887f` to `3597bf62b6`:
+   - The outbound hold of the Composio path `server/index.ts:14270` is
+     `:14236`. The meeting caller `server/meetings/routes.ts:101` is
+     `:98`.
+   - `server/index.ts:6433-6438` (P892) is `:6423-6428`, and `:11435` is
+     `:11415`.
+   - The rule of the app view `server/chat-apps-mcp.ts:322-336` is
+     `:323-337`.
+   - `server/routes/connectors.ts` and the broker files `common.ts` and
+     `grok-link.ts` do not change.
+7. **Not verified for this section.**
+   - Whether the window offers a custom MCP server in the @ list. The UI
+     was not read (backend rule).
+   - Whether a bot can remove a connection through Composio Connect.
+   - No test of the reference was run.
