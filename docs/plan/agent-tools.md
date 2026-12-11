@@ -6,7 +6,9 @@ The proposals from the research file
 `fa1a92378`, to `54a74441f`, v0.1.190, and to `b73c43d5e`, v0.1.192).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
 the range `eb9059671..26a102f16` changes was updated, with the new
-proposals P1492 to P1494 and new facts at the end. The steps, the pull requests and the
+proposals P1492 to P1494 and new facts at the end. Updated on 2026-12-11 to
+commit `3597bf62b6`, the tag v0.1.201: new facts and the proposals
+P1815 to P1817 at the end. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `docs/plan/`, `docs/research/`,
@@ -1122,3 +1124,114 @@ Each line of the reference here is at `551b3a887f` (upstream main,
   - Options:
     - (a) No saved list: the first reply waits for the slowest server.
     - (b) This proposal.
+
+## New facts and proposals from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line of the reference here is at `3597bf62b6` (the tag v0.1.201,
+2026-12-10). The research file has the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". P1814 is in
+[`tool-selection.md`](tool-selection.md).
+
+- **P1029 and P846 (the fit).** Three commits make the catalog larger.
+  The profile `default` grows from 64,118 to 64,688 bytes, and the
+  profile `skills` from 67,667 to 69,315 bytes
+  (`server/drivers/agents-catalog-goldens/profiles.json`). The action
+  `batch` of `skills` adds 1,078 bytes to each profile with skills
+  (`server/drivers/agents-catalog.ts:753`, `:758-787`).
+- **P851 (the start budget of the agents server).** The in-process
+  client of the chat driver is now at `server/drivers/chat-mcp-tools.ts:781`
+  (was `:771`).
+- **The question tool of a Claude turn.** The facts and the proposal
+  P1814 are in [`tool-selection.md`](tool-selection.md).
+
+- **P1815 (plan, the browser step, `bot-engine`). A browser call
+  waits a short, fixed time for a close that is under way.** When a bot
+  closes its browser, the close may still copy downloads home and save
+  the sign-ins. The next browser call of the same session waits for that
+  close for at most a few seconds. After that time the call gets a typed
+  refusal: "the browser is still closing; try again". The close continues.
+  - **Problem in the reference:** the next open of a session waits for
+    the whole close, with no limit of its own.
+    - `open` waits for the promise in `closings`
+      (`server/cloud-browser/index.ts:411-413`). The host waits for it too,
+      through `settled`, before it picks the place of a browser
+      (`:556-558`; `server/host/browser.ts:384`).
+    - The close runs `companion.stop()`. It brings each waiting download
+      home, one at a time (`server/cloud-browser/companion.ts:198-200`).
+      Each copy has a limit of 10 minutes
+      (`server/cloud-browser/remote.ts:177-181`).
+    - The limit of 12 s (`OPEN_DEADLINE_MS`, `index.ts:23`) covers only
+      the choice of the place (`:446`), not this wait.
+    - The bot gets an answer to its close after 5 s (`CLOSE_ANSWER_MS`,
+      `:26`, `:520-531`). So the bot thinks that the browser is free. Its
+      next browser call can then wait for minutes (derived).
+    - The problem is "A turn or a wait that does not end" (v0.1.15,
+      v0.1.71) and "One slow or stuck part blocks all the others"
+      (v0.1.114, v0.1.136) of section 5 of `changelog.md`. The wait has a
+      limit, but the limit is much longer than the 60 s
+      that the comment gives for a tool call (`index.ts:21-22`). A
+      judgment call: no release names this case.
+  - Why: a call that waits for minutes holds the turn and gives the bot
+    no reason. A typed refusal lets the bot do other work and try again.
+  - Options:
+    - (a) Follow the reference: the call waits for the whole close.
+    - (b) This proposal: a short limit, then a typed refusal.
+    - (c) The close copies the downloads after it frees the session. The
+      reference does not do this, because the next open must not use the
+      same profile while the old close writes it (inference).
+  - Source: `server/cloud-browser/index.ts:23`, `:26`, `:411-413`,
+    `:446`, `:460-468`, `:520-531`, `:556-558`;
+    `server/cloud-browser/companion.ts:198-200`;
+    `server/cloud-browser/remote.ts:177-181`;
+    `server/host/browser.ts:316-317`, `:384`.
+- **P1816 (plan, the browser step, `bot-engine`). Each wait on a tab
+  ends when the tab closes, and each pressed key is released.** Our
+  browser driver follows four fixes of this range:
+  - a load wait rejects with the typed refusal `closed` when its tab
+    closes (`server/browser/cdp/wait.ts:54-55`, `:70-73`, `:82-83`,
+    `:97-100`);
+  - a child session ends, and its calls fail, also when its parent is
+    already gone (`server/browser/cdp/connection.ts:126-133`, `:142-153`);
+  - a failed connect closes its connection (`server/browser/backends.ts:266-288`);
+  - a key action releases each key that it pressed, also after an error,
+    and reports the first error (`server/browser/cdp/keyboard.ts:459-482`).
+  - Why: each one fixes "A turn or a wait that does not end" or a
+    connection left open in the reference. The tests of the reference
+    check that no timer is left (`connection.test.ts`). We take the same
+    tests from the start.
+  - Options:
+    - (a) This proposal: follow the reference.
+    - (b) Rely on the time limit of each call. A closed tab then holds a
+      call until its limit.
+  - Source: the commits `8a4472fa5e`, `198110ce2b`, `6c8d373a76`,
+    `79f016561f`.
+- **P1817 (plan, the browser step, `bot-engine`). One limit for a
+  file that a bot gives a page, and a check of the free disk before a
+  copy.** A file that a bot gives to a page has one limit for each place
+  of the browser, in one table. The limit applies to each file, also to
+  a file that is not copied. Before a copy, the server checks that the
+  disk keeps a free reserve after it.
+  - **Problem in the reference:** three limits and no disk check.
+    - A staged copy may have 8 GiB for each file and each batch
+      (`server/browser-upload.ts:13-14`, `:68`, `:99`). A file to the cloud
+      sandbox may have only 50 MiB
+      (`server/cloud-browser/companion.ts:17`, `:190`). A file that a
+      person picks may have 100 MiB
+      (`packages/phone-protocol/src/upload-limits.ts:8`). So the same
+      call works in the home browser and fails in the sandbox.
+    - A file that keeps its name is not copied and gets no size check
+      (`server/browser-upload.ts:64`).
+    - `namedUploadPaths` does not check the free disk. A copy is kept for
+      one day (`:18`, `:139-146`). So repeated calls can keep many GiB in
+      the data folder (`server/host/browser.ts:944`; derived).
+    - The problem is a judgment call: no release names it.
+  - Why: a bot that knows the limit of its place before it calls does
+    not spend a call. A full disk stops the store of the whole server.
+  - Options:
+    - (a) Follow the reference.
+    - (b) This proposal.
+    - (c) A link instead of a copy, where the system allows it. Not
+      verified for each system.
+  - Source: `server/browser-upload.ts:13-18`, `:56-125`, `:139-146`;
+    `server/cloud-browser/companion.ts:17`, `:188-196`;
+    `server/host/browser.ts:931-946`.

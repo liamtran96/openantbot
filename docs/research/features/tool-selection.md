@@ -33,6 +33,10 @@ Access settings, and the table of engine support.
   - `551b3a887f` (2026-12-08, upstream main after the tag v0.1.199): the
     section "Changes up to `551b3a887f` (v0.1.199 and after)". Only what
     the range `741b0e8684..551b3a887f` changes was updated.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201, with v0.1.200,
+    `a475ee0999`, in the range): the section "Changes up to `3597bf62b6`
+    (v0.1.200 and v0.1.201)". Only what the range
+    `551b3a887f..3597bf62b6` changes was updated.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -594,7 +598,8 @@ this batch, and checked each cited line at `741b0e8684`.
    `computerToolsRefusal(toolScope, "works-on", bot.name)`
    (`server/index.ts:8019`, `:8070`, `:8078`). (At `551b3a887f` these
    lines are `:8018`, `:8069` and `:8077`. See item 4 of "Changes up to
-   `551b3a887f` (v0.1.199 and after)".)
+   `551b3a887f` (v0.1.199 and after)".) (At `3597bf62b6` they are `:8007`, `:8058` and `:8066`. See
+   item 5 of "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -648,7 +653,9 @@ their callers and their tests.
    (`server/mcp-gate.ts:246-247`). It already removed each `OMB_GATE_`
    name (`:242`).
 4. **Line moves in `server/index.ts`.** The Auto place checks of item 2
-   of "Changes up to `741b0e8684`" are at `:8018`, `:8069` and `:8077`.
+   of "Changes up to `741b0e8684`" are at `:8018`, `:8069` and `:8077`. (At
+   `3597bf62b6` they are `:8007`, `:8058` and `:8066`. See item 5 of
+   "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
 5. **The Pi menu has a smaller share** (commit `37e62952ef`). Item 7 of
    "Changes up to `741b0e8684`" lists the three engines that use
    `planToolMenu`. Pi now passes `maxChars` 24,000
@@ -678,6 +685,151 @@ The problems in the code of this range:
 Not verified in batch 25: the code of `server/drivers/claude.ts` around
 `:812` beyond that line, which another reader owns.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6` (2026-12-08 to
+2026-12-10). The range holds the tags v0.1.200 (`a475ee0999`) and v0.1.201
+(`3597bf62b6`). It has no copied commits. All lines are at `3597bf62b6`.
+
+In short: the ask tool `ask_user` of a Claude turn now takes up to 4
+questions. When the scope allows `ask_user`, a Claude turn removes the
+native question tool `AskUserQuestion`, but only when no settings file can
+deny `ask_user`. The tool scope still decides if `ask_user` exists. A scope
+cannot remove `AskUserQuestion`. The new engine Qoder cannot take a scope.
+
+1. **`ask_user` takes several questions** (commit `55e166825a`, the tag
+   v0.1.200). The scope rule of item 4 of section 3.6 does not change:
+   the ask server lists `ask_user` only when the scope allows it
+   (`server/drivers/claude-asks.ts:175`).
+   - The tool takes `question`, or `questions`: a list of 1 to 4 items
+     (`MAX_ASK_USER_QUESTIONS = 4`, `:139`; the schema at `:150-156`).
+     Each item has `question`, an optional `header`, optional `options`
+     (text, or a label with a description) and an optional `multiSelect`.
+   - `askUserQuestions` keeps the first 4 items (`:141-144`).
+   - A call with no question text gets the error "ask_user needs question,
+     or questions with question text in each." (`:162-163`).
+   - The answer has one line for each question, "Q: answer", or
+     "(no answer)" (`:167-172`).
+   - A question ask has no timer (`:62`). It ends when the person answers,
+     at a stop or at the end of the turn. This did not change.
+2. **A Claude turn removes `AskUserQuestion` when `ask_user` can work**
+   (`55e166825a`). The comment gives the reason: `ask_user` costs "about a
+   fifth of AskUserQuestion's 4.6 KB that rides every model call"
+   (`server/drivers/claude-unusable-tools.ts:15-17`). Batch 26 did not
+   measure the 4.6 KB. The flow:
+   1. The driver builds the list `disallowed` from the engine setting
+      `disallowedTools`, the result of `unusableBuiltIns` and the rules of
+      the native skills that are off (`server/drivers/claude.ts:715`).
+   2. `unusableBuiltIns` gives an empty list when the turn is not
+      isolated, when the engine lists its own tools or when the turn is a
+      guest turn (`claude-unusable-tools.ts:87`).
+   3. It adds `AskUserQuestion` only when all three are true (`:88-90`):
+      - the scope allows `mcp:ogb:ask_user` (`allowsQuestions`,
+        `claude.ts:1791-1793`);
+      - no rule of the engine setting `disallowedTools` may deny
+        `mcp__ogb__ask_user`;
+      - no rule of a settings file may deny it.
+   4. `mayDenyAskUser` (`:41-48`) is careful. A rule that is not text, the
+      name `mcp__ogb`, a prefix of the name or a glob that matches gives
+      "may deny". It removes a leading `!` and the part in parentheses.
+      `rulesIn` (`:23-37`) splits a rule list as Claude Code 2.1.337 does.
+   5. `settingsDenyFiles` (`:67-84`) lists the files: `.claude/settings.json`
+      and `.claude/settings.local.json` in the folder of the turn and in
+      each folder above it, the person's own `settings.json`
+      (`CLAUDE_CONFIG_DIR`, else `~/.claude`), and the managed policy files
+      with `managed-settings.d/*.json`
+      (`server/agents-bridge-switch.ts:116-120`).
+   6. `denyList` (`:53-63`) reads the `permissions.deny` list of a file. A
+      file that is missing gives no rules. A file that is not a regular
+      file, is over 1 MB, does not parse or has a `deny` value that is not
+      a list gives `["*"]`. So a file that it cannot read keeps
+      `AskUserQuestion`.
+   7. The list goes to the CLI as `disallowedTools` (`claude.ts:862`). It
+      is part of the launch options, so it is part of the key of the
+      process (`keyedLaunchOptions`, `:1781-1789`).
+   - Tests: `server/drivers/claude-unusable-tools.test.ts` (70 lines) and
+     `claude.test.ts`. With the scope `{allow: ["native:*"]}` the list has
+     no `AskUserQuestion`, because the scope excludes `ask_user`.
+3. **What the scope cannot do here** (derived from items 1 and 2).
+   - Claude is an `mcp` engine (`shared/tool-scope-support.ts:7`). So a
+     scope cannot remove a native tool. A scope that excludes
+     `mcp:ogb:ask_user` removes `ask_user` but keeps `AskUserQuestion`. The
+     bot can still ask the person a question: `claudeCanUseTool` sends
+     each `AskUserQuestion` call to a question card and does not check the
+     scope (`server/drivers/claude-asks.ts:117-119`, `:101-114`). Proposal
+     P1656 of
+     [`../../plan/tool-selection.md`](../../plan/tool-selection.md) is
+     about this tool. The new facts are in that file.
+   - The person's own files change the tool list of a bot. A deny rule in
+     `~/.claude/settings.json`, in a project file or in a folder above the
+     work folder keeps `AskUserQuestion`. The check reads the person's own
+     file also when the CLI reads only project settings
+     (`projectSettingsOnly`, `claude.ts:714`). The comment says the list
+     is "more than the CLI reads rather than fewer"
+     (`claude-unusable-tools.ts:65-66`).
+   - The check reads the files at each turn start with synchronous calls
+     (`statSync` and `readFileSync`, `:53-63`).
+   - The check uses `turn.cwd ?? process.cwd()` (`:89`). The launch uses
+     `turn.cwd ?? homedir()` (`claude.ts:757`). The two differ only when
+     a turn has no `cwd`. The host gives `bot.cwd` at
+     `server/index.ts:2922` and `:2980`.
+4. **Qoder is a new engine that a scope cannot filter** (commit
+   `c241ac559c`). `TOOL_SCOPE_SUPPORT` gives `qoderAgent: "none"`, because
+   Qoder "also loads MCP servers from its own settings, which a scope
+   cannot filter" (`shared/tool-scope-support.ts:10-11`). It is the second
+   engine with `none`, after `minimaxCodeAgent` (`:9`).
+5. **Line moves in `server/index.ts`** (14,888 lines). The Auto place
+   checks of item 2 of "Facts from the other readers of batch 24" are at
+   `:8007`, `:8058` and `:8066` (were `:8018`, `:8069` and `:8077`).
+   Batch 26 matched each line by its text.
+6. **Commits with no change to this file.** The browser commits of the
+   range (`79f016561f`, `8a4472fa5e`, `198110ce2b`, `6c8d373a76`,
+   `4fb8c7a143`, `6e38f5f4a0`, `3307ebe2a7`) do not touch the tool scope.
+   Their facts are in [`agent-tools.md`](agent-tools.md), section "Changes
+   up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+7. **A Claude turn lists the bundled skills by name only** (`03a0dc19fc`,
+   v0.1.200). A turn that runs isolated sets `skillOverrides`
+   (`server/drivers/claude.ts:837`). Twelve skills that ship with Claude
+   Code 2.1.337 are "name-only", and "workflow-authoring" is "off"
+   (`server/drivers/claude-bundled-skills.ts:9-23`). The commit text gives
+   about 1,900 tokens for each model request. The scope does not control
+   this listing. A bot settings file cannot set a listed skill back
+   (`server/drivers/claude-bot-settings.ts:72-85`, `:88-97`). The full
+   facts are in item 12 of [`agent-tools.md`](agent-tools.md), section
+   "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+
+### Old notes checked in batch 26
+
+- `memberBotCreateViolation` is now at `server/request-auth.ts:726`.
+  Proposal P445 does not cite it, so this file keeps no line for it. The
+  bot settings reader owns it.
+- `server/drivers/claude.ts:812` (`withListCaches`) did not move.
+
+### The problems in the code of this range
+
+These are the problems of section 5 of [`../changelog.md`](../changelog.md).
+
+- The size of the tool list of one turn: item 2 makes a Claude turn
+  smaller by about 3.7 KB, from the comment. Batch 26 did not measure it.
+- The person's own engine config reaches the bots: yes. Item 3. A deny
+  rule in a file of the person keeps the larger tool list.
+- The same work done two times or lost: a change to any settings file
+  between two turns changes the key of the process. Derived: the next
+  turn starts a new process and loses the prompt cache.
+- One slow part blocks the others: the synchronous reads of item 3 run
+  on the main thread. Derived: a slow mount in a folder above the work
+  folder holds the thread.
+- A wait that does not end: not new. A question ask has no timer.
+- The approval model changed: no.
+
+Not verified in batch 26:
+
+- The size of `AskUserQuestion` in Claude Code.
+- Whether the host ever starts a Claude turn with no `cwd`.
+- How a card shows two questions with the same text. The answers are
+  keyed by the question text
+  (`packages/phone-protocol/src/ask-question.ts:280`).
+
 ## 2. Files read completely
 
 Paths are in the reference project. "Ranges" means the reader read only the
@@ -697,6 +849,7 @@ listed lines of a large file.
 | live-consumers | `server/chat-apps-mcp.ts` (463), `server/host/message-person-bots.ts` (67), `server/host/ask-cards.ts` (391), `server/host/mcp-chat.ts` (152), `server/host/mcp-servers-host.ts` (261), `server/bot-safety-digest.ts` (30) | `server/host/team-connections-host.ts` 255-330; `server/surface.ts` 120-175; `server/engine-prestart.ts` 55-110, 136-176; `server/request-auth.ts` 540-625; `server/admin-activity.ts` 215-245; `server/index.ts` 3995-4025, 5525-5545, 7470-7510, 7780-7845, 8295-8320, 9660-9682, 12716-12720, 12785-12800, 14060-14092 |
 | gate-helpers | `server/drivers/agents-bridge.ts` (228), `src/lib/bot-duplicate.ts` (44) | `server/mcp-gate.ts` 40-70, 205-225, 260-428; `server/mcp-directory.ts` (565) 1-80, 505-565; `server/mcp-remote-proxy.ts` (381) 1-36, 88-120, 150-381; `server/routes/bots-create.ts` 96-316; `server/team-backup.ts` 160-210, 255-271; `server/headless/team-apply.ts` 52-60, 94-102, 185-245 |
 | batch 25 (at `551b3a887f`) | `server/mcp-list-front.ts` (365), `server/mcp-list-cache.ts` (71), `server/mcp-start-clock.ts` (40) | `server/mcp-gate.ts` (the diff of `bfefcb28e6`, lines 45, 66-72, 236-248, 352, 403-409); `server/mcp-bridge.ts`, `server/connector-proxy.ts`, `server/local-computer-proxy.ts`, `server/harness-mcp-proxy.ts`, `server/drivers/agents-proxy.ts`, `server/drivers/phone-proxy.ts` (the diff of `bfefcb28e6`); `server/drivers/claude.ts` 39, 812; `server/index.ts` (partial) 8018, 8069, 8077 |
+| batch 26 (at `3597bf62b6`) | `server/drivers/claude-asks.ts` (176), `server/drivers/claude-unusable-tools.ts` (96), `server/drivers/claude-unusable-tools.test.ts` (70), `shared/tool-scope-support.ts` (28) | `server/drivers/claude.ts` (1,793) 714-757, 862, 882, 1013, 1781-1793; `server/drivers/claude.test.ts` (the diff of `55e166825a`); `server/agents-bridge-switch.ts` 116-120; `packages/phone-protocol/src/ask-question.ts` (405) 13-20, 280; `server/index.ts` (partial) 2922, 2980, 8007, 8058, 8066; `server/request-auth.ts` 726 |
 
 The `enterprise/` directory was not opened.
 
@@ -1042,6 +1195,10 @@ Cline, Copilot and others.
    it (`server/drivers/claude-asks.ts:140-141`, `:160`;
    `claude.ts:1013` at `68e42e6e61`). Before v0.1.195, the permission
    proxy got `OMB_PERMISSION_TOOL_SCOPE` and refused a call with a text.
+   (At `3597bf62b6` the lines are `claude-asks.ts:141-144`, `:148-176`
+   and `:175`, and `claude.ts:1013`. `ask_user` now takes up to 4
+   questions on one card. See item 1 of "Changes up to `3597bf62b6`
+   (v0.1.200 and v0.1.201)".)
 5. The engine-level settings `tools` and `disallowedTools` of a Claude
    instance are a different feature. They become `--tools` and
    `--disallowedTools` (`claude.ts:958`, `:971-972`).
@@ -1550,9 +1707,10 @@ level with it, and no table of names changes.
 - How `allowsTool` with no arguments in the proxy and with arguments in
   the gate can disagree for a sub-name selector
   (`mcp-remote-proxy.ts:153`, `mcp-gate.ts:321`).
-- The native tools of Codex (`server/drivers/codex-tool-surface.ts`) and
-  the unusable tools of Claude Code (`claude-unusable-tools.ts`). Both
-  engines are `mcp` only, so a scope cannot change them.
+- The native tools of Codex (`server/drivers/codex-tool-surface.ts`).
+  Codex is `mcp` only, so a scope cannot change them. (Batch 26 read
+  `claude-unusable-tools.ts` completely at `3597bf62b6`. See items 2 and
+  3 of "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
 - Whether `teamConnections.turnMcp` and `attachCustomMcp` drop the servers
   outside the scope before a driver does.
 - Whether the host routes behind the agents, phone and data tools check

@@ -49,6 +49,11 @@ tag v0.1.199) for this file. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)" has the new refusal rule of a chat turn that
 stops after its reply.
 
+Batch 26 read the range `551b3a887f..3597bf62b6` (the tags v0.1.200 and
+v0.1.201) for this file. The section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)" has the new limit on turns at once of a Cloud home. A mark
+"(changed in v0.1.200)" points to it.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
 
@@ -604,6 +609,170 @@ Read for this section: the diff of `9ad7c8677e`, tests included.
 `server/routine-recovery.ts` (297) lines 75-140.
 `server/routines.ts` (1531) lines 1280-1310.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Range `551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and
+v0.1.201 (`3597bf62b6`) are in this range. The limits reader read two
+commits. Only `706bcccac4` changes this file. Each line here is at
+`3597bf62b6`.
+
+In short: a Cloud home now has a limit on the number of turns that run at
+the same time. The default mode is `report`. In that mode the home holds no
+turn. It only counts what the limit would have held. The mode `on` holds
+turns, but the reference project says not to turn it on for all Clouds yet
+(`docs/cloud-turn-cap.md:3-4`). The limit is never in force on the desktop
+app or on a self-hosted server (`server/host/cloud-turn-cap.ts:311-316`).
+
+1. **The new limit on turns at once** (`706bcccac4`, in v0.1.200). The
+   code is `server/host/cloud-turn-cap.ts` (317 lines).
+   - The number N is the smaller of two values. The first is the memory
+     less a tenth, divided by 700 MB (`ENGINE_DEFAULT_BYTES`,
+     `server/engine-memory.ts:23`). The second
+     is the CPU count. N is never less than 2
+     (`cloud-turn-cap.ts:51-54`, `TURN_CAP_LEAST` at `:18`). When the
+     memory cannot be read, N is 2. The home reads the size again after
+     60 s at most (`:21`, `:256-260`).
+   - A number given by hand replaces N. It is held to 2-64
+     (`:20`, `:29`).
+   - The three modes are `off`, `report` and `on` (`:22`). On a Cloud
+     home the default is `report`. On any other server the default is
+     `off` (`:253-255`).
+2. **Where the mode comes from.** These are the rules, first match wins
+   (`cloud-turn-cap.ts:253-255`):
+   1. `OMB_CLOUD_TURN_CAP=off` in the environment. This is the switch on
+      the machine. It wins over a saved word of the Admin.
+   2. The Admin's word. The Admin sends it in the signed plan message
+      as `limits.turnCap` (`server/routes/cloud-signed.ts:180-190`).
+   3. Any other value of `OMB_CLOUD_TURN_CAP`: `report`, `on`,
+      `report:<N>` or `on:<N>` (`cloud-turn-cap.ts:33-38`).
+   4. The default.
+
+   The environment value is read one time at the start. The server of a
+   Cloud home may receive it (`server/cloud-home-start.ts:85`). A bot box
+   does not get it (`server/bot-box/env.test.ts:14`).
+3. **How `on` holds a turn.** The gate that turns already wait at does the
+   work (`server/engine-memory.ts`). The cap gives the gate a new `most`
+   and the flag `strict` (`cloud-turn-cap.ts:268-273`). In `on`, `most` is
+   the smaller of the plan's own limit and N (`:269`). In `report` and
+   `off`, `most` is the plan's own limit, and `strict` is false. So these
+   modes change no admission. When the flag `strict` is true:
+   1. Each turn asks for a place, also the turns of a burst
+      (`engine-memory.ts:357-358`, where `lane` is false under `strict`).
+   2. Work that is not a person's own holds at most N-1 places
+      (`:363`, `:379`).
+   3. A person's own turn goes before all waiting bot work. Bot work does
+      not age into the first group after 5 minutes, as it does without
+      `strict` (`:866`, `:869`; `BOT_TURN_GIVES_WAY_MS` at `:47`).
+   4. A turn that waits on work it handed out holds no place
+      (`waitsOnOthers`, `:362`). The host answers this from the runtime
+      store (`server/index.ts:2795`;
+      `server/runtime-coordinator.ts:387-393`).
+   5. Memory is still checked after a turn has its place. The wrapper
+      first asks for a place (`admit("turn")`), then for room for a new
+      engine process (`engine-memory.ts:969-970`, `:564-571`).
+4. **The wait has no time limit.** The turn waits in `admit`, which loops
+   until it has a place or until an abort (`engine-memory.ts:551-605`).
+   The doc of the reference names the limits of `on`
+   (`docs/cloud-turn-cap.md:56-83`):
+   - Bot work can wait with no end behind a steady stream of people's
+     turns (`:64-66`). The test
+     "puts every waiting person ahead of every waiting bot, each kind by
+     arrival, with no end to the line" confirms it
+     (`server/engine-turn-cap.test.ts:175`).
+   - At N = 2, one parked bot turn, for example on an approval that
+     nobody answers, holds the only bot place
+     (`docs/cloud-turn-cap.md:67-69`).
+   - The line has no length limit. Nothing drops work from it
+     (`docs/cloud-turn-cap.md:75-76`).
+   - A burst runs at most N-1 at once (`docs/cloud-turn-cap.md:70-71`).
+5. **The message of a wait.** On a plan that is not Starter, a wait for
+   the Cloud's own limit uses the line of a self-hosted server: "Waiting
+   for a turn: this server runs N tasks at once."
+   (`server/host/wait-words.ts:25`). The record of the wait starts with
+   `cloud:` (`:32`). The turn timings name it `cloud-limit`
+   (`server/perf/turn-record.ts:14`, `:18`; wired at `index.ts:2055`).
+   The notice code of the same wait is `server.planTurns.wait`, because
+   `roomWaitCode` has no case for the Cloud limit
+   (`shared/room-wait.ts:9-12`, added by `f711f7bbf6`). So one wait has
+   three different names. See section 9.
+6. **The count in `report`.** A ledger keeps a line that exists only in
+   its counts (`cloud-turn-cap.ts:69-205`). It counts:
+   - the most turns at once in the clock hour (`peak`).
+   - the turns started.
+   - the turns that would have waited, a person's own apart from the rest,
+     and for how long in all.
+   - the bot turns that only the place kept for people would have held
+     (`botHeld`).
+
+   The health report carries these numbers as `turnCap`
+   (`server/cloud-health.ts:279`, `:370`). The home logs one line in an
+   hour when the peak goes above N (`cloud-turn-cap.ts:186-194`).
+7. **The count never fails a turn.** The gate tells the count of each
+   start and end through `quietWatch` (`engine-memory.ts:317`, `:467`,
+   `:489`). An error is logged at most one time a minute and does not stop
+   the turn (`server/turn-watch.ts:11-20`).
+8. **The Admin's word is kept on disk.** It goes to `cloud-limits.json`
+   in the data folder, with mode 0600 (`cloud-turn-cap.ts:285-292`). When
+   the save fails, the word is in force but a restart loses it. The answer
+   then has `kept: false` (`:290`, `:299`). A workspace backup does not
+   include the file (`server/workspace-backup.ts:43`). A change wakes each
+   waiting turn at once (`cloud-turn-cap.ts:296`, `:313`;
+   `engine-memory.ts:875`).
+9. **Old cites of this file.**
+   - `BASH_MAX_TIMEOUT_MS` is `system-prompt.ts:322` at `3597bf62b6`. The
+     prompt text of the 2 minutes is `:325-326`. The cites `:294` and
+     `:297-298` in 3.1, 3.4 item 4 and section 9 are correct at
+     `ad27f0716`, the commit those sections were read at. The cite
+     `claude.ts:119` in 3.4 item 4 is `claude.ts:111` now.
+   - Item 4 of "Changes up to `551b3a887f`": `index.ts:6666-6668` is
+     `:6656-6658` now. `routines.ts:1291-1300` is `:1288-1297`.
+     `runtime-events.ts:214-218` is `:235-239`. The protocol lines
+     `routines.ts:262-264` are `:291-293`.
+   - `03a0dc19fc` (another reader) changes `claude-background.ts`. The
+     cite `claude-background.ts:6-10` of section 2 now has the new
+     `BACKGROUND_SYSTEM_PROMPT` at `:11`. See
+     [`usage-and-budgets.md`](usage-and-budgets.md), "Changes up to
+     `3597bf62b6`".
+10. **`f711f7bbf6` does not change this file** except the notice code of
+    item 5.
+11. **Problems of section 5 of the changelog.**
+    - A turn or wait that does not end: yes, in `on` (item 4). In
+      `report`, the default, no turn waits longer than before.
+    - One slow part blocks the others: in `on`, a turn that has its place
+      and then waits for memory goes first. The turns behind it wait too
+      (`docs/cloud-turn-cap.md:58-60`; `engine-memory.ts:867-869`). The
+      gate asks `waitsOnOthers` for each running turn on each look
+      (`engine-memory.ts:361-362`) whenever a limit on turns is in force.
+      This was so on Starter before this change too. What is new: on a
+      Cloud that is not on Starter, the gate asks only in `on`. In
+      `report`, the count asks too, but only when more turns run than N
+      (`cloud-turn-cap.ts:96-103`, `:151-160`). Each ask runs a runtime
+      store query (`runtime-coordinator.ts:387-393`). The commit caches
+      the prepared SQL of that query (`server/runtime/store.ts:249-252`,
+      `server/runtime/store.ts:346`).
+    - The same work done two times, or lost: not found. A turn stopped
+      while it waits for a place fails with "stopped while waiting for
+      memory" (`engine-memory.ts:953`), which names the wrong cause.
+    - State lost at a restart: the word of the Admin is kept, except
+      when the save fails (item 8).
+    - Engine kinds: the gate counts only the engines it wraps
+      (`docs/cloud-turn-cap.md:83`). The wrapper picks those engines by
+      two lists of driver kinds (`engine-memory.ts:60-64`, `:900`). A
+      third list decides which engines must send a first frame
+      (`engine-memory.ts:892`, `:972`). Whether a driver admits its own
+      engine is already a capability (`engineAdmission`,
+      `engine-memory.ts:967`).
+
+Read for this section: the diff of `706bcccac4`, tests included, and the
+backend diff of `f711f7bbf6`. Completely: `server/host/cloud-turn-cap.ts`
+(317), `docs/cloud-turn-cap.md` (224), `server/turn-watch.ts` (21),
+`shared/room-wait.ts` (12). In part: `server/engine-memory.ts` (996)
+lines 335-385, 455-495, 545-620, 860-880, 892, 905-996;
+`server/host/wait-words.ts` (71) lines 20-40;
+`server/runtime-coordinator.ts` lines 385-395; `server/index.ts` lines
+2055, 2795-2799; the test names of `server/engine-turn-cap.test.ts`
+(452).
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -840,7 +1009,9 @@ is gone. The commit that removed the step limit names them
    item 1). (changed in v0.1.198) A turn on any driver first passes
    the engine gate. It waits there, with no time limit, while the updater
    switches in a new copy of that engine (`server/engine-gate.ts:41-51` at
-   `68e42e6e61`).
+   `68e42e6e61`). (changed in v0.1.200) On a Cloud home in the mode `on`, a turn can
+   also wait with no time limit for a place under the Cloud's limit on
+   turns at once. See "Changes up to `3597bf62b6`", item 4.
 8. (changed in v0.1.194) **One recovery from a cut reply** of a local
    model, between two tool rounds. A second cut fails the turn
    (`openai-chat.ts:534`, `:709`, `:771` at `26a102f16`).
@@ -889,7 +1060,9 @@ has no hard end in that case.
    No test covers the 960 s value.
 4. **Claude and ACP.** The reference sets no MCP deadline. The program uses
    its own default. For Claude, the shell maximum is 1 day
-   (`BASH_MAX_TIMEOUT_MS`, `system-prompt.ts:294`, `claude.ts:119`). An
+   (`BASH_MAX_TIMEOUT_MS`, `system-prompt.ts:294`, `claude.ts:119`; at
+   `3597bf62b6` these are `:322` and `claude.ts:111`, see "Changes up to
+   `3597bf62b6`", item 9). An
    environment value of the person replaces it.
 5. **The room turn.** In a room, a turn stops after a time with no progress
    (`rooms.turnTimeoutMinutes`, default 5, 1-1440, `config.ts:48-50`).
@@ -1349,3 +1522,19 @@ Our state at this commit (ours):
   points (`server/tool-list-budget.ts:4-5` at `68e42e6e61`).
 - The limits of the xAI CLI engine that `9364a21d41` brings back. Only its
   capability row was read (`server/runtime/capabilities.ts:25`).
+
+**Not verified in batch 26 (`3597bf62b6`):**
+
+- How the turn cap acts on a real Cloud. Only the code, the tests and the
+  doc of the reference were read. The tests were not run.
+- What the app shows for a wait with the code `server.planTurns.wait`
+  when the Cloud's own limit holds the turn (item 5 of "Changes up to
+  `3597bf62b6`"). The app code in `src/` was not read. The doc of the
+  reference says that this code has "the bot limit popup"
+  (`docs/cloud-pro.md:2634`).
+- How often the gate runs `waitsOnOthers` on a busy home, and how long
+  each store query takes. Nobody measured it.
+- The other commits of the range that touch limits: `01b5742ee3` (the
+  memory and calls of a routine script are capped), `7d819b013f`
+  (waiting turns of a routine script) and `116c494a4b` (a hand-off
+  within the thread limit of a room). Other readers own them.

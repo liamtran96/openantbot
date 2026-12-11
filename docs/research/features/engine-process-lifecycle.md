@@ -52,6 +52,14 @@ new Claude session (`3da8392808`) and the in-process tool servers of Pi
 (`37e62952ef`). The section "Changes up to `551b3a887f` (v0.1.199 and
 after)" has the facts, with lines at `551b3a887f`.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201,
+2026-12-10), in batch 26. This update reads only the owned commits of the
+process group: the kept pi process, its prestart and its launch contract
+(`ccc00ac386`), and three commits of the SDK coding engine. The section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the facts, with
+lines at `3597bf62b6`. The statements that it makes wrong end with
+"(changed in v0.1.201)".
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only `eb9059671..26a102f16`. The Claude driver now runs the CLI
 through the official Claude Agent SDK: Stop asks the CLI to interrupt and
@@ -985,6 +993,328 @@ The last row is a finding for the author. A send that asks for Ask on a
 bot at Full access can get a conversation at the level of the bot. Whether
 the app sends `approvalMode` after a prepare was not read (section 9).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the owned commits of batch 26 in the range
+`551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and v0.1.201
+(`3597bf62b6`, 2026-12-10) are in the range. Each line number is at
+`3597bf62b6`. The main commit is `ccc00ac386` (v0.1.201 only). The three
+commits of the SDK coding engine (`4110a54ce2`, `b0b1bb2148`,
+`42a90fbdc0`, all in v0.1.200) are in
+[`driver-contract.md`](driver-contract.md), "Changes up to `3597bf62b6`".
+`server/procs.ts`, `server/engine-stop.ts`, `server/engine-records.ts`,
+`server/process-room.ts`, `server/engine-gate.ts`,
+`server/drivers/session-idle.ts`, `server/engine-prestart.ts`,
+`server/engine-prestart-saved.ts`, `server/mcp-start-clock.ts`,
+`server/drivers/claude-keepwarm.ts` and `server/cache-keepwarm.ts` do not
+change in the range. `4110a54ce2`, `b0b1bb2148` and `42a90fbdc0` change
+no older statement in this file. Item 7 adds the process facts of
+`b0b1bb2148` and `42a90fbdc0`. The process fact of `4110a54ce2` is the
+lock of the session store, which works across bridge processes
+(`server/drivers/grok-build/agent-store.ts:163-218`). In its tests,
+two Node child processes write to the folder of one agent at the same
+time, and all 20 blobs are there
+(`server/drivers/grok-build/agent-store.test.ts:159-184`, `:220-235`).
+Four child processes that write four agents get four separate folders
+under one store folder (`:130-157`). Each child ends with exit code 0
+and no stderr.
+Its facts are in [`driver-contract.md`](driver-contract.md), "Changes
+up to `3597bf62b6`", item 2. No owned commit changes `src/` or
+`electron/`. The UI was not read. `server/engine-memory.ts` changes in `706bcccac4`
+and `f711f7bbf6`. Those commits are not owned here. Item 8 has the gate
+facts of `706bcccac4` from another reader of this batch. `f711f7bbf6` was
+not read (section 9).
+
+In short: the pi driver now keeps one engine process for each
+conversation between its turns, as the Codex driver does. A turn takes the
+kept process only when its launch contract and its session match. The
+driver can also start the process before the first message (prestart).
+Kept pi processes join the shared idle-engine cap. A Stop still ends the
+process. An end that is not confirmed now completes the turn when the
+process exits after all. But a kept process whose end is not confirmed is
+forgotten, and the next turn can start a second process on the same
+session file.
+
+1. **A kept pi process for each conversation** (`ccc00ac386`).
+   - Before, each turn started its own process, and the turn end killed
+     the tree (`pi.ts:525-541` at `551b3a887f`).
+   - The flow of a turn now:
+     1. `sendTurn` plans the launch (`launchFor`,
+        `server/drivers/pi.ts:161-164`, `planPiLaunch`,
+        `server/drivers/pi-launch.ts:73-131`).
+     2. It waits for a prestart of the same conversation that still runs
+        (`pi.ts:211`).
+     3. A reset closes the kept process with the reason "context reset".
+        Else `warm.take` asks for the kept process (`pi.ts:212`).
+     4. `take` gives the process only when it is alive, not late, has the
+        same contract and has the same session
+        (`server/drivers/pi-warm.ts:89-100`, `sessionMatches`, `:61-62`).
+        Else it closes the process. The reason is "exited", "never used",
+        "launch contract changed" or "another session" (`:101-103`).
+     5. The driver checks the busy slot again (`pi.ts:213-216`). Then it
+        uses the kept process or spawns a new one (`:218`).
+     6. A new process gets one `get_state` before the prompt. The driver
+        checks that pi opened the session and the model of the launch
+        (`openSession`, `pi.ts:168-180`). This wait has no time limit
+        (`:168`, `:520`). After 20 s the chat gets a notice (`:50`,
+        `:517`).
+     7. At the turn end, `settle` keeps the process only after a good
+        `end_turn` that pi itself ended, with no Stop and no dispose
+        (`pi.ts:249`). `warm.keep` refuses when keeping is off, the
+        process is dead, an MCP mount failed, or the conversation has a
+        kept process already (`pi-warm.ts:67`). A process that is not
+        kept is ended before `turn.completed` (`pi.ts:252`).
+     8. A kept process gets an idle timer from the policy "PI"
+        (`OMB_PI_SESSION_IDLE_MS`, `pi-warm.ts:34`, `:72`). The timer
+        enters the shared idle-engine list (`armIdleClose`,
+        `server/drivers/session-idle.ts:178-191`). The process closes
+        with the reason "idle".
+     9. A kept process that exits while idle is forgotten and ended
+        (`pi-warm.ts:81-83`, `server/drivers/pi-process.ts:97-101`).
+     10. A kept process that exits as a turn reaches it is started again
+         one time on the same session (`pi.ts:509-513`, `:583-594`).
+   - `OMB_PI_SESSION_KEEP=0` ends each process with its turn
+     (`pi-warm.ts:10-11`). Only the server reads it, and a bot box does
+     not get it (`server/bot-box/env.test.ts:33`).
+   - Stop sets `stopRequested`, sends `abort` and settles the turn as
+     `cancelled` at once (`pi.ts:285-291`). The process is not kept, so
+     the turn end stops the tree as before.
+   - `stopAll` closes each kept process and waits for each end that
+     runs (`pi.ts:142-147`, `pi-warm.ts:111-113`). `dispose` sets
+     `disposing` first (`pi.ts:740-747`).
+   - The native log of the conversation records each close reason and
+     the names of the contract fields that changed, never their values
+     (`contractDiff`, `pi-warm.ts:15-31`, `:52`).
+   - The file comment states a security invariant: a kept process never
+     serves another conversation, another contract or another session
+     (`pi-warm.ts:4-5`).
+   - Sections: 3.5, 3.7, 3.11. Problems: 1, 2, 12.
+2. **The launch contract** (`ccc00ac386`).
+   - The contract is a JSON text of hashed fields. The fields are the CLI copy (path,
+     change time and size), the arguments (model and thinking level), the
+     folder, the MCP config without the server rank, the standing prompt
+     without the team roster, the files of the agent folder and the
+     environment (`pi-launch.ts:22-31`, `:79-98`).
+   - The agent files are `settings.json`, `models.json` and `mcp.json`.
+     The comment says that pi reads `auth.json` again on each request,
+     so it is not in the contract (`:34-44`). Not verified against pi.
+   - The model, the thinking level and the session go on the command
+     line (`:79-82`, `:110-111`). The MCP config and the standing prompt
+     are 0600 files in a private temporary folder (`:102-109`). The box
+     may write only the session folder and that private folder (`:115`).
+   - The comment of the commit says that pi 1.8.0 matches `--model`
+     loosely. So `openSession` refuses a process that opened another
+     model or another session (`pi.ts:176-178`). Test:
+     `server/drivers/pi-lifecycle.test.ts:191-196`.
+   - A new team roster does not change the contract. The kept process
+     gets the roster as a note in the message (`pi-launch.ts:94-95`,
+     test `server/drivers/pi-warm.test.ts:88-96`).
+   - The standing prompt facts (`server/drivers/pi-prompt.ts`) belong to
+     the context reader of this batch.
+3. **Prestart for pi** (`ccc00ac386`).
+   - The pi adapter now has `prestart` with `start`, `held`, `running`,
+     `ready` and `drop` (`pi.ts:719-733`). Its only caller is
+     `server/engine-prestart.ts:170`.
+   - `prestartTurn` refuses during dispose, during a turn, when a kept
+     process exists, for a tool selection, and for a mount that only the
+     harness lists during a turn (`pi.ts:611-614`). That set is
+     `OWN_LISTED_BY_HARNESS`: the browser, this computer, the data, the
+     mail and the device servers
+     (`server/drivers/claude-prestart.ts:14`). So the connected apps and
+     the bot's own servers can start ahead on pi.
+   - It spawns the process and opens the session with a limit of 30 s
+     (`PRESTART_OPEN_MS`, `pi.ts:52`, `:621`). Then it keeps the process
+     as a spare with its wait (`:616`, `:626`). The wait is 30 s for a
+     new conversation and 3 minutes for an opened one
+     (`session-idle.ts:238`, `:241`, `engine-prestart.ts:161`).
+   - A spare that waited 5 s past its wait by the wall clock is not taken
+     (`pi-warm.ts:13`, `:93`). `drop` closes a spare only while it has no
+     turn (`pi.ts:632-634`, `:728-731`).
+   - The idle-engine list closes spares before used engines
+     (`session-idle.ts:104-105`, `:126-129`, `:214`).
+   - Sections: 3.11. Problem: 12.
+4. **A session cursor needs its file.** `piSessionPath` now returns null
+   when the cursor file does not exist (`server/drivers/pi-session.ts:22-30`).
+   The comment says that pi 1.8.0, given `--session` for a missing file,
+   starts an empty session there. The turn then sends the conversation
+   that the harness rebuilt (`recoveryText`, `pi.ts:209-210`). Test:
+   `server/drivers/pi-session-recovery.test.ts:47-62`.
+5. **The split of `pi.ts`.** The commit moves code to
+   `pi-models.ts`, `pi-process.ts`, `pi-launch.ts`, `pi-prompt.ts` and
+   `pi-warm.ts`. `pi.ts` has 750 lines now. The scan of sign-in masks
+   reads the moved spawns in `pi-launch.ts` and `pi-models.ts`
+   (`server/bot-box/sign-in-masks.test.ts`, diff of `ccc00ac386`).
+6. **Old note checked: the MCP start clock in the bot box.** Item 5 of
+   "Changes up to `551b3a887f`" holds. `OMB_MCP_CLOCK_DIR` is in the
+   allow-list of the box (`server/bot-box/env.ts:32`). The two keys
+   `OMB_MCP_LIST_CACHE` and `OMB_MCP_LIST_WAIT_MS` are server-only,
+   because their saved answers are in the data folder of the server,
+   which a box does not show (`server/bot-box/env.test.ts:10-12`). The
+   clock file says that Claude Code 2.1.337 passes its environment to its
+   stdio servers (`server/mcp-start-clock.ts:1-5`).
+7. **The bridge process of the SDK coding engine** (`42a90fbdc0`,
+   `b0b1bb2148`, both in v0.1.200).
+   - The bridge now declares `sessionCapabilities.close`
+     (`server/drivers/grok-build/bridge.ts:89-92`). The ACP core sends
+     `session/close` only to an engine that declares it
+     (`server/drivers/acp/core.ts:409-410`). The comment of the bridge
+     says that a shared bridge gives the memory of a closed session back
+     only at a close or at its exit. Before, closed sessions stayed in
+     the process until it ran out of heap.
+   - The bridge reads its stdin with `readStdioLines`, not with
+     `node:readline` (`bridge.ts:120`). The end of stdin still closes all
+     sessions and then exits the process (the `onClose` argument,
+     `bridge.ts:137`).
+   - `readStdioLines` splits only on `\n` (`server/stdio-lines.ts:1-41`).
+     It decodes with `TextDecoder`, not with `node:string_decoder`
+     (`:8`, `:23-25`). The comment says that `DecodeData` of
+     `node:string_decoder` aborts the process (SIGABRT) on Node 24.22
+     (`:3-4`).
+   - The other facts of these commits are in
+     [`acp-core.md`](acp-core.md), "Changes up to `3597bf62b6`", item 6.
+8. **The engine-memory gate under a strict Cloud turn limit**
+   (`706bcccac4`, not owned here, from the limits reader of this batch).
+   - `strict` is true when the Cloud turn limit has the mode "on"
+     (`server/host/cloud-turn-cap.ts:263`, `:272`). The two other modes
+     are "off" and "report" (`:22`).
+   - With `strict`, three rules of the gate change:
+     1. `capped` and `laneHasRoom` count the turns of a lane like any
+        other turn (`server/engine-memory.ts:356-366`, `:370-382`).
+     2. Turns that are not the person's own hold at most N-1 places of
+        a limit of N (`:363`, `:379`).
+     3. `order` does not move a bot turn to the front after 5 minutes of
+        waiting (`ages`, `:866-869`, `BOT_TURN_GIVES_WAY_MS`, `:47`).
+   - `wake` is now public (`:875`). The Cloud limit calls it when the
+     limit changes (`cloud-turn-cap.ts:313`).
+   - `turnStarted` and `turnEnded` now tell a turn watch
+     (`engine-memory.ts:467`, `:489`, `useTurnWatch` `:328`).
+   - `useCloudTurnCap` gives the gate the Cloud limit on a Cloud home, and
+     the plan's limit on a desktop app or a self-hosted server
+     (`cloud-turn-cap.ts:311-316`). The server calls it once
+     (`server/index.ts:2795`).
+   - No change, lines moved by +3: the wrapper still picks engines by the
+     driver-kind lists `ENGINE_PROCESS_KINDS` and `CHAT_RUNTIME_KINDS`
+     (`engine-memory.ts:60-64`, `:900`). `ENGINE_DEFAULT_BYTES` is still
+     700 MB (`:23`).
+
+### The three cases of the brief
+
+1. **A kept process that never ends.**
+   - The bounds: the idle timer (`pi-warm.ts:72`), the shared cap and the
+     sweep (`session-idle.ts:205-221`), the close at exit
+     (`pi-warm.ts:81-83`), the late check after a sleep (`:93`), and
+     `closeAll` at `stopAll` and `dispose` (`:111-113`).
+   - The gap: `close` ignores the result of `end` (`pi-warm.ts:56-59`).
+     When `killCliTree` cannot confirm the stop, `end` resets its promise
+     so that a later call tries again (`pi-process.ts:152-157`). But
+     `forget` already removed the entry and its idle timer
+     (`pi-warm.ts:46-53`). Nothing calls `end` again. So the process can
+     continue with no owner. Its private folder with the MCP config stays
+     on disk, because only a confirmed end removes it
+     (`pi-process.ts:152-156`). From reading, not run. Whether the
+     restart sweep finds such a process was not checked (section 9).
+2. **Two processes for one conversation.**
+   - `take` closes a kept process that does not match and waits for the
+     end (`pi-warm.ts:102`). It ignores the result. Then `sendTurn`
+     spawns a new process (`pi.ts:218`). The new process gets
+     `--session` on the same file only when the session still matches.
+     This is the case for a changed contract, and for a late spare that
+     was opened with a cursor (`pi-launch.ts:110`). For "another
+     session" or a reset the new process opens another file, and for
+     "exited" the old process is dead. So in those two cases, when the
+     end was not confirmed, two pi processes can hold one session file. The comment says that
+     "two never share the session" (`pi-warm.ts:88`). From reading, not
+     run. How often it happens depends on how often `killCliTree`
+     returns false.
+   - `begin` starts a new process when the kept one is not `alive`
+     (`pi.ts:509-512`). `alive` is false also while the child still runs
+     with its stdin closed or its end begun (`pi-process.ts:104-106`).
+     The old end is not awaited. Inferred, a narrow window.
+   - Two prestarts of one conversation: `prestartTurn` does not check
+     `spares` (`pi.ts:614`). But its only caller refuses when the
+     conversation is reserved or `running` (`engine-prestart.ts:149`),
+     and `running` includes the spares (`pi.ts:727`). So the only caller
+     guards it.
+   - Two turns of one conversation: the busy check at `pi.ts:189` comes
+     before the awaits at `:184` (the model refresh), `:211` and `:212`.
+     The check at `:213` runs again after them, and no await comes
+     between it and `active.set` (`:311`). So a second turn gets the
+     busy text and starts no process.
+3. **A prestart with stale config.**
+   - The contract finds each change in the fields above. A spare from a
+     stale saved launch is closed with "launch contract changed", and
+     the turn spawns its own process (test `pi-warm.test.ts:151-156`).
+     The cost is one process that nobody used.
+   - The agent folder of the instance is shared by its conversations.
+     For a pick of a local host model, `ensurePiInjectModel` writes that
+     host into `models.json` on each plan, also for a prestart
+     (`pi-launch.ts:75`, `server/drivers/pi-models.ts:65-137`). The
+     contract hashes `models.json` (`pi-launch.ts:34-44`, `:96`). So the
+     first pick of a new local model, or a new address of the host,
+     changes the contract of every launch of the instance. Each kept
+     process of the instance then closes at its next turn with the field
+     `agent:models.json`. Inferred, not run.
+
+### Other facts of `ccc00ac386`
+
+- **A stop that is not confirmed.** The turn emits a `runtime.error`.
+  Then it attaches a new link that settles the turn when the process
+  closes (`pi.ts:262-267`). The outcome stays the first one (`:234`).
+  So `turn.completed` now comes when the process exits after all. If it
+  never exits, the turn stays active, because only the completion
+  deletes it (`:253-254`). A second Stop tries the end again, because
+  `completion` is null again (`:263`).
+- **Time limits.** A new process of a turn opens with no limit
+  (`pi.ts:168`, `:520`). A prestart opens within 30 s (`:52`, `:621`).
+  The prompt has 120 s (`:552`). A steer has 20 s (`:300`). An RPC
+  request has 20 s by default (`pi-process.ts:123`).
+- **The start kind.** pi sends no `engineStart` on `turn.started`
+  (`pi.ts:603`). Only the native log records `took: "prestarted"` or
+  `"kept"` (`pi-warm.ts:98`). So item 2 of "Changes up to `551b3a887f`"
+  holds: only the Claude driver sends it.
+- **What the host sees.** `hasSession` and `enginePid` read only the
+  running turns (`pi.ts:717-718`). A kept idle pi process has no pid for
+  the host. What the host does with that was not read.
+- **Between turns**, the kept process cancels each select, confirm and
+  input dialog of the extension (`pi-process.ts:164-187`).
+
+### The problems of the brief in these commits
+
+| Problem | What the code does | Lines |
+|---|---|---|
+| A turn or a wait that does not end | The open of a new turn process has no limit, as before. A prestart has 30 s. A stop that is not confirmed now ends the turn when the process exits | `pi.ts:168`, `:520`, `:52`, `:262-267` |
+| The same work done or delivered two times, or lost | A kept process is never given to another conversation. After an end that is not confirmed, a second process can open the same session file | `pi-warm.ts:4-5`, `:102`, `pi.ts:218` |
+| A secret or an access right in the wrong place | The MCP config and the prompt are 0600 files. A kept process that cannot be stopped keeps its folder after it is forgotten | `pi-launch.ts:102-109`, `pi-process.ts:152-156`, `pi-warm.ts:56-59` |
+| Memory and the number of processes | Kept pi processes and spares join the idle-engine cap. A new local model on one conversation can close every kept process of the instance | `pi-warm.ts:72`, `session-idle.ts:178-191`, `pi-models.ts:65-137` |
+| Sign-in to an engine, and engine CLIs that change | Two facts of pi 1.8.0: a loose match of `--model` and an empty session for a missing `--session` file | `pi.ts:176-178`, `pi-session.ts:22-30` |
+
+### Lines that moved since `551b3a887f`
+
+| Cited at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `server/prepared-threads.ts:32-41` (`retire`) | `:33-45` |
+| `server/prepared-threads.ts:52-54` (`hidden`) | `:56-58` |
+| `server/prepared-threads.ts:73-82` (`restore`) | `:81-90` |
+| `server/prepared-threads.ts:9`, `:30` | no move |
+| `server/drivers/claude.ts:1198` (`session.started`) | `:1211` |
+| `server/drivers/claude.ts:1544` (`engineStart: "cold"`) | `:1543` |
+| `server/drivers/claude.ts:460`, `:897`, `:900`, `:935`, `:1007`, `:1016`, `:1022` | no move |
+| `packages/phone-protocol/src/runtime-events.ts:50`, `:57` | `:52`, `:59` |
+| `server/index.ts:1652`, `:1655` | `:1656`, `:1659` |
+| `server/index.ts:2864`, `:12097` | `:2875`, `:12078` |
+| `server/index.ts:12209`, `:13043`, `:13706` | `:12190`, `:13000`, `:13672` |
+
+The `index.ts` lines were found again by their text (partial reads).
+`3e5879251c` (not owned) adds `unlisted` to `prepared-threads.ts`
+(`:59-62`). `retire` now marks the conversations that it removes, so a
+list does not show them during the removal (`:32`, `:41-44`). The write
+is still `durable: false` (`:30`).
+
+Commits that touch a cited file and change no statement here:
+`3ae5232968`, `c699f80144`, `03a0dc19fc` and `55e166825a`
+(`server/drivers/claude.ts`), `c241ac559c` (`server/bot-box/env.ts`), and
+the other `server/index.ts` commits of the range.
+
 ## 2. Files read completely
 
 Kill the process tree, and Windows (subagent 1):
@@ -1108,6 +1438,19 @@ found), `server/routes/tasks.ts` 179-272, `server/drivers/claude-sdk.ts`
 18-23, `server/drivers/pi-mcp-extension.ts` 1-14 and 845-853,
 `server/bot-cwd.ts` 45-56, and the `server/index.ts` lines that a search
 found (1652, 1655, 2864, 12082, 12097, 12209, 13043, 13706).
+
+The update to `3597bf62b6` (2026-12-11, batch 26) read these files
+completely at `3597bf62b6`: `server/drivers/pi-warm.ts` (116),
+`server/drivers/pi-process.ts` (188), `server/drivers/pi-launch.ts`
+(134), `server/drivers/pi-models.ts` (197), `server/drivers/pi-prompt.ts`
+(26), `server/drivers/pi-session.ts` (30), `server/drivers/pi.ts` (750),
+`server/drivers/claude-prestart.ts` (64), `server/engine-prestart.ts`
+(236), `server/drivers/pi-warm.test.ts` (172) and `server/stdio-lines.ts`
+(41). It read the whole diff of `ccc00ac386`, with its tests and fakes,
+and these ranges at `3597bf62b6`: `server/drivers/session-idle.ts` 60-275,
+`server/prepared-threads.ts` 25-94, `server/bot-box/env.test.ts` 1-14,
+`server/mcp-start-clock.ts` 1-10, and the `server/index.ts` lines that a
+search found (1656, 1657, 1659, 2875, 12078, 12190, 13000, 13672).
 
 ## 3. How it works
 
@@ -1273,7 +1616,7 @@ the outcome of each driver.
    | Claude (until v0.1.194) | None | `closeSession` ends stdin, and `stopSession` calls `killCliTree` at once (`claude.ts:1776-1783`, `:835-841`) | 5 s after SIGTERM, then 1 s |
    | Claude (changed in v0.1.195) | `query.interrupt()` of the SDK (`claude.ts:1581`) | After 10 s, or when the interrupt call fails, `closeSession` and `stopSession` (`killCliTree`) (`:1572-1579`) | 10 s for the interrupt, then 5 s after SIGTERM, then 1 s |
    | ACP | `session/cancel` (`acp/core.ts:1042-1055`) | After 5 s, `endUncancelled` closes the session (`stopEngineTree(child, 5000, 5000)`, `:430`). If the process still has other sessions and the close is not confirmed, it fails their turns and calls `killCliTree(host.child)` (`:434-451`) | 5 s for the cancel. Then 5 s of end-of-input grace, 5 s after SIGTERM and 1 s. Or the default 5 s after SIGTERM and 1 s for a shared process |
-   | pi | `abort` (`pi.ts:563-568`) | The turn end kills the tree (`pi.ts:525-541`) | 5 s after SIGTERM, then 1 s |
+   | pi | `abort` (`pi.ts:563-568`; at `3597bf62b6` `:285-291`, which also sets `stopRequested`) | The turn end kills the tree (`pi.ts:525-541`; at `3597bf62b6` a stopped turn never keeps its process, `:249`, `:252`) (changed in v0.1.201) | 5 s after SIGTERM, then 1 s |
 
 7. Codex sets `stopRequested` before its first `await` (`codex.ts:647-649`).
    So the close handler settles the turn as `interrupted`, not as a crash
@@ -1307,7 +1650,7 @@ Error paths:
   `codex.test.ts:3854`). Claude emits "Claude could not be confirmed stopped;
   its helper processes may still be running." one time and releases the turn
   (`claude.ts:1645-1650`, at `26a102f16` `:1125-1126` and `:1413-1417`). pi emits a `runtime.error` and sends no
-  `turn.completed` (`pi.ts:528-546`).
+  `turn.completed` (`pi.ts:528-546`). At `3597bf62b6` pi still emits the error, then settles the turn when the process exits after all (`pi.ts:262-267`) (see "Changes up to `3597bf62b6`") (changed in v0.1.201).
 - **A system stop** (watchdog, limits) goes through `turnStops`, not
   `personStops`, so it is not shown as the stop of the person
   (`index.ts:7016`, `:7023`).
@@ -1348,7 +1691,7 @@ The audit's line numbers are out of date. For example, it cites
 | Claude | One for each thread, kept between turns (`claude.ts:1-2`) | No kill. The broker pauses, temp files go, `turn.completed`, the idle timer starts (`:1348-1365`) | Sign-in or update needed, or team tools failed: `closeSession` (`:1359-1360`). Stop: 3.5 | `closeSession`: end stdin, then `killCliTree` after 5 s (`:861-879`). The time is 10 min by default, 30 s for a chat nobody looks at (`session-idle.ts:51-56`, `:229-235`). At `68e42e6e61`, 150 s on a box of 2.5 GiB or less (`session-idle.ts:54`, `:82`) (changed in v0.1.198) |
 | Codex | One `app-server` for each conversation. Kept only after a good turn (`codex.ts:679-680`) | Kept: no kill. Not kept: `stop()` without `turn/interrupt`, then `killCliTree`, and `turn.completed` waits for it (`:638-686`) | Same as not kept | `armIdleClose`, then `killCliTree` (`codex-warm.ts:288-297`, `:324-342`). `OMB_CODEX_SESSION_KEEP=0` ends each process with its turn (`:261`) |
 | ACP | One for each conversation, or shared by up to 6 sessions (`acp/core.ts:285`, `:533-537`) | No kill. The idle timer starts (`:500-522`) | Stop: 3.5 | Last session on the process: `stopEngineTree(child, 5000, 5000)` (`:430`). Shared: `session/close`, and the process is recycled 60 s later (`:456-466`). At `54a74441f`, a driver with `restartOnMcpChange`, now with Antigravity, retires the last process with `stopEngineTree(child, 0, 5_000)` (`acp/core.ts:421-423`) (changed in v0.1.190) |
-| pi | One for each turn | End stdin, `killCliTree`, and `turn.completed` only after the kill is confirmed (`pi.ts:525-541`) | Same | None |
+| pi | One for each turn. At `3597bf62b6`, one for each conversation, kept only after a good turn (`pi.ts:249`, `pi-warm.ts:66-85`) (changed in v0.1.201) | End stdin, `killCliTree`, and `turn.completed` only after the kill is confirmed (`pi.ts:525-541`). At `3597bf62b6`, kept: no kill. Not kept: the same end (`pi.ts:252`) | Same | None. At `3597bf62b6`, `armIdleClose` with the policy "PI", then the end (`pi-warm.ts:72-73`). `OMB_PI_SESSION_KEEP=0` ends each process with its turn (`:11`) (see "Changes up to `3597bf62b6`") |
 
 Order of events at a normal Claude turn end (`claude.ts:1537`, then
 `:1341-1365`):
@@ -1589,7 +1932,7 @@ One more limit is for engines that wait between turns, not for new turns.
 (`:15`), so also in the desktop app:
 
 1. Each retained engine that goes idle (a Claude session, a kept Codex
-   process, an ACP session) enters one list, the least recently used first
+   process, an ACP session, and at `3597bf62b6` a kept pi process, `pi-warm.ts:72`, changed in v0.1.201) enters one list, the least recently used first
    (`:125-139`, called from `armIdleClose`, `:186`).
 2. The cap is `OMB_IDLE_ENGINES_MAX` when it is 1 or more. Else it is one for
    each 2 GB of memory, from 4 to 8, and 2 on a computer with 1.5 GB or less
@@ -1643,7 +1986,7 @@ set.
 |---|---|---|
 | Process control on Windows | `taskkill /T /F` with a fallback that counts the exit of the root. `.cmd` shims resolved without a shell. A command-line limit of 30,000. Pipe names with the server pid and random suffixes (no pipe at `26a102f16`, changed in v0.1.195). No tree capture, no pid reuse check, no sweep. Codex puts a bot's MCP servers in the thread config, under the 32,767 cap (v0.1.195) | `procs.ts:670-705`, `env-path.ts:240-243`, `procs.ts:37-57`, `claude.ts:423-438`, `codex-mcp-mount.ts:12-14` |
 | Memory and the number of processes | Five gates and a watchdog (3.11). The three lines of `changelog.md` §7 are still correct | `codex-process.ts:11`, `bot-thread-limits.ts:5-18`, `process-room.ts:13-45` |
-| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. From v0.1.198, the engine gate waits with no limit while the updater switches a copy, and a Stop does not end that wait (`engine-gate.ts:43`, `:93`, `:100-102`). A question ask has no limit (also at `26a102f16`, `claude-asks.ts:62`). The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed`. At `26a102f16`, a Claude start-up has a limit of 5 minutes (`claude.ts:293`) | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
+| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. From v0.1.198, the engine gate waits with no limit while the updater switches a copy, and a Stop does not end that wait (`engine-gate.ts:43`, `:93`, `:100-102`). A question ask has no limit (also at `26a102f16`, `claude-asks.ts:62`). The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed` (at `3597bf62b6` pi sends it when the process exits after all, `pi.ts:262-267`, changed in v0.1.201). At `26a102f16`, a Claude start-up has a limit of 5 minutes (`claude.ts:293`) | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
 | The same work done two times, or lost | An ask is finished once. A repeated id is denied (at `26a102f16` it gets a new UUID, `claude-asks.ts:52`, changed in v0.1.195). A late ask is answered, never dropped. A turn is not sent again after an answer. The `turnId` fence keeps a second Stop off the next turn. At `26a102f16`, nothing that Claude sends after a Stop is shown (`claude.ts:1157-1161`) | `claude.ts:500`, `:489-497`, `:475-488`, `:1673-1674`, `person-stops.ts:53-55` |
 
 Items of the release notes that this code does not have: "EPERM unlink"
@@ -1879,7 +2222,9 @@ So for our first target, these limits of the reference apply:
    `TreeStop { Gone, NotConfirmed { survivors }, NeverStarted }` makes the
    caller handle each case. Reason: a wrong state that the compiler refuses.
 2. **Each stop has a limit, and `turn.completed` is always sent.** pi sends no
-   `turn.completed` when its kill is not confirmed (`pi.ts:528-546`). Claude
+   `turn.completed` when its kill is not confirmed (`pi.ts:528-546`). At
+   `3597bf62b6` pi sends it only when the process exits after all
+   (`pi.ts:262-267`) (see "Changes up to `3597bf62b6`") (changed in v0.1.201). Claude
    releases the turn (`claude.ts:1645-1650`). Codex retries for 60 s, then
    completes (`codex.ts:681-686`). The Stop route awaits `interruptTurn` with
    no limit (`index.ts:2243`). Our `interrupt` ends within a fixed time and
@@ -2002,6 +2347,21 @@ feature:
 
 ## 9. Not verified
 
+- Batch 26 (at `3597bf62b6`): whether the restart sweep records and
+  finds a kept pi process that `warm.close` forgot after an end that was
+  not confirmed (`pi-warm.ts:56-59`). Nobody read the record path of
+  `spawnCli` for this case.
+- Batch 26: whether pi reads `auth.json` on each request, as the comment
+  says (`pi-launch.ts:34`). This is a fact of pi, not of the reference.
+- Batch 26: how often `killCliTree` returns false for a pi tree in
+  practice. The two-process case of "Changes up to `3597bf62b6`" depends
+  on it.
+- Batch 26: the changes of `server/engine-memory.ts` in `f711f7bbf6`
+  (an upgrade card at a Cloud plan's limits). It is not owned here. The
+  gate part of `706bcccac4` is now in "Changes up to `3597bf62b6`",
+  item 8.
+- Batch 26: what the host does with `hasSession` and `enginePid` when a
+  kept pi process is idle (`pi.ts:717-718`).
 - Whether the server writes the stopped row and its event in one
   transaction. Nobody found the store code for it.
 - What the Stop route answers when `interruptTurn` throws. The route has no

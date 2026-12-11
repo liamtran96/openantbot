@@ -394,3 +394,134 @@ The research file has the facts in its section "Changes up to
     stop text names the outcome.
   - Importance: low. It changes the words of an error line and the
     outcome of a routine run in a rare case.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The lead gives each new proposal its P-number.
+
+The reference adds a limit on the number of turns that a Cloud home runs
+at once (`server/host/cloud-turn-cap.ts`). Its default mode only counts. In
+the mode `on` it holds turns at the gate where turns already wait for
+memory. We need such a limit on a small host too. The proposals below take
+the parts of it that work, and fix the waits that do not end.
+
+- **P1806 (plan, step of the runtime, `bot-core`). Work that is not a
+  person's own waits for a place for a limited time, and then gets a
+  typed refusal.**
+  - **Problem in the reference:** a turn or a wait that does not end
+    (changelog section 5, 6 of 6 periods: "hanging until the timeout",
+    v0.1.15; "waits forever on 'Reserving your machine'", v0.1.123). In the
+    mode `on`, a person's own turn always goes before bot work, and bot
+    work never moves up (`server/engine-memory.ts:866`, `:869`). The
+    reference says it plainly: bot work "can wait without end behind a
+    steady stream of people's turns. Nothing moves it up and nothing
+    drops it" (`docs/cloud-turn-cap.md:64-66`). The line has no length
+    limit (`:75-76`). At N = 2, one bot turn that waits on an approval
+    holds the only bot place, and all routines, webhooks and hand-offs
+    wait behind it (`:67-69`). A test of the reference checks this order
+    "with no end to the line" (`server/engine-turn-cap.test.ts:175`).
+  - Why: a routine or a hand-off that waits with no end looks to the
+    person like a bot that does nothing. Nobody gets an error, and the
+    work is not done.
+  - Options:
+    1. Age the bot work, as the reference does without `on`: after 5
+       minutes it goes in the group of people's turns
+       (`BOT_TURN_GIVES_WAY_MS`, `engine-memory.ts:47`). Simple, but a
+       person's turn can then wait behind bot work. The reference turns
+       the aging off in `on` for this reason (`:866`).
+    2. Give each waiting turn that is not a person's own a deadline
+       (default 30 minutes, a setting). At the deadline the runtime ends
+       the wait with the typed refusal
+       `AdmissionRefused::WaitedTooLong { waited, places, ahead }`. The
+       runtime writes the refusal row and its event in one transaction.
+       A routine run records "skipped: the host was busy". A hand-off
+       goes back to its parent as not started. A person's own turn never
+       gets this refusal, as in the reference
+       (`docs/cloud-turn-cap.md:46`).
+    3. Option 2 and also a limit on the length of the line of bot work
+       (default 4 times N). A new bot turn over the limit gets
+       `AdmissionRefused::LineFull` at once.
+  - Choice: option 3. The person's turn keeps its place first, and no bot
+    work waits without end.
+  - Follows the reference: N is the smaller of the memory less a tenth
+    divided by the usual engine size, and the CPU count, never under 2
+    (`cloud-turn-cap.ts:51-54`). Bot work holds at most N-1 places
+    (`engine-memory.ts:363`, `:379`). A turn that waits on work it handed
+    out holds no place (`:362`). Memory is still checked after a turn has
+    its place (`:969-970`).
+  - Files of ours: the admission part of the runtime in `bot-core`. The
+    refusal type in `bot-protocol`.
+  - Done when: a test with a fake driver, an in-memory store and a fake
+    clock sends a steady stream of person turns at N = 2. A routine turn
+    gets `WaitedTooLong` at the deadline, and its row and event are in
+    the store. A test fills the line and gets `LineFull`.
+  - Importance: medium. Without it a busy host stops all routines with no
+    sign.
+- **P1807 (plan, step of the runtime, `bot-protocol` and `bot-core`).
+  One typed cause for each wait. The words, the notice code and the
+  timing record all come from it.**
+  - **Problem in the reference:** a judgment call. One wait at the gate
+    gets three causes. On a plan that is not Starter, a wait for the
+    Cloud's own limit shows the words of a self-hosted server
+    (`server/host/wait-words.ts:25`). The record says `cloud:` and the
+    timing says `cloud-limit` (`:32`; `server/perf/turn-record.ts:18`).
+    The notice code says `server.planTurns.wait`, because
+    `roomWaitCode` has no case for the Cloud limit
+    (`shared/room-wait.ts:9-12`). The timing reads the cause back from the
+    start of a text (`turn-record.ts:18`). The reference doc says the
+    words of the Cloud limit name N, "not the N-1 its kind may hold"
+    (`docs/cloud-turn-cap.md:79-80`).
+  - Why: the app picks an upgrade card from the code. A wrong code can
+    show the wrong card. A cause read back from text breaks when the
+    words change.
+  - Options:
+    1. Keep three functions, and add the missing case to each. This
+       repeats the mistake at the next new cause.
+    2. One enum `WaitCause { PlanLimit { most }, HostLimit { most,
+       held_for_bots }, Memory { running }, ServerRoom { running },
+       ServerTurns { most } }` in `bot-protocol`. The runtime makes it
+       one time for each wait. The words, the code on the notice and the
+       timing record are each a `match` on it.
+  - Choice: option 2. A new cause then fails to compile until each place
+    handles it.
+  - Done when: a test makes each cause and checks that the words, the code
+    and the timing name the same cause. For `HostLimit` with only the bot
+    places held, the words name N-1.
+  - Importance: low.
+- **P1808 (plan, step of the engine wrapper, `bot-engine`). The gate
+  counts an engine by a capability flag, not by the kind of its driver.**
+  - **Problem in the reference:** a judgment call. The memory wrapper
+    wraps an engine only when its driver kind is in one of two lists
+    (`ENGINE_PROCESS_KINDS` and `CHAT_RUNTIME_KINDS`,
+    `server/engine-memory.ts:60-64`, `:900`). Each other engine is
+    neither counted nor held by the limit on turns
+    (`docs/cloud-turn-cap.md:83`). A third list of driver kinds decides
+    which engines must send a first frame (`SESSION_KINDS`,
+    `engine-memory.ts:892`, `:972`). The reference already uses a
+    capability flag for one part of this: a driver that admits its own
+    engine sets `engineAdmission` (`engine-memory.ts:967`). Our rule:
+    engine behaviour goes by capability flags on the driver, never by its
+    name.
+  - Why: a new engine that is left out of the lists escapes the limit on
+    turns, and nothing says so.
+  - Options:
+    1. Copy the lists. This breaks our rule.
+    2. Every turn passes the gate, whatever its driver. The `Driver`
+       capabilities say only how the gate counts the engine:
+       `runs_own_process: bool`, `sends_first_frame: bool` and
+       `admits_own_engine: bool` (the reference's `engineAdmission`).
+       The wrapper reads only these flags.
+  - Choice: option 2. No driver can escape the limit on turns.
+  - Done when: a fake driver with each set of flags is counted and held
+    by the limit on turns, and no code of the gate compares a driver
+    name.
+  - Importance: low.
+- **New facts for the waits with no time limit (3.3 item 7 of the
+  research file):** the gate of the turns at once is a third wait
+  with no time limit, after the local server queue and the engine gate
+  (`engine-memory.ts:551-605`). P1806 bounds it for bot work.
+- **Old cites:** `system-prompt.ts:294` (shell maximum) is `:322` at
+  `3597bf62b6`. The plan files do not cite it. No proposal of this file
+  becomes wrong in this range.

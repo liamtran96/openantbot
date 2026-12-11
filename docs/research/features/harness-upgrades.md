@@ -48,6 +48,13 @@ commits of the process group (`bfefcb28e6`, `d29f7bbd14`, `3da8392808`,
 `37e62952ef`). The section "Changes up to `551b3a887f` (v0.1.199 and
 after)" has the facts, with lines at `551b3a887f`.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201), in
+batch 26. This update reads only the owned commits of the process group
+(`ccc00ac386`, `4110a54ce2`, `b0b1bb2148`, `42a90fbdc0`). The section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the facts, with
+lines at `3597bf62b6`. `b0b1bb2148` and `42a90fbdc0` change nothing in
+this file.
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -752,6 +759,100 @@ prepare and the send one task, and a thread with a message is never
 removed (`server/routes/tasks.ts:237-253`,
 `server/prepared-threads.ts:37`).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Range `551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and
+v0.1.201 (`3597bf62b6`, 2026-12-10) are in the range. This section reads
+only the owned commits of the process group of batch 26. Each line of
+the reference here is at `3597bf62b6`. `server/drivers/retry.ts`,
+`server/resume-plan.ts`, `server/context-rebuild.ts`,
+`server/host/resume-check.ts`, `server/turn-context.ts`,
+`server/routes/tasks.ts` and `server/bot-cwd.ts` do not change in the
+range. `server/store.ts` changes in commits that are not owned here
+(section 9).
+
+In short: a reset or a rewind on pi never continues in a kept pi
+process. A pi cursor whose file is missing now starts a new session from
+the rebuilt conversation. A broken saved session of the SDK coding engine
+now gives a typed failure, and the ACP core rebuilds the conversation in
+a new session. No owned commit changes `src/` or `electron/`. The UI
+was not read.
+
+1. **A reset or a rewind ends the kept pi process** (`ccc00ac386`,
+   v0.1.201).
+   - The flow of a pi turn after a rewind or a reset:
+     1. The server sends `sessionReset` or no cursor (section 3.6,
+        steps 2 and 8).
+     2. With `sessionReset`, the driver closes the kept process with the
+        reason "context reset" before the turn (`server/drivers/pi.ts:212`).
+     3. With no cursor, the launch has no session path
+        (`server/drivers/pi-session.ts:26-28`). A kept process matches it
+        only when it never served a turn and did not resume
+        (`server/drivers/pi-warm.ts:61-62`). So a used process is closed
+        with "another session" (`:102`).
+     4. The turn spawns a new process with a new session (`pi.ts:218`).
+   - Test: a reset gets a new process, a new file and the standing prompt
+     again, and the old session file does not change
+     (`server/drivers/pi-session-recovery.test.ts:80-104`,
+     `server/drivers/pi-warm.test.ts:106-113`).
+   - The close of the old process can fail to confirm. Then the old
+     process is not tracked. See
+     [`engine-process-lifecycle.md`](engine-process-lifecycle.md),
+     "Changes up to `3597bf62b6`", the three cases.
+   - Section: 3.6.
+2. **A pi cursor needs its file** (`ccc00ac386`). The driver now treats a
+   cursor whose file does not exist as no cursor
+   (`pi-session.ts:22-30`). Then it sends the recovery text of the
+   server in place of the message (`pi.ts:209-210`). Before, only a
+   refusal of the engine used the recovery text (section 3.6, step 7).
+   The comment says that pi 1.8.0, given `--session` for a missing file,
+   starts an empty session there. Test:
+   `pi-session-recovery.test.ts:47-62`.
+3. **The standing prompt of pi moves to its system prompt**
+   (`ccc00ac386`). The message now carries only the changed part of the
+   context. The prompt again after 24 turns is now
+   `PI_PROMPT_RE_ANCHOR_TURNS` in `server/drivers/pi-prompt.ts:9`, `:23`
+   (was `pi.ts:67`, `:863`, item 3 of "Changes up to `551b3a887f`"). The
+   context reader of batch 26 has the details.
+4. **A broken saved session of the SDK coding engine is rebuilt**
+   (`4110a54ce2`, v0.1.200).
+   - The bridge checks the root checkpoint before a resume
+     (`server/drivers/grok-build/agent-store.ts:516-521`). The driver
+     maps a broken checkpoint to a failure that marks the session broken
+     (`server/drivers/grok-build/driver.ts:189-198`). The ACP core never
+     resumes it again (`server/drivers/acp/core.ts:464`, `:1380`).
+   - At load, the same turn starts a new session from the recovery text,
+     and `session.started` has `rebuilt: true` (test
+     `server/drivers/grok-build/agent-store.test.ts:682-720`).
+   - In the middle of a prompt, the turn fails with a plain text. The
+     next message starts a new session from the rebuilt conversation
+     (test `:722-775`).
+   - For section 3.6: this is one more case in which the engine refuses
+     a cursor and the driver uses the recovery text.
+5. **The activity state.** pi sends no `engineStart` on `turn.started`
+   (`pi.ts:603`). So item 2 of "Changes up to `551b3a887f`" holds: only
+   the Claude driver sends it (`server/drivers/claude.ts:897`, `:900`,
+   `:1543`). The pi native log records `took: "prestarted"` or `"kept"`
+   (`pi-warm.ts:98`).
+6. **Lines that moved since `551b3a887f`.**
+   - `server/prepared-threads.ts:52-54` is `:56-58`, `:73-82` is
+     `:81-90`, `:32-41` is `:33-45`, and `:37` is `:38`. `:9` does not
+     move.
+   - `packages/phone-protocol/src/runtime-events.ts:57` is `:59`.
+   - `server/drivers/claude.ts:1544` is `:1543`.
+   - `server/index.ts:2864` is `:2875`. `:12209`, `:13043` and `:13706`
+     are `:12190`, `:13000` and `:13672` (partial reads, found by their
+     text).
+
+The problems of the brief in these commits are in the tables of
+[`engine-process-lifecycle.md`](engine-process-lifecycle.md) and
+[`driver-contract.md`](driver-contract.md), sections "Changes up to
+`3597bf62b6`". For this file: "State lost at a restart or a crash" is
+better for the SDK coding engine, because a broken checkpoint now gives
+a new session from the rebuilt conversation. "The same work done or
+delivered two times, or lost": a rewind on pi never reuses the old
+process, but a close that is not confirmed can leave it running.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,
@@ -958,6 +1059,17 @@ and `37e62952ef` for this file, `server/prepared-threads.ts` (86)
 completely, and these ranges at `551b3a887f`: `server/routes/tasks.ts`
 179-272, `server/bot-cwd.ts` 45-56, `server/drivers/pi.ts` 62-67, and the
 `server/index.ts` lines that a search found (2864, 12209, 13043, 13706).
+
+The update to `3597bf62b6` (batch 26) read the diffs of `ccc00ac386`
+and `4110a54ce2` with their tests. The new test file
+`agent-store.test.ts` of `4110a54ce2` is the exception: it was read in
+ranges. It read completely at `3597bf62b6`:
+`server/drivers/pi.ts` (750), `server/drivers/pi-warm.ts` (116),
+`server/drivers/pi-session.ts` (30), `server/drivers/pi-prompt.ts` (26)
+and `server/drivers/grok-build/agent-store.ts` (524). It read
+`server/drivers/grok-build/agent-store.test.ts` 664-776 and the
+`server/index.ts` lines that a search found (2875, 12190, 13000, 13672).
+
 ## 3. How it works
 
 ### 3.1 The status of each upgrade
@@ -1891,6 +2003,8 @@ These are good, and step 8 can copy them:
 
 ## 9. Not verified
 
+- Batch 26: the changes of `server/store.ts` in `551b3a887f..3597bf62b6`.
+  They are not owned here and were not read.
 - The phantom leaf after a failed write in `branchMessage`, the split of the
   leaf and `rewound` after a failed save, the two children after a crash in
   `insertMessageAfter`, and the fork rows with no thread. These come from

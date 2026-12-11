@@ -15,8 +15,14 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** seven commits. Updated on 2026-12-06 to commit
-  `2bd09a761d`, the tag v0.1.197.
+- **Reference commit:** ten commits. Updated on 2026-12-11 to commit
+  `3597bf62b6`, the tag v0.1.201.
+  - `3597bf62b6` (the tag v0.1.201, 2026-12-10): the changes of the
+    section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", which
+    reads the ACP part of `551b3a887f..3597bf62b6`, and its table of moved
+    lines.
+  - `551b3a887f` (upstream main, 2026-12-08, after v0.1.199): the changes
+    of the section "Changes up to `551b3a887f` (v0.1.199 and after)".
   - `741b0e8684` (upstream main, 2026-12-07, after v0.1.198): the changes
     of the section "Changes up to `741b0e8684` (after v0.1.198)", which
     reads four commits of `68e42e6e61..741b0e8684`, and its table of moved
@@ -1431,6 +1437,236 @@ and after)".
      refuses Free accounts for all apps through its SDK (the comment at
      `plan.ts:1-3`). Not run.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the ACP part of the range `551b3a887f..3597bf62b6`. The
+tag v0.1.200 is `a475ee0999`, and the tag v0.1.201 is `3597bf62b6`
+(2026-12-10). Each line number is at `3597bf62b6`. Paths without a folder
+are in `server/drivers/acp/`. The changes of the core are in
+[`acp-core.md`](acp-core.md), section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". The commits are:
+
+- `c241ac559c` (#9056, v0.1.200): Qoder is a new built-in ACP engine.
+- `0b5415795b` (#7778, v0.1.201): Hermes offers reasoning effort levels.
+- `b63feddff4` (#9132, v0.1.200): Antigravity can read its own cut-short
+  tool output.
+- `8eaaa78b87` (#9239, v0.1.201): a test of the core only. See the core
+  section, item 4.
+
+In short: the core now has 18 adapters in `server/drivers/acp/`. Hermes
+sends an effort level on each turn. Antigravity may read one more folder
+of its own profile.
+
+1. **Qoder, a new ACP engine** (commit `c241ac559c`).
+   - The adapter is `qoder.ts` (107 lines). It runs `qodercli --acp`
+     through `createAcpDriver`, like MiniMax Code (`qoder.ts:25`, `:59-107`).
+     The header records the facts of `@qoder-ai/qodercli` 1.1.107, checked
+     on 2026-12-07 (`qoder.ts:1-13`).
+   - The driver kind is `qoderAgent`. The built-in instance id is
+     `qoderCli`, so a saved custom engine with the id `qoder` keeps its own
+     driver (`server/instance-fleets.ts:45`, `:84`; `qoder.test.ts:65-74`).
+   - The pinned version is 1.1.107, which is also the minimum
+     (`server/engine-versions.ts:33`). The core does not check it at
+     `initialize`.
+   - Install: `npm install -g @qoder-ai/qodercli` on each platform, and it
+     needs Node (`qoder.ts:67-76`).
+
+   Sign-in:
+   1. Two sign-ins satisfy the CLI: `qodercli login`, which keeps the
+      account in `<config dir>/.auth/user`, or a token in
+      `QODER_PERSONAL_ACCESS_TOKEN` (`qoder.ts:7-8`).
+   2. The config folder is `$QODER_CONFIG_DIR`, else `.qoder` under
+      `$QODER_CLI_HOME`, else `.qoder` under the home folder
+      (`qoder.ts:33-35`).
+   3. `isAuthenticated` is true when the token is set and not blank, or when
+      the file `.auth/user` exists. It does not open the file
+      (`qoder.ts:37-39`). The test shows that the other files of `.auth`
+      do not count (`qoder.test.ts:76-98`).
+   4. The CLI offers one method, `qodercli-login`, which only reuses a login
+      from a terminal. The adapter sends no `authenticate`
+      (`pickAuthMethod: () => null`) and continues on a failure
+      (`qoder.ts:84-86`).
+   5. Signed out, `session/new` fails with `-32000` "Authentication
+      required" (`qoder.ts:5-6`). `classifyQoderError` maps `-32000` to
+      `invalid_credentials` only when the message has the words
+      "authentication required" or "authentication is required"
+      (`qoder.ts:47-52`; `qoder.test.ts:115-121`). The note then tells the
+      person to run `qodercli login` or set the token (`qoder.ts:28`,
+      `:54-57`).
+
+   Models:
+   1. The fixed list has one entry, `agent-default` ("Qoder default"). It
+      leaves the session on the model that the person chose in Qoder
+      (`qoder.ts:22-24`).
+   2. The live list comes from the shared discovery, with `agent-default`
+      first (`passthrough`) and an exit grace of 1 s (`qoder.ts:41-45`).
+   3. The list is not read at create (`resolveModelsOnCreate: false`). It
+      comes from the start-time cache, and it is read again when a person
+      picks the engine (`qoder.ts:80-81`). The test checks that create
+      starts no process (`qoder.test.ts:123-127`).
+   4. The model goes as the config option `model`. `agent-default` sends no
+      model call (`qoder.ts:82`; `qoder.test.ts:157-163`).
+   5. Each model with levels has a `reasoning_effort` option (category
+      `thought_level`). The adapter sets `modelVariants`, so the levels are
+      variants of the model (`qoder.ts:10-11`, `:83`;
+      `qoder.test.ts:100-107`).
+   6. Pictures: `images: true` (`qoder.ts:65`).
+
+   Approval mode on each turn:
+   1. The session option `mode` has the values `default`, `acceptEdits`,
+      `auto`, `dontAsk` and `yolo` (`qoder.ts:10`).
+   2. The adapter sends `yolo` when `fullAuto` is true, else `default`
+      (`qoder.ts:91`). The core sets `fullAuto` only for the level Full
+      (`core.ts:860`).
+   3. It sends `session/set_config_option` for `mode` on each turn, because
+      the settings of Qoder can open a session on another mode
+      (`qoder.ts:11-12`, `:94`).
+   4. It reads `currentValue` of `mode` from the reply. When the value is
+      not the one sent, the turn stops before the prompt
+      (`qoder.ts:95`, `:101-102`; `qoder.test.ts:140-146`).
+   5. A sign-in refusal of this call keeps its ACP code, so the turn ends
+      with `auth_required` and the sign-in note (`qoder.ts:96-98`;
+      `qoder.test.ts:148-155`). Each other error becomes "Qoder rejected
+      permission mode" (`qoder.ts:99`).
+   - `acceptEdits` is not used. The level Edits is not offered for Qoder
+     (`packages/phone-protocol/src/approval-mode.ts:24`).
+
+   Tools and keys:
+   - Tool selection is `"none"`, because Qoder also loads MCP servers from
+     its own settings (`shared/tool-scope-support.ts:10-11`;
+     `qoder.ts:13`). A saved selection is refused (`qoder.test.ts:166-170`).
+   - `credentialEnv` is `QODER_PERSONAL_ACCESS_TOKEN` (`qoder.ts:78`). The
+     token is now on the list of provider keys, so the core deletes it from
+     the env of each other ACP engine (`server/credential-env.ts:113`;
+     `core.ts:341-344`).
+   - The bot box admits each `QODER_` name by prefix, but the token only
+     into a spawn whose adapter declares it (`server/bot-box/env.ts:52`,
+     `:65-67`, `:104-108`). See the core section, item 1.
+   - The system text goes at the start of the prompt text
+     (`qoder.ts:104`).
+
+   Tables keyed by the driver kind or the instance id that the commit
+   changed (6): `builtIn.ts:50`; `server/instance-fleets.ts:45`, `:84`;
+   `server/engine-versions.ts:33`; `server/engine-memory.ts:61`;
+   `server/runtime/capabilities.ts:38` (`resume: true`);
+   `shared/tool-scope-support.ts:10-11`. Qoder is in each of these that
+   names MiniMax Code. Lists keyed by the env name of the token (4):
+   `server/credential-env.ts:113`; `server/bot-box/broker-env.ts:34`;
+   `server/bot-box/env.ts:52`, `:67`. It is not in the list of drivers that take a command allow
+   list (`server/index.ts:1073-1076`). MiniMax Code is not in it either.
+2. **Hermes sends a reasoning effort on each turn** (commit `0b5415795b`).
+   - The adapter declares `effortLevels: ["none", "low", "medium", "high",
+     "xhigh"]` (`hermes.ts:424`). The capabilities pass the list on
+     (`capabilities.ts:15`). The test checks the list
+     (`hermes.test.ts:806-816`).
+
+   The flow in `configureSession`, after the mode and the model:
+   1. The effort is the turn's effort, or `""` when the turn has none
+      (`hermes.ts:485`).
+   2. The adapter sends `session/set_config_option` with `configId:
+      "reasoning_effort"` and that value, on each turn (`hermes.ts:487`).
+      An empty value resets a pooled session to the default of Hermes
+      (`:482-484`).
+   3. On the error `-32601` or `-32602`, the turn runs at the effort of the
+      engine (`hermes.ts:488-490`). The comment says that an older build
+      refuses the option.
+   4. On each other error (a timeout, a transport failure), the turn fails
+      with "Hermes rejected effort" (`hermes.ts:490-491`). The reason: the
+      effort of the turn before could still be active.
+   5. The test sends `high`, then a turn with no effort, and sees the
+      values `high` and `""` (`hermes.test.ts:786-797`). A second test
+      shows that a refusal does not fail the turn (`:799-803`).
+   - The adapter does not read the reply. So it does not know if Hermes
+     applied the value. The commit message says that the released Hermes
+     1.0.0 stores an option that it does not know and does not apply it.
+     Not verified with a real Hermes.
+   - The core's own variant path checks the echo of a variant
+     (`core.ts:1254-1258`). Hermes has no `modelVariants`, so that path
+     does not run for it. There is no second send of the effort.
+   - When a Hermes bot has an effort and a turn is simple, the route can now
+     lower the effort to `low`, because the list has `low`
+     (`server/turn-route.ts:95-96`, `:129-131`).
+   - Now three adapters set `effortLevels`: Cline, the steering engine and
+     Hermes (`cline.ts:118`, `grok.ts:519`, `hermes.ts:424`).
+3. **Antigravity may read the full output of a tool result that it cut
+   short** (commit `b63feddff4`).
+   - The reason, from the commit message: Antigravity saves a long tool
+     result to `brain/<session>/.system_generated/steps/<N>/output.txt`
+     under its profile and tells the model to read it. The read went
+     through `fs/read_text_file`, and the core refused it. So the model
+     tried again until the loop guard stopped the turn.
+
+   The flow:
+   1. `clientReadRoots` now gets `{ instanceId, sessionId }`
+      (`server/drivers/antigravity.ts:228-231`).
+   2. `antigravitySessionOutputDirectory` returns no folder when the session
+      id is null, when it has a character other than a letter, a digit, `_`
+      or `-`, or when the profile does not exist
+      (`server/drivers/antigravity-profile-paths.ts:8-9`).
+   3. Else it returns `<realpath of the profile>/antigravity-acp/brain/<session
+      id>/.system_generated` (`:10`).
+   4. The read roots are the folders of the staged skill files and that
+      folder (`antigravity.ts:229-230`).
+   5. The core's path rules then apply (`client-path.ts:9-36`). See the core
+      section, item 2.
+   - The test writes the output of two sessions and a notes file in the
+     `brain` folder of the session. Only the output of the current session
+     is read. The other session's output, the notes file and a write into
+     the output are refused, and the file does not change
+     (`server/drivers/antigravity.test.ts:865-871`, `:888-891`,
+     `:968-972`).
+   - The token file `acp_token.json` stays outside each root (the test at
+     `:887`, `:967`).
+   - The root is the whole `.system_generated` folder of the session, not
+     only `steps/<N>/output.txt`. What else Antigravity keeps there is not
+     verified.
+4. **Other commits on the adapters** (one line each).
+   - `4110a54ce2` (#9111): the SDK coding engine adds the hook
+     `reportedFailure`. A corrupt saved checkpoint ends the turn with a
+     message and marks the session broken
+     (`server/drivers/grok-build/driver.ts:189-198`).
+   - `42a90fbdc0` (#8874) and `b0b1bb2148` (#9130): the bridge of the SDK
+     coding engine. See the core section, item 6.
+   - `a02dbd270e` (#9125): the capability `steerImages`. See the core
+     section, item 5.
+5. **The problems of changelog section 5 in this range.**
+
+   | Problem | Found | Lines |
+   |---|---|---|
+   | #1 A turn or a wait that does not end | Yes, fixed. Before `b63feddff4`, a refused read made Antigravity try again until the loop guard stopped the turn | item 3 |
+   | #4 Sign-in to an engine, and engine CLIs that change | Yes. Qoder finds a lost sign-in by the words of an error. Hermes runs at its own effort when a build refuses the option. Antigravity's folder layout is a fact of its CLI | `qoder.ts:47-52`; `hermes.ts:488-490`; `antigravity-profile-paths.ts:6-11` |
+   | #5 A secret in the wrong place | Not in a release. The commit message says that a state of the pull request gave the Qoder token to each boxed engine, and that review fixed it before the merge. The read root is for one session only and read only | `server/bot-box/env.ts:65-67`; item 3 |
+   | #9 The approval model changed | Not found in the adapter. Qoder confirms the mode on each turn. What Qoder does at the level Auto is not verified | `qoder.ts:91`, `:101-102`; `core.ts:860` |
+   | #10 Tests that fail by chance | Yes, fixed in a test | `server/acp-shutdown.e2e.test.ts:35`, `:74` |
+   | #11 The size of the tool list | Yes. Qoder loads MCP servers from its own settings, so a tool selection is refused | `shared/tool-scope-support.ts:10-11` |
+   | #15 The person's own engine config reaches the bots | Yes. Qoder reads `~/.qoder` by default, with its own MCP servers and its own mode | `qoder.ts:9`, `:11-13`, `:33-35` |
+   | The others | Not found | none |
+
+6. **Cited lines that move.** The new line is checked by its text.
+
+   | Cite (at `551b3a887f`) | At `3597bf62b6` |
+   |---|---|
+   | `server/drivers/antigravity.ts:231` (`steer`), table 3.1 and item 1 of the section of `551b3a887f` | `:234` |
+   | `antigravity.ts:287-288` (the version check before a session) | `:290-291` |
+   | `antigravity.ts:229` (`sanitizeToolPayload`) | `:232` |
+   | `antigravity.ts:274` (`skipsAuthenticate`) | `:277` |
+   | `antigravity.ts:210` (`restartOnMcpChange`), `:93` (`ANTIGRAVITY_STEER`) | no change |
+   | `custom-model-catalog.ts` after `:34`: `:131-338`, `:20-51`, `:43-45`, `:200-214`, `:279-312`, `:307-311` | +2: `:133-340`, `:20-53`, `:45-47`, `:202-216`, `:281-314`, `:309-313`. `:12-16` does not move |
+   | `hermes.ts:450` (the steer) | `:451`. The mode check is `:468-470` |
+   | `server/drivers/grok-build/driver.ts:27-34`, `:159-169`, `:200-212`, `:205-209`, `:255-261` (item 7 of the section of `551b3a887f`) | `:29-36`, `:161-171`, `:212-224`, `:217-221`, `:267-273` |
+   | `server/system-prompt.ts:305-309` (at `54a74441f` and `551b3a887f`), section 3.9.9 | `:322-326`: `BASH_MAX_TIMEOUT_MS` is `:322`, and the text for long commands is `:325-326`. These lines hold the text only. The hook that adds the hint after a timeout is `server/index.ts:5402` (`PostToolUseFailure`) |
+   | `server/index.ts:1069-1072` (the drivers with a command allow list), section 3.12 | `:1073-1076` |
+
+7. **Statements of this file that are wrong at `3597bf62b6`.** Each one has
+   a note at its line.
+   - Table 3.1: `effortLevels` is also set by Hermes. `modelVariants`,
+     `images`, `resolveModelsOnCreate`, `selectModel`, `credentialEnv` and
+     `classifyError` are also set by Qoder. The steer of Antigravity is
+     `antigravity.ts:234`.
+   - Section 3.9.9: the lines of `server/system-prompt.ts` hold only the
+     text of the shell limits (`:322-326`). The hint of a shell timeout is
+     wired in `server/index.ts:5402`.
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -1601,11 +1837,11 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | Flag | Default | Set by | Lines |
 |---|---|---|---|
 | `access` | `subscription` (`core.ts:323`) | `custom`: custom, Hermes, Qwen, OMP | `custom.ts:21`, `qwen.ts:211` |
-| `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them. At `741b0e8684` 8 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `cline.ts:108`, `copilot.ts:191` |
-| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline. Changed in v0.1.196: the steering engine again, `grok.ts:519`) |
-| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190). At `741b0e8684` also Droid and MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `capabilities.ts:16` |
-| `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code. At `741b0e8684` also MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `core.ts:351`, `:356-363` |
-| `selectModel` (its presence) | the model goes on argv | 12 engines. At `741b0e8684` 12 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `session-model-controls.ts:8-16` |
+| `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them. At `741b0e8684` 8 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5). At `3597bf62b6` 9 adapters by a grep, Qoder among them (changed in v0.1.200) | `cline.ts:108`, `copilot.ts:191` |
+| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline. Changed in v0.1.196: the steering engine again, `grok.ts:519`. Changed in v0.1.201: also Hermes, `hermes.ts:424`, see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2) |
+| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190). At `741b0e8684` also Droid and MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5). Changed in v0.1.200: also Qoder (`qoder.ts:83`), see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 1 | `capabilities.ts:16` |
+| `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code. At `741b0e8684` also MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5). Changed in v0.1.200: also Qoder (`qoder.ts:81`) | `core.ts:351`, `:356-363` |
+| `selectModel` (its presence) | the model goes on argv | 12 engines. At `741b0e8684` 12 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5). At `3597bf62b6` 13 adapters by a grep, Qoder among them (changed in v0.1.200) | `session-model-controls.ts:8-16` |
 | `authFailure` | required | `fail`: Antigravity, the steering engine. `fail-request`: Cline. `continue`: the others | `core.ts:1096-1102` |
 | `requireAuthenticationBeforeSpawn` | false | Antigravity, Cline | `core.ts:876-887` |
 | `skipAuthenticateWhenAuthenticated` | false | Cursor | `core.ts:1086-1103` (changed in v0.1.194: Cursor is removed; no user) |
@@ -1616,10 +1852,10 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` (changed in v0.1.194: and the SDK coding engine) |
 | `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` (changed in v0.1.194: true for OMP and OpenCode; `advertised` for Antigravity and the SDK coding engine) |
 | `engineTools` | 32 | OpenCode 24 | `core.ts:893` |
-| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back. Changed after v0.1.199: also Antigravity, a prompt steer from CLI 1.5.0 (`server/drivers/antigravity.ts:231`), see the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1) |
+| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back. Changed after v0.1.199: also Antigravity, a prompt steer from CLI 1.5.0 (`server/drivers/antigravity.ts:231`; `:234` at `3597bf62b6`), see the section "Changes up to `551b3a887f` (v0.1.199 and after)", item 1) |
 | `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user. Changed in v0.1.196: the steering engine again, `grok.ts:512`) |
-| `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them. At `741b0e8684` 10 adapters by a grep; MiniMax Code sets none (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `core.ts:338-343` |
-| `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
+| `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them. At `741b0e8684` 10 adapters by a grep; MiniMax Code sets none (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5). At `3597bf62b6` 11 adapters by a grep: Qoder sets `QODER_PERSONAL_ACCESS_TOKEN`, and the core now also lets that key into the bot box (changed in v0.1.200, see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 1) | `core.ts:338-343` |
+| `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193). Changed in v0.1.200: also Qoder (`qoder.ts:88`) | `core.ts:353` |
 | `limitFacts` (hook) | `{limit: "engine"}` | Antigravity, Cline, OpenCode | `core.ts:1384` |
 | `statusLog` (hook plus data) | none | OpenCode, Qwen | `core.ts:215` |
 
@@ -2312,6 +2548,11 @@ Changed in v0.1.196: the engine is back, commit `9364a21d41`. See "Changes up to
    the command again. A whole-disk `find /` does not get this sentence
    (`server/shell-timeout-hint.ts:9-11`, `:17-23`; `server/system-prompt.ts:299-303`;
    commit `e9b81c01e`) (changed in v0.1.187).
+   (At `3597bf62b6`: `server/system-prompt.ts` holds only the text, with
+   the 2-minute default and the cap: `BASH_MAX_TIMEOUT_MS` is `:322`, and
+   the text for long commands is `:325-326`. The hook is wired in
+   `server/index.ts:5402`. See the section "Changes up to `3597bf62b6`
+   (v0.1.200 and v0.1.201)", item 6.)
 4. At `238f2c67e` the Pi extension gives the agents server
    `agentsStartupMs()` to start (at least 20 s). Each other local command
    server keeps 8 s (`server/drivers/pi-mcp-servers.ts:49`;

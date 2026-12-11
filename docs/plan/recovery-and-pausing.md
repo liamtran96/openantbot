@@ -1056,3 +1056,75 @@ The research file has the facts in its section "Changes up to
     person and the teammates read a wrong status.
   - Related: P462 (keep a failed resend), P1719 (a plan refusal as its own
     hold).
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The lead gives each new proposal its P-number.
+
+- **P1809 (plan, step of the store, `bot-core`). A limit that an
+  operator or an admin sets is a stored row with its event. It is in
+  force only after the transaction commits.**
+  - **Problem in the reference:** state lost at a restart or a crash
+    (changelog section 5, 6 of 6 periods: Delegations "survive a
+    restart", v0.1.24; "keep turns waiting for capture across a restart",
+    v0.1.107). The Admin's word on the limit of turns goes in force
+    first. The save comes after it. When the save fails, the word stays
+    in force, and the next restart loses it
+    (`server/host/cloud-turn-cap.ts:285-292`). The answer then has
+    `kept: false` (`:299`). The Admin is not told to send it again, and
+    nothing on the home tries the save again. A home restored from an old
+    copy of the data folder runs with an old word until the Admin sends
+    the plan again (`docs/cloud-turn-cap.md:214-218`).
+  - Why: a limit that is in force but not stored makes the home act in
+    two ways before and after a restart, and nobody sees why.
+  - Options:
+    1. Copy the reference: in force first, save after, report
+       `kept: false`.
+    2. Write the row of the limit and its event in one transaction. Put
+       the limit in force only after the commit. When the write fails,
+       return the typed refusal `LimitRefused::NotStored` to the caller,
+       and keep the old limit in force.
+  - Choice: option 2. It follows our rule that every state change writes
+    the row and its event in one transaction before anything acts on it.
+  - Follows the reference: a switch on the machine itself wins over the
+    stored word (`cloud-turn-cap.ts:253-255`). A word that the server
+    cannot read changes nothing and is answered with `taken: false`
+    (`:281-283`, `:299`). A workspace export does not carry the limit of
+    one host (`server/workspace-backup.ts:43`).
+  - Done when: a test with an in-memory store makes the write fail. The
+    caller gets `NotStored`, the old limit stays in force, and the store
+    has no event. A test with a good write restarts the runtime on the
+    same store and finds the new limit.
+  - Importance: medium. It applies to each setting that an admin sends
+    over the network.
+- **P1810 (plan, step of the runtime, `bot-core`). A turn stopped while
+  it waits for a place names the wait it was in.**
+  - **Problem in the reference:** a judgment call. A turn stopped while it
+    waits at the gate always fails with "stopped while waiting for
+    memory" (`server/engine-memory.ts:953`). Since `706bcccac4` the turn
+    can also wait for the plan's limit or the Cloud's own limit
+    (`:356-366`). The text then names the wrong cause.
+  - Why: the person reads the error line to decide what to do. "Memory"
+    leads them to a bigger machine when the real cause is the number of
+    turns at once.
+  - Options:
+    1. A neutral text, "stopped before it started". It is correct but
+       says less.
+    2. The refusal `TurnNotStarted { cause: WaitCause, stopped_by:
+       Person | NewerTurn | Shutdown }`, with `WaitCause` of P1807. The
+       text is a `match` on these two fields.
+  - Choice: option 2, after P1807.
+  - Follows the reference: the refusal carries the turn id of the owner
+    when the wrapper knows it (`engine-memory.ts:953`). A newer turn on
+    the thread ends the earlier wait (`:948-950`).
+  - Done when: a test stops a turn in each `WaitCause` and checks the
+    text and the turn id.
+  - Importance: low.
+- **New facts for P1760 (the mark `waiting-on-you`):**
+  `server/host/setup-recovered.ts` does not change in this range. The
+  cite `setup-recovered.ts:43` still holds. The cite `index.ts:8468` is
+  `:8457` at `3597bf62b6`. `server/host/sign-in-resume.ts` does not
+  change, so its cites hold.
+- No proposal of this file becomes wrong or not needed in this range.

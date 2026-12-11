@@ -521,3 +521,32 @@ after)". The lead gives the new proposal its P-number.
   - Importance: low. It is a diagnosis aid, not a usage number that a
     person pays for.
 - No proposal of this file becomes wrong or not needed in this range.
+
+### New facts at `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+Each line of the reference here is at `3597bf62b6`. The research file has
+the facts in the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)". This range gives no new proposal for this file.
+
+- **New facts for [P639](helper-bot.md) (one rule for each background
+  call) and [P251](context.md) (each model call books its own usage):
+  the one-shot calls of Claude** (`03a0dc19fc`, another reader). A side
+  job on Claude now sends a one-line system prompt
+  (`server/drivers/claude-background.ts:11`, `:26`). Every Claude process,
+  side jobs included, gets the setting that stops the CLI's own session
+  naming call (`server/drivers/claude-session-naming.ts:3-5`;
+  `server/drivers/claude.ts:126`, `:425-426`, `:1647`). The commit text
+  gives about 2,500 tokens less for each side job, and about 2,000 tokens
+  less for each new thread. Not measured here. Before this commit, one
+  side job on Claude could make a second model call that nobody booked
+  as a side job of its own. The reference fixed it with an environment
+  setting of the CLI (`claude-session-naming.ts:1-5`). This file adds no
+  proposal for it.
+- **A new reason of a wait in the turn record** (`706bcccac4`):
+  `cloud-limit`, beside `plan-limit` and `memory`
+  (`server/perf/turn-record.ts:14`, `:18`). It is a timing, not a cost.
+  P1807 of [`turn-limits.md`](turn-limits.md) makes the cause of a
+  wait one typed value.
+- **The upgrade prompts at a Cloud plan's limits** (`f711f7bbf6`). They
+  stay out of this plan, with the Cloud plan usage (research section 2).
+- No proposal of this file becomes wrong or not needed in this range.

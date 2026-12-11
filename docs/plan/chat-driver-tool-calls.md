@@ -23,7 +23,9 @@ file.
   after v0.1.198): the last section has new facts for P33 and P1017, and
   P1723. Updated on 2026-12-08 to `551b3a887f` (upstream `main`, the tag
   v0.1.199 and after): the last section has new facts for P33, P7, P1335,
-  P1422, P1654 and P50, and P1754 and P1755.
+  P1422, P1654 and P50, and P1754 and P1755. Updated on 2026-12-11 to
+  `3597bf62b6` (the tag v0.1.201): the last section has new facts for
+  P1754 and P7, and P1799.
 
 ## Proposals
 
@@ -704,3 +706,47 @@ gives the P-numbers.
     trait has it as an argument. No tool can leave it out.
   - Section 5 of `changelog.md`: "A turn or a wait that does not end".
   - Changes: P33, step 12, the driver contract.
+
+## New facts and proposals from the update to `3597bf62b6`
+
+Batch 26 read `551b3a887f..3597bf62b6` (v0.1.200 and v0.1.201). The
+research file has the facts in "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)". Each line number here is at `3597bf62b6`. The proposal P1799
+is from batch 26.
+
+### New facts for older proposals
+
+- **P1754.** The cite `chat-mcp-tools.ts:624` (the `readOnly` flag of a
+  configured server) is now `:634`. `openai-chat.ts:796-798` does not
+  move. No change to P1754.
+- **P7.** The cite `runtime-events.ts:215-218` is now `:236-238`. The
+  rule of `refusedAfterReply` does not change (`openai-chat.ts:793`,
+  `:893-894`).
+- The two Claude sub-agent commits do not change the tool loop of the
+  chat driver. Their proposals are in [`chat-streaming.md`](chat-streaming.md).
+
+### New proposals
+
+- **P1799 (plan, step 12, through gap P33). The reader of an MCP
+  server counts the bytes of a frame as they arrive.** Our stdio reader
+  of an MCP server reads lines with a maximum length. It stops at the
+  limit without a scan of the whole buffer again. A test sends one frame
+  of many megabytes in small pieces and checks the time and the error.
+  - Kind: follows the reference (since v0.1.201).
+  - **Problem in the reference:** before `181d94661c`, the client
+    measured the whole buffer again after each piece of output. The
+    comment says that this was "quadratic (seconds of this thread for
+    one big screenshot)" (`server/drivers/chat-mcp-tools.ts:282-283`).
+    The server has one thread, so the wait stopped all other work. The
+    fix counts only the bytes of a piece with no line end (`:282-288`).
+  - Section 5 of `changelog.md`: "One slow or stuck part blocks all the
+    others" (v0.1.114, v0.1.136, v0.1.153). No release note names this
+    fix.
+  - Options:
+    1. `tokio_util::codec::LinesCodec::new_with_max_length`. It keeps
+       the position of its last scan, so each byte is read once.
+       Recommended.
+    2. Our own reader with a byte count, as the reference now does.
+  - Files: ours the MCP client of `bot-engine`. Reference
+    `chat-mcp-tools.ts:191`, `:279-317`.
+  - Changes: P33, step 12.

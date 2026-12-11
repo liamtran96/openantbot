@@ -55,6 +55,11 @@ The record of three parts of the reference project:
   `551b3a887f` (v0.1.199 and after)" has the new `waiting-on-you` mark of
   a signed-out turn, a routine run that completes after a person's no,
   and moved lines of sign-in resume.
+- Updated on 2026-12-11 (batch 26) to commit `3597bf62b6` (the tag
+  v0.1.201, after v0.1.200). The section "Changes up to `3597bf62b6`
+  (v0.1.200 and v0.1.201)" has the order of waiting turns under the new
+  limit of a Cloud home, the Admin's limit that lasts over a restart, and
+  moved lines.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -1005,6 +1010,133 @@ and `9ad7c8677e` were read whole, tests included. Read in part:
 `server/peer-roster.ts:115-127`. `server/routine-recovery.ts` (297)
 lines 75-140. `server/drivers/openai-chat.ts` (995) lines 700-900.
 `server/routines.ts` (1531) lines 1280-1310.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Range `551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and
+v0.1.201 (`3597bf62b6`) are in this range. The limits reader read
+`706bcccac4` and the backend part of `f711f7bbf6`. Each line here is at
+`3597bf62b6`. The UI was not read.
+
+In short: a Cloud home has a new limit on turns at once. Its full flow is
+in [`turn-limits.md`](turn-limits.md), "Changes up to `3597bf62b6`". This
+file keeps only what changes the order of waiting turns, the failure of a
+waiting turn, and the state that a restart keeps or loses.
+
+1. **The order of the waiting turns under the mode `on`**
+   (`706bcccac4`). The gate sorts the waiting turns in three groups
+   (`server/engine-memory.ts:863-872`):
+   1. Turns that already have a place and now wait for memory.
+   2. A person's own turns.
+   3. The other turns, by arrival.
+
+   Without the mode `on`, a bot turn that waited 5 minutes moves to group
+   2 (`BOT_TURN_GIVES_WAY_MS`, `:47`). With the mode `on`, it stays in
+   group 3 (`ages`, `:866`, `:869`). So bot work can wait with no end
+   while people keep sending turns. Nothing drops it and nothing tells
+   the person (`docs/cloud-turn-cap.md:64-66`, `:75-76`). The default
+   mode `report` does not change this order (`server/host/cloud-turn-cap.ts:268-273`).
+2. **A waiting turn that is stopped.** A turn stopped while it waits for
+   a place still fails with `TurnNotStartedError` and the text "stopped
+   while waiting for memory" (`engine-memory.ts:953`). The text names
+   memory also when the Cloud's limit held the turn. The rule of the
+   memory wrapper does not change: the error carries the owner's turn id
+   when the wrapper knows it (`:953`).
+3. **The Admin's limit lasts over a restart.** The Admin's word on the
+   limit goes to `cloud-limits.json` in the data folder
+   (`cloud-turn-cap.ts:16`, `:285-292`). At the start the home reads it
+   again (`:235-242`, `:249`). These are the cases:
+   - The save fails: the word is in force until the next restart. The
+     answer to the Admin has `kept: false` (`:290`, `:299`).
+   - A workspace backup does not include the file
+     (`server/workspace-backup.ts:43`). So a workspace moved to another
+     Cloud does not carry the limit.
+   - A copy of the whole data folder carries it. A home restored from
+     such a copy runs with the old word until the Admin sends the plan
+     again (`docs/cloud-turn-cap.md:214-218`).
+   - On the machine, `OMB_CLOUD_TURN_CAP=off` and a restart, or the
+     removal of the file and a restart, end an `on` that no Admin can
+     take back (`docs/cloud-turn-cap.md:205-212`;
+     `cloud-turn-cap.ts:253-255`).
+   - The counts of `report` are in memory only. A restart starts them
+     again at 0 (`cloud-turn-cap.ts:73-89`).
+4. **The new file `server/turn-watch.ts` is not the turn watchdog.** It
+   only tells the count of each start and end of a turn, and it never
+   fails a turn (`server/turn-watch.ts:1-20`). The stall watchdog of
+   3.11 is still `TURN_STALL_MS` and `TOOL_STALL_MS`, now at
+   `server/index.ts:4907-4908` (was `:4915-4916` in 3.11).
+5. **The first notice of a wait has a code** (`f711f7bbf6`). The
+   `runtime.notice` of a wait at the gate now carries `text.key`, for
+   example `server.memory.wait` (`engine-memory.ts:583`, `:959-960`;
+   `shared/room-wait.ts:6-12`). The app reads the code to show an upgrade
+   card. The wait itself does not change.
+6. **Old note: who clears the mark `waiting-on-you`.** The file
+   `server/host/setup-recovered.ts` does not change in this range. Item 2
+   of "Changes up to `551b3a887f`" is still true: a later successful turn
+   on the same engine clears `waiting-on-you` only for a conversation
+   that a setup error marked (`setup-recovered.ts:41-46`).
+7. **`person-waits.ts`** (`c8201856b2`, another reader). The label of a
+   routine question is now its `question` field, or the last paragraph of
+   the report (`server/host/person-waits.ts:38`, `:51`). The rules of the
+   mark do not change.
+8. **A restart fails each running subagent row** (`3ae5232968`, applied
+   from the turn lifecycle reader).
+   - The host makes the subagent writer with `repairInterrupted: true`
+     (`server/index.ts:6223`).
+   - At the start, `repairInterrupted` reads each message of kind
+     `subagent` with status `running` (`openSubagentMessages`,
+     `server/message-db.ts:469`). It sets each one to `failed` with a
+     `completedAt` time (`server/host/subagent-messages.ts:106-113`).
+   - The subagent work is not resumed. The full flow is in
+     [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), "Changes up
+     to `3597bf62b6`", item 3.
+9. **Problems of section 5 of the changelog.**
+   - A turn or wait that does not end: yes, for bot work under `on`
+     (item 1).
+   - State lost at a restart: the Admin's limit is kept, except when the
+     save fails (item 3). A running subagent row becomes `failed`
+     (item 8).
+   - The same work done two times, or lost: not found. A stopped waiting
+     turn fails as before (item 2).
+   - One slow part blocks others: under `on`, a turn that has its place
+     and waits for memory holds the turns behind it
+     (`docs/cloud-turn-cap.md:58-60`).
+   - Sign-in, size of the tool list, usage numbers, a person's own config,
+     the approval model: not found in these commits.
+
+Lines that moved in the cites of "Changes up to `551b3a887f`", checked by
+content:
+
+| At `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `index.ts:4899` | `:4890` |
+| `index.ts:6597` | `:6587` |
+| `index.ts:6643` | `:6633` |
+| `index.ts:6666-6667` | `:6656-6657` |
+| `index.ts:7386` | `:7376` |
+| `index.ts:8425` | `:8414` |
+| `index.ts:8468-8473` | `:8457-8462` |
+| `index.ts:8624` | `:8613` |
+| `store.ts:308-310` | `:302-304` |
+| `store.ts:469-521`, `:518-521` | `:463-515`, `:512-515` |
+| `store.ts:1615-1619` | `:1609-1613` |
+| `person-waits.ts:25-26` | `:25-26` (no move) |
+| `person-waits.ts:58`, `:85-91` | `:61`, `:88-94` |
+| `person-waits.ts:171-183`, `:179`, `:181` | `:174-186`, `:182`, `:184` |
+| `routines.ts:1291-1300` | `:1288-1297` |
+
+The new wiring of the limit in `server/index.ts`: `:2055` (the reason of
+a wait), `:2795` (`useCloudTurnCap`), `:2796` (`planLimits`) and `:2799`
+(the health part).
+
+Read for this section: the diff of `706bcccac4`, tests included, and the
+backend diff of `f711f7bbf6`. Completely: `server/host/cloud-turn-cap.ts`
+(317), `server/turn-watch.ts` (21), `docs/cloud-turn-cap.md` (224),
+`shared/room-wait.ts` (12), `server/host/setup-recovered.ts` (52, not
+changed). In part: `server/engine-memory.ts` (996) lines 335-385,
+455-495, 545-620, 860-880, 905-996; `server/index.ts` (14888) lines
+2055, 2795-2799, 4907-4923 and the mapped lines of the table;
+`server/host/person-waits.ts` (the diff of the range).
 
 ## 2. Files read completely
 
@@ -2093,7 +2225,8 @@ Where an incident comes from:
    free" (`:6650`, `:6759-6761`).
 2. **A stall.** The turn watchdog stops a turn with no activity for
    `TURN_STALL_MS` = max(60 s, `OMB_TURN_STALL_MS` or 20 minutes). A running
-   tool may take `TOOL_STALL_MS` = 2 hours (`index.ts:4915-4916`). The check
+   tool may take `TOOL_STALL_MS` = 2 hours (`index.ts:4915-4916`; at
+   `3597bf62b6` `:4907-4908`, see "Changes up to `3597bf62b6`", item 4). The check
    runs each 60 s (`:4930-4932`). `onStall` interrupts the engine and files a
    `stalled` incident, except for a routine run (`:4933-4975`). A turn that
    the crash guard stops also becomes a `stalled` incident
@@ -2427,6 +2560,10 @@ mode 0o600.
 - The room selections and resends (`room-limit-takeover.ts:19-20`).
 - `directRequestOwners` (`index.ts:1880-1885`).
 - The "needs setup" marks (`setup-recovered.ts:18-20`).
+- (changed in v0.1.200) The counts of the Cloud's limit on turns in the
+  mode `report` (`server/host/cloud-turn-cap.ts:73-89` at `3597bf62b6`).
+  The Admin's word on that limit is kept on disk. See "Changes up to
+  `3597bf62b6`", item 3.
 - (changed in v0.1.195) The state of a Team Cloud account that runs on each
   person's own Claude subscription: the time of the last failed move of the
   team sign-in, and the cached sign-in status of each person, kept for 60 s
@@ -2972,3 +3109,11 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
   - No test covers a pause of a bot on the SDK coding engine.
   - Whether the host offers a steer again after a Claude Stop hid its
     output.
+- Batch 26 (`3597bf62b6`):
+  - How the mode `on` acts on a real Cloud. Only the code, the tests and
+    the doc of the reference were read. The tests were not run.
+  - What the app does with the code of a wait (item 5 of "Changes up to
+    `3597bf62b6`"). The app code in `src/` was not read.
+  - Whether the Admin sends the limit again after a home restored from an
+    old copy of the data folder. Only the doc says it sends the plan when
+    the image of a home changes (`docs/cloud-turn-cap.md:189-191`).

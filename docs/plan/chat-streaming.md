@@ -23,7 +23,8 @@ file.
   v0.1.198): the last section has new facts for P1420 and P14, and P1722.
   Updated on 2026-12-08 to `551b3a887f` (upstream `main`, the tag v0.1.199
   and after): the last section has new facts for P1022 and P995, and
-  P1756.
+  P1756. Updated on 2026-12-11 to `3597bf62b6` (the tag v0.1.201): the
+  last section has new facts for P1756 and P7, and P1796 to P1798.
 
 ## Proposals
 
@@ -729,3 +730,131 @@ P-numbers.
     conversations keeps one tool list, so its cache stays the same across
     them.
   - Changes: P1022, P995, PR 5.4.
+
+## New facts and proposals from the update to `3597bf62b6`
+
+Batch 26 read `c699f80144` (v0.1.200) and `3ae5232968` (v0.1.201) of the
+Claude driver. The research file has the facts in "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line number here is at
+`3597bf62b6`. The labels P1796 to P1798 are labels of batch 26.
+The main session gives the P-numbers.
+
+### New facts for older proposals
+
+- **P1756.** The cite `chat-mcp-tools.ts:814` is now `:824`
+  (`181d94661c`). `:94` and `:114-118` do not move. No change to P1756.
+- **P7** of [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md):
+  the cite `runtime-events.ts:215-218` is now `:236-238`.
+- **P1420 and P1722.** `c449571814` (v0.1.200) moved the lines of
+  `server/drivers/openai-compat.ts`. The field `localConcurrency` is now
+  at `:126-129`. `decodeConfig` is now at `:185-218`, and it still does
+  not copy the field. The line that reads the field is now `:482`. That
+  line gives `livenessEveryMs`, `localModel` and `localConcurrency` only
+  when `servesLocalModel` is true (`:134-136`). This is the case for a
+  connection with `local: true`, a loopback name, a `.local` name or a
+  private address written as an IP literal. A public name such as
+  `10.example.com` without `local: true` no longer gets the one-slot
+  line (`:34-41`). P1722 stays true. See the research file,
+  "Changes up to `3597bf62b6`", the paragraph "A local model is an
+  address, not a name".
+
+### New proposals
+
+- **P1796 (plan, step 5, the driver contract). The events of a
+  sub-agent are a separate typed stream.** A driver event has an owner:
+  the turn, or one sub-agent of the turn. Only an event that the turn
+  owns can make a reply, a usage figure, a sign-in state or the end of
+  the turn. The type of the event makes this sure, not a list of frame
+  types in each driver.
+  - Kind: better than the reference.
+  - **Problem in the reference:** one list of five frame types decides
+    which frames of a child stop before the parent
+    (`server/drivers/claude.ts:1158`).
+    1. Before v0.1.200 the reports of a child became replies of the bot.
+       The release note of v0.1.200 says: "keep subagent transcripts out
+       of parent chats" (#9112).
+    2. Before v0.1.200 the sign-in recovery and the refusal reader read
+       each frame first, also a frame of a child
+       (`claude.ts:1149-1150` at `c699f80144^`). So a child's "Not
+       logged in" could start the sign-in recovery of the parent.
+       `c699f80144` moved them after the check. Its test sends a child
+       "Not logged in" (`server/drivers/claude-subagent.test.ts`).
+    3. A frame outside the list with `parent_tool_use_id`, for example a
+       `rate_limit_event`, still reaches the sign-in recovery and the
+       refusal reader of the parent (`claude.ts:1163-1164`). Whether the
+       CLI sends such a frame is not verified.
+  - Section 5 of `changelog.md`: "The same work done or delivered two
+    times, or lost" and "Sign-in to an engine, and engine CLIs that
+    change". Both fixes came in v0.1.200 and v0.1.201.
+  - Options:
+    1. A field `owner: Owner` on each event, with `enum Owner { Turn,
+       SubAgent(SubAgentId) }`. Simple, but each consumer must check it.
+    2. Two enums: `TurnEvent` and `SubAgentEvent`, in one wrapper
+       `DriverEvent::{Turn(TurnEvent), SubAgent(SubAgentId,
+       SubAgentEvent)}`. `SubAgentEvent` has no variant for a reply, a
+       usage or an end of the turn, so the compiler stops a wrong use.
+       Recommended.
+  - Files: ours `bot-protocol` (the event types), the `Driver` trait in
+    `bot-engine`, the Claude driver. Reference
+    `packages/phone-protocol/src/runtime-events.ts:140-158`,
+    `server/drivers/claude-subagents.ts:129-141`.
+  - Changes: P5, step 5.
+- **P1797 (plan, step 5, with P1796). A sub-agent has the
+  visibility of its turn.** When a turn is private (for example the turn
+  of a goal coordinator), each row and each event of its sub-agents is
+  private too. The runtime decides this once, for the turn, and all
+  consumers read the same decision.
+  - Kind: better than the reference.
+  - **Problem in the reference:** two rules do not agree.
+    1. The main listener does not send a `subagent.*` event of a goal
+       coordinator turn to the clients (`server/index.ts:6264`).
+    2. The sub-agent listener is a separate listener with no such check
+       (`index.ts:6223`, `server/host/subagent-messages.ts:63-104`). It
+       appends and patches the row, and the store sends each row to the
+       clients (`index.ts:4471-4476`).
+    3. The preview of the prompt already goes out with the `item.started`
+       of the parent's `Agent` call, which is not filtered
+       (`server/drivers/claude.ts:1268`). The new content is the
+       transcript and the report of the child.
+    Inferred from the code. No test read.
+  - Section 5 of `changelog.md`: none names this case. It is a judgment
+    call. The nearest theme is "A secret or an access right in the
+    wrong place".
+  - Options:
+    1. Each consumer checks the visibility of the turn. This is the
+       design of the reference, and one consumer can forget it.
+    2. The runtime stores the visibility on the turn row, and the
+       broadcast reads it for each row and event of the turn.
+       Recommended.
+  - Files: ours `bot-core` (the turn row), the broadcast in `bot-cli`.
+    Reference `index.ts:6223`, `:6264`, `:4471-4476`.
+- **P1798 (plan, step 5, with P5). The live text of a sub-agent is
+  live only.** The driver sends the new part of the text of a child, not
+  the whole text up to now. The bus joins these parts as it joins
+  `content.delta`. The store writes the text of a child only at a
+  complete message of the child and at its end.
+  - Kind: better than the reference.
+  - **Problem in the reference:** each `text_delta` of a child sends one
+    `subagent.updated` with the whole text up to now
+    (`server/drivers/claude-subagents.ts:112-116`). The bus joins only
+    `content.delta` (`server/harness/bus.ts:159-167`). So each piece
+    writes one line with the whole text to the event log
+    (`bus.ts:211-214`), redacts the whole record and updates its SQLite
+    row (`subagent-messages.ts:52-54`, `:90-101`,
+    `server/store.ts:1215-1222`). The bytes grow with the square of the
+    length of the text. Nobody measured it. When the log queue is full,
+    the bus drops the log lines of events that are not terminal
+    (`bus.ts:215-217`). So the text of a child can push other log lines
+    out.
+  - Section 5 of `changelog.md`: "One slow or stuck part blocks all the
+    others". This case is a judgment call: no release note names it.
+  - Options:
+    1. Keep the reference: simple, but the cost grows with the text.
+    2. Send the new part only, and mark it live only (as `item.output`
+       of the reference, which the bus never logs). Store the text at a
+       complete message. Recommended.
+    3. Cut the live text at a fixed size. Simple, but the person loses
+       the start of a long text.
+  - Files: ours the bus in `bot-core`, the Claude driver. Reference
+    `claude-subagents.ts:112-116`, `bus.ts:159-167`,
+    `subagent-messages.ts:90-101`.

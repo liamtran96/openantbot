@@ -32,6 +32,10 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     `main` after the tag v0.1.199). The section "Changes up to
     `551b3a887f` (v0.1.199 and after)" has the new engine start timings
     of the performance report and the guard of a trace id.
+  - Updated on 2026-12-11 (batch 26) to commit `3597bf62b6` (the tag
+    v0.1.201, after v0.1.200). The section "Changes up to `3597bf62b6`
+    (v0.1.200 and v0.1.201)" has a new timing reason, a new health part
+    and the smaller one-shot calls of Claude.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -713,6 +717,93 @@ Read for this section: the diff of the perf part of `bfefcb28e6`.
 `server/perf/turn-timings.ts` (367), `server/perf/turn-record.ts` (115)
 and `server/perf/perf-report.ts` (172) only in the diff hunks.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Range `551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and
+v0.1.201 (`3597bf62b6`) are in this range. Each line here is at
+`3597bf62b6`. The limits reader read `706bcccac4` and the backend part of
+`f711f7bbf6`. It also checked the old note on the one-shot calls of
+Claude against `03a0dc19fc` (another reader). No token, cost or cap rule
+of this file changes in these commits.
+
+1. **A new reason for a wait in the turn timings** (`706bcccac4`). A turn
+   that waits at the gate now has one of three reasons: `plan-limit`,
+   `cloud-limit` or `memory` (`server/perf/turn-record.ts:14-15`). The
+   function `heldKind` reads the reason from the start of the gate's
+   record. `plan` gives `plan-limit`, `cloud:` gives `cloud-limit`, and
+   any other record gives `memory` (`:18`). The host wires it at
+   `server/index.ts:2055`. The types of `noteHeld` take the new value
+   (`server/perf/perf-host.ts:159`, `server/perf/turn-timings.ts:318`).
+   `cloud-limit` occurs only while the Cloud's limit on turns is `on`
+   (`docs/cloud-turn-cap.md:220-224`). A record made before this change
+   reads as before. These are timing numbers, not cost numbers.
+2. **A new part `turnCap` in the health report of a Cloud home**
+   (`706bcccac4`). It has numbers only: the mode, N, the source, the
+   running turns, and the counts of this hour, the last hour and the
+   time since the start (`server/host/cloud-turn-cap.ts:58-62`). A read
+   that throws gives `null` (`server/cloud-health.ts:314`, `:370`). The
+   limit itself is in [`turn-limits.md`](turn-limits.md), "Changes up to
+   `3597bf62b6`".
+3. **Old note: the one-shot calls of Claude.** The batch 25 note said that
+   a one-shot call sets no SDK title while a turn sets one
+   (`server/drivers/claude.ts:1016`), so each side job could make a
+   second model call to name its session. At `3597bf62b6`, `03a0dc19fc`
+   (in v0.1.200) changes two things for every one-shot call:
+   1. The environment of every Claude process gets
+      `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
+      (`server/drivers/claude-session-naming.ts:3-5`, called at
+      `claude.ts:126` inside `claudeEnvironment`). The one-shot call
+      `generateReview` takes its environment from `environment()`
+      (`claude.ts:1647`), and `environment()` calls `claudeEnvironment`
+      (`claude.ts:425-426`). So the side jobs get the setting too.
+   2. The system prompt of a one-shot call is now one line, not the
+      prompt preset of Claude Code (`server/drivers/claude-background.ts:11`,
+      `:26`).
+
+   The commit text gives the savings: about 2,000 tokens for each new
+   thread from the naming calls, and about 2,500 tokens for each one-shot
+   call from the prompt. A turn still sets its SDK title
+   (`claude.ts:1016`). This corrects item 1 of 3.3 for Claude: each side
+   job now makes one model call.
+4. **The upgrade prompts at a Cloud plan's limits** (`f711f7bbf6`). This
+   is the Cloud plan usage, which this file excludes on purpose
+   (section 2). The server part is a switch file and one notice code:
+   - The file `announcements/prompts.json` on `main` can turn off the
+     prompts `upgrade-cards` and `cloud-popup` (`shared/prompts-flag.ts:3-8`).
+     The server reads it like the announcement cards, and `GET
+     /api/announcements` sends `prompts` to each page
+     (`server/routes/announcements.ts:23-25`). It fails open: a server
+     that cannot fetch the file keeps the copy that it has
+     (`server/announcements/prompts.ts:1-5`). `OMB_UPGRADE_PROMPTS=off`
+     turns both off on one server (`:47-50`).
+   - The first notice of a wait at the gate now carries a code
+     (`shared/room-wait.ts:6-12`; `server/engine-memory.ts:583`,
+     `:959-960`). The app reads that code to choose the card.
+5. **Moved lines of "Changes up to `551b3a887f`"** (checked by content).
+   `claude.ts:897`, `:900` do not move. `claude.ts:1198` is `:1211`, and
+   `:1544` is `:1543`. `runtime-events.ts:49-50` is `:51-52`, and `:55-58`
+   is `:57-60`. `turn-timings.ts:117`, `:187` and `:251-253` do not move.
+   `routines.ts:1063` (`capSkip`) is `:1029`, `:1056-1066` is
+   `:1022-1032`, and `:1289` is `:1286`. The rules do not change.
+6. **Problems of section 5 of the changelog.**
+   - Usage and cost numbers: the one-shot calls of Claude cost less
+     (item 3). The ledger books what the engine reports, so no rule
+     changes. A new timing reason and a new health part (items 1 and 2).
+   - A person's own engine config reaches bots: not changed. The
+     isolation of a one-shot call stays (`claude-background.ts:29-30`).
+   - A turn or wait that does not end, the same work two times, sign-in,
+     size of the tool list, the approval model, one slow part: not found
+     in these parts. The waits of the turn cap are in `turn-limits.md`.
+
+Read for this section: the diffs of `706bcccac4` and `03a0dc19fc` (the
+`claude-background.ts` and `claude.ts` parts), and the backend diff of
+`f711f7bbf6`. Completely: `server/drivers/claude-background.ts` (42),
+`server/drivers/claude-session-naming.ts` (5),
+`server/announcements/prompts.ts` (58), `shared/prompts-flag.ts` (25),
+`shared/room-wait.ts` (12). In part: `server/drivers/claude.ts` lines
+104-127, 415-430, 1016, 1630-1656; `server/cloud-health.ts` lines 270-380;
+`server/perf/turn-record.ts` lines 10-20.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -989,7 +1080,9 @@ compaction) and `:6714`, `:6778` (turn ends). At `54a74441f` these are
    and only under `stops: everything` (`docs/usage-caps.md:55-56`). Each call books its own row with a new thread id
    `<job>-<uuid>` and the trigger `bot` or `helper` (`side-jobs.ts:166`,
    `:178`). So a side job is charged to the bot, not to the conversation it
-   served.
+   served. (changed in v0.1.200) A side job on Claude now sends a one-line
+   system prompt and asks for no session name. See "Changes up to
+   `3597bf62b6`", item 3.
    - Changed in v0.1.190: thread titles are the side job `thread-title`,
      and they are the exception. A title asks the cap gate with its bot and
      no waiting person, so each reached cap of the server and of the bot
@@ -1775,3 +1868,13 @@ route books a call that ends well, and a failed one books nothing
   it, and the commit message names only check-back continuations.
 - The SDK path of the ping (the part of `server/drivers/claude-keepwarm.ts`
   after line 110). Only the parser of the result was read.
+
+**Not verified in batch 26 (`3597bf62b6`):**
+
+- That `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` stops the naming call of
+  the Claude CLI. Only the comment of the reference says so
+  (`server/drivers/claude-session-naming.ts:1-2`, Claude Code 2.1.337).
+  The token savings come from the commit text of `03a0dc19fc`. Nobody
+  measured them here.
+- The upgrade card and the popup of `f711f7bbf6` in `src/` (when they
+  show, and the numbers they name). The app code was not read.

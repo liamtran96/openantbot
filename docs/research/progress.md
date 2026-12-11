@@ -1941,7 +1941,7 @@ the notes of the worktrees of this batch that finished before it.
 | 4 | `update-team-b25` | 24: team, coordination, attachments, images, avatars, `mascot`, `onboarding` and the backend parts of the UI pages | 5: Places S9, the bot link for each own server, the protocol level kept, a new bot on an own server, `attach_file` at Full access | 20M to 35M, 8 readers | 4 of 4 match | P1789 | #259 |
 
 The agents numbered their proposals VS, VE (with a group name, such as
-VE-proc1), VX (from 1 in each file) and VT. The main session gave the
+P1811), VX (from 1 in each file) and VT. The main session gave the
 P-numbers in the order in which the worktrees finished: in label order for
 VS and VE, file by file for VX. The next free number is P1790.
 

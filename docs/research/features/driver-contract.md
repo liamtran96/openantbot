@@ -17,7 +17,12 @@ batch 23" reads the range `2bd09a761d..68e42e6e61`, with lines at
 `68e42e6e61`. Updated on 2026-12-08 (batch 25) to commit `551b3a887f`,
 the `main` of the reference after v0.1.199. The section "Changes up to
 `551b3a887f` (v0.1.199 and after)" reads the owned commits of the process
-group in `741b0e8684..551b3a887f`, with lines at `551b3a887f`. All paths
+group in `741b0e8684..551b3a887f`, with lines at `551b3a887f`. Updated on
+2026-12-11 (batch 26) to commit `3597bf62b6`, the tag v0.1.201. The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" reads the
+owned commits of the process group in `551b3a887f..3597bf62b6`, with lines
+at `3597bf62b6`. The statements that it makes wrong end with "(changed in
+v0.1.201)". All paths
 are in the reference project. Nobody opened its `enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
@@ -1028,6 +1033,279 @@ The cite `server/drivers/grok-build/driver.ts:203-204` of item 3 of
 "Changes up to `26a102f16`" is a patch that v0.1.196 removed. It has no
 line at `551b3a887f`.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the owned commits of batch 26 in the range
+`551b3a887f..3597bf62b6`. The tags v0.1.200 (`a475ee0999`) and v0.1.201
+(`3597bf62b6`, 2026-12-10) are in the range. Each line number is at
+`3597bf62b6`. `server/contracts.ts` and `server/local-routing.ts` do not
+change. So the adapter interface of section 3.1 does not change: the pi
+adapter fills the optional `prestart` and `enginePid` that the contract
+already has (`server/contracts.ts:346`, `:372-378`). `server/drivers/acp/core.ts`
+changes in place in other commits, and its cited lines do not move.
+
+In short: the pi driver now keeps one process for each conversation, and
+its busy check runs again after its awaits. The SDK coding engine keeps
+its saved sessions in one store for each session, with a lock that works
+across processes. It reports a broken saved session as a typed failure,
+and the ACP core then starts a new session. Its bridge declares that it
+can close a session, so the ACP core now closes sessions in it. Its bridge
+reads its input with the shared line reader. No owned commit changes
+`src/` or `electron/`. The UI was not read.
+
+1. **pi: a kept process, prestart and a launch contract** (`ccc00ac386`,
+   v0.1.201). The process side is in
+   [`engine-process-lifecycle.md`](engine-process-lifecycle.md),
+   "Changes up to `3597bf62b6`". For the contract:
+   - The busy check runs at `server/drivers/pi.ts:189` and again at
+     `:213`, after the awaits at `:184`, `:211` and `:212`. No await
+     comes between `:213` and the write at `:311`. So two turns on one
+     thread cannot both start. The refusal is still the untyped text "a
+     turn is already running on this thread" (`:189`, `:215`).
+   - `sendTurn` returns after `await begin` (`pi.ts:604`). For a new
+     process, `begin` waits for `openSession` with no time limit
+     (`:168`, `:520`). The tool-selection check emits an error, settles
+     the turn, and also throws (`:540-545`).
+   - `interruptTurn` still ignores the turn id (`pi.ts:697`). A stop
+     ends as `ok: true, "cancelled"` (`:290`).
+   - `prestart` is the optional adapter extra of section 3.1. pi fills
+     `start`, `held`, `running`, `ready` and `drop` (`pi.ts:719-733`).
+     `enginePid` reads only a running turn (`:718`).
+   - pi refuses a launch whose model or session differ from what it
+     opened. The model refusal is a `RuntimeNoticeError` with a text key
+     (`pi.ts:177-178`). The session refusal is a `PiRpcRefusalError`
+     (`:176`).
+   - The snapshot still says `authenticated: true` (`pi.ts:662-663`).
+   - The keep rule reads no capability flag. The pi driver decides it
+     itself (`pi.ts:249`, `pi-warm.ts:67`).
+2. **The SDK coding engine: a store for each saved session**
+   (`4110a54ce2`, v0.1.200).
+   - Before, one store of the SDK served each session of a bridge
+     process. Now each new session gets its own store
+     (`server/drivers/grok-build/agent-host.ts:143`). The store keeps the
+     files of each agent in `<store folder>/by-agent/<sha256 hex of the
+     agent id>` (`server/drivers/grok-build/agent-store.ts:43-49`). A new
+     session does not know its agent id yet. Its store routes each call
+     by the agent id in the call, and the first agent id that it sees
+     becomes its primary agent (`agent-store.ts:259`, `:273-278`). A
+     list or a delete with no single agent id goes to the primary agent
+     only (`:290-292`, `:305-310`). An event of a run goes to the agent
+     of that run, which the store learns from the run calls. An append
+     for an unknown run with no primary agent throws `Unknown run`
+     (`:314-350`). If the SDK store does not have the four tables, the
+     wrapper returns the SDK store unchanged (`:51-60`, `:261`, `:482`).
+     Test: two new sessions get two folders, each with its own
+     `agents.ndjson` (`server/drivers/grok-build/agent-store.test.ts:408-411`).
+   - Each call of the store of one agent takes a lock file `.lock` in
+     that folder. Three reads take no lock: the check for
+     `agents.ndjson` (`agent-store.ts:485`), the reads of the old shared
+     store, and the writes to the staging folder (`:488`, `:501`).
+     The lock holds the process id, a random token and the time
+     (`agent-store.ts:164-218`, `:183`). A waiter takes the lock in four
+     cases (`:21-24`, `:108-114`):
+     - the holder process is dead.
+     - the lock has the process id of the waiter, but a token that this
+       process does not own (a reused process id).
+     - the modification time of the file is older than 60 s, also when
+       its process id names a live process.
+     - the lock cannot be parsed and is older than 5 s.
+
+     A second guard file `.lock.reap` makes the removal of a stale lock
+     safe when two waiters see it (`:126-161`). The wait has a limit of
+     15 s (`:21`, `:207`). Between tries it waits 10 to 34 ms (`:208`).
+     Calls in one process for one folder also go in a queue before the
+     lock (`:91-101`, `:175`). Tests: a dead process id, a reused own
+     process id and a lock aged 120 s are all taken, and no `.lock` or
+     `.lock.reap` stays (`agent-store.test.ts:186-218`). Two processes
+     that find one dead lock both write 10 blobs, and all 20 blobs are
+     there (`:220-235`). A live holder of `.lock.reap` makes the wait
+     end with `Timed out waiting for agent store lock` (`:237-247`).
+     Four processes that write four agents, and two processes that write
+     20 blobs to one agent, end with exit code 0, no stderr and each
+     blob intact (`:130-157`, `:159-184`).
+   - On Windows, a lock file that is still closing gives `EPERM`,
+     `EACCES` or `EBUSY`. The store treats this as a busy lock
+     (`:103-106`, `:201-204`).
+   - A resume prepares the store first (`prepareResumeStore`,
+     `agent-host.ts:162`). The steps (`agent-store.ts:475-524`):
+     1. If the folder of the agent has `agents.ndjson`, the store reads
+        the agent from it (`:485`).
+     2. Else, if the old shared store has the agent, it first checks
+        the root checkpoint of the agent in the old store. A missing
+        root blob throws a `CorruptCheckpointError` before it makes a
+        folder (`:491-496`). Test: no folder of that agent exists after
+        the error (`agent-store.test.ts:354-356`).
+     3. It copies the agent into a staging folder
+        `by-agent/.migrating-<hash>-<pid>-<8 characters>`, then renames
+        the staging folder to the agent folder (`agent-store.ts:497-505`).
+        It removes the staging folder in each case (`:509-511`).
+     4. It checks that the root checkpoint of the agent exists in its
+        own folder. Else it throws a `CorruptCheckpointError`
+        (`:516-521`).
+   - What the copy keeps (`agent-store.ts:397-468`):
+     - checkpoints: the store reads `checkpoints.ndjson` of the old
+       store one time. It keeps the rows of the agent that have a string
+       `blobId` and `dataBase64`. It keeps the first row of each
+       `blobId`. It skips a line that is not JSON and does not fail
+       (`:405-418`).
+     - runs: all runs of the agent, page by page (`:437-462`).
+     - run events: all events of each run, with `createdAt` written
+       again as an ISO time (`:443-457`).
+     - the agent document, as the last write (`:467`).
+
+     The copy writes no other agent. It does not change the old files
+     (`:470-474`). Tests: an agent with 60 checkpoints and 55 runs keeps
+     all of them, and its last event keeps its old `createdAt`
+     (`agent-store.test.ts:255-290`, `:319-349`). The bytes of the four
+     old files are the same after the copy (`:327-339`).
+   - Two resumes of one agent at the same time both succeed. From
+     reading: the rename of the second fails, and the store accepts that
+     when the agent folder has `agents.ndjson` (`agent-store.ts:504-508`).
+     The test does not show which path ran. Test: two
+     resumes of one agent and one of a second agent run together
+     (`agent-store.test.ts:330-352`).
+   - What counts as a broken checkpoint: a `CorruptCheckpointError`, or
+     an error text that matches `/Corrupt local agent (?:checkpoint|store)\b/i`
+     (`CORRUPT_CHECKPOINT_RE`, `agent-store.ts:25`, `:37-41`). A read
+     during a resume changes such an error into a
+     `CorruptCheckpointError` and passes each other error unchanged
+     (`:382-391`). Tests: a root blob that is missing in the old store
+     or in the own folder, and a line that is not JSON in the old
+     `agents.ndjson`, each give a `CorruptCheckpointError`
+     (`agent-store.test.ts:354-376`). The error text of the SDK for that
+     bad line was not read. The test shows only that it matches the
+     expression.
+   - The bridge gives such an error the kind `corrupt_checkpoint`
+     (`sdkErrorKind`, `asBridgeError`, `agent-host.ts:38-39`, `:52-56`,
+     `:261`). After a send or a run fails this way, it closes the agent
+     and removes that session from its map (`:230`, `:253`, `:259-261`).
+     It removes the map entry only when the entry is still that session
+     (`discard`, `:274-278`). Tests (`agent-store.test.ts:381-599`):
+     - a missing root blob at `session/load` gives a `BridgeError` of
+       kind `corrupt_checkpoint` (`:413-433`).
+     - after a failed prompt, the next prompt gets the error "unknown
+       session" (`:463-465`, `agent-host.ts:172`).
+     - a prompt that waits behind the failed run gets the same error
+       and never calls the SDK send. The agent closes one time
+       (`:527-536`, `agent-host.ts:220`).
+     - a session that was closed and loaded again keeps working when the
+       failed run of the old session ends later. The new agent is not
+       closed (`agent-store.test.ts:538-598`).
+
+     From reading, with no test: a broken checkpoint error from a steer
+     gets the kind `corrupt_checkpoint` too, but the bridge does not
+     remove that session (`agent-host.ts:202`). A run that the steer
+     queued removes it when it fails (`follow`, `:237-253`).
+   - The driver maps that kind to a failure with
+     `acpSessionBroken: true` (`reportedFailure`,
+     `server/drivers/grok-build/driver.ts:189-198`). The text of the
+     failure says that the saved session checkpoint could not be read
+     (`:194`). Test: the `runtime.error` has these words and not the
+     words `missing root blob` (`agent-store.test.ts:751-755`). The ACP
+     core then never resumes that native session (`brokenSessions`,
+     `server/drivers/acp/core.ts:464-465`, `:1137`, `:1380`). A broken
+     session at load starts a new session in the same turn. The
+     `session.started` event has `rebuilt: true`, a new session id and
+     its own folder (test `agent-store.test.ts:682-720`). A broken
+     session in the middle of a prompt fails the turn, and the next
+     message starts a new session (test `:722-775`). The new session
+     gets its first prompt from the `recoveryText` of the turn. A turn
+     with no `recoveryText` fails (`acp/core.ts:1176-1184`). The tests
+     send a `recoveryText` (`agent-store.test.ts:708`, `:766`), but they
+     do not check the prompt that the new session gets.
+   - Recovery deletes no file. The only removal in `agent-store.ts` is
+     the staging folder (`:510`). The folder of the broken agent and its
+     rows in the old shared store stay on disk.
+   - `reportedFailure` is an optional hook of the ACP support
+     (`server/drivers/acp/driver-hooks.ts:52`). It is not a check of a
+     driver name.
+   - The comment at `agent-store.ts:393-396` names `@cursor/sdk` 1.5.3.
+     It says that the `checkpoints.get` of the SDK parses the whole
+     shared file for each blob. So the copy reads the checkpoint file
+     one time, in the row shape of the SDK. The lock and the regular
+     expression have no comment that names an SDK version.
+3. **The SDK coding engine reads its input with the shared line reader**
+   (`b0b1bb2148`, v0.1.200).
+   - The bridge used `node:readline`. That reader also ends a line at
+     U+2028, U+2029 and a lone CR, which `JSON.stringify` leaves raw. So a
+     prompt with such a character never parsed, and the turn did not end
+     (commit text, test `server/drivers/grok-build/grok-build.test.ts:120-129`).
+   - The bridge now calls `readStdioLines` (`server/drivers/grok-build/bridge.ts:120`,
+     `:137`). The reader splits only on `\n` (`server/stdio-lines.ts:1-3`,
+     `:15`).
+   - The reader now decodes with `TextDecoder` and not with
+     `StringDecoder`. The comment says that `StringDecoder` aborts the
+     process in Node 24.22 (`stdio-lines.ts:3-4`, `:8`, `:23-25`).
+     `TextDecoder` changes bad bytes to U+FFFD and does not stop.
+   - Six other readers use the same function: `mcp-remote-proxy.ts`,
+     `mcp-gate.ts`, `connector-proxy.ts`, `dweb-proxy.ts`,
+     `agents-proxy.ts` and `phone-proxy.ts` (a search at
+     `3597bf62b6`). The change of decoder reaches them too.
+   - The reader has no limit on the length of one line (`:9`, `:14`).
+     This is not new.
+4. **The SDK coding engine declares that it can close a session**
+   (`42a90fbdc0`, v0.1.200).
+   - The ACP core sends `session/close` only when the agent declares
+     `sessionCapabilities.close` in its answer to `initialize`
+     (`server/drivers/acp/core.ts:409-410`). The bridge had the method
+     (`bridge.ts:113`) but did not declare it. Now it does (`:89-92`).
+   - The commit text says that a shared bridge process kept the memory of
+     each closed session. Then its heap was full, and it stopped in the
+     middle of a turn. Test: a reset of one thread closes its session in
+     the shared process (`grok-build.test.ts:159-173`).
+   - The core reads a capability that the engine declares, not a driver
+     name. This agrees with the rule of `AGENTS.md`.
+5. **The flag `subagents` is set by driver name** (`3ae5232968`,
+   v0.1.201, note of the engines and turn-lifecycle readers).
+   - `engineCapabilities` now returns
+     `subagents: driverKind === "claudeAgent"`
+     (`server/runtime/capabilities.ts:66`). Before, the value was `false`
+     for each driver.
+   - The value comes from the driver name, not from a flag that the
+     driver declares. Our `AGENTS.md` forbids this: engine behaviour is
+     gated by capability flags, never by a driver name.
+   - A search at `3597bf62b6` finds no production caller of
+     `engineCapabilities` of `server/runtime/capabilities.ts`. Only its
+     test reads the flag (`server/runtime/capabilities.test.ts:14`). So
+     the flag changes no behaviour yet.
+
+### The problems of the brief in these commits
+
+| Problem | What the code does | Lines |
+|---|---|---|
+| A turn or a wait that does not end | A prompt with U+2028 never ended on the SDK coding engine. Fixed. The pi turn open has no limit | `bridge.ts:120`, `pi.ts:168`, `:520` |
+| The same work done or delivered two times, or lost | Two bridge processes wrote one shared store file. Now one locked store for each session | `agent-store.ts:164-218` |
+| State lost at a restart or a crash | A corrupt checkpoint now gives a typed failure and a new session from the rebuilt conversation | `driver.ts:189-198`, `acp/core.ts:1380` |
+| Memory and the number of processes | Closed sessions stayed in a shared bridge until its heap was full. Fixed by the close capability | `bridge.ts:89-92`, `acp/core.ts:409-410` |
+| Sign-in to an engine, and engine CLIs that change | A broken checkpoint is found by the error text of the SDK. A Node 24.22 crash in `StringDecoder` | `agent-store.ts:25`, `stdio-lines.ts:3-4` |
+| Process control on Windows | A lock file that is still closing gives `EPERM`. The store waits | `agent-store.ts:103-106` |
+
+### Lines that moved since `551b3a887f`
+
+| Cited at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `server/drivers/grok-build/driver.ts:72-76` (the policy) | `:74-78` |
+| `server/drivers/grok-build/driver.ts:194-195` (`localComputerFullAccessOnly`) | `:206-207` |
+| `server/drivers/grok-build/driver.ts:225-226` (the driver record) | `:237-238` |
+| `server/index.ts:5960`, `:6013`, `:7790`, `:9832`, `:12209` (the calls of the helper) | `:5951`, `:6004`, `:7779`, `:9828`, `:12190` (partial reads) |
+| `server/index.ts:11932` (the saved place of a new bot) | `:11913`, still `localComputerMcp === true` (partial read) |
+| `server/drivers/pi.ts:67`, `:863` (`PI_PROMPT_RE_ANCHOR_TURNS`, item 4 of "Changes up to `551b3a887f`") | `server/drivers/pi-prompt.ts:9`, `:23` |
+| `server/drivers/pi.ts:293` (the credential strip of pi, item 10 of "Changes up to `26a102f16`") | `server/drivers/pi-models.ts:195` |
+| `server/drivers/claude.ts:1198`, `:1544` (item 1 of "Changes up to `551b3a887f`") | `:1211`, `:1543` |
+| `server/drivers/claude-prestart.ts:50` | `:52` |
+| `server/drivers/chat-mcp-tools.ts:772` | `:782` |
+| `packages/phone-protocol/src/runtime-events.ts:50`, `:57` | `:52`, `:59` |
+| `server/contracts.ts:303-305`, `server/local-routing.ts:17-20`, `server/drivers/acp/capabilities.ts:17`, `server/drivers/acp/core.ts:99`, `:861-863` | no move |
+
+Commits that touch a cited file and change no statement here:
+`57feef2329` and `a02dbd270e` (`server/harness/registry.ts`),
+`3ae5232968` (`server/drivers/claude.ts`; its change of
+`server/runtime/capabilities.ts` is item 5), `c241ac559c` (a new ACP engine in
+`server/drivers/builtIn.ts`, `server/runtime/capabilities.ts` and
+`server/drivers/acp/core.ts`), `b63feddff4` (`server/drivers/acp/core.ts`)
+and the other `server/index.ts` commits of the range. These are not owned
+here and were read only for line moves.
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -1157,6 +1435,23 @@ The update to `551b3a887f` (batch 25) read the diffs of `bfefcb28e6`,
 `server/index.ts` lines of "Lines that moved". It ran `git log` over the
 cited driver files for the range.
 
+The update to `3597bf62b6` (batch 26) read the whole diffs of
+`ccc00ac386`, `4110a54ce2`, `b0b1bb2148` and `42a90fbdc0`, with their
+tests. A second read of batch 26 read the new test file
+`server/drivers/grok-build/agent-store.test.ts` (776) of `4110a54ce2`
+completely, with `server/drivers/grok-build/agent-host.ts` 38-66 and
+130-290, `server/drivers/grok-build/driver.ts` 180-210 and
+`server/drivers/acp/core.ts` 1170-1185. It read completely at `3597bf62b6`: `server/drivers/pi.ts` (750),
+`server/drivers/pi-warm.ts` (116), `server/drivers/pi-process.ts` (188),
+`server/drivers/pi-launch.ts` (134), `server/drivers/pi-models.ts` (197),
+`server/drivers/pi-session.ts` (30),
+`server/drivers/grok-build/agent-store.ts` (524) and
+`server/stdio-lines.ts` (41). It read these ranges:
+`server/drivers/grok-build/bridge.ts` 76-137,
+`server/drivers/grok-build/driver.ts` 74-78 and 186-207,
+`server/contracts.ts` 346 and 372-378, `server/drivers/acp/core.ts` 409-410,
+464 and 1380, and the `server/index.ts` lines of "Lines that moved".
+
 ## 3. How it works
 
 ### 3.1 The three layers (checked: `contracts.ts:253-364`, `:597-657`)
@@ -1231,7 +1526,7 @@ from thread to turn, and refuses a second turn with an untyped error:
 | ACP | `acp/core.ts:922`, again at `:1022` on the new-session path | `:1105` | `:937` (sign-in check), `:961` (command). The await at `:1020` is before the second check |
 | Claude | `claude.ts:951` | `:1168` (warm process) or `:1784` | `:990` (model), `:992-993` (CLI version), `:1162` (tool list), and more on the path to `:1784` (changed in v0.1.195: `:674`, `:1543`) |
 | Codex | `codex.ts:408` | `:420` or `:1169` | not read (see section 9) |
-| pi | `pi.ts:413` | `:589` | none |
+| pi | `pi.ts:413` | `:589` | none. At `3597bf62b6`: the check at `pi.ts:189`, awaits at `:184`, `:211` and `:212`, a second check at `:213`, the write at `:311`, and no await between the second check and the write (see "Changes up to `3597bf62b6`", changed in v0.1.201) |
 | chat | `openai-chat.ts:518` | not read | not read |
 
 The host prevents the race. `beginTurn` checks `threadBusy` at
@@ -1281,7 +1576,7 @@ latent: a second caller without these checks gets it.
 | ACP | after `turn.started`, before the handshake (`acp/core.ts:1475`) | events only |
 | Claude | after the prompt is written to stdin (`claude.ts:1787-1791`) | events only (changed in v0.1.195: before the CLI starts; a failed write ends the turn, `claude.ts:1546-1556`) |
 | Codex | before the process starts: `void launchAttempt(0)` (`codex.ts:1394-1395`) | events only |
-| pi | after the handshake and the model, before the prompt is accepted (`pi.ts:914`) | events. One path emits `turn.completed` and also throws (`pi.ts:856-862`) |
+| pi | after the handshake and the model, before the prompt is accepted (`pi.ts:914`; at `3597bf62b6` after `await begin`, `pi.ts:604`) | events. One path emits `turn.completed` and also throws (`pi.ts:856-862`; at `3597bf62b6` the tool-selection check, `:540-545`) (see "Changes up to `3597bf62b6`", changed in v0.1.201) |
 | chat | after the turn starts (`openai-chat.ts:520`, from `turn-flow-comparison.md`) | events only |
 
 The host notes that "an adapter may emit the whole turn before it resolves"
@@ -1332,7 +1627,7 @@ id. Proposal P2 (the runtime makes the `TurnId`) closes this.
 | ACP | `session/cancel`, then after 5 s closes the session or stops the process tree (`acp/core.ts:1091-1104`, `:427-445`) | no (`:1572`) | no | `ok: true, "cancelled"`, or `ok: false, "stop_failed"` |
 | Claude | closes stdin and stops at once (`claude.ts:1963`) | no | no | `ok: false, "interrupted"` (`:1654`) (changed in v0.1.195: an interrupt that keeps the process, then a stop after 10 s, `claude.ts:1561-1590`) |
 | Codex | `turn/interrupt`, 750 ms, then stops the tree (`codex.ts:646-666`) | no (`:1551-1553`) | yes | from the settle |
-| pi | `abort`, then stops the tree (`pi.ts:563-568`) | no | yes | `ok: true, "cancelled"` |
+| pi | `abort`, then stops the tree (`pi.ts:563-568`; at `3597bf62b6` `:285-291`, and a stopped turn never keeps its process) | no (`:697`) | yes | `ok: true, "cancelled"` (`:290`) (see "Changes up to `3597bf62b6`", changed in v0.1.201) |
 | chat | aborts the HTTP request (`openai-chat.ts:961-966`) | yes | yes | `ok: false, "interrupted"` |
 
 Edge cases:
@@ -1343,7 +1638,9 @@ Edge cases:
   the agent confirms the close (`acp/shared-process.test.ts:323`).
 - If the process tree cannot be confirmed stopped:
   - pi throws inside its settle and keeps the thread in `active`
-    (`pi.ts:529`, `:542-545`)
+    (`pi.ts:529`, `:542-545`). At `3597bf62b6` it emits a `runtime.error`
+    and settles the turn when the process exits after all (`pi.ts:262-267`)
+    (see "Changes up to `3597bf62b6`", changed in v0.1.201)
   - Claude returns before it settles (`claude.ts:1645-1649`). That the turn
     then stays in `active` is inferred.
 - The host calls `interruptTurn` from about 14 places. Most of them drop a
@@ -1459,15 +1756,18 @@ test shows it.
   - The ACP core runs `cli --version` with an 8 s limit, and maps an error
     to a plain reason. It never shows the CLI output (`acp/core.ts:1478-1502`).
   - pi always says `authenticated: true`, because "pi manages its own
-    credentials" (`pi.ts:943-944`).
+    credentials" (`pi.ts:943-944`; at `3597bf62b6` `:662-663`).
   - The registry shares one read, reuses it for 3 s, and stops waiting
     after 60 s (`registry.ts:71-87`, `:225-239`). It does not stop the probe
     process (inferred).
 - `hasSession` is `active.has(threadId)` in each driver. It means "a turn
   runs", not "a native session exists" (`acp/core.ts:1581`; Claude
-  `:1974`, Codex `:1565`, pi `:998`, chat `:975`). The host does not call it.
+  `:1974`, Codex `:1565`, pi `:998`, chat `:975`). At `3597bf62b6` pi is
+  at `pi.ts:717`, and a kept idle pi process does not count as a session
+  (see "Changes up to `3597bf62b6`", changed in v0.1.201). The host does not call it.
 - `stopAll` stops each turn. Claude does not wait. pi throws the first
-  failure again (`pi.ts:389-393`). The host does not call it.
+  failure again (`pi.ts:389-393`; at `3597bf62b6` `:142-147`, and it also
+  closes each kept process, `pi-warm.ts:111-113`, changed in v0.1.201). The host does not call it.
 - `dispose`:
   - ACP sets `disposing`, stops each turn, settles each session as
     "cancelled", clears the listeners, and stops each process tree: EOF,
@@ -1483,7 +1783,7 @@ test shows it.
 | Wait | Limit | Where |
 |---|---|---|
 | `guardTurnDispatch` awaits `sendTurn` | none | `turn-dispatch-guard.ts:16` |
-| pi session handshake | none: `awaitResponse(command, Infinity)` | `pi.ts:793` |
+| pi session handshake | none: `awaitResponse(command, Infinity)`. At `3597bf62b6`: still none for a turn (`openSession`, default `Infinity`), 30 s for a prestart (changed in v0.1.201) | `pi.ts:793`; at `3597bf62b6` `pi.ts:168`, `:520`, `:52`, `:621` |
 | ACP `session/prompt` | none hard; 15 min idle | `acp/core.ts:1362-1373` |
 | ACP idle timer while a tool runs | stays armed with no end | `acp/host.ts:276`, `acp/core.ts:514` |
 | Claude startup hold | none | `claude-auth-recovery.ts:97` |
@@ -1571,6 +1871,8 @@ Facts about the flags:
 - `ENGINES` has 31 rows of `{resume, transcript?}` (`runtime/capabilities.ts:17-49`).
 - `engineCapabilities(kind)` adds `nativeReviewer`, `full`, `edits` and
   `subagents: false` from the name lists of `approval-mode.ts:22-45`.
+  (At `3597bf62b6` `subagents` is `driverKind === "claudeAgent"`. See
+  "Changes up to `3597bf62b6`", item 5.)
 - No production code calls `engineCapabilities`. The level rule calls the
   name lists directly (`runtime/level.ts:16-21`). Only a test keeps the two
   in agreement (`level.test.ts:67-86`).
@@ -1935,7 +2237,7 @@ or a problem of the reference that we do not copy.
 | A turn or a wait that does not end | yes | Section 3.10. `pi.ts:793`, `turn-dispatch-guard.ts:16`, `acp/host.ts:276`, `registry.ts:579-595`. A question to the person has no limit (`claude.ts:511`) |
 | The same work done two times, or lost | yes | `"indeterminate"` reported as `"answered"` (`codex-questions.ts:35-40`). 409 with no row after `"steered"` (`index.ts:7211-7216`). `session.started` two times on a retry, inferred (`acp/core.ts:1314-1324`). Guards: `TurnNotStartedError` (`index.ts:8399`), `mayResendTurn` (`retry.ts:216-223`) |
 | Sign-in and engine CLIs that change | yes | Flags by CLI version (`claude.ts:199-260`), a getter flag (`:1955-1957`), version pins in comments (`claude-auth-recovery.ts:21-37`), sign-out found by a regular expression (`engine-check.ts:14`), no sign-in probe in pi (`pi.ts:943-944`) |
-| Process control on Windows | yes | `taskkill /PID <pid> /T /F` with a fallback to `child.kill()` (`procs.ts:688-704`). Claude waits for the old process because "taskkill is asynchronous on Windows" (`claude.ts:946-950`). pi keeps the thread busy when a stop is not confirmed (`pi.ts:542-545`) |
+| Process control on Windows | yes | `taskkill /PID <pid> /T /F` with a fallback to `child.kill()` (`procs.ts:688-704`). Claude waits for the old process because "taskkill is asynchronous on Windows" (`claude.ts:946-950`). pi keeps the thread busy when a stop is not confirmed (`pi.ts:542-545`). At `3597bf62b6` it keeps it busy until the process exits (`pi.ts:262-267`, changed in v0.1.201) |
 | A secret in the wrong place | yes | The deny-list of the environment (`acp/core.ts:333-346`). MCP tokens as JSON in the session key (`:1001`). Raw stderr in `runtime.error` (`claude.ts:1661`, `codex.ts:1156`). A raw `snapshot()` error saved and shown (`registry.ts:473`). The fake engine dumps the environment (`fake-claude-cli.ts:451`) |
 | "Busy" and races | yes | The busy check before awaits (section 3.3). `hasSession` means "a turn runs". The UI and the server read the steer flag of different instances (section 3.7) |
 | The size of the tool list | partly | A limit learned from a refusal, with one retry (`acp/core.ts:947-949`, `:1423-1427`). Claude puts MCP tools behind tool search (`claude.ts:1006-1009`, `:1125-1126`). No capability for a tool limit |
@@ -1944,6 +2246,17 @@ or a problem of the reference that we do not copy.
 
 ## 9. Not verified
 
+- Batch 26: the error text of `@cursor/sdk` for a line of
+  `agents.ndjson` that is not JSON. The test expects a
+  `CorruptCheckpointError` (`agent-store.test.ts:358-362`). So the text
+  matches `CORRUPT_CHECKPOINT_RE` (`agent-store.ts:25`). The SDK was not
+  read.
+- Batch 26: whether a store lock older than 60 s can belong to a live
+  writer of the SDK coding engine. The comment says one lock covers one
+  file rewrite (`agent-store.ts:23-24`). A rewrite that takes longer would
+  let a second writer in. Not run.
+- Batch 26: what the six other users of `readStdioLines` do with a frame
+  whose bad bytes `TextDecoder` changed to U+FFFD.
 - **Codex race.** Whether the Codex path between the busy check and
   `active.set` has an await (`warm.take`, `codexConfigMcp` and
   `codexSpawnContract` were not read).

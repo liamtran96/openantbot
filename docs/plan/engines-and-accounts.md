@@ -10,7 +10,8 @@ tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195, on
 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197, and on 2026-12-06 to
 commit `68e42e6e61`, the tag v0.1.198 (batch 23), and on 2026-12-08 to
-commit `551b3a887f`, after the tag v0.1.199 (batch 25). The steps, the pull requests and the
+commit `551b3a887f`, after the tag v0.1.199 (batch 25), and on 2026-12-11 to
+commit `3597bf62b6`, the version commit of v0.1.201 (batch 26). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -1631,3 +1632,168 @@ the P-numbers. Until then the proposals are P1757 to P1759.
 - **P508:** a CLI update runs with the provider credentials removed from
   its environment (`server/cli-updates.ts:493-500`). This follows the
   allow list of P508 for each process that the server starts.
+
+## New proposals from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The tag v0.1.200 is `a475ee0999`. The main session gives
+the P-numbers. Until then the proposals are P1803 to P1805.
+
+- **P1803 (plan, step 5 with step 6). A local model server is a saved
+  fact of the connection. The person sees it, and a new version never
+  changes it without a word.** The settings keep one enum for each
+  OpenAI-compatible connection: `Local` or `Remote`. When the person adds
+  a connection, the window proposes a value from the address (a loopback
+  name, a `.local` name or a literal private address gives `Local`). The
+  person can change it. The driver reads only the saved value. All the
+  local effects use the same value: the slot queue, the liveness check,
+  the smaller tool list and the template field.
+  - Problem in the reference: the local mark comes from a guess on the
+    address on each turn (`server/drivers/openai-compat.ts:34-41`). Commit
+    `c449571814` (v0.1.200) changes the guess. A saved server that the
+    person reaches by a public name such as `10.example.com` now loses
+    the one-slot queue, the liveness check, the local corrective rounds
+    and the smaller bridged tool list (`:134-136`, `:482`;
+    `server/agents-bridge-switch.ts:40-47`). The commit changes no saved
+    config and shows no notice. Also, two tests disagree: the Ollama probe
+    and `preserve_thinking` read only the address, and the other effects
+    also read `local` (`openai-compat.ts:248`, `:475` against `:482`). So
+    a server that the person marked local does not get the template
+    field. Read from the code, not run.
+  - Section 5 themes: "A turn or a wait that does not end" (v0.1.15,
+    v0.1.71). Before the commit, a public server that the guess called
+    local waited for the one slot of its origin with no time limit, before
+    the idle timer starts (`server/drivers/openai-chat.ts:222`, `:223-231`;
+    `server/drivers/local-server-queue.ts:27-35`). The commit message says
+    such a server "lost its request timeouts". Also "The size of the tool
+    list of one turn" (v0.1.101, v0.1.111): the local mark picks the
+    smaller tool list, which the code gives as about 15,000 tokens less
+    (`server/agents-bridge-switch.ts:40-41`).
+  - Reason: a saved fact cannot change under the person after an update,
+    and every local effect reads one value.
+  - Options: (a) follow the reference: a guess on each turn, and a
+    `local` box that forces it. (b) A saved enum, proposed from the
+    address when the person adds the connection (recommended). (c) A guess
+    on each turn, and the row of the connection says "treated as local".
+  - Ours: `crates/bot-core/src/settings.rs` (the enum on the connection),
+    `crates/bot-engine/src/chat/` (the driver reads it). The window shows
+    it in the settings of the connection (step 7).
+  - Importance: medium.
+
+- **P1804 (plan, step 9, with P499). An effort level is offered only
+  when the engine lists the option, and the driver sends it only when it
+  changes.** At `session/new`, the ACP adapter reads the config options
+  that the engine lists. The effort control shows the levels only when the
+  engine lists a `reasoning_effort` option (the ACP category
+  `thought_level`). The adapter keeps the applied value for each session
+  and sends a new value only when the turn's level differs. A config
+  request has its own short limit, for example 30 s.
+  - Problem in the reference: the Hermes driver declares five levels for
+    each Hermes (`server/drivers/acp/hermes.ts:424`). It sends
+    `session/set_config_option` on each turn, also when the level did not
+    change, and it ignores the errors -32601 and -32602 (`:485-493`). Each
+    such request can wait 300 s (`server/drivers/acp/core.ts:282`,
+    `:1228-1230`). The commit message of `0b5415795b` (v0.1.201) says that
+    the released Hermes v1.0.0 stores an unknown option and does not apply
+    it. So the person can pick a level that does nothing, and the window
+    does not say so. Not verified against a live Hermes.
+  - What the reference has already (complete read of batch 26): the ACP
+    core does most of this proposal for other engines. It finds the effort
+    option in the session's config options (`reasoning_effort`, or the
+    category `thought_level`) and gives its values as model variants
+    (`server/drivers/acp/config-options.ts:41-52`). It sends a variant only
+    when the session does not hold it already, and it refuses the turn when
+    the reply does not confirm the value (`server/drivers/acp/core.ts:1254-1259`).
+    Qoder uses this path (`modelVariants: true`,
+    `server/drivers/acp/qoder.ts:83`). The subscription CLI engine sends its
+    effort only on a change (`server/drivers/acp/grok.ts:630-632`). The
+    Hermes driver does not use the applied value or a check of the reply
+    (`server/drivers/acp/hermes.ts:460`). So option (b) follows the core of
+    the reference, and only the Hermes driver differs. The core path also
+    waits up to 300 s (`core.ts:282`, `:1256`), so the short limit is ours.
+    Read from the code, not run.
+  - Section 5 theme: "Sign-in to an engine, and engine CLIs that change"
+    (v0.1.14, v0.1.101): the levels depend on the engine version.
+  - Reason: the person sees only the levels that the engine applies, and
+    no turn waits up to 300 s for a request that does nothing.
+  - Options: (a) follow the Hermes driver: a fixed list on the driver, and
+    the request on each turn. (b) The list from the session's config options,
+    the request only on a change (recommended). (c) A fixed list, and the
+    request only on a change.
+  - Ours: `crates/bot-engine/src/acp/` (the session options and the
+    applied value), and the capability flag `effort_levels` of the driver
+    (`AGENTS.md`: a capability flag, not a driver name).
+  - Importance: low.
+
+- **P1805 (plan, step 9, with P1320, P1440 and P508). Each driver names
+  the places of its sign-in, and a contract test fails a driver that names
+  none.** P1320 binds the listed places by engine kind. This proposal makes
+  the list complete. The `Driver` trait has a required method that returns the
+  sign-in files and folders of the engine. The bot box hides the sign-in
+  places of every other driver. A driver with no sign-in of its own
+  returns an empty list on purpose, and its test says why.
+  - Problem in the reference: the box hides only the files of the table
+    `ENGINE_FOLDERS` (`server/engine-homes/layout.ts:66-78`;
+    `server/bot-box/sign-in-masks.ts`). Commit `c241ac559c` (v0.1.200)
+    adds Qoder, which keeps its sign-in in `~/.qoder/.auth/user`
+    (`server/drivers/acp/qoder.ts:7-9`), and adds no row to the table.
+    Other engines have no row either, for example Hermes, MiniMax Code,
+    Kiro, Cline and Devin. Devin counts its file `credentials.toml` as a
+    sign-in (`server/drivers/acp/devin.ts:40`, `:43`). The list is not
+    complete: the complete read of batch 26 did not check each driver. So the box of
+    another engine is not kept away from these files. Inferred from the
+    code, not run. Hermes keeps a provider key in `config.yaml` under
+    `HERMES_HOME`, or under a home of the harness
+    (`server/drivers/acp/hermes.ts:73-89`). Whether the box of another
+    engine can read that file is not checked. The release note of v0.1.181 says: "each bot reaches
+    only its own AI account's sign-in".
+  - Section 5 theme: "A secret or an access right in the wrong place"
+    (v0.1.19, v0.1.92, v0.1.181).
+  - Reason: a new engine cannot ship without a guard on its sign-in
+    places.
+  - Options: (a) follow the reference: one table that a person keeps up to
+    date. (b) A required method on the `Driver` trait, and a contract test
+    (recommended). (c) The box shows no part of the home folder, and each
+    driver names what its own box gets.
+  - Ours: `crates/bot-engine/src/driver.rs` (the method), the box of step
+    9, and one contract test for each driver.
+  - Importance: medium.
+
+### New facts for existing proposals (`3597bf62b6`)
+
+- **P499:** Qoder counts as signed in when `QODER_PERSONAL_ACCESS_TOKEN`
+  has a value or the file `<config dir>/.auth/user` exists. It does not
+  open the file (`server/drivers/acp/qoder.ts:37-39`). So an expired
+  sign-in shows as signed in until `session/new` refuses with -32000
+  (`:48-52`). Pi always shows `authenticated: true`
+  (`server/drivers/pi.ts:634-663`).
+- **P507:** the capability `subagents` is
+  `driverKind === "claudeAgent"` (`server/runtime/capabilities.ts:66`,
+  commit `3ae5232968`).
+- **P508:** the reference adds a deny entry for one name. The token of
+  Qoder passes only into a spawn of a driver that lists it in
+  `credentialEnv` (`server/bot-box/env.ts:65-67`, `:104-108`;
+  `server/drivers/acp/core.ts:335-347`). The prefix `QODER_` still admits
+  the other Qoder variables into the box of each engine (`env.ts:52`).
+  Our allow list for each driver gives the same result with no deny
+  list.
+- **P1714, P61 and P508:** the key lookup of an added OpenAI-compatible
+  server is now `server/drivers/openai-compat.ts:238-246` (the cites
+  `:227-237` of the table of `54a74441f` and `:233-240` of the facts of
+  `741b0e8684`), with the same behaviour for the default key variable.
+- **P501:** `inUseRefusal` is now `server/routes/instances.ts:133-145`,
+  used at `:618` and `:712`. `busyProviderSelections` is `:130`. Commit
+  `372ee8c9fb` (v0.1.201) lets a phone that is paired to the owner's
+  computer add, rename, hide and remove accounts, by its commit message.
+  Not read here.
+- **P1435 (from the complete read):** a new built-in engine reaches a
+  saved config only when that config has a product engine, and only when
+  no saved entry has the same id (`server/config.ts:1103-1108`). Qoder
+  gets the id `qoderCli`, so that a saved custom engine with the id
+  `qoder` keeps its own driver (commit message of `c241ac559c`, not
+  checked). This supports P1435: the ids of the engines are data.
+- **P1757:** the 409 of the Claude update is now
+  `server/routes/instances.ts:564`.
+- **P1759:** the start refusal is now `server/index.ts:8457`. The person
+  waits clear a stale flag at `server/host/person-waits.ts:175-184`.

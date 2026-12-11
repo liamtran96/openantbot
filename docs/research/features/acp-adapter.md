@@ -20,6 +20,12 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   Updated on 2026-12-07 to commit `741b0e8684` (after v0.1.198). The
   section "Changes up to `741b0e8684` (after v0.1.198)" gives the changes
   of the range `68e42e6e61..741b0e8684` that touch this file.
+  Updated on 2026-12-08 to commit `551b3a887f` (after v0.1.199). The
+  section "Changes up to `551b3a887f` (v0.1.199 and after)" gives the
+  changes of the range `741b0e8684..551b3a887f`. Updated on 2026-12-11 to
+  commit `3597bf62b6`, the tag v0.1.201. The section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" gives the changes of the range
+  `551b3a887f..3597bf62b6` that touch this file.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -435,7 +441,8 @@ commit changes the version check of the core.
   channels and older apps read it (commit message of `1257c5152e`).
 - **The engine count.** The core has 17 adapters again: MiniMax Code is
   new (`server/drivers/acp/minimax-code.ts`, commit `38138f8d0e`). Cursor
-  is not one of them.
+  is not one of them. (Changed in v0.1.200: 18 adapters, with Qoder. See
+  the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
 
 Cited lines of the section of v0.1.197 that move by `741b0e8684`:
 `version-probe.ts:8-47` is now `:9-52`, and `version-probe.ts:35-38` is
@@ -473,6 +480,53 @@ change what an adapter record can declare. The detail is in
   | `custom-model-catalog.ts:131, 293` (the temporary folder). At `741b0e8684` it was `:134`, `:303` | `:137`, `:331` |
   | `custom-model-catalog.ts:12-16` (limits) | no change |
   | `antigravity.ts:251` (`skipsAuthenticate`). At `741b0e8684` it was `:267` | `:274` |
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Lines are at `3597bf62b6` (the tag v0.1.201, 2026-12-10). The tag v0.1.200
+is `a475ee0999`. The file `core.ts` keeps 1514 lines, because the two
+commits that touch it change lines in place. Three commits change what an
+adapter record can declare or what it gets. The detail is in
+[`acp-core.md`](acp-core.md) and
+[`acp-engine-details.md`](acp-engine-details.md), each in its section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+
+- **The engine count.** The core has 18 adapters in `server/drivers/acp/`:
+  Qoder is new (`server/drivers/acp/qoder.ts`, commit `c241ac559c`). It is
+  a record of data and small hooks, like MiniMax Code. It adds no hook to
+  the core.
+- **`credentialEnv` now also reaches the bot box** (commit `c241ac559c`).
+  The core gives each spawn of the adapter the declared keys that are on
+  the list `BOX_ENV_OWN_ENGINE_ONLY` (`core.ts:353`, `:529`, `:1422`;
+  `server/bot-box/env.ts:65-67`, `:104-108`). Only the Qoder token is on
+  that list. The hook `resolveModels` gets this list as its `allowEnv`
+  argument, and the shared discovery takes it as the option `allowEnv`
+  (`custom-model-catalog.ts:35-36`, `:230`).
+- **The hook `clientReadRoots` has a second argument** (commit
+  `b63feddff4`): `{ instanceId, sessionId }` (`core.ts:206`, `:554`).
+  Antigravity uses it to add the output folder of the current session
+  (`server/drivers/antigravity.ts:228-231`).
+- **Hermes declares `effortLevels`** (commit `0b5415795b`,
+  `server/drivers/acp/hermes.ts:424`). It sends the effort itself, in
+  `configureSession` (`:485-492`). The core adds nothing for it.
+- **This file's Cursor record does not change.** The Cursor adapter stays
+  removed.
+- **Commit `8eaaa78b87`** changes only a test of the core
+  (`server/acp-shutdown.e2e.test.ts`). It does not change this file.
+- **Cited lines that move.** The new line is checked by its text.
+
+  | Cite (at `551b3a887f`) | At `3597bf62b6` |
+  |---|---|
+  | `custom-model-catalog.ts:131` (`discoverAcpModels`) | `:133` |
+  | `custom-model-catalog.ts:128-328` (the discovery session) | `:130-330` |
+  | `custom-model-catalog.ts:248` (`clientCapabilities`) | `:250` |
+  | `custom-model-catalog.ts:102-117` (id and label checks) | `:104-119` |
+  | `custom-model-catalog.ts:137`, `:331` (the temporary folder) | `:139`, `:333` |
+  | `custom-model-catalog.ts:43-45`, `:265-268` (`lateCatalogMs`) | `:45-47`, `:267-270` |
+  | `custom-model-catalog.ts:12-16` (limits) | no change |
+  | `antigravity.ts:274` (`skipsAuthenticate`) | `:277` |
+  | `antigravity.ts:231` (`steer`) | `:234` |
+  | `antigravity.ts:93`, `steer.ts:30-32`, `capabilities.ts:20`, `kiro.ts:63` | no change |
 
 ## 2. Files read completely
 

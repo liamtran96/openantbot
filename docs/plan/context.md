@@ -6,7 +6,8 @@ The proposals from the research file
 `238f2c67e`, `54a74441f`, on 2026-12-03 `eb9059671` (the tag v0.1.193),
 and on 2026-12-05 `26a102f16` (the tag v0.1.195). Updated on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195: only the changes of
-`eb9059671..26a102f16` are read). The steps, the pull requests and the
+`eb9059671..26a102f16` are read. Later updates read `741b0e8684`,
+`551b3a887f` and, on 2026-12-11, `3597bf62b6`, the tag v0.1.201). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -642,3 +643,117 @@ Each line of the reference here is at `551b3a887f` (upstream main,
   - Source: `server/system-prompt.ts:138-139`, `:188-191`;
     `server/index.ts:2881`, `:2917`, `:2928`, `:8216`, `:8222`, `:9440`,
     `:9987`, `:9991`.
+
+## New facts and proposals from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line of the reference here is at `3597bf62b6` (the tag v0.1.201,
+2026-12-10). The research file has the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". The labels P1801 and P1802 are
+temporary. The main session gives the P-numbers.
+
+- **P251 (each call books its usage).** Since v0.1.200 the fold summary on
+  a Claude bot runs with a one-line system prompt and no tools
+  (`server/drivers/claude-background.ts:11`, `:26-27`;
+  `server/drivers/claude.ts:1654`, `:1761`). The commit text gives about
+  2,500 tokens that each call no longer sends. The call on the bot's own
+  engine is still not booked (`server/side-jobs.ts:337`). So the person
+  did not see that cost before, and does not see the saving now. The
+  reason for P251 stays.
+- **P250 and P1269 (capabilities, not driver names).** Two more rules read
+  the driver kind at `3597bf62b6`: the capability `subagents` is
+  `driverKind === "claudeAgent"` (`server/runtime/capabilities.ts:66`),
+  and the new Qoder engine is one more row of the `ENGINES` table
+  (`:38`) and of `ENGINE_PROCESS_KINDS` (`server/engine-memory.ts:60-61`). This is more evidence for both proposals.
+- **P1480 (a roster change is a note).** Pi now does the same as Codex. The
+  key of a kept pi process uses the stable half without the roster
+  (`server/drivers/pi-launch.ts:95`), and a roster change goes as a note
+  in the message (`server/drivers/pi-prompt.ts:24`). So the rule of P1480
+  is for each driver that keeps the stable half in its engine session, not
+  for Codex only.
+- **The stable half in the system prompt of the engine.** Pi now gets the
+  stable half as its system prompt (`--append-system-prompt`,
+  `server/drivers/pi-launch.ts:106-111`). The message carries only the
+  volatile note (`server/drivers/pi-prompt.ts:18-26`). After 24 turns with
+  no note, the volatile half goes again, not the whole prompt (`:9`). Our
+  `bot-core` gives each driver the two halves, and the driver puts the
+  stable half where its engine keeps it out of the history.
+- **P255 (keep-warm).** The fork of a keep-warm ping or an idle summary
+  keeps the settings of the turn, with the new skill listing
+  (`server/drivers/claude.ts:1053-1058`;
+  `server/drivers/claude-keepwarm.ts:62-68`, `:158`). So the prefix still
+  matches the cache of the turn. When we port keep-warm, the fork takes
+  each setting that changes the request prefix from the turn.
+- **P1479 (a tool call after Stop is stored).** Still true at
+  `3597bf62b6`. The driver hides the assistant frames after Stop and adds
+  their tool calls to `unshownTools` (`server/drivers/claude.ts:1169-1173`,
+  was `:1146`, `:1158-1161`). A question after Stop gets the "turn ended"
+  answer (`:961`; `server/drivers/claude-asks.ts:27`, `:51`). Since
+  `3ae5232968` a subagent frame after Stop is not shown either
+  (`server/drivers/claude.ts:1160`).
+- **P1771 (one builder).** Still true at `3597bf62b6`. The lines moved: the
+  preview `server/index.ts:2892`, `:2928`, `:2939`. The normal turn
+  `:8205`, `:8211`. The room member turn `:9436`, `:9983`, `:9987`.
+  `computerPrompt` is at `server/system-prompt.ts:189-191`.
+  `SIGN_IN_PROMPT` is 2,586 bytes, measured by script at
+  `server/system-prompt.ts:140`. The budget pin is 2,552, with 2% of room
+  (`server/turn-prompt-budget.test.ts:75`, `:109`).
+
+- **P1801 (plan, step of P247, `bot-core`, with P1771). One place
+  decides the format of a reply.** Our prompt builder has one part for the
+  format of a reply: length, lists, tables and code. The reply style of
+  the bot selects the text of that part. The other parts, such as the
+  reply habits and the widget rule, do not state a format. A test builds
+  the prompt for each reply style and checks that each format rule is in
+  it one time.
+  - **Problem in the reference:** three texts of one system prompt give
+    different format rules.
+    - The new habit says "bullets for several points or steps; a table
+      only when comparing things" (`server/reply-habits.ts:6`, commits
+      `691ffdfe95` and `2cdae81346`, v0.1.201).
+    - The conversational reply style says "Use plain text with no
+      headings, bullet lists, tables or bold unless the person asks for
+      them or the content truly needs them"
+      (`server/system-prompt.ts:76`).
+    - The widget rule says that numbers across items go in a chart, "then
+      one sentence, never a table of the same data" (`:341`).
+    - The habits come last in each prompt, after the reply style
+      (`:102-110`). So a conversational bot reads two rules about lists
+      and tables, and the model chooses. No test checks the result.
+    - No release problem of section 5 of `changelog.md` names this case.
+      This is a judgment call. The cost is in "Usage and cost numbers",
+      because each rule is in the stable half of each turn.
+  - Why: one owner of the format gives one rule for each style. A new
+    rule cannot disagree with an old one in another part.
+  - Options:
+    - (a) Follow the reference: the habits and the style each state
+      their own rules.
+    - (b) This proposal: one format part that the reply style selects.
+  - Test: build the prompt with the conversational style and with the
+    default style. Each has the rule about lists one time, and the two
+    rules differ.
+  - Source: `server/reply-habits.ts:1`, `:6`;
+    `server/system-prompt.ts:76`, `:102-110`, `:341`;
+    `server/system-prompt.test.ts:616-622`.
+- **P1802 (plan, step of P247 and step 9, `bot-core` and `bot-engine`).
+  A one-off summary call has a short system prompt and no tools.**
+  Follows the reference. The runtime asks an engine for the summary of a
+  fold. That request carries one short instruction as its system prompt
+  and an empty tool list. Some engines send their own agent prompt by
+  default. Their driver replaces that prompt for such a call. Some
+  engines make side calls of their own, such as a session name. Their
+  driver turns these calls off when the engine has a setting for it.
+  - Why: follows the reference. Before v0.1.200, each Claude one-off call
+    (a thread title, a fold summary, a side question) sent the agent
+    prompt of Claude Code. The commit text gives about 2,500 tokens for
+    it. A new thread also sent two naming calls (commit `03a0dc19fc`). The summary
+    has its own instructions, so that prompt was cost with no use. Theme
+    "Usage and cost numbers corrected". A judgment call for our port: the
+    summary request of P247 is a type with no field for tools, so a
+    driver cannot add them.
+  - Test: with the fake driver, a fold records one summary request. Its
+    system prompt is less than 200 bytes, and its tool list is empty.
+  - Source: `server/drivers/claude-background.ts:9-11`, `:17-31`;
+    `server/drivers/claude-background.test.ts:6-11`;
+    `server/drivers/claude-session-naming.ts:1-5`;
+    `server/drivers/claude.ts:126`, `:1654`, `:1761`;
+    `server/side-jobs.ts:111`, `:337`.
