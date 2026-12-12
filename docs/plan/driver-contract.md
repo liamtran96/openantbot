@@ -14,7 +14,8 @@ Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
 - **Steps:** 3, 4, 5, 7, 8, 9, 10 (P1198, P1218).
-- **State:** P52 is decided (D22, 2026-11-23). The others are open.
+- **State:** P52 is decided (D22, 2026-11-23). P53 to P56, P59 and P60 are
+  decided (D28, 2026-12-12). P57 and P58 are deferred. The others are open.
 - **The main finding:** the reference has no capability flag for
   streaming, interrupt or approvals. Each of its drivers must stream, must
   take a stop and must answer a request (`server/contracts.ts:255-323`).
@@ -22,35 +23,14 @@ this file.
 
 ## Proposals
 
-- **P53 (step 3). `interrupt(thread, turn)` requires a `TurnId`.**
-  - Why: a late Stop can stop the next turn. Claude, Codex, pi and ACP
-    ignore the id. Only the chat driver checks it. This takes P35 down to
-    the trait.
-  - Source: research 8.2. `claude.ts:1963`, `codex.ts:1551-1553`,
-    `pi.ts:563-568`, `acp/core.ts:1572` (`:1534` at `ed8cb7278`), `openai-chat.ts:961-966`.
-  - Changes: PR 3.3.
-- **P54 (step 3). A typed busy refusal, and a busy slot that is taken before
-  the first `await`.** An entry API of a map, or a guard that frees the slot
-  on `Drop`.
-  - Why: the compiler refuses the race. Five drivers throw the same untyped
-    text. In ACP and Claude, awaits come between the check and the write.
-  - Source: research 8.3. `acp/core.ts:922` (`:868` at `ed8cb7278`), `claude.ts:951`,
-    `codex.ts:408`, `pi.ts:413`, `openai-chat.ts:518`.
-  - Changes: PR 3.2 (`DriverError::Busy`), PR 3.4 (the fake keeps the slot).
-- **P55 (step 3). One meaning of `send_turn`.** `Ok` when the engine took
-  the prompt. `Err(NotStarted)` when no work was done. After `Ok`, a failure
-  comes only as events, never as both. `NotStarted` has no made-up id.
-  - Why: Codex returns before the process starts. pi emits `turn.completed`
-    and also throws. The reference makes ids that belong to no turn.
-  - Source: research 8.4. `codex.ts:1394`, `pi.ts:856-862`,
-    `index.ts:8399`, `engine-memory.ts:893`, `index.ts:8325`.
-  - Changes: PR 3.2, PR 3.3 (the doc comment of `send_turn`).
-- **P56 (step 3). A stop always ends with `Outcome::Interrupted`.**
-  - Why: pi and ACP report `ok: true, "cancelled"`, and Claude reports
-    `ok: false, "interrupted"`. D20 already has the enum. The contract test
-    (P60) checks it.
-  - Source: research 8.5. `pi.ts:567`, `claude.ts:1654`.
-  - Changes: PR 3.3 (doc comment), P60.
+- **P53: decided.** Accepted on 2026-12-12: D28.
+
+- **P54: decided.** Accepted on 2026-12-12: D28.
+
+- **P55: decided.** Accepted on 2026-12-12: D28.
+
+- **P56: decided.** Accepted on 2026-12-12: D28.
+
 - **P57 (step 3). One `Capabilities` struct, and each field has a reader.**
   No getter, and no second table by driver name. With `serde`, the window
   sees the same struct.
@@ -61,6 +41,8 @@ this file.
     `runtime/capabilities.ts:17-49`, `level.test.ts:67-86`,
     `registry.ts:542-558`.
   - Changes: PR 3.2.
+  - **Deferred on 2026-12-12 to the first step that reads a flag (D22).**
+
 - **P58 (step 3). An optional method exists only with its flag.** For
   example `fn steer(&self) -> Option<&dyn Steer>`.
   - Why: the compiler refuses a flag without its method. The host checks
@@ -70,26 +52,12 @@ this file.
     `Composer.tsx:153-157`.
   - Changes: a rule in the doc comment of the trait (PR 3.3). Steer comes
     later.
-- **P59 (step 3). A fake driver that obeys the contract.** It uses the
-  `TurnId` of the request, emits a script of events in order, keeps a busy
-  state for each thread, and refuses calls after dispose.
-  - Why: the reference fake returns `"fake-turn"` for each turn and emits
-    nothing, so it cannot test turn ids or the busy rule.
-  - Source: research 8.8. `fake-driver.ts:79`.
-  - Changes: PR 3.4.
-- **P60 (steps 3 and 5). One contract test for all drivers.** A function
-  `driver_contract(make_driver)` checks:
-  - the events end with one `turn.completed`
-  - a stop gives `Interrupted`
-  - a stop with no turn is `Ok`
-  - a second turn on a thread gets the busy refusal
-  - a call after dispose gets a refusal.
+  - **Deferred on 2026-12-12 to the step of steer (with P34).**
 
-  It runs on the fake in step 3 and on the chat driver in step 5.
-  - Why: the reference repeats tests for each family of drivers, and never
-    tests some methods.
-  - Source: research 8.9 and section 6.
-  - Changes: a new PR in step 3, and one line in PR 5.4.
+- **P59: decided.** Accepted on 2026-12-12: D28.
+
+- **P60: decided.** Accepted on 2026-12-12: D28.
+
 - **P6 extended (step 3). More waits with no limit.** No new number. The
   `Deadline` type of P6 also covers these waits of the reference:
   `pi.ts:793` (`Infinity`), `turn-dispatch-guard.ts:16`,

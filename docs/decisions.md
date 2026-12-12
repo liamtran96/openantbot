@@ -650,17 +650,18 @@ entry was written. Verify them before relying on them.
     event for a tool call. The tool steps must extend it.
   - The error codes are a first list. Step 7.6 shows what the window needs.
   - JSON field names are snake_case. The reference uses camelCase.
-- **References** (reference project, read on 2026-11-23; the full notes are
+- **References** (reference project, read on 2026-11-23, lines checked again at
+  `1ee770d41a` on 2026-12-12; the full notes are
   in [`research/turn-flow-comparison.md`](research/turn-flow-comparison.md)):
-  - `packages/phone-protocol/src/runtime-events.ts:24-38`: the base of each
-    event. `:52-200`: the union.
-  - `server/drivers/openai-chat.ts:581`, `:656`, `:746-747`, `:904-909` and
-    `:923-926`: the events of the chat driver, in order.
-  - `server/drivers/openai-chat.test.ts:816`: after a failure, the last event
+  - `packages/phone-protocol/src/runtime-events.ts:24-40`: the base of each
+    event. `:42-250`: the union.
+  - `server/drivers/openai-chat.ts:527`, `:601`, `:540` (sent at `:711-712`),
+    `:898` and `:913-916`: the events of the chat driver, in order.
+  - `server/drivers/openai-chat.test.ts:865`: after a failure, the last event
     is `turn.completed` with `ok: false`.
-  - `server/index.ts:6382-6384`: the server stores the reply from
+  - `server/index.ts:6349-6351`: the server stores the reply from
     `item.completed`.
-  - `src/state/live-reply.ts:88`: the window draws `assistant_text` only.
+  - `src/state/live-reply.ts:183`: the window draws `assistant_text` only.
 
 ## D21. One plan file for each researched feature
 
@@ -854,8 +855,9 @@ entry was written. Verify them before relying on them.
     item then changes nothing.
 - **Why:** an engine uses an identifier such as `m1` again in each turn.
   The reference keeps the identifier of the engine in the scope of its turn
-  (`server/harness/text-items.ts:19-21`). Since v0.1.194 it finds a row by
-  thread, turn and item (`research/features/event-bus-fold.md`).
+  (`server/harness/text-items.ts:19-21`). Since v0.1.194 it finds a tool row by
+  thread, turn and item (`server/host/tool-turn-messages.ts:28-34`). It
+  finds no text row by item.
 - **Better than the reference:** in the reference `itemId` is optional on
   each event (`packages/phone-protocol/src/runtime-events.ts:33`). It
   stores a second row for a second `item.completed`, and it keeps a code
@@ -866,7 +868,8 @@ entry was written. Verify them before relying on them.
   (the first form of step 2).
 - **References** (reference project at `1ee770d41a`):
   `packages/phone-protocol/src/runtime-events.ts:33`, `:134`, `:139`;
-  `server/harness/text-items.ts:19-21`.
+  `server/harness/text-items.ts:19-21`; `server/index.ts:6349-6351` and
+  `server/store.ts:1116` (each `item.completed` stores a new row).
 
 ## D27. A cut reply is kept and marked partial
 
@@ -884,19 +887,150 @@ entry was written. Verify them before relying on them.
     the driver does not fail the same reply.
   - A turn that stops before the first text has no `item.completed`.
 - **Why:** in the reference, the person sees the words of a cut reply
-  vanish (`src/state/live-reply.ts:78-80`, `research/features/chat-streaming.md`
-  8.8). For some cuts, the reference sends the reply as complete and then
-  an error (`plan/chat-streaming.md`, P5).
+  vanish (`src/state/live-reply.ts:207-209`, test
+  `src/state/live-reply.test.ts:99-118`; `research/features/chat-streaming.md`
+  8.11). For some cuts, the reference sends the reply as complete and then
+  an error (`server/drivers/openai-chat.ts:711-712`, then `:730` or
+  `:734-735`; `plan/chat-streaming.md`, P5;
+  `research/features/chat-streaming.md` 8.8).
 - **Not the same as the flag of the reference:** the reference has a
   `partial` flag on `runtime.error`. It says that a step of the turn failed
   or was not allowed (`packages/phone-protocol/src/runtime-events.ts:235`,
   `:239`). D20 does not take that flag. Our `partial` is on
   `item.completed`, and it says that the text of the reply is not complete.
 - **Alternatives:** option b of P5. No `item.completed`, and the window
-  removes the live text, as the reference does. A `partial` field that is
+  removes the live text, as the reference does for one reply. A chain of
+  continued pieces keeps the pieces that finished
+  (`server/drivers/openai-chat.ts:876`). A `partial` field that is
   only in the JSON when it is `true` (a helper function, and the field is
   not visible in most JSON).
 - **Not changed (P736):** the `code` of `runtime.error` stays the enum of
   D20: `setup`, `engine_failed`, `internal`. A text key for the window can
   come later as an optional field. P736 stays open in
   [`plan/localization.md`](plan/localization.md).
+
+## D28. The rules of the `Driver` trait
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (the author accepted the recommendations for step 3)
+- **What:**
+  - **The runtime makes the turn id (P2).** `TurnRequest` has a mandatory
+    `turn_id`. `send_turn` returns only the events, not an id.
+  - **A stop names its turn (P53).** `interrupt` takes a `ThreadId` and a
+    mandatory `TurnId`. A stop for a turn that does not run does nothing and
+    returns `Ok`.
+  - **`interrupt` only asks (P8).** It asks the engine to stop and returns at
+    once. The last event of the turn tells how the turn ended. A person's
+    Stop goes only through `interrupt`. A reader that drops the events only
+    says "nobody reads". The code that drops them records the end of the
+    turn.
+  - **Each stop ends the turn (P56, P65).** After `interrupt`, the events end
+    with `turn.completed` and the outcome `interrupted`, within a time
+    limit, also when the engine does not stop. A driver must never leave a
+    turn with no last event.
+  - **Typed refusals with a code (P54, P55, P9).** `send_turn` returns
+    `Err(DriverError)` when no turn started. Each variant has a fixed code
+    for the window: for example `busy` (a turn of this thread runs),
+    `setup` (a setting is absent or wrong) and `not_started` (the engine did
+    not take the prompt). `Ok` means that the engine took the prompt. A
+    driver never returns `Ok` and then refuses the same turn.
+  - **`turn.started` waits for the engine (P55).** A driver sends
+    `turn.started` only after the engine took the prompt. Before that, it
+    can still return a refusal.
+  - **"Not started" only when the engine is gone (P454).** A driver says
+    `not_started` only when no part of the turn runs any more.
+  - **The fake driver obeys these rules (P59).** It uses the turn id of the
+    request, refuses a second turn of the same thread with `busy`, and
+    stops on `interrupt`. One contract test can run on each driver (P60).
+- **Why:** each rule closes a problem of the reference at `1ee770d41a`:
+  - The chat driver sends `turn.started` before it returns the turn id
+    (`server/drivers/openai-chat.ts:527`, `:920`).
+  - The turn id of a stop is optional (`server/contracts.ts:326`). The
+    Claude driver stops any turn of the thread (`claude.ts:1724`), and the
+    person's Stop gives no id (`server/index.ts:2246`). So a late stop can
+    stop the next turn. The chat and ACP drivers check the id when they get
+    one (`openai-chat.ts:952`, `acp/core.ts:1474`).
+  - A stop ends with `"cancelled"` in two drivers (`pi.ts:290`,
+    `acp/core.ts:1323`) and with `"interrupted"` in the others. Host code
+    must accept both words.
+  - A stop of pi has no time limit, so a turn can have no last event
+    (`pi.ts:252`). ACP gives a stop 5 s (`acp/core.ts:1039-1041`).
+  - All drivers refuse a busy thread with plain text
+    (`openai-chat.ts:464`, `claude.ts:674`, `codex.ts:408`,
+    `acp/core.ts:857`). The general error handler drops the codes
+    `thread_busy` and `thread_limit` (`server/index.ts:14470-14476`).
+  - Some drivers return before the engine took the prompt
+    (`codex.ts:1381-1382`, `claude.ts:1547-1555`). pi can settle a turn and
+    also throw (`pi.ts:540-545`). The host makes up turn ids for refusals
+    (`server/index.ts:8266`).
+  - `interrupt` has two meanings: the chat driver waits for the end
+    (`openai-chat.ts:953-954`), and the Claude driver returns at once and
+    stops the process later (`claude.ts:1560-1583`).
+  - The fake driver returns `"fake-turn"` and does nothing on a stop
+    (`server/testing/fake-driver.ts:79-80`).
+- **Not in step 3:** the reasons of `not_started` (P453), the stop sequence
+  of a process (P66, P67), the wire form of "the stop was not confirmed"
+  (P65), capability flags (P57, P58, D22) and time limits on other waits
+  (P6). Each has a later step in `plan/README.md`.
+- **References:** the four check reports of 2026-12-12 read the reference at
+  `1ee770d41a`. The proposals are in `plan/driver-contract.md`,
+  `plan/chat-turns.md`, `plan/engine-process-lifecycle.md` and
+  `plan/recovery-and-pausing.md`.
+
+## D29. A driver gives the events of a turn through a channel
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (the author). Check it again at step 5.
+- **What:** `send_turn` returns the receiving end of a bounded `tokio`
+  channel (`tokio::sync::mpsc::Receiver<Event>`). The driver sends each
+  event into the channel. After `turn.completed`, the driver drops its end,
+  and the reader gets `None`.
+- **Why:**
+  - The reference also pushes each event to a listener
+    (`server/contracts.ts:348`, `onEvent`). A channel pushes too, so the
+    port stays close to the reference.
+  - The channel has a fixed size. When the reader is slow, the driver waits.
+    The memory does not grow.
+  - When the reader drops its end, the next send fails. Then the driver
+    knows that nobody reads (P8).
+  - It needs no new crate and no `Pin` or `poll`. A test reads the events
+    with one loop: `while let Some(event) = rx.recv().await`.
+- **Alternatives:** return a `Stream`. The HTTP library of step 5 gives a
+  `Stream`, so a driver could change it directly. But to write a `Stream`
+  needs `Pin` and `poll`, or an extra crate, and the fake driver and each
+  test get longer.
+- **Open risks:** the chat driver of step 5 must copy the HTTP `Stream` into
+  the channel with a background task. If that code is long, or if errors or
+  a stop are hard to handle in it, change `send_turn` to return a `Stream`
+  at step 5. Before step 7, only the fake driver, the tests and the chat
+  driver use the trait, so the change is small then. After step 7 it costs
+  more. A channel can also become a `Stream` with `ReceiverStream` of
+  `tokio-stream`.
+
+## D30. An async method of the `Driver` trait returns a boxed future
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (the author)
+- **What:** `send_turn` and `interrupt` return
+  `Pin<Box<dyn Future<Output = ...> + Send + '_>>`, through one type alias.
+  The trait is `Send + Sync`. We do not use the `async-trait` crate.
+- **Why:** the registry of step 4 keeps drivers as `dyn Driver`. A trait with
+  `async fn` cannot be a trait object (error E0038, checked on rustc 1.94.1).
+  A boxed future works with the standard library only.
+- **Alternatives:** the `async-trait` crate (one more dependency that writes
+  the same box for us).
+
+## D31. The fake driver is a module that tests always compile
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (the author)
+- **What:** `bot-engine` has `#[cfg(any(test, feature = "fake"))] pub mod
+  fake;` and a feature `fake = []`. Its tests are unit tests in the crate.
+  Another crate turns on the feature as a dev-dependency. The module moves to
+  `bot-testkit` when that crate exists (D8).
+- **Why:** with only `feature = "fake"`, `cargo test --workspace` and
+  `cargo clippy --all-targets` do not compile the module in step 3, because
+  no crate turns the feature on. Its tests then do not run, and nobody sees
+  it.
+- **Same as the reference:** one shared fake driver for the tests
+  (`server/testing/fake-driver.ts`).

@@ -36,8 +36,8 @@ facts at `3597bf62b6` for proposals that exist" list what this changes
 here.
 
 - **Steps:** 3, 9, 10.
-- **State:** all open. Decide P65, P66 and P67 before step 3 is typed,
-  because they change the `interrupt` method of the `Driver` trait.
+- **State:** P65 is partly decided (D28, 2026-12-12). P66 and P67 are
+  deferred to step 9. The others are open.
 - **The main finding:** the reference has four different stop sequences
   and no single rule for a stop that it cannot confirm. A stop of a process
   tree returns `true` or `false`, and `true` can mean "never started"
@@ -62,6 +62,8 @@ here.
     `server/drivers/codex.ts:681-686`, `server/drivers/codex-process.ts:80-87`,
     `server/index.ts:2243`.
   - Changes: D22 (a sentence on the time limit), PR 3.3. Related: P35, P56.
+  - **Partly decided on 2026-12-12 (D28): each stop ends with `turn.completed` within a time limit. Open: the wire form of "the stop was not confirmed" (a new outcome, or `failed` with an error). Decide it by step 9.**
+
 - **P66 (steps 3 and 9). A tree stop returns an enum:** `Gone`,
   `NotConfirmed { survivors }`, `NeverStarted`.
   - Kind: better than the reference.
@@ -76,6 +78,8 @@ here.
     root exited while its children still run.
   - Source: `server/procs.ts:604-618`, `:609`, `:670`.
   - Changes: step 9. PR 3.3 uses it if P65 needs an outcome from `interrupt`.
+  - **Deferred on 2026-12-12 to step 9. `interrupt` only asks (D28), so the result of a tree stop does not cross the trait.**
+
 - **P67 (step 9). One stop sequence for all drivers:** the protocol
   interrupt, the end of input, SIGTERM, then SIGKILL. A driver gives only
   its protocol message and the time of each step.
@@ -101,6 +105,8 @@ here.
     thread waits for it (`server/drivers/acp/core.ts:387-397`, `:421-423`,
     `:1058-1064`). Antigravity joined this path in `be32e53f6` because of
     an MCP bearer fix, not because of its stop. See P1215.
+  - **Deferred on 2026-12-12 to step 9.**
+
 - **P68 (step 9). A process group on Linux and macOS, a Job Object on
   Windows.**
   - Kind: follows the reference on Linux and macOS. Better on Windows.

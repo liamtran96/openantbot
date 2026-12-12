@@ -47,6 +47,22 @@ asked.
   it correct". The steps are 6 and 7 of "How to run a batch" in
   [`docs/research/progress.md`](docs/research/progress.md).
 
+### Explain a choice in plain words, with its real reason (2026-12-12)
+
+When you ask the author to decide, explain in short, plain sentences (the
+`asd-ste100` skill), one idea at a time. Give the real reason for each
+recommendation and its cost, not only "it is the simplest".
+
+- **Why:** the author got a list of 20 proposals with their numbers and
+  said: "i dont really understand what do u mean?", then "please use
+  /asd-ste100 for better and understanding". For the channel of D29 the
+  author said: "just because it is the simplest way so you choose it".
+- **How:** start with what the part does, in one or two sentences. Give one
+  rule for each recommendation, with its reason and the problem of the
+  reference that it avoids. Name the alternative and its cost. Put the
+  deferred items in one short line. A choice that we will check again later
+  gets a note in the plan of that later step.
+
 ### Follow the reference, and raise each improvement (2026-11-23)
 
 The reference source is the default design. Do what the reference does. When

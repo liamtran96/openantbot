@@ -8,7 +8,7 @@ becomes a decision, a pull request or a choice, and its text leaves this
 file.
 
 - **Steps:** 2, 3, 7, 8, 14.
-- **State:** open. No proposal is decided.
+- **State:** P2, P8 and P9 are decided (D28, 2026-12-12). P6 is deferred. The others are open.
 - **Updated on 2026-12-02 to reference commit `54a74441f`** (v0.1.190).
   New proposals: P1107 to P1110, in the section "Proposals of v0.1.190". P3
   and P6 have new facts. The labels P1107 to P1110 are labels of batch 17. The
@@ -34,15 +34,7 @@ file.
 
 ## Proposals
 
-- **P2 (step 3). The runtime makes the turn identifier.** The runtime makes the
-  `TurnId` before it calls the driver, and puts it in `TurnRequest`.
-  - Why: less code. In the reference the driver makes the identifier, and
-    events can arrive before the server knows it. The server needs a
-    quarantine, a registry of early completions and 4,096 retired
-    identifiers.
-  - Source: `chat-turns.md` 8.1. `server/turn-dispatch-guard.ts:23-162`,
-    `server/index.ts:2303`, `:8370-8375`.
-  - Changes: PR 3.3, PR 7.2, a line in D17.
+- **P2: decided.** Accepted on 2026-12-12: D28.
 
 - **P3 (step 2). The thread is the unit of "busy".** Change D8 "One turn per bot at a
   time" to "one turn per thread at a time". The bot has no busy flag. The
@@ -77,21 +69,11 @@ file.
     (`server/decider/turn-effort.ts:7` at `54a74441f`). The release after
     a room time-out still has no limit (`server/index.ts:10247-10250`).
     P1108 gives it one.
+  - **Deferred on 2026-12-12 to step 5 or 7. Step 3 has no wait of its own. The limit of a stop is in D28 (P65).**
 
-- **P8 (step 3). Cancel by type.** `send_turn` stops at the next `await` when its
-  stream is dropped or a `CancellationToken` fires. No check after each
-  `await` by hand.
-  - Why: less code. The reference checks a claim by hand in seven places.
-  - Source: `chat-turns.md` 8.3. `server/index.ts:7683-7699`, `:7813`,
-    `:8183`, `:8239`, `:8313`.
-  - Changes: PR 3.3.
+- **P8: decided.** Accepted on 2026-12-12: D28.
 
-- **P9 (step 3). Refusals reach the window with their code.** The `DriverError` enum
-  and the runtime refusals go to the window as a typed value, not as text.
-  - Why: the reference loses `thread_busy` and `thread_limit` in its general
-    HTTP error handler.
-  - Source: `chat-turns.md` 8.5. `server/index.ts:15058`.
-  - Changes: PR 3.2, PR 7.3.
+- **P9: decided.** Accepted on 2026-12-12: D28.
 
 - **P31 (step 7). `send_message` takes a `ThreadId` and has a length limit.** The
   selected thread is not an input. The command refuses a very large paste.

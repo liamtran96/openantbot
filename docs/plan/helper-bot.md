@@ -180,6 +180,8 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     text call of the HTTP runtime `server/drivers/openai-chat.ts:933-946`
     (it still does not read `timeoutMs`), `askModel`
     `server/memory-upkeep.ts:227-249`.
+  - **Deferred on 2026-12-12 to the step of P209. Step 3 makes no type for a background call.**
+
 - **P638 (plan, new step after step 15, `bot-core`, `bot-desktop`). A step
   for the helper bot.** The step makes the helper bot of the place: the
   mark `defaultBot`, the "made once" record, the adoption of an old first
