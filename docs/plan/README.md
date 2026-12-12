@@ -124,8 +124,8 @@ decision, a pull request or a choice, and its text leaves the feature file.
 - PRs 2.5 and 2.6 are ready. On 2026-12-12 the author decided P1 (D26) and
   P5 (D27), kept the error enum of D20 (P736 stays open), and moved P4 and
   P218 to step 14. P2, P3 and P6 are for step 3. P7 has no change now.
-- Decide [P65 to P67](engine-process-lifecycle.md) before step 3 is
-  typed. They change the `interrupt` method of the `Driver` trait.
+- Step 3 is decided (D28 to D31, 2026-12-12). P65 is partly open: the wire
+  form of "the stop was not confirmed", by step 9.
 - Two proposals change the structure: [P33](chat-driver-tool-calls.md)
   (tools for a bot on the chat API) and P26 (the composition root, which
   blocks PR 7.3).
@@ -253,21 +253,23 @@ The fake driver of step 3 and each real driver must obey them.
 
 | | Commit | Files | What to build | Check |
 |---|---|---|---|---|
-| [ ] 3.1 | `build(engine): add thiserror, tokio and the stream crate` | root `Cargo.toml`, `crates/bot-engine/Cargo.toml` | The dependencies of this step, and `bot-protocol` | `cargo deny check` passes |
-| [ ] 3.2 | `feat(engine): add the driver refusals` | `error.rs`, `lib.rs` | The `DriverError` enum: the typed refusals of a driver | A test shows the message of each error |
-| [ ] 3.3 | `feat(engine): add the Driver trait` | `driver.rs`, `lib.rs` | `TurnRequest` and the trait: `send_turn` (returns a stream of events) and `interrupt`, which each driver must support. Each has a doc comment | The crate builds, and the trait works as a trait object |
-| [ ] 3.4 | `feat(engine): add the fake driver` | `fake.rs`, `lib.rs` | A driver that gives a fixed list of events that the test sets | A test reads `turn.started`, the deltas, `item.completed` and `turn.completed` in order |
-| [ ] 3.5 | `test(engine): stop a turn of the fake driver` | `fake.rs` | A test only | After `interrupt`, the last event is `turn.completed` with `interrupted` (D20) |
+| [ ] 3.1 | `build(engine): add thiserror and tokio` | root `Cargo.toml`, `crates/bot-engine/Cargo.toml` | The dependencies of this step: `thiserror` 2, `tokio` (`sync`; `rt`, `macros` and `time` for tests), `bot-protocol`, and the feature `fake` (D31) | `cargo deny check` passes |
+| [ ] 3.2 | `feat(engine): add the driver refusals` | `error.rs`, `lib.rs` | The `DriverError` enum: the typed refusals of a driver (`busy`, `setup`, `not_started`), each with a fixed code (D28) | A test shows the code and the message of each error |
+| [ ] 3.3 | `feat(engine): add the Driver trait` | `driver.rs`, `lib.rs` | `TurnRequest` (with the `turn_id` of the runtime) and the trait: `send_turn` returns a boxed future of a channel of events (D29, D30), and `interrupt(thread, turn)`. Each has a doc comment with the rules of D28 | The crate builds, and the trait works as a trait object |
+| [ ] 3.4 | `feat(engine): add the fake driver` | `fake.rs`, `lib.rs` | A driver that gives a fixed list of events that the test sets, and obeys D28 (P59) | A test reads `turn.started`, the deltas, `item.completed` and `turn.completed` in order. A second turn of the same thread gets `busy` |
+| [ ] 3.5 | `test(engine): stop a turn of the fake driver` | `fake.rs` | A test only | After `interrupt`, the last event is `turn.completed` with `interrupted`, within a time limit. A stop with another turn id does nothing (D28) |
 
-**Choices**
+**Decided (2026-12-12)**
 
-- How an async method works in a trait object: the `async-trait` crate, or a
-  method that returns a boxed future.
-- The stream type: `futures-core` with `tokio-stream`, or a `tokio` channel.
-- Where the fake driver lives until `bot-testkit` exists (decision D8): a
-  public module behind a Cargo feature.
+- The rules of the trait: D28 (P2, P8, P9, P53 to P56, P59, P60, P65,
+  P454).
+- The events go through a `tokio` channel: D29. Check it again at step 5.
+- An async method returns a boxed future, with no `async-trait`: D30.
+- The fake driver is `#[cfg(any(test, feature = "fake"))]`: D31.
+- P60 (one contract test for each driver) can need a PR 3.6 to keep each
+  pull request under 200 lines.
 
-**Proposals:** [P2](chat-turns.md), [P6](chat-turns.md), [P8](chat-turns.md), [P9](chat-turns.md), [P53 to P60](driver-contract.md), [P65](engine-process-lifecycle.md), [P66](engine-process-lifecycle.md), [P67](engine-process-lifecycle.md), [P113](approval-levels.md), [P254](context.md), [P453](recovery-and-pausing.md), [P454](recovery-and-pausing.md), [P499](engines-and-accounts.md), [P500](engines-and-accounts.md), [P637](helper-bot.md).
+**Proposals:** decided: see above. Deferred on 2026-12-12: [P6](chat-turns.md) (step 5 or 7), [P57](driver-contract.md) and [P58](driver-contract.md) (the first reader of a flag, D22), [P66](engine-process-lifecycle.md) and [P67](engine-process-lifecycle.md) (step 9), [P113](approval-levels.md) (step 10), [P254](context.md), [P453](recovery-and-pausing.md) (the reasons of `not_started`, with their first reader), [P499](engines-and-accounts.md) and [P500](engines-and-accounts.md) (step 4 or the accounts step), [P637](helper-bot.md). Not checked yet, still open for step 3: [P1110](chat-turns.md), [P1207](driver-contract.md), [P1209](driver-contract.md), [P1262](chat-turns.md), [P1424](driver-contract.md), [P1426](driver-contract.md), [P1467](chat-turns.md).
 
 ### Step 4. The registry
 
@@ -311,10 +313,16 @@ The fake driver of step 3 and each real driver must obey them.
   our own. Check the license before you add a crate.
 - The timeouts: for the connection, and for the time between two chunks
   (P14).
-- `interrupt` follows the chat driver of the reference: it does nothing when
-  no turn runs or the turn id is another turn, else it aborts the request and
-  waits for the turn to end (`server/drivers/openai-chat.ts:961-966`). Each
-  driver must support it (D22).
+- `interrupt` follows D28: it does nothing when no turn runs or the turn id
+  is another turn, else it aborts the request and returns at once. The last
+  event tells how the turn ended. The chat driver of the reference waits for
+  the end (`server/drivers/openai-chat.ts:953-954` at `1ee770d41a`); D28
+  does not.
+- **Check D29 here (decided 2026-12-12).** Step 3 gives the events through a
+  channel. The chat driver must copy the HTTP `Stream` into it with a
+  background task. If that code is long, or if an error or a stop is hard to
+  handle in it, change `send_turn` to return a `Stream` in this step, before
+  step 7 uses the trait. Record the result in D29.
 
 **Proposals:** [P13](chat-streaming.md), [P14](chat-streaming.md), [P15](chat-streaming.md), [P16](chat-streaming.md), [P17](chat-streaming.md), [P60](driver-contract.md) (the contract test runs on the chat driver), [P124](chat-ui.md), [P251](context.md), [P378](usage-and-budgets.md), [P379](usage-and-budgets.md), [P589](engine-turn-lifecycle.md), [P590](engine-turn-lifecycle.md), [P591](engine-turn-lifecycle.md), [P592](engine-turn-lifecycle.md), [P593](engine-turn-lifecycle.md), [P772](chat-streaming.md), [P773](chat-streaming.md), [P774](chat-streaming.md), [P775](chat-streaming.md), [P776](chat-streaming.md), [P787](engines-and-accounts.md).
 

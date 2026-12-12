@@ -70,6 +70,8 @@ this file.
   - Source: `approval-mode.ts:22-26`, `:41-45`, `server/runtime/capabilities.ts:57-65`,
     `src/lib/approval-mode-options.ts:50-83`, `server/index.ts:1071-1074`.
   - Related: P57.
+  - **Deferred on 2026-12-12 to step 10. D28 puts no capability field in step 3 (D22).**
+
 - **P114 (step 10). One ordered level type.** `Ask < Edits < Auto < Full`
   with `Ord`, and `Custom` outside the order. An unknown stored value
   becomes Ask with a typed warning, and the store keeps the raw value.

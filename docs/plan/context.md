@@ -137,6 +137,8 @@ the reference project.
     not end", six of six periods).
   - Source: `server/warm-summary.ts:143`; `server/quota-switch.ts:247`;
     `server/host/limit-takeover.ts:309`.
+  - **Deferred on 2026-12-12 to the step of P247, and to step 5 for the wait of a local server.**
+
 - **P255 (later). Room sessions, keep-warm and the breakdown UI.** Room
   sessions send a bot only the room lines it did not see. Keep-warm and idle
   summaries are for Claude Code. The context button shows the breakdown and

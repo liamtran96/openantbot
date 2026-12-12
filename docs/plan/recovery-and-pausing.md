@@ -50,6 +50,8 @@ the reference project.
   - Source: `server/contracts.ts:40-79` (`:53` and `:67` extend the base);
     `server/index.ts:8299`, `:8371-8431`;
     `server/drivers/claude-auth-recovery.ts:85-95`.
+  - **Partly decided on 2026-12-12 (D28): step 3 has a bare `not_started`. Add the reasons with their first reader (the recovery step or step 9).**
+
 - **P454 (plan, step 3, `bot-engine`, new facts for P55 and P60).
   `Err(NotStarted)` only after the engine process stopped.** The doc comment
   of `send_turn` says it. The contract test of P60 checks it with the fake
@@ -63,6 +65,8 @@ the reference project.
   - Source: `server/drivers/acp/core.ts:1362-1380` (`:1370`);
     `server/drivers/claude-auth-recovery.ts:85-95`;
     `docs/verification/automatic-recovery.md:11-17`.
+  - **Partly decided on 2026-12-12 (D28): the rule is in the doc comment of `send_turn`. The test goes to step 9: the fake driver has no process.**
+
 - **P455 (plan, new step "Recovery and pausing", `bot-core`). The backups of
   a bot.**
   - A bounded type `Backups` holds at most 5 `ModelSelection`. It has no

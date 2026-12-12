@@ -48,6 +48,8 @@ the reference project.
     (`server/drivers/acp/mistral-vibe.ts:52-66`). The release problem:
     "Sign-in to an engine, and engine CLIs that change" (v0.1.177,
     v0.1.178).
+  - **Deferred on 2026-12-12 to step 4 or the accounts step.**
+
 - **P500 (plan, step 3, PR 3.2). `DriverError` has a `SignedOut` variant.**
   Each adapter makes it from its own protocol (an ACP error code, an exit
   code), never from words in a message.
@@ -58,6 +60,8 @@ the reference project.
     gives "other", and the person gets no prompt to sign in. The release
     problem: "Sign-in to an engine, and engine CLIs that change" (v0.1.101,
     v0.1.153).
+  - **Deferred on 2026-12-12. The refusal part becomes a reason of `not_started` with P453, not a second `DriverError` variant. A `signed_out` error code after a turn started is a `bot-protocol` change: decide it with P736.**
+
 - **P501 (decision, new step for accounts). A named account is a config
   entry with its own engine home.** Follows the reference:
   - An entry has an id, a driver kind, a name and a home folder. The
