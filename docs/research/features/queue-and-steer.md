@@ -623,7 +623,8 @@ one old note and the line moves. All lines are at `551b3a887f`.
 
 This section reads the backend part of `a02dbd270e` (v0.1.200). It
 checks one old note, one line of `e6447a8aed` (v0.1.200) and the line
-moves. All lines are at `3597bf62b6`. `3ae5232968` (subagents) does not
+moves. A catch-up of batch 26 added the notes of other readers to items
+2, 3 and 5. All lines are at `3597bf62b6`. `3ae5232968` (subagents) does not
 change the queue or the steer. Its facts are in
 [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), "Changes up to
 `3597bf62b6`".
@@ -664,6 +665,20 @@ client part was not read.
      personsOwn`, `:7202`). Person first now watches it (`:7204`). Before,
      such a message went to the end. This changes item 1 of the section
      "Changes up to `551b3a887f`" for messages that carry `app`.
+   - The typed stop uses a different rule (`72ec5f7865`, v0.1.201). The
+     server gives `stopOnTypedCommand` the flag `fromApp: Boolean(app) &&
+     !app?.onlyTab` (`server/index.ts:7132`). A message with that flag is
+     never a stop (`server/host/person-stop.ts:71`). The route sets
+     `onlyTab` only when the context is the bare block of the open tab
+     (`server/routes/bot-messages.ts:359`).
+   - At `551b3a887f` the two rules agreed: `personsOwn` used `!app`, and
+     the typed stop used `Boolean(app)`. `e6447a8aed` (v0.1.200) widened
+     `personsOwn`. `72ec5f7865` added only the `onlyTab` exception to the
+     stop.
+   - So the two rules now disagree for a message with pointed items or an
+     attached page. Inferred, not run: a "stop" with a pick or a page does
+     not stop the turn. It is steered into the turn, or it goes to the
+     head of the queue, and person first watches it (`:7204`).
 3. **The queued line with chips** (old note, applied in batch 25).
    - The drain still starts the turn with no `app`
      (`server/index.ts:7005-7010`).
@@ -676,6 +691,15 @@ client part was not read.
    - Inferred, not run: the gap of item 3 of the section "Changes up to
      `551b3a887f`" still exists. A drained line with an attached page has
      the same gap.
+   - The memory queue item has no field for the attached page, and no
+     field for the connected apps that the person tagged
+     (`QueueEntry`, `server/steer-queue.ts:20-50`). It keeps `fromApp`
+     and `pointedRefs` only.
+   - The page block and the note about the tagged apps stay only as text
+     in the stored prompt. The send builds `lead` from `app.context` and
+     the tagged apps (`server/index.ts:7081`). The queued prompt starts
+     with `lead` (`:7135`). So the engine still reads the page after a
+     drain. Only the flags that the answer guard reads are lost.
 4. **Lines that moved in `server/index.ts`** since `551b3a887f`.
    `engineCanSteer` `:7155` is now `:7145`. The `chose` line `:7159` is
    `:7149`. `delivered` `:7173` is `:7163`. The queue of a refused steer
@@ -685,6 +709,19 @@ client part was not read.
    `:676`. The hold check of `beginTurn` `:7433` is `:7423`. The side
    wiring `:11884` is `:11864`. The queue-steer route of
    `server/routes/bot-messages.ts` is at `:480-502`.
+5. **A queued send that a restart cut short gets its pointed items back**
+   (`e6447a8aed`, a catch-up note of batch 26).
+   - At start-up, the server writes the user row of a `dispatching` or
+     `interrupted` queue row (section 3.10). For a 1:1 row it now adds
+     `pointed` through `queuedPointed` (`server/index.ts:14721`,
+     `server/steer-queue.ts:66-69`). At `551b3a887f` it added only the
+     fields of a spoken line.
+   - The recovered row still has no `fromApp`, `dataContext`, `peerAsk`,
+     `relay` or `reaction` (`server/index.ts:14717-14722`). A normal drain
+     copies each of them into the row (`server/steer-queue.ts:247-255`).
+     These gaps are older than the range.
+   - Inferred, not run: a recovered line that an app sent does not show
+     that an app sent it. The UI was not read.
 
 ## 2. Files read completely
 
@@ -990,6 +1027,8 @@ also runs them again as a new turn. See section 8, point 3.
    - else the server writes the user row from the payload if it is not in the
      transcript, adds the notice `chat.notice.followupInterrupted`, and
      deletes the row. **It never sends these words to a model again.**
+     (Changed in v0.1.200) The user row now gets the pointed items of a
+     1:1 row, but not `fromApp`. See "Changes up to `3597bf62b6`", item 5.
 3. `pending` rows load into the memory queues (`restoreSteeredMessages`,
    `restoreChannelMessages`).
 4. After the server listens, it runs the first drain. The pending messages
@@ -1646,3 +1685,14 @@ Not verified for the range `eb9059671..26a102f16`:
   Antigravity CLI. The refusal of a second steer in one run and the
   person-first stop of the queued text are inferred from the code. The
   drain of a line with chips as an answer is inferred, not run.
+
+**Not verified in the catch-up of batch 26 (`3597bf62b6`):**
+
+- That a typed "stop" with a pick or a page does not stop the turn
+  (item 2 of "Changes up to `3597bf62b6`"). Inferred from the code, not
+  run.
+- How often `appContextBlock` is not empty. When it is not empty, the
+  send has an `app`, so a plain typed "stop" is also not a stop
+  (`server/routes/bot-messages.ts:351-360`). This rule is older than the
+  range.
+- What the UI shows for a recovered row with no `fromApp` (item 5).

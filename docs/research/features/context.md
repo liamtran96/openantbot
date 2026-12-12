@@ -45,7 +45,8 @@ in this file are relative to its root, unless a path starts with `crates/` or
     to `3597bf62b6` (v0.1.200 and v0.1.201)". Only what the range
     `551b3a887f..3597bf62b6` changes was updated: the habit for short
     replies, the terminal extras of Claude Code that a bot turn no longer
-    gets, and the stable half in the system prompt of pi.
+    gets, the stable half in the system prompt of pi, and the frames of a
+    sub-agent that stay out of the parent's context.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -1176,8 +1177,8 @@ context fields of `TaskRecord` in `server/store.ts` did not change.
    - `3ae5232968` (the subagents of a Claude bot). It sets the capability
      `subagents` by the test `driverKind === "claudeAgent"`
      (`server/runtime/capabilities.ts:66`). This is one more rule keyed by
-     the driver name (section 8, point 3). Whether the subagent messages
-     enter the replay of a rebuilt session is not read.
+     the driver name (section 8, point 3). The subagent messages do not
+     enter the replay of a rebuilt session (item 7).
    - `c699f80144` and `55e166825a` (`server/drivers/claude.ts` and
      `server/drivers/claude-asks.ts`: subagent transcripts and `ask_user`
      with several questions). The facts of section 8, point 16 are still
@@ -1234,6 +1235,46 @@ context fields of `TaskRecord` in `server/store.ts` did not change.
    at `server/system-prompt.test.ts:738-754` (it was `:734-751`). The
    cites of `server/host/browser.test.ts` and `server/mcp-list-front.ts`
    did not move (no diff in the range).
+7. **The frames of a sub-agent stay out of the parent's context** (commits
+   `c699f80144`, v0.1.200, and `3ae5232968`, v0.1.201). A sub-agent (a
+   child) is a helper agent that the Claude CLI starts for a call of the
+   tool `Agent` or `Task`. The full record of the stream is in
+   [`chat-streaming.md`](chat-streaming.md), "Changes up to `3597bf62b6`".
+   For this feature:
+   - **Before v0.1.200.** The Claude driver dropped only the
+     `stream_event` frames of a child. A complete `assistant` frame of a
+     child became events of the parent turn. Its text became a reply of
+     the bot (`item.completed`). Each of its tool calls became a tool step
+     (`item.started`). Its usage became a token reading of the parent,
+     with `contextTokens` (`server/drivers/claude.ts:1221-1274` at
+     `c699f80144^`). A `tool_result` of a child closed a tool step of the
+     parent (`:1275-1290` at `c699f80144^`).
+   - **Now.** A frame with `parent_tool_use_id` and of type `assistant`,
+     `user`, `stream_event`, `system` or `result` stops before the parent
+     turn (`server/drivers/claude.ts:1158-1161`). Since `3ae5232968` the
+     driver sends it as `subagent.*` events. The host keeps each child in
+     one message of kind `subagent` (`server/host/subagent-messages.ts:77-87`).
+   - **The replay.** A message of kind `subagent` is not a context message
+     (`isContextMessage`, `server/delta-context.ts:36-37`). So the report
+     of a child no longer goes into a rebuilt session or a delta block as
+     the words of the bot. The tool history reads only messages of kind
+     `activity` (`replayToolCalls`, `server/context-rebuild.ts:105-108`).
+     So the tool calls of a child are not lines of the tool history (point
+     6 of section 3.9). The parent's own `Agent` call stays one tool step,
+     and the result of the child closes it
+     (`server/drivers/claude-subagents.ts:159-162`).
+   - **The fold.** The usage of a child goes only to its row
+     (`server/drivers/claude-subagents.ts:18-22`,
+     `server/host/subagent-messages.ts:16-23`). It is not a token reading
+     of the parent now. Before, the reading of a model call of a child
+     could replace the reading of the parent, which the fold and the
+     backstop read (section 3.1). This is inferred from the code at
+     `c699f80144^`. No test was read for it.
+   - **Section 5 of `changelog.md`.** "The same work done or delivered two
+     times, or lost". The release note of v0.1.200 says "keep subagent
+     transcripts out of parent chats" (#9112). One gap stays: a rebuilt
+     session or a backup engine (section 3.10) does not know which tools a
+     child ran, also with the tool history on. Inferred, no test.
 
 The problems in the code of this range:
 

@@ -1091,6 +1091,10 @@ only. The batch 25 note on `attach_file` at Full access is applied here.
    - On a Team Cloud the work that an outside event hands on stays
      confined, also after the turn that handed it ended
      (`cloudGuestDrivenHandoff`, `outside-lineage.ts:100-103`).
+     The test for "a Team Cloud" is `eventsConfined`, which is `home &&
+     team` (`:78`). `confinedWork` (`:124-133`) uses the same test, but it
+     is a rule for memory and reports, not for the level. The automations
+     research owns it.
    - **A level now travels from a webhook's turn off a Cloud.**
      `handsNoLevel` is now `cloudGuestDriven(threadId) || (deps.home &&
      !deps.solo() && eventTurn(threadId))` (`:136`). Before it was
@@ -1124,7 +1128,7 @@ only. The batch 25 note on `attach_file` at Full access is applied here.
 
 3. **The owner's paired phone can set the level of a bot** (commit
    `372ee8c9fb`, #9126, v0.1.201).
-   - Before: a paired device (the companion header set to "1", `bot-patch.ts:130`) was
+   - Before: a paired device (the companion header set to "1", `bot-patch.ts:131`) was
      checked as a member at the level "chat", so it could change only how
      a bot looks.
    - Now, when the request is from the owner or an admin
@@ -1139,13 +1143,36 @@ only. The batch 25 note on `attach_file` at Full access is applied here.
      - Full access on a hosted company workspace only under its policy
        (`:624-626`).
      - Auto with "This computer" needs `acknowledgeLocalAuto`
-       (`:644-651`). The comment says that only the desktop's warning
-       dialog sends it (`:644-645`). A paired phone may now send that
+       (`:645-655`). The comment says that only the desktop's warning
+       dialog sends it (`:643-644`). A paired phone may now send that
        field too. Whether the phone shows the warning was not checked
        (UI).
    - `applyToAllThreads` is not in the list, so a phone changes the level
-     of the bot only. How a phone's request gets `ownerOrAdmin` was not
-     checked.
+     of the bot only.
+   - How a phone's request gets `ownerOrAdmin` (derived, not run). The
+     desktop companion sets the header "1" on each request that it passes
+     on (`companion/src/proxy.ts:318`). The server gives such a request a
+     loopback auth with no `trust` field (`server/request-auth.ts:870`).
+     `ownerOrAdmin` is true for each loopback auth whose `trust` is not
+     "service" (`request-auth.ts:92-94`). So the server reads the phone as
+     the owner.
+   - The phone's list applies only when the request has the header "1"
+     (`bot-patch.ts:131-136`). The header only narrows the fields. A
+     request without it takes the usual path of an owner or an admin.
+   - **A raise to Full leaves no record.** The route keeps a list of
+     changes that loosen a bot (`loosened`, `bot-patch.ts:714-741`). The
+     list has `outbound`, `connectorScopes`, `phoneApps`, `fallback`,
+     `managedSections`, `section`, `alwaysAllow`, `mcpServers` and
+     `toolScope`. It has no `approvalMode`. The route checks a loosening
+     only for a loopback call with no browser origin, off the packaged
+     desktop (`:743-750`). For such a call it refuses with 409 while a bot
+     works, and it writes a console warning. A raise to Full gets neither,
+     from any client. The
+     route also writes no decision row for a change of level (a search of
+     `bot-patch.ts` for `appendDecision` and `console` finds only `:749`).
+     Other writers of a level change were not checked. This was so before
+     the range. New is that a paired phone is one more client that can do
+     it.
    - Changelog section 5: "The approval model changed" (a new place can
      raise a bot to Full).
 
@@ -1170,6 +1197,34 @@ only. The batch 25 note on `attach_file` at Full access is applied here.
    - `chat-tool-approval.ts:40-67`, `:72-75` and `openai-chat.ts:849-850`
      do not move.
 
+6. **Full access now also decides if a routine script waits for a
+   person** (commits `8f23bf6eab`, `01b5742ee3` and `7d819b013f`,
+   v0.1.201). [`approval-cards.md`](approval-cards.md), the section with
+   the same name, item 4, has the card. For the level:
+   - A change can add a script, or change its code or its args. Such a
+     change waits on a card, unless the conversation that asks is at Full
+     access (`server/routine-requests.ts:984-988`). Below Full, each other
+     routine change still applies at once.
+   - Full is the level of the conversation that asks, not the level of
+     the bot that gets the routine (`fullAccessForSource`,
+     `server/index.ts:3043-3044`, used at `:3052-3053`). `directApply`
+     gives "full-access" for each target bot when that level is Full
+     (`server/direct-apply.ts:38-46`). The target bot is `owner`
+     (`routine-requests.ts:984`). So a bot at Full can give a teammate a
+     routine with a script, and no card opens (derived, not run).
+   - At Full, `directApply` does not read `blocked`. A confined turn
+     cannot reach this case: the level of such a turn is Ask
+     (`approvalModeForTurn`, `index.ts:3028`).
+   - The server reads the saved level of the thread
+     (`sourceApprovalMode`, `index.ts:3036-3041`). `apply` saves a level
+     that a Chief hands down on the thread (item 2). Off a Cloud, a
+     webhook's turn can hand work to a teammate under a Chief at Full. So
+     that teammate can also add a script with no card (derived from items
+     2 and 6, not run).
+   - Changelog section 5: "The approval model changed". Full access now
+     also skips the person's check of code that runs on each tick with no
+     AI.
+
 **Corrections of older lines.**
 
 - Section 3.16, item 2: "Nothing travels from work that came from
@@ -1180,6 +1235,10 @@ only. The batch 25 note on `attach_file` at Full access is applied here.
   owner can now send `approvalMode` (item 3).
 - Section "Changes up to `551b3a887f`", item 2: `server/index.ts:8012` is
   now `:8001`, and `:9830` is now `:9826` (item 5).
+- Item 3 of this section, as first written, had three wrong lines. The
+  companion header is at `bot-patch.ts:131` (not `:130`). The comment on
+  Auto is at `:643-644` (not `:644-645`). The check is at `:645-655` (not
+  `:644-651`).
 
 ## 2. Files read completely
 

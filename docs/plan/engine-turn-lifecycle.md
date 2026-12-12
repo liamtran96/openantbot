@@ -1315,7 +1315,11 @@ The lead gives these proposals their P-numbers.
   driver kind (`server/runtime/capabilities.ts:66`). P1819 covers it.
 - **P593:** a child compaction no longer emits `context.compacted`
   (`server/drivers/claude.ts:1215`). The runtime must not rebuild the
-  parent context for the compaction of a child.
+  parent context for the compaction of a child. Also, a rebuilt text
+  takes tool lines only from rows of kind `activity`
+  (`server/context-rebuild.ts:106`), so the steps of a child give no tool
+  line since v0.1.200. Inferred, not run. Our runtime decides on purpose
+  whether a rebuild names the work of a child. Research item 12.
 - **Old note, Claude one-shot title:** stale. `03a0dc19fc` sets
   `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for each Claude environment
   (`server/drivers/claude-session-naming.ts:3-5`, `claude.ts:126`). The

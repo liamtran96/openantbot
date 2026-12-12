@@ -1912,9 +1912,32 @@ Chrome. A bot can now give a page a file of up to 8 GiB.
     - The other two changes of this commit are in item 2 of
       [`context.md`](context.md), section "Changes up to `3597bf62b6`
       (v0.1.200 and v0.1.201)".
+13. **A supersede of `memory_update` now also finds an archived entry,
+    but the tool text does not say so** (`40a8fdb3ae`, v0.1.200).
+    - When the old text is not in `MEMORY.md`, a supersede looks for it
+      in `memory/archive.md` (`server/workspace.ts:431-433`,
+      `archivedEntryNamed` at `:479`). The new value goes in first, and
+      the old entry in the archive is struck after the save (`:438-442`,
+      `strikeArchived` at `:500`).
+    - The refusal text when no entry matches says this: "supersede also
+      looks in memory/archive.md; replace and remove change MEMORY.md
+      only" (`:340`).
+    - The text of the tool does not say it. It says that a supersede
+      strikes the old fact and adds the new one, and that old entries move
+      to `memory/archive.md` (`server/drivers/agents-catalog.ts:539-541`).
+      The commit does not change `agents-catalog.ts`. Its message says
+      "The tool description says supersede reaches the archive only", but
+      the tool text at `3597bf62b6` does not name the archive for a
+      supersede.
+    - So a bot that reads only the tool text can think that a supersede
+      cannot reach a fact in the archive. Derived, not run. The search
+      text tells the bot when an archived entry still reads as current
+      (`server/drivers/memory-search-text.ts:70-73`).
 
 ### Old notes checked in batch 26
 
+- The memory supersede in the archive: added as item 13. The tool text
+  at `server/drivers/agents-catalog.ts:539-541` does not name it.
 - The tool-cues lines: corrected in item 11.
 - `37e62952ef`: applied in batch 25 (items 1 to 6 of "Changes up to
   `551b3a887f`").
@@ -1959,6 +1982,8 @@ These are the problems of section 5 of [`../changelog.md`](../changelog.md).
   (`server/browser-upload.ts:82-84`).
 - The size of `AskUserQuestion`.
 - The UI part of `4fb8c7a143` (`electron/main.mjs`).
+- Item 13: how a model reads the tool text of `memory_update`. Batch 26
+  did not run a turn.
 
 ## 2. Files read completely
 
@@ -2262,6 +2287,9 @@ v0.1.201)".
 | `server/drivers/agents-catalog-goldens/profiles.json` | | the bytes at five commits |
 | the tests of the browser commits | | the diffs |
 | `server/index.ts` | 14,888 | partial: lines 8007, 8058, 8066, 8223, 9994, 12875-12905 |
+| `server/workspace.ts` | | lines 336-342, 425-445, 479, 500 (note of batch 26) |
+| `server/drivers/agents-catalog.ts` | | lines 530-550 (`memory_update`), 899-911 |
+| `server/drivers/memory-search-text.ts` | | lines 68-75 |
 
 ## 3. How it works
 

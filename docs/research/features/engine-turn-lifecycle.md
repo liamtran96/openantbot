@@ -74,7 +74,9 @@ batch 23)".
 
 Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`, the tag
 v0.1.201. The update read `3ae5232968` (subagents of a Claude turn) and
-`a02dbd270e` (a queued picture on an engine that cannot steer it). The
+`a02dbd270e` (a queued picture on an engine that cannot steer it). A
+catch-up of batch 26 added the person-first part of `e6447a8aed`. A
+complete read of the file then added items 12 to 14. The
 section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the
 facts. The statements that it corrects end with "(changed in v0.1.200)"
 or "(changed in v0.1.201)".
@@ -1349,7 +1351,13 @@ of `3ae5232968` (chat rows, group view, a sidebar badge) was not read.
      turn open past the parent's result.
 4. **The host keeps each subagent as a message** (`3ae5232968`).
    - One subscriber writes the rows
-     (`server/index.ts:6223`). It skips the events of a retired or
+     (`server/index.ts:6223`). The server subscribes it before the
+     listener that writes the messages of the turn from its events
+     (`:6224-6794`). The bus calls its listeners in the order of their
+     subscription (`server/harness/bus.ts:344`, `:355`). So at
+     `turn.completed` the running rows fail before that listener handles
+     the end of the turn. The subscriber skips the
+     events of a retired or
      cancelled turn, except `subagent.completed` and `turn.completed`
      (`subagent-messages.ts:65`).
    - `subagent.started` appends a message of kind `subagent` with the
@@ -1361,8 +1369,19 @@ of `3ae5232968` (chat rows, group view, a sidebar badge) was not read.
      messages redacts `subagent` (`server/message-redaction.ts:20`), and
      so does the public reply (`server/harness/public-reply.ts:14`).
    - A goal coordinator turn drops subagent events (`index.ts:6264`).
+   - The row is a message with `kind: "subagent"`, `role: "bot"`, the
+     turn id of the parent, and a `subagent` record with the state
+     `running` (`subagent-messages.ts:77-86`). The host finds a row by
+     the thread, the turn id and the agent id (`:49-50`). So a child is
+     not a thread of its own, and it has no turn of its own.
    - The wire types are in `packages/phone-protocol/src/subagents.ts`
-     (30 lines). `server/thread-events.ts` validates the events.
+     (30 lines). The three events are members of `RuntimeEvent`
+     (`packages/phone-protocol/src/runtime-events.ts:140-158`).
+     `isRuntimeEvent` checks their fields when the server reads a line
+     of the events file (`server/thread-events.ts:146`, `:206-212`).
+     The driver contract side is in
+     [`driver-contract.md`](driver-contract.md), "Changes up to
+     `3597bf62b6`", item 6.
    - E2E: `server/claude-subagents.e2e.test.ts` (73 lines): two children,
      a restart, redaction, and no secret in the events file.
 5. **Child frames now keep the parent turn alive** (inferred from the
@@ -1482,6 +1501,64 @@ of `3ae5232968` (chat rows, group view, a sidebar badge) was not read.
     lists `:12209`, `:13043` and `:13706` are `:12190`, `:13000` and
     `:13672`. The steer gate `:7166` (at `26a102f16`) is now at `:7145`.
     The image gate is `engineSteersImages` (`:6065-6068`).
+11. **Which message arms "person first"** (`e6447a8aed`, v0.1.200,
+    applied from the note of the team reader).
+    - Section 3.8 states the rule: a turn stops when its oldest tool call
+      runs 60 s while a message of the person waits. The rule is still
+      correct. This item adds the condition that arms it.
+    - A message to a busy bot arms the rule only when `personsOwn` is
+      true (`server/index.ts:7135`). Then the steer path calls
+      `personFirst.wait` (`:7187`), and the queue path puts the row
+      first and calls `personFirst.wait` when no `chose` is set
+      (`:7202`, `:7204`).
+    - `personsOwn` needs three parts: the person is present, the
+      message is not from an app (`!app?.fromApp`), and the trigger is
+      `user` or `owner` (`:7135`).
+    - At `551b3a887f` the second part was `!app`. The route sets `app`
+      for a typed message that carries the context of the person's apps,
+      an open page or a part of a page that the person pointed at
+      (`server/routes/bot-messages.ts:343-350` at `551b3a887f`). At
+      `3597bf62b6` a browser page is a fourth case (`:352-360`). So before
+      v0.1.200, such a typed message did not arm the rule. Now only a
+      message that an app sent (`fromApp`, `:356`) does not arm it. The
+      commit text: "A typed message with picks keeps the person-first
+      priority."
+    - Inferred, not run: more typed messages can now stop a running
+      tool call after 60 s.
+12. **The tool steps of a subagent leave the rebuilt text**
+    (`c699f80144`, v0.1.200, and `3ae5232968`, v0.1.201, found by the
+    complete read of batch 26).
+    - Section 3.9 point 2 says that the inline rebuild has tool lines when
+      that setting is on. `replayToolCalls` takes a tool line only from a
+      row of kind `activity` with a `tool.itemId`
+      (`server/context-rebuild.ts:96-112`, `:106`).
+    - The steps of a child are in the row of kind `subagent` (item 4). A
+      `subagent` row is not a context message
+      (`server/delta-context.ts:36-37`).
+    - So, inferred from the code and not run: since v0.1.200 a rebuilt
+      text has no tool line for a step of a child. Before, a child tool
+      frame could reach the parent handlers (item 1).
+13. **The chat MCP client reads a large frame in linear time**
+    (`181d94661c`, v0.1.201, not in v0.1.200). The commit is mainly a test
+    change, but it also changes `ChatMcpClient.onData`.
+    - A chunk with no line end now adds only its own bytes to
+      `bufferBytes`. Before, each chunk measured the whole buffer again
+      (`server/drivers/chat-mcp-tools.ts:191`, `:279-288`). The commit text
+      says that this was quadratic for a frame of tens of megabytes, for
+      example one big screenshot.
+    - The frame limit and its error "MCP response exceeds the frame limit"
+      do not change (`:286`, `:315-316`). `close` resets the count
+      (`:257`).
+    - This is the stdio client of the chat driver (section 3.7, "Chat
+      API"). It is a different limit from the stream frame of 3.3 item 5.
+14. **Bundled skills by name only** (`03a0dc19fc`, v0.1.200, the part
+    that item 8 did not read). In an isolated turn, the private settings
+    of the turn also set `skillOverrides`, next to `claudeMdExcludes`
+    (`server/drivers/claude.ts:837`). The skills that ship with Claude
+    Code are listed by name only, and workflow authoring is off
+    (`server/drivers/claude-bundled-skills.ts:9-23`). The code comment
+    says that Claude Code 2.1.337 sends about 1,900 tokens of skill text
+    on each model request (`:1-3`). Not run.
 
 ## 2. Files read completely
 
@@ -1756,6 +1833,9 @@ changed (changed in v0.1.195).
    Since v0.1.195 the asks pause in process (`session.asks?.pause()`), the
    private folder is removed, and the close rules are the same
    (`claude.ts:1107-1116` at `26a102f16`) (changed in v0.1.195).
+   (Changed in v0.1.201: before `turn.completed`, `settle` also emits
+   `subagent.completed` with `failed` for each child that still runs. See
+   "Changes up to `3597bf62b6`", item 3.)
 10. **Retry.** The driver sends a turn again only when it ended before the
     turn, or after a transient nonzero exit with nothing streamed and
     nothing answered. The limit is 2 tries (`server/drivers/retry.ts:6`,
@@ -2540,7 +2620,11 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
 
 1. **The rule.** The "person first" rule stops a turn when its oldest tool
    call runs 60 s while the person's message waits
-   (`server/host/person-first.ts:12`, `:98-126`).
+   (`server/host/person-first.ts:12`, `:98-126`). (Changed in v0.1.200:
+   a typed message that carries the context of the person's apps, an open
+   page or a pointed part of a page now arms the rule too. In v0.1.201 a
+   browser page is one more such context. Only a message that an app
+   sent does not arm it. See "Changes up to `3597bf62b6`", item 11.)
 2. **The requeue.** A steered message has a `requeue` callback. When the
    turn stops, the callback puts the same row back at the front of the
    queue (`server/index.ts:7192-7209`).
@@ -2609,7 +2693,9 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
    context window, with no limit on the number of messages. So the start of
    each request stays the same while the conversation grows
    (`context-rebuild.ts:180-198`, `:242`; `server/host/resume-check.ts:12`,
-   `:41-44`; commit `05f3a389a`) (changed in v0.1.190).
+   `:41-44`; commit `05f3a389a`) (changed in v0.1.190). (Changed in
+   v0.1.200: the tool steps of a Claude subagent no longer give tool
+   lines. See "Changes up to `3597bf62b6`", item 12.)
 3. **Native replay is a table, not a flag.** It is a table keyed by driver
    kind (`server/runtime/capabilities.ts:12-53`). All chat kinds have
    `{ resume: false, transcript: true }`.
@@ -2844,6 +2930,7 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
 | `ReplayEntry` | `id`, `role`, `text`, `priorSummary?` | `server/context-rebuild.ts:10-15` |
 | `CacheKeepWarmStatus` | `state: "warm"\|"stopped"`, `until?`, `nextPingAt?`, `last?: {at, read, write, costUsd}`, `stopped?` | `packages/phone-protocol/src/wire.ts:196-202` |
 | `PersonWait` | `requeue?(note)` | `server/host/person-first.ts:17-22` |
+| `subagent.started`, `subagent.updated`, `subagent.completed` (since v0.1.201) | started: `agentId`, `parentItemId`, `description`, `subagentType?`, `model?`, `prompt?`. updated: `agentId`, `model?`, `entries?`, `usage?`, `liveText?`. completed: `agentId`, `status` (`done` or `failed`), `output?`. See "Changes up to `3597bf62b6`", items 2 to 4 | `packages/phone-protocol/src/runtime-events.ts:140-158` at `3597bf62b6` |
 
 ### 4.2 Capability flags that this feature reads
 
@@ -3612,9 +3699,14 @@ All line numbers in this list are at `26a102f16`.
   - The cost of one write for each child text delta in a real run. It is
     inferred from the code.
   - These range commits change cited files but were not read:
-    `706bcccac4` (a limit on turns at once on Cloud), `181d94661c` (test
-    split), `57feef2329`, `b63feddff4`, `72ec5f7865`, `e6447a8aed`,
-    `ccc00ac386`, `c241ac559c`, `4110a54ce2`, `b0b1bb2148`, `42a90fbdc0`,
-    `55e166825a`, and about 25 other commits that touch `server/index.ts`
-    or `server/store.ts`. Cites in
+    `706bcccac4` (a limit on turns at once on Cloud), `57feef2329`,
+    `b63feddff4`, `72ec5f7865`, `ccc00ac386`, `c241ac559c`, `4110a54ce2`,
+    `b0b1bb2148`, `42a90fbdc0`, `55e166825a`, and about 25 other commits
+    that touch `server/index.ts` or `server/store.ts`. Cites in
     those files outside the new section are at `551b3a887f` or older.
+    (Corrected by the complete read of batch 26: `181d94661c` is not
+    only a test split. It also changes the frame reader of the chat MCP
+    client, item 13. `e6447a8aed` is read for its person-first part,
+    item 11. `57feef2329` changes the count of failed status reads in
+    `server/harness/registry.ts`, and no line of this file describes that
+    count.)

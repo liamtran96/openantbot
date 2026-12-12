@@ -527,7 +527,16 @@ P1795. P1794 is in [`approval-levels.md`](approval-levels.md).
   (`server/routine-requests.ts:985-988`,
   `server/routine-request-script.ts:52-59`, commits `8f23bf6eab`,
   `01b5742ee3`). Our plan for routines must say whether a script, if we
-  build one, waits for the person.
+  build one, waits for the person. The answer of such a card now reaches the routine
+  service. Each other open routine card still expires with 410
+  (`server/index.ts:9139-9147`, `awaitsScriptApproval` at
+  `packages/phone-protocol/src/routine-request.ts:142-146`, commit
+  `36f5e324bc`).
+- **P1795.** The limit of 8 open skill cards now counts a batch card as
+  one card, with up to 20 skills on it (`server/index.ts:10992-11008`).
+  Full access skips the count (`:10999`), and an import from an MCP
+  server opens a card at Full. So at Full such cards have no limit
+  (derived, not run).
 - **P118 (in [`approval-levels.md`](approval-levels.md)).** The question
   tool of Claude now takes up to four questions on one card
   (`server/drivers/claude-asks.ts:139`, `:151-156`, commit `55e166825a`).
@@ -578,7 +587,10 @@ P1795. P1794 is in [`approval-levels.md`](approval-levels.md).
     `closeOpenApprovals` runs, but a skill batch card closes and its
     staged skills are rejected (`server/index.ts:4863`, `:4868`,
     `server/host/skill-batch-host.ts:183-206`, commit `33b48293fd`). Only
-    two callers keep batch cards (`index.ts:11686`, `:11709`). An engine
+    one function keeps batch cards: `stopCompanyInstances`, which runs
+    when a company connection changes. It keeps them for its direct
+    threads and its room speakers (`index.ts:11665`, `:11686`,
+    `:11709`). An engine
     reload, the emergency downgrade, a routine interrupt and a held room
     member reject the batch (`:4258`, `:8571`, `:8590`, `:8602`, `:8697`,
     `:11784`, `:11802`). The batch card came in v0.1.200. So the same skills, asked one at a time, survive

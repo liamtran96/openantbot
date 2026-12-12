@@ -797,8 +797,27 @@ cannot remove `AskUserQuestion`. The new engine Qoder cannot take a scope.
    (`server/drivers/claude-bot-settings.ts:72-85`, `:88-97`). The full
    facts are in item 12 of [`agent-tools.md`](agent-tools.md), section
    "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+8. **The prompt part "tool-cues" does not read the tool scope.** No
+   commit of the range changes this. Batch 26 checked it for a note of
+   another reader.
+   - The part is at `server/index.ts:8223` (a person turn) and `:9994` (a
+     room turn). Its text is `toolCues(availableTools(catalogProfileFromEnv(...)))`.
+   - `toolCues` takes the "Use for ..." sentence of each agents tool, up
+     to 640 bytes (`server/drivers/agents-tool-cues.ts:1-16`).
+   - `availableTools` removes only the tools that are off (`toolsOff`) and
+     the Local VM tools of some places
+     (`server/drivers/agents-catalog.ts:899-911`). It does not read the
+     tool scope.
+   - The gate removes from `tools/list` each tool that the scope does not
+     allow (`server/mcp-gate.ts:466-474`). The part "engine-images" on
+     the line before gets the scope (`server/index.ts:8213`).
+   - So a bot whose scope does not allow an agents tool can still get its
+     cue line in the system prompt. Derived, not run: batch 26 did not
+     check whether the agents server goes through the gate.
 
 ### Old notes checked in batch 26
+
+- The tool-cues part (`server/index.ts:8223`, `:9994`): added as item 8.
 
 - `memberBotCreateViolation` is now at `server/request-auth.ts:726`.
   Proposal P445 does not cite it, so this file keeps no line for it. The
@@ -826,6 +845,9 @@ Not verified in batch 26:
 
 - The size of `AskUserQuestion` in Claude Code.
 - Whether the host ever starts a Claude turn with no `cwd`.
+- Whether the agents server of a turn goes through the gate, and so
+  whether a cue line of item 8 can name a tool that the bot does not
+  have.
 - How a card shows two questions with the same text. The answers are
   keyed by the question text
   (`packages/phone-protocol/src/ask-question.ts:280`).
@@ -849,7 +871,7 @@ listed lines of a large file.
 | live-consumers | `server/chat-apps-mcp.ts` (463), `server/host/message-person-bots.ts` (67), `server/host/ask-cards.ts` (391), `server/host/mcp-chat.ts` (152), `server/host/mcp-servers-host.ts` (261), `server/bot-safety-digest.ts` (30) | `server/host/team-connections-host.ts` 255-330; `server/surface.ts` 120-175; `server/engine-prestart.ts` 55-110, 136-176; `server/request-auth.ts` 540-625; `server/admin-activity.ts` 215-245; `server/index.ts` 3995-4025, 5525-5545, 7470-7510, 7780-7845, 8295-8320, 9660-9682, 12716-12720, 12785-12800, 14060-14092 |
 | gate-helpers | `server/drivers/agents-bridge.ts` (228), `src/lib/bot-duplicate.ts` (44) | `server/mcp-gate.ts` 40-70, 205-225, 260-428; `server/mcp-directory.ts` (565) 1-80, 505-565; `server/mcp-remote-proxy.ts` (381) 1-36, 88-120, 150-381; `server/routes/bots-create.ts` 96-316; `server/team-backup.ts` 160-210, 255-271; `server/headless/team-apply.ts` 52-60, 94-102, 185-245 |
 | batch 25 (at `551b3a887f`) | `server/mcp-list-front.ts` (365), `server/mcp-list-cache.ts` (71), `server/mcp-start-clock.ts` (40) | `server/mcp-gate.ts` (the diff of `bfefcb28e6`, lines 45, 66-72, 236-248, 352, 403-409); `server/mcp-bridge.ts`, `server/connector-proxy.ts`, `server/local-computer-proxy.ts`, `server/harness-mcp-proxy.ts`, `server/drivers/agents-proxy.ts`, `server/drivers/phone-proxy.ts` (the diff of `bfefcb28e6`); `server/drivers/claude.ts` 39, 812; `server/index.ts` (partial) 8018, 8069, 8077 |
-| batch 26 (at `3597bf62b6`) | `server/drivers/claude-asks.ts` (176), `server/drivers/claude-unusable-tools.ts` (96), `server/drivers/claude-unusable-tools.test.ts` (70), `shared/tool-scope-support.ts` (28) | `server/drivers/claude.ts` (1,793) 714-757, 862, 882, 1013, 1781-1793; `server/drivers/claude.test.ts` (the diff of `55e166825a`); `server/agents-bridge-switch.ts` 116-120; `packages/phone-protocol/src/ask-question.ts` (405) 13-20, 280; `server/index.ts` (partial) 2922, 2980, 8007, 8058, 8066; `server/request-auth.ts` 726 |
+| batch 26 (at `3597bf62b6`) | `server/drivers/claude-asks.ts` (176), `server/drivers/claude-unusable-tools.ts` (96), `server/drivers/claude-unusable-tools.test.ts` (70), `shared/tool-scope-support.ts` (28) | `server/drivers/claude.ts` (1,793) 714-757, 862, 882, 1013, 1781-1793; `server/drivers/claude.test.ts` (the diff of `55e166825a`); `server/agents-bridge-switch.ts` 116-120; `packages/phone-protocol/src/ask-question.ts` (405) 13-20, 280; `server/index.ts` (partial) 2922, 2980, 8007, 8058, 8066, 8213, 8223, 9994; `server/request-auth.ts` 726; `server/drivers/agents-tool-cues.ts` (16) whole; `server/drivers/agents-catalog.ts` 899-911; `server/mcp-gate.ts` 464-475 |
 
 The `enterprise/` directory was not opened.
 

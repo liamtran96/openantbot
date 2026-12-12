@@ -690,6 +690,20 @@ temporary. The main session gives the P-numbers.
   answer (`:961`; `server/drivers/claude-asks.ts:27`, `:51`). Since
   `3ae5232968` a subagent frame after Stop is not shown either
   (`server/drivers/claude.ts:1160`).
+- **P252 (tool history on by default).** Since v0.1.200 the frames of a
+  Claude sub-agent no longer become tool steps of the parent
+  (`server/drivers/claude.ts:1158-1161`, commit `c699f80144`). Since
+  v0.1.201 the host keeps each sub-agent in one message of kind
+  `subagent` (`server/host/subagent-messages.ts:77-87`). The tool history
+  reads only messages of kind `activity`
+  (`server/context-rebuild.ts:105-108`), and a `subagent` message is not
+  a context message (`server/delta-context.ts:36-37`). So, with the tool
+  history on, a rebuilt session gets one line for the parent's `Agent`
+  call, but no line for a tool that the sub-agent ran (inferred, no
+  test). When our runtime has
+  sub-agents, the tool history of P252 also lists their tool calls, under
+  the line of the parent's call. Item 7 of the research section has the
+  facts.
 - **P1771 (one builder).** Still true at `3597bf62b6`. The lines moved: the
   preview `server/index.ts:2892`, `:2928`, `:2939`. The normal turn
   `:8205`, `:8211`. The room member turn `:9436`, `:9983`, `:9987`.

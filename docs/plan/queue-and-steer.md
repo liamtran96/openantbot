@@ -328,3 +328,13 @@ at `3597bf62b6`. The proposal P1821 is from batch 26.
   (`server/index.ts:7135`, `e6447a8aed`). A person's own message with
   pointed items now goes to the head of the queue (`:7202`), and person
   first watches it (`:7204`). Inferred, not run.
+- **P34 (the person sends while the bot works), catch-up of batch 26:**
+  the reference now has two rules for "the person's own words". Person
+  first tests only `app.fromApp` (`server/index.ts:7135`). The typed stop
+  tests `Boolean(app) && !app?.onlyTab` (`:7132`, `72ec5f7865`, v0.1.201;
+  `server/host/person-stop.ts:71`). So a typed "stop" with a pick or a
+  page goes to the head of the queue, but it does not stop the turn.
+  Inferred, not run. If P34 adds a typed stop, one field of the send
+  (for example `sent_by: Person | App`) decides both, and the `admit`
+  table test covers a "stop" with pointed items. The research file has
+  the facts in item 2 of its section "Changes up to `3597bf62b6`".

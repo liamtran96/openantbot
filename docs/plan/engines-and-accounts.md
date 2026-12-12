@@ -140,7 +140,10 @@ the reference project.
     (`server/harness/probe-hold.ts:34-40`, `:64-73`).
   - Tries again after 30 s, 60 s, 120 s, 300 s and 600 s. On a calm machine,
     the third read in a row that cannot finish is believed
-    (`probe-hold.ts:13-16`; `registry.ts:613-622`).
+    (`probe-hold.ts:13-16`; `registry.ts:613-622`). (Changed in v0.1.201:
+    one such read on a pressed machine now sets the count to 0, and low
+    memory makes the machine pressed. See "New facts for existing
+    proposals (`3597bf62b6`)", P505.)
   - The statuses go to `providers/engine-status.json` (mode 0600) at most
     one time each second, with display fields only. At start they show the
     list until the first read, and never choose where a turn runs
@@ -1786,13 +1789,34 @@ the P-numbers. Until then the proposals are P1803 to P1805.
   used at `:618` and `:712`. `busyProviderSelections` is `:130`. Commit
   `372ee8c9fb` (v0.1.201) lets a phone that is paired to the owner's
   computer add, rename, hide and remove accounts, by its commit message.
-  Not read here.
+  Not read here. (Catch-up: the code is read now. A `PATCH` from a phone
+  takes only `displayName` and `hidden`
+  (`server/routes/instances.ts:596-598`). The other refusals are in the
+  research file, section "Changes up to `3597bf62b6`", item 9.2.)
+- **P505 (catch-up, `57feef2329`, v0.1.201):** the reference still
+  believes the third check in a row that cannot finish on a calm machine.
+  Now one such check on a pressed machine sets the count to 0
+  (`server/harness/registry.ts:628`). The registry counts a check as
+  pressed when the machine was pressed at its start or at its end
+  (`:610`, `:619`). Low memory makes the machine pressed
+  (`server/machine-pressure.ts:65-67`). So under low memory that does not
+  end, a hung engine keeps its last status. Follow the reference: count
+  as it counts. The facts are in item 9.1 of the research section.
 - **P1435 (from the complete read):** a new built-in engine reaches a
   saved config only when that config has a product engine, and only when
   no saved entry has the same id (`server/config.ts:1103-1108`). Qoder
   gets the id `qoderCli`, so that a saved custom engine with the id
   `qoder` keeps its own driver (commit message of `c241ac559c`, not
   checked). This supports P1435: the ids of the engines are data.
+- **P1714 (from the complete read, `372ee8c9fb`, v0.1.201):** a phone
+  that is paired to the owner's computer may now save an
+  OpenAI-compatible key with an address. The address must be `https`,
+  and it passes only together with a key that is not empty
+  (`server/provider-key-check.ts:24-26`, `:40`). The comment says that a
+  saved key never follows an address that a phone chose (`:28-30`). This
+  is the rule of P1714 for one path. The reference still gives the
+  workspace key to an added server with its own address (the item
+  above). The facts are in item 9.3 of the research section.
 - **P1757:** the 409 of the Claude update is now
   `server/routes/instances.ts:564`.
 - **P1759:** the start refusal is now `server/index.ts:8457`. The person

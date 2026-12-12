@@ -939,7 +939,7 @@ for one big screenshot)" (`:282-283`). The commit message is about the
 speed of the tests. It names no release line for this change. Section 5
 of `changelog.md`: "One slow or stuck part blocks all the others". Our
 reader of a line-based stream must count the bytes of a frame as they
-arrive (see the plan, P1798).
+arrive (see the plan, P1799).
 
 **The Claude sub-agents.** A child's `tool_use` is not an item of the
 parent turn. It goes to the child's row (`claude-subagents.ts:60-76`).

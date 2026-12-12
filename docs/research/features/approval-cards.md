@@ -1193,13 +1193,34 @@ good.
        `skill-batch-host.ts:183-206`).
      - `closeOpenApprovals` closes it and releases its stages too, unless
        the caller sets `keepSkillBatches` (`index.ts:4857`, `:4863`,
-       `:4868`). Only two callers set it: the change of a company
-       connection and the end of a room speaker (`index.ts:11686`,
-       `:11709`, through `:11678` and `:2249`). The emergency downgrade,
-       an engine reload, a routine interrupt and a held room member close
-       it (`:8571`, `:8590`, `:8602`, `:8697`, `:11784`, `:11802`,
-       `:4258`). A single skill card stays open in all of these
-       (`:4863`).
+       `:4868`). Only one function sets it: `stopCompanyInstances`, which
+       runs when a company connection changes (`index.ts:11665`). It keeps
+       the batch cards of its direct threads (`:11686`, and `:2249`
+       through `:11678`) and of its room speakers (`:11709`). (Corrected:
+       an earlier text of this item said "the end of a room speaker".
+       `:11709` is the room loop of the same function.) The emergency
+       downgrade, an engine reload, a routine interrupt and a held room
+       member close it (`:8571`, `:8590`, `:8602`, `:8697`, `:11784`,
+       `:11802`, `:4258`). These callers also close it: `index.ts:2258`,
+       `server/routes/bot-patch.ts:762` (a bot leaves "This computer"),
+       `server/routes/bot-lifecycle.ts:55`,
+       `server/routes/bot-messages.ts:961`, `server/routes/channels.ts:787`
+       and `server/host/member-own-bot.ts:38`. A single skill card stays
+       open in all of these (`:4863`).
+   - The limit of open skill cards now counts batch cards. A bot can have
+     at most 8 open skill cards in one conversation. A batch card counts
+     as one card, and it can hold up to 20 skills
+     (`skillProposalPersistence`, `index.ts:10992-11008`, the count at
+     `:11002`, the limit at `:11006`, commit `33b48293fd`). Over the limit,
+     the bot gets 429 "confirm or cancel an existing learned-skill card
+     first".
+     - At Full access the route skips the count (`fullAccessForSource`,
+       `:10999`). Before this range no skill card opened at Full, because
+       a Full level made each skill write apply at once (derived from
+       `direct-apply.ts:19-28`). Now an
+       import from an MCP server opens a card at Full too (item 3), and the
+       route asks for the count with `!direct` (`:13403`). So at Full the
+       limit of 8 does not hold for these cards (derived, not run).
    - A parked turn now also waits on a single skill card of a create or an
      update, for this bot only (`server/host/resumable-cards.ts:8-10`).
      When the person answers it, the turn gets "Skill "<name>" was approved
@@ -1238,6 +1259,22 @@ good.
      conversation is not at Full access
      (`server/routine-requests.ts:985-988`). Then the card waits for
      "Confirm" or "Cancel" (`:977`).
+   - The answer of such a card now reaches the routine service again
+     (commit `36f5e324bc`). Before, at `551b3a887f`,
+     `resolveAndSendRoutine` set each open routine card to `expired` and
+     answered 410. Now it gives a card that `awaitsScriptApproval` accepts
+     to `routineRequests.resolve` (`server/index.ts:9139-9147`, the branch
+     at `:9143`):
+     1. `awaitsScriptApproval` is true for a create that has a script, or
+        an update that changes the script
+        (`packages/phone-protocol/src/routine-request.ts:142-146`).
+     2. Each other routine card that nobody answered still expires. The
+        route answers 410 "This routine request is from before triggers
+        applied on their own. Ask the bot again and it will set it up
+        directly." (`index.ts:9144-9145`).
+     3. The route checks the person with `cardAnswerRefusal` only. It does
+        not use `ownerReview`, which only the team setup and MCP cards use
+        (`server/routes/bot-messages.ts:712-714`, `:724-726`).
    - `scriptNeedsApproval` compares a hash of the code and the args
      (`scriptApproval`, `server/routine-request-script.ts:29-33`,
      `:52-59`). `01b5742ee3` added the args: "args can name the command,
@@ -1255,7 +1292,9 @@ good.
      that nobody reads (`server/routine-script-thread.ts:1-10`). The
      outbound hold refuses a send from that thread with
      `SCRIPT_CANNOT_ASK` (`server/outbound-hold.ts:56-57`, commit
-     `36f5e324bc`).
+     `36f5e324bc`). The refusal runs only for a send that needs a card
+     (`!sendsWithoutAsking(...)`, `:55`). A send that the rule of the bot
+     allows with no card is not refused.
    - Changelog section 5: "The approval model changed". The automations
      reader owns the facts of the script runs.
 
@@ -1338,6 +1377,12 @@ good.
   and the tool takes up to four questions (item 1).
 - Section "Changes up to `551b3a887f`", items 1 and 2: the lines of
   `server/routines.ts` and of `runtime-events.ts` moved (item 6).
+- Section 3.12, the row "Open proposal cards in one thread": skill cards
+  have their own limit at `index.ts:10992-11008`. It counts a batch card
+  as one card (item 2).
+- Item 2 of this section: the callers that keep a batch card are both in
+  `stopCompanyInstances` (`index.ts:11665`). The text "the end of a room
+  speaker" was wrong.
 
 ## 2. Files read completely
 
@@ -2141,7 +2186,7 @@ produces it. Saved secrets are masked once the message is saved, as before."
 | Permission ask fail-safe | 15 minutes | `claude.ts:448`; `codex.ts:838`; `acp/core.ts:675` |
 | Outbound hold | 9 minutes | `server/outbound-hold.ts:13` |
 | Sign-in hand-off | 30 minutes | `handoff-requests.ts:76` |
-| Open proposal cards in one thread | 8 (auto changes skip it) | `index.ts:11040-11047` |
+| Open proposal cards in one thread | 8 (auto changes skip it). (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.) Skill cards have their own limit of 8, a batch card counts as one, and Full access skips the count | `index.ts:11040-11047` |
 | Reason of a change | 500 characters | `profile-requests.ts:18` |
 | Always-allow keys of a bot | 200 | `always-allow.ts:9` |
 | Saved commands of a bot | 200, command 16384 bytes, folder 4096 bytes, file 8 MiB | `command-allowlist.ts:9-13` |
