@@ -722,6 +722,14 @@ author gives the P-numbers.
   host is correct and only the path or the mode refuses. An enum value
   for each cause (wrong host, no URI rule matches) makes the two cases
   clear.
+- **P1622** (a held value from a linked manager; catch-up after batch
+  26): the Vault store, which holds the linked values
+  (`server/index.ts:751`), and the card vault still mask one after the
+  other (`server/index.ts:739`, `server/host/secret-cards.ts:175`,
+  `shared/redact.ts:151-157`). So a short linked value can leave the tail
+  of a longer card value readable. P1854 of
+  [`write-only-secrets.md`](write-only-secrets.md) proposes one pass for
+  all sources, and covers the linked values too.
 - **A note, not a proposal.** The second commit inside `08143731d8` bound
   each write to the document address that passed the match. The third
   commit removed that change, so the type of the fill stays as before
@@ -751,3 +759,5 @@ author gives the P-numbers.
   `:82-114` (P1625) is `:83-115`, and `:45-116` is `:45-117`.
 - `shared/logins.ts`, `server/vault-store.ts` and
   `server/host/secret-cards.ts` have no diff in the range.
+- Catch-up after batch 26: `server/index.ts:747` (the hold of a linked
+  value) is `:751`.

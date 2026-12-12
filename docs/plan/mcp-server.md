@@ -458,7 +458,13 @@ proposal, P1842.
   `TextDecoder`, because `node:string_decoder` aborted the process on
   Node 24.22 (`server/stdio-lines.ts:3-4`, `:8`; `b0b1bb2148`). The
   buffer still has no limit (`:13-22`). The problem of P1390 does not
-  change.
+  change. The same reader also reads the output of an MCP server that the
+  gate starts (`server/mcp-gate.ts:251`, `:416`), and six more bridges and
+  proxies use it (research file, new fact 5 of the section "Changes up
+  to `3597bf62b6`"). So the words "the client is the person's own app" are
+  true only for this server: a limit in the shared reader also limits
+  output that a server of another party writes. (Added in the catch-up
+  after batch 26.)
 - **P1481** (the hosted link). Since v0.1.201 a task that an outside agent
   hands off on a desktop can hand the level of a Chief's conversation down
   to teammates (`server/host/outside-lineage.ts:136`,

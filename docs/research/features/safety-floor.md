@@ -634,7 +634,9 @@ writers.
 4. The scope is an `AsyncLocalStorage`. A row that a timer or a queued job
    writes has no actor.
 5. The `sessionId` is the `randomUUID()` of the session record. It is not the
-   bearer token. The token is kept only as a hash (`sessions.ts:484-488`).
+   bearer token. The token is kept only as a hash (`sessions.ts:484-488`;
+   `:606`, `:616-618` at `3597bf62b6`, see the section "Changes up to
+   `3597bf62b6`").
 
 **The retention:**
 
@@ -1580,6 +1582,17 @@ gate functions, not for each caller.
   group), and `packages/phone-protocol/src/runtime-events.ts:215-218` is
   now `:236-239` (`3ae5232968`, another group). A note at each old cite
   points here. `routine-recovery.ts:41-44` and `:143-144` hold.
+- Catch-up after batch 26, the notes of the store and team worktrees:
+  - `team/skills.md:35`, `team/cards-mentions.md:36`: the lines of
+    `server/index.ts` from about 13906 to 14384 move by about -34.
+    Applied: "Lines that moved" now maps each cite of `index.ts` of the
+    batch 25 table by the hunk headers, also outside that range. Each
+    mapped line has the same text at `3597bf62b6`.
+  - `team/places-remote.md:103`: `server/sessions.ts` moved. Applied for
+    the one cite of this file (section 3.4 item 5): see "Lines that
+    moved".
+  - `store/lead.md` (last bullet): a line that says the server has no
+    `uncaughtException` handler is wrong. This file has no such line.
 
 ### Problems of `changelog.md` section 5
 
@@ -1594,7 +1607,8 @@ From `551b3a887f` to `3597bf62b6`:
 
 | File | Lines |
 |---|---|
-| `index.ts` | the floor wiring: `:787` (`bindSafetyFloor`) is `:791`, `:6440` (`heldAtSafetyFloor`) is `:6430`, `:6478` (`denyAtSafetyFloor`) is `:6468`. The other cites of the table above are not mapped again. The file has 209 lines added and 236 removed in the range |
+| `index.ts` | the floor wiring: `:787` (`bindSafetyFloor`) is `:791`, `:6440` (`heldAtSafetyFloor`) is `:6430`, `:6478` (`denyAtSafetyFloor`) is `:6468`. The file has 209 lines added and 236 removed in the range. The catch-up after batch 26 maps the other cites of the `index.ts` row of the batch 25 table (at `551b3a887f`) by the hunk headers of `git diff -U0`, and checked that each line has the same text: `:751` is `:755`. `:786` is `:790`. `:1089-1098` is `:1093-1102`. `:1114-1130` is `:1118-1134`. `:1215-1332` is `:1219-1336`, so `:1216-1218` is `:1220-1222`, `:1220-1224` is `:1224-1228`, `:1226-1232` is `:1230-1236`, `:1234` is `:1238`, `:1253-1276` is `:1257-1280`, `:1260-1266` is `:1264-1270`, `:1278-1332` is `:1282-1336`, `:1305` is `:1309` and `:1313-1316` is `:1317-1320`. `:4783-4792` is `:4774-4783`. `:9091-9092` is `:9084-9085`. `:9098-9099` is `:9091-9092`. `:9164-9203` is `:9159-9198`. `:9289-9291` is `:9284-9286`. `:9293-9296` is `:9288-9291`. `:11155-11168` is `:11131-11144`, and `:11159-11168` is `:11135-11144`. `:11186-11265` is `:11162-11241`. `:11535` is `:11515`. `:11870` is `:11850`. `:11886` is `:11866` (the line changed, and the call `if (!DESKTOP_MANAGED && adminActivityRecording())` is the same). `:12139` is `:12120`. `:13194-13204` is `:13151-13161`. `:13260-13323` is `:13217-13280`, and `:13309` is `:13266`. `:14013-14015` is `:13979-13981`. `:14171-14211` is `:14137-14177`, and `:14176` is `:14142`. `:14221-14230` is `:14187-14196`. `:14249-14273` is `:14215-14239`, and `:14258-14261` is `:14224-14227`. `:14718-14722` (the prune timer) is `:14691-14695`. `:14881` is `:14854` |
+| `sessions.ts` | section 3.4 item 5 cites `:484-488` at `96ff84455` (the new token and its hash, right at that commit). At `3597bf62b6` the token is made at `:606` and kept only as a hash at `:616-618` (`tokenHash: sha256(token)`). Added in the catch-up after batch 26 |
 | `routines.ts` | `:1293` is `:1290` |
 | `packages/phone-protocol/src/runtime-events.ts` | `:215-218` is `:236-239` |
 | `safety-floor-gate.test.ts` | `:1-462` do not move. New block `:464-512` |
@@ -1613,3 +1627,7 @@ runs each rule class through each caller, not only through the gate.
   drives through the real fold. A search found `delete-root` and
   `delete-system-directory` in it. The file was not read.
 - The cites of `index.ts` and `request-auth.ts` outside the floor wiring.
+  (The catch-up after batch 26 maps the cites of `index.ts` of the batch
+  25 table: see "Lines that moved". The four cites `:6312`, `:6468`,
+  `:6561-6562` and `:11946` of sections 3.1 and 3.2, and the cites of
+  `request-auth.ts`, are still not mapped.)

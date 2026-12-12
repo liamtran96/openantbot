@@ -27,7 +27,9 @@ file.
 - **Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`** (the tag
   v0.1.201). New proposals P1854 and P1855 (the mask of held secrets), new
   facts for P1184 and P20, and the lines that moved are in the part
-  "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end.
+  "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end. The
+  catch-up after batch 26 adds new facts for P1549, P1185 and P1787 to
+  that part. No new proposal.
 
 ## Proposals
 
@@ -741,6 +743,24 @@ proposals are P1854 and P1855.
   are derived values (encoded forms, `secretForms`,
   `server/vault-store.ts:623-631`). They are secrets too. In our type they
   stay inside the redaction and are never a `String` outside it.
+- **P1549** (the child environment is built from an allow list; catch-up
+  after batch 26): `c241ac559c` (v0.1.200) adds the Qoder key to the
+  strip list by hand (`server/credential-env.ts:113`). It also adds a
+  second list by hand, `BOX_ENV_OWN_ENGINE_ONLY`: a key in it goes only
+  into the box of the engine whose driver names it in `credentialEnv`
+  (`server/bot-box/env.ts:67`, `:75-76`, `:106-107`). That is the rule of
+  P1549 for one name. `GROK_BUILD_API_KEY` is in neither list, and the
+  prefix `GROK_` still admits it to every box (`server/bot-box/env.ts:50`,
+  `server/credential-env.ts:92-114`). The proposal holds.
+- **P1185** (one table of secret fields): the Qoder key is one more key
+  that went into the lists by hand, now two lists for one key
+  (`server/credential-env.ts:113`, `server/bot-box/env.ts:67`). In the
+  table of P1185, "only the box of its own engine" is one more column of
+  the row.
+- **P1787** (only listed keys reach argv): no commit of the range changes
+  `server/drivers/codex-config-provider.ts`. Each key other than the
+  bearer and the string headers still goes to argv as written
+  (`:167-172`). The problem of P1787 holds at `3597bf62b6`.
 
 ### Lines that moved
 
@@ -754,3 +774,16 @@ proposals are P1854 and P1855.
   Local VMs for members). It grows from 845 to 915 lines. The loopback
   rule of P20 (`:711-714` at `551b3a887f`) is now `:775-778`. The other
   cites of this file in `request-auth.ts` are not mapped.
+- Catch-up after batch 26:
+  - `server/drivers/codex-config-provider.ts`,
+    `server/drivers/codex-background-text.ts` and its test, and
+    `server/drivers/codex.ts` have no diff in the range. So `:167-172`,
+    `:112-148`, `:164-181` (P1787, P40), `:1422`, `:1456` and the tests
+    `:168-193` hold.
+  - `server/credential-env.ts`: `:95-113` (P1549) is `:95-114`.
+    `:69-75`, `:69-71` and `:8` hold.
+  - `server/bot-box/env.ts`: `:48-51` and `:50` (P1549) hold. `:73` is
+    `:78`.
+  - `server/drivers/grok-build/driver.ts`: `:157` is `:159`, and `:238`
+    is `:250`. Both still delete the names by exact spelling.
+  - `server/workspace-backup.ts:50` holds.
