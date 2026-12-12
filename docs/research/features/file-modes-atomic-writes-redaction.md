@@ -950,6 +950,15 @@ feature add new writers and change two masks.
    2. A team backup redacts memory files (`server/team-backup.ts:18-25`),
       but it writes the code and the arguments of a script routine as they
       are (`:140`). The automations file owns the script routines.
+      Notes of the team worktree (catch-up after batch 26), checked at
+      `3597bf62b6`: the code and the arguments are at `:139-140`, and the
+      memory mask is `memoryFor` (`:16-29`). A Team Cloud import leaves a
+      script routine out (`:263-264`). The test is
+      `server/team-backup.test.ts:228-244`. The commit is `01b5742ee3`
+      (#9275, in v0.1.201). The workspace backup also copies the script
+      in `routines.json` with no mask (`server/workspace-backup.ts:416`,
+      `:784-791`). See item 7 of the same section of
+      [`workspace-backup.md`](workspace-backup.md).
 7. **Lines that moved.**
    - `server/workspace.ts` (`40a8fdb3ae`): the memory writes that redact
      are at `:211`, `:368`, `:443`, `:573`, `:592` and `:655`.
@@ -1858,7 +1867,9 @@ Other places where the server redacts before disk:
 - Exports: the team backup redacts memory files on the way out, because
   "files the bot's own tools wrote never passed the server's scrub"
   (`server/team-backup.ts:15-25`). Packages redact each text part
-  (`shared/package-format.ts:930-940`).
+  (`shared/package-format.ts:930-940`). (At `3597bf62b6` the team backup
+  masks only the memory files. It writes the code of a script routine as
+  it is: item 6.2 of the section "Changes up to `3597bf62b6`".)
 - Crash lines (`server/crash-guard.ts:79`, `:95`) and the 200 warning lines
   kept for a bug report (`server/recent-log.ts:19`).
 

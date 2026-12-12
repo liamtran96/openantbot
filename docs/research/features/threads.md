@@ -959,7 +959,9 @@ is `git diff 26a102f16 2bd09a761d`.
      of the threads of all bots.
    - The second part of the commit is the start pass of the outside marks.
      It is in [`automations.md`](automations.md), section "Changes up to
-     `2bd09a761d`".
+     `2bd09a761d`". (Corrected: since `fc917b752e`, v0.1.201, the start
+     pass is gone and nothing reads the mark. See item 11 of the section
+     "Changes up to `3597bf62b6`".)
 3. **Why a bot has thousands of threads.** A bot that routines or webhooks
    drive opens one thread for each run, and nothing removes them (the
    message of `f9b3325ee9`). The range sets no limit on the number of
@@ -1759,6 +1761,75 @@ backend and `packages/phone-protocol` were read.
    | `server/index.ts:14789` | `:14762` | `startUpkeep`, which starts the log retention |
    | `server/message-db.ts:652` | `:638` | `deleteThreads` |
    | `packages/phone-protocol/src/wire.ts` (`nextOpenThread`) | `packages/phone-protocol/src/thread-list.ts:91-96`, re-exported at `wire.ts:613` | the next open thread |
+
+**Notes of the team worktree (catch-up after batch 26).** Each line is at
+`3597bf62b6`. Only the backend was read.
+
+10. **A room hand-off uses the room gate. A direct hand-off and a lane do
+    not** (`116c494a4b`, #9036, first in v0.1.200).
+    - The coordinator asks the host if a hand-off must wait
+      (`server/index.ts:3866-3872`). A hand-off into a room thread now
+      waits on `roomTurnBlocked` (`:3868`). Before, it waited while
+      `bot.busy` was true, so a turn of the member in any other room held
+      it (the diff of `116c494a4b`).
+    - `roomTurnBlocked` (`server/index.ts:4154-4157`) blocks a room turn
+      when the bot is busy in this room thread or in any one-to-one thread
+      (`busyForRoomThread`, `server/store.ts:1618-1621`). It also blocks
+      when the other room threads of the bot reach the person limit
+      `maxConcurrentBotThreads` (`server/bot-thread-limits.ts:21-24`). The
+      test runs a member in two rooms at once with a limit of 4
+      (`server/room-queue.e2e.test.ts:174-205`).
+    - Every other hand-off still uses `canAdmitDirectTurn`
+      (`server/index.ts:3869`, `:2203-2209`). A lane of a room thread is
+      in this group, because a lane has no `groupId`
+      (`server/host/room-access.ts:90-94`). `canAdmitDirectTurn` refuses
+      while any room turn of the bot runs (`groupTurn`,
+      `server/index.ts:2207`, `:4437`, `server/admission.ts:145-146`). It
+      counts with the child limit (`startedByABot = true`,
+      `server/index.ts:2206`, `server/bot-thread-limits.ts:26-29`).
+    - So the two kinds of hand-off use two gates and two limits. On
+      Starter, the person limit is 1 and the child limit is 16
+      (`server/bot-thread-limits.ts:22`, `:29`).
+    - The room queue line still starts from `bot.busy`: `busyElsewhere`
+      returns nothing while `bot.busy` is false
+      (`server/host/room-jobs.ts:30`). The commit changed only its doc
+      comment (`:28-29`).
+    - This changes item 11 of the section "Changes up to `54a74441f`" and
+      the row "Busy and races between bots" of section 8.1.
+11. **The mark `outside` on a thread is read by nothing** (`fc917b752e`,
+    #9223, first in v0.1.201).
+    - The wire doc now says: "Read by nothing: a conversation keeps no
+      mark of the outside work it held, and a saved one stays only so a
+      record still loads." (`packages/phone-protocol/src/wire.ts:133`).
+    - Code still writes it. The Bot API sets it on a thread that a key
+      that does not act as the owner opens
+      (`server/bot-api-host.ts:239`). A fork copies it
+      (`server/store-forks.ts:60`). The patch list of the store still
+      has it (`server/store.ts:118`).
+    - The hand-off of an outside agent no longer sets the mark. Its deps
+      lost `markOutside`, and its turn starts with the origin
+      `OUTSIDE_EVENT` (`server/host/grok-handoff.ts:17`, `:123`).
+    - The start pass that marked the thread of each webhook run
+      (`outsideLineage.settle`) is gone. `server/host/outside-lineage.ts`
+      has 161 lines and no `settle` or `mark` (173 lines at
+      `551b3a887f`, with `settle` at `:149-165`). `server/index.ts` has
+      no call of either. The test of the pass left
+      `server/thread-scaling.test.ts`.
+    - The refusal of `start_thread` "This work came in from outside" is
+      still at `server/index.ts:13832`. It comes when
+      `outsideWorkStaysHere` is true: confined work on a Team Cloud or on
+      a Cloud that only its owner used
+      (`server/host/outside-lineage.ts:106`). Off a Cloud it never comes
+      (`:87`). On a Team Cloud the rule now reads the writer of the
+      routine and the event run that is active, not a stored mark
+      (`:91`). At `551b3a887f` it also read the marks
+      (`outsideDrivenThread`, `:74-75` of that commit).
+    - This corrects item 2 of the section "Changes up to `2bd09a761d`"
+      and item 2 of section 3.20.
+12. **Lines that moved** in the code of these notes: the check of the
+    outside lineage of a room post is at `server/index.ts:13749` (was
+    `:13783`), `roomPostThread` at `:13805` (was `:13839`) and the unread
+    mark at `:13815` (was `:13849`).
 
 **Not verified in this part.** The UI part of `6fb542700d` and the client
 of the paged lists were not read. The cost of a page was not measured here.
@@ -2659,7 +2730,10 @@ in v0.1.197).
 2. The route refuses:
    - the source thread is not the caller's: 403.
    - the work came from outside (a webhook): 403 "This work came in from
-     outside, so it can't open a new thread. Finish it here."
+     outside, so it can't open a new thread. Finish it here." (Changed in
+     v0.1.201: only for confined work on a Cloud, never off a Cloud, and
+     no stored mark counts. See item 11 of the section "Changes up to
+     `3597bf62b6`".)
    - no title or no message: 400. A title over 80 or on two lines: 400.
    - five threads already opened in this turn: 429 "... Do not retry ...".
    - an unknown folder: 400 with the list of folders.
@@ -3275,7 +3349,7 @@ Where the documents of the reference disagree with its code:
 
 | Problem | What the reference does here | Our answer |
 |---|---|---|
-| "Busy" and races between bots | busy is per thread (`server/index.ts:2179-2181`). No race in one process: the checks and the take are in one tick (`:7406-7663`). Traces remain: the bot-level slot of rooms (`server/store.ts:278-279`), `bot.busy` in three callers, the window's fallback to `bot.busy` (`src/state/store.tsx:372`, `src/components/thread-tabs.ts:36`). In v0.1.190 a room turn is busy for its room thread, and one bot runs several room threads within its limit. A busy one-to-one thread still holds every room turn of the bot, and a room turn still refuses a one-to-one turn (`server/index.ts:4150-4153`, `:7485-7486`; `server/store.ts:1628-1632` at `54a74441f`) (changed in v0.1.190) | points 1 and 2 |
+| "Busy" and races between bots | busy is per thread (`server/index.ts:2179-2181`). No race in one process: the checks and the take are in one tick (`:7406-7663`). Traces remain: the bot-level slot of rooms (`server/store.ts:278-279`), `bot.busy` in three callers, the window's fallback to `bot.busy` (`src/state/store.tsx:372`, `src/components/thread-tabs.ts:36`). In v0.1.190 a room turn is busy for its room thread, and one bot runs several room threads within its limit. A busy one-to-one thread still holds every room turn of the bot, and a room turn still refuses a one-to-one turn (`server/index.ts:4150-4153`, `:7485-7486`, `server/store.ts:1628-1632` at `54a74441f`) (changed in v0.1.190). In v0.1.200 a room hand-off uses the room gate, but a direct hand-off and a lane still wait for any room turn of the bot (item 10 of the section "Changes up to `3597bf62b6`") | points 1 and 2 |
 | One conversation for each bot (reversed) | the selected thread on the server, the bot copies its values (`server/store.ts:2126-2131`), the old-client guard (`server/routes/pinned-client-thread.ts:9-14`), the load makes a thread for a bot with none (`server/store.ts:483-494`) | point 12. We skip the one-conversation stage (D14) |
 | "Busy" as a flag of the bot (reversed) | `legacyActivities` and `bot.busy` stay (`server/store.ts:1601-1636`) | point 2 |
 | Memory and the number of processes | 3 to 16 from memory, 16 and a memory gate on a Cloud, the limit plus one for the main thread, the default frozen by the first save. In v0.1.198 the transcript cache holds 48 MiB on a box of 2.5 GiB or less, else 256 MiB (`server/thread-cache.ts:16-19` at `68e42e6e61`) (changed in v0.1.198) | points 5, 6 and 7 |
@@ -3294,6 +3368,13 @@ Where the documents of the reference disagree with its code:
 Checked by the lead against the code: the claims of section 2.3.
 
 Not verified in the update to `3597bf62b6` (v0.1.200 and v0.1.201):
+
+- Item 10: whether the room queue line names nothing for a member that
+  the member lock holds while `bot.busy` is false
+  (`server/host/room-jobs.ts:30`, `server/index.ts:4156`). This is an
+  inference. No test was read for it.
+- Item 11: the full rules of confinement. They belong to the pages of the
+  webhooks and the Bot API.
 
 - The UI part of `6fb542700d` and any client of the paged lists. The UI
   was not read, and the reference says no client uses the lists yet.

@@ -197,6 +197,30 @@ this section is at `3597bf62b6`.
 
    The older cites of `server/message-db.ts` in this file keep the label
    of their commit. Use this table to find them at `3597bf62b6`.
+4. **Notes of the team worktree (catch-up after batch 26).** One note
+   names this file: the line of the memory hits that ignores `since` and
+   `until`, and the line of `readCrossed`.
+   1. **No cite to correct.** A search of this file for `13349`,
+      `13363`, `13320`, `13359`, `readCrossed`, `since` and `until` finds
+      no cite of these lines. The older cites `:13313` and `:13343` (at
+      `fcce0b6de`) are the route and its call of `recallMessages`. The
+      table of point 3 maps them.
+   2. **The memory hits ignore the time range.** The tool route reads
+      `since` and `until` and makes `range` (`server/index.ts:13304-13313`).
+      The hits of conversations and of the team take `range` (`:13321`,
+      `:13324`, `:13340`). The memory hits call
+      `searchMemoryFiles(id, q, limit)` with no range (`:13320`).
+      `searchMemoryFiles` has no time parameter
+      (`server/workspace.ts:269`). With no `q`, the memory hits are
+      empty. This is older than the range: the same line is `:13363` at
+      `551b3a887f`.
+   3. **More lines** (checked by content):
+
+      | Text | At `551b3a887f` | At `3597bf62b6` |
+      |---|---|---|
+      | `const memoryHits = ...` | `server/index.ts:13363` | `:13320` |
+      | `GET /api/internal/session-read` (the read of one message) | `:13386` | `:13343` |
+      | `const readCrossed = ...` | `:13402` | `:13359` |
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 

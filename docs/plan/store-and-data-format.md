@@ -384,7 +384,9 @@ to P1536.
     saved until its bot is named (inferred, not tested). The release
     problem: "A secret or an access right in the wrong place" (v0.1.178
     "Automations stay within the accounts each bot may use.", v0.1.181).
-    The failure was not seen, so this is a risk.
+    The failure was not seen, so this is a risk. (A test covers the copy
+    in `botSafetyDigest`. See "Notes of the team worktree" at the end of
+    this file.)
   - Why: no second list to keep in step with the type.
 - **P1535 (step 8, judgment call). Memory changes only from the committed
   row.** The store writes the row in a transaction, then puts the written
@@ -507,7 +509,9 @@ prefix YB. The main session gives the P-numbers.
   thread changes only through a call that names it, so no check and no
   compare are needed. A second case: a failed batched save keeps the
   outside marks only in memory (`server/save-batch.ts:38-49`,
-  `server/host/outside-lineage.ts:149-153`).
+  `server/host/outside-lineage.ts:149-153`). (This second case is gone
+  since v0.1.201. See "Notes of the team worktree" at the end of this
+  file.)
 - **P1536 (an index for each lookup).** The reference measures one thread
   change at 11,168 threads: 10.7 MB written, 72.7 ms for a create at the
   median (design:112-124). Its bench gates on bytes, syncs and CPU, never on
@@ -950,3 +954,39 @@ yet occur on a real install.
   record over it (`:127-151`). If the damaged record held a started
   recovery choice, the next start does not finish it
   (`server/registry-recovery.ts:292-294`). P1738 covers this record too.
+
+### Notes of the team worktree (catch-up after batch 26)
+
+The store worktree checked each of these facts at `3597bf62b6`. The
+research file has them in its section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)", part "Notes of the team worktree". This part has
+no new proposal.
+
+- **P1534 (an access change is saved by the call that makes it).** The
+  flipped registry adds a third hand copy of the seven thread fields: the
+  check of `threadSafetyPart` (`server/bot-safety-digest.ts:81-89`). No
+  test names it. A narrowed save of a flipped folder uses it to find a
+  thread whose access fields changed in place
+  (`server/registry-flipped-plan.ts:87`, `:130`).
+  - The copy in `botSafetyDigest` has a test for each listed field
+    (`server/bot-safety-digest.test.ts:129-141`, since `e61074dabe`).
+  - So the words "inferred, not tested" of P1534 hold now only for
+    `threadSafetyPart`. The flipped code is not live yet.
+  - This supports P1534: our store has no list of access fields to keep in
+    step with the type.
+- **P1535 (memory changes only from the committed row).** The second case
+  of the facts at `2bd09a761d` is gone. `fc917b752e` (v0.1.201) removed
+  the outside marks that a start wrote in one batched save. No code reads
+  the field `outside` now (`packages/phone-protocol/src/wire.ts:133`). The
+  general case stays: a failed batched save keeps a change in memory only
+  (`server/registry-flipped.ts:241-247`).
+- **P76 (a failed load can never lead to a save).** The function that
+  gives an empty list after a failed load is now `rosterOrEmpty`
+  (`server/registry-stop.ts:62-70`).
+  - It throws again only a `RegistryLoadError`. Only the flipped registry
+    throws one (`server/registry-flipped.ts`, `-open.ts`, `-load.ts`).
+  - The Store keeps the "loaded" flag of `bots.json` and drops the flag of
+    `groups.json` (`server/store.ts:291-294`).
+  - So points 1 to 3 of P76 still hold in a folder that is not flipped.
+    The seed is at `server/index.ts:2821`, and `needsSeed` at
+    `server/store.ts:2233`.

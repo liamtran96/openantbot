@@ -491,6 +491,9 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
     6, row "Busy as a flag of the bot".
   - Ours: one table of running turns keyed by bot and thread (P184). The
     limit and "free" read only that table, whatever the kind of the thread.
+  - **Note (v0.1.200):** a room hand-off now uses the room gate, but a
+    direct hand-off and a lane do not. See "Notes of the team worktree"
+    at the end of this file.
   - Source: `server/room-member-lock.ts:7`, `:18-22`;
     `server/room-activities.ts:6-38`; `server/index.ts:4150-4153`.
 - **P1136 (plan, step 11, the thread list in `bot-desktop`). The longer
@@ -832,7 +835,9 @@ prefix YB. The main session gives the P-numbers.
   through `botApiThread` (`server/index.ts:1138-1140`, `:1150-1153`,
   `:2749`). With P189 the flags that this filter needs (a Bot API thread,
   the outside mark, the fence) are columns, and the recall list is one
-  query on `bot_id`. P1475 has the rest.
+  query on `bot_id`. P1475 has the rest. (Corrected: since v0.1.201 the
+  outside mark is read by nothing. See "Notes of the team worktree" at
+  the end of this file.)
 
 ## New proposals from the update to `68e42e6e61` (v0.1.198)
 
@@ -1226,3 +1231,35 @@ The facts are in the research file, section "Changes up to `3597bf62b6`
 - **P1136 (the longer thread list):** the server now has a first page of
   the open threads and the newest 25 settled threads
   (`server/thread-paging.ts:11`). No client uses it yet.
+
+### Notes of the team worktree (catch-up after batch 26)
+
+The facts are in items 10 and 11 of the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" of the research file. Each line of
+the reference here is at `3597bf62b6`.
+
+- **P1135 (one limit for every running thread):** since `116c494a4b`
+  (v0.1.200) a hand-off into a room thread waits on `roomTurnBlocked`, the
+  gate of room turns (`server/index.ts:3868`, `:4154-4157`). A direct
+  hand-off and a lane of a room thread still use `canAdmitDirectTurn`
+  (`server/index.ts:3869`, `:2203-2209`). That gate refuses while any room
+  turn of the bot runs (`server/admission.ts:145-146`) and counts with the
+  child limit, but the room gate counts with the person limit
+  (`server/bot-thread-limits.ts:21-29`). The room queue line still starts
+  from `bot.busy` (`server/host/room-jobs.ts:30`). So the reference now
+  has three gates for one bot, and the problem of P1135 stays. The lines
+  of P1135 moved: `busyForRoomThread` is at `server/store.ts:1618-1621`
+  (was `:1628-1632`). P1138 is in [`mentions.md`](mentions.md), not in
+  this file.
+- **P1475 and the fence flags (section "New facts at `2bd09a761d`"):** the
+  outside mark is no longer a flag that a filter needs. Since
+  `fc917b752e` (v0.1.201) nothing reads it
+  (`packages/phone-protocol/src/wire.ts:133`), and the start pass that
+  wrote it is gone (`server/host/outside-lineage.ts`, 161 lines, no
+  `settle`). The Bot API still writes it (`server/bot-api-host.ts:239`)
+  and a fork copies it (`server/store-forks.ts:60`). A `threads` table
+  (P189) needs no column for it. The Bot API flag `botApi` stays
+  (`wire.ts:134`).
+- **P186 (`start_thread`):** the refusal "This work came in from outside"
+  (`server/index.ts:13832`) now comes only for confined work on a Cloud
+  (`server/host/outside-lineage.ts:87`, `:106`). P186 does not change.
