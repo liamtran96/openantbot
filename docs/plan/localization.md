@@ -14,10 +14,11 @@ paths are in the reference project.
 - **Steps:** localization (part 28) has no step. P738 gives it two parts:
   part 1, the English catalog and `t()` with the next window step; part 2,
   a later step for the language packs, the setting, the server lines and
-  the check. P736 goes to step 2 (PR 2.5). P739 and P740 go to step 6. P737
+  the check. P736 is open. PR 2.6 keeps the enum of D20 (D27). P739 and P740 go to step 6. P737
   and P741 to P747 go to the parts of P738.
-- **State:** all open. Decide P736 before PR 2.5 is typed: it changes the
-  `runtime.error` event of `bot-protocol`. Then decide P738 (the catalog
+- **State:** all open. On 2026-12-12 the author kept the error enum of D20
+  for PR 2.6 (D27). P736 can add a text key later, as an optional field.
+  Decide P738 (the catalog
   and the step) and P739 (the language setting of step 6).
 - **The main finding:** the reference writes server text for a person in
   three forms: final text in the language of the person
@@ -33,8 +34,8 @@ paths are in the reference project.
   the components. It has no catalog, no lookup and no decision.
   `docs/comparison.md:232` says "Stays in the web UI; `rust-i18n` or
   `fluent` for CLI text". PR 2.3 (`Message`: identifier, role, text) is
-  merged. PR 2.5 (`content.delta`, `item.completed`, and `runtime.error`
-  with "a code and a message") is not.
+  merged. PRs 2.5 (`content.delta`) and 2.6 (`item.completed`, and `runtime.error`
+  with "a code and a message") are not.
 
 ## Key facts that the proposals use
 
@@ -58,7 +59,7 @@ paths are in the reference project.
 
 Decide P736 first.
 
-### P736. Decision: the form of server text on the wire, before PR 2.5 adds `runtime.error` (step 2)
+### P736. Decision: the form of server text on the wire (PR 2.6 keeps the enum of D20)
 
 - Kind: a decision. Option (b) is better than the reference, as a judgment
   call. It answers no release problem.
@@ -105,7 +106,7 @@ Decide P736 first.
     gets an optional field, for example `text_key: Option<TextKey>` with
     `params`. The old JSON stays valid, as with the optional `usage` field
     of section 7 of `changelog.md`.
-  - PR 2.5: `runtime.error` has "a code and a message". With (b), the code
+  - PR 2.6: `runtime.error` has "a code and a message". With (b), the code
     is a catalog key with values, as `USER_ERROR` is
     (`server/user-errors.ts:5-6`).
   - `bot-core`: a module such as `lines.rs` for the channels outside the
@@ -127,7 +128,7 @@ Decide P736 first.
   > three, and the window can change the language of stored rows. A
   > judgment call: it answers no release problem. `Message` gets an
   > optional field, and the old JSON stays valid. The code of
-  > `runtime.error` (PR 2.5) is a catalog key. The reference:
+  > `runtime.error` (PR 2.6) is a catalog key. The reference:
   > `server/server-lines.ts:1-25`, `server/chat-notices.ts:6`,
   > `server/user-errors.ts:5-6`, `src/lib/server-word-contracts.test.ts`.
 

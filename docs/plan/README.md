@@ -47,10 +47,10 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | Feature plan | Research | Proposals | Steps |
 |---|---|---|---|
 | [`chat-turns.md`](chat-turns.md) | [`chat-turns.md`](../research/features/chat-turns.md) | P2, P3, P6, P8, P9, P31, P35, P36, P38, P51 | 2, 3, 7, 8, 14 |
-| [`event-bus-fold.md`](event-bus-fold.md) | [`event-bus-fold.md`](../research/features/event-bus-fold.md) | P1, P27 to P30, P37, P39 | 2, 7, 8 |
-| [`chat-streaming.md`](chat-streaming.md) | [`chat-streaming.md`](../research/features/chat-streaming.md) | P5, P13 to P17; the update to v0.1.186: P772 to P776 | 2, 5 |
+| [`event-bus-fold.md`](event-bus-fold.md) | [`event-bus-fold.md`](../research/features/event-bus-fold.md) | P27 to P30, P37, P39 (P1 is D26) | 7, 8 |
+| [`chat-streaming.md`](chat-streaming.md) | [`chat-streaming.md`](../research/features/chat-streaming.md) | P13 to P17 (P5 is D27); the update to v0.1.186: P772 to P776 | 5 |
 | [`newer-config-unavailable.md`](newer-config-unavailable.md) | [`newer-config-unavailable.md`](../research/features/newer-config-unavailable.md) | P10, P11, P12, P22, P23 | 4, 6 |
-| [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md) | [`file-modes-atomic-writes-redaction.md`](../research/features/file-modes-atomic-writes-redaction.md) | P4, P18, P24, P25 | 2, 6, 7 |
+| [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md) | [`file-modes-atomic-writes-redaction.md`](../research/features/file-modes-atomic-writes-redaction.md) | P4 (option b, at step 14), P18, P24, P25 | 6, 7, 14 |
 | [`write-only-secrets.md`](write-only-secrets.md) | [`write-only-secrets.md`](../research/features/write-only-secrets.md) | P19, P20, P21, P32, P40 | 6, 7, 9 |
 | [`queue-and-steer.md`](queue-and-steer.md) | [`queue-and-steer.md`](../research/features/queue-and-steer.md) | P34 | 7, 8 |
 | [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md) | [`chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md) | P7, P33, P42 to P47, P49, P50; the update to v0.1.186: P777 | 2, 10, 12 |
@@ -110,7 +110,7 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | [`sidebar-and-departments.md`](sidebar-and-departments.md) | [`sidebar-and-departments.md`](../research/features/sidebar-and-departments.md) | P701 to P709, and new facts for P76, P278, P321, P324, P682 | 6, 11, 14, the step of P314 |
 | [`avatars.md`](avatars.md) | [`avatars.md`](../research/features/avatars.md) | P710 to P723, and new facts for P19, P20, P301, P302, P304, P419 | 6, 8, new step after P301, new decisions, later |
 | [`mascot.md`](mascot.md) | [`mascot.md`](../research/features/mascot.md) | P726, P728 to P735, D23 (the ant, with P724) and D24 (the engine, P725 and P727), and new facts for P710, P716 | 2, 8, the step of P726, new decisions, later |
-| [`localization.md`](localization.md) | [`localization.md`](../research/features/localization.md) | P736 to P747 | 2 (PR 2.5), 6, the next window step, a later step, new decisions |
+| [`localization.md`](localization.md) | [`localization.md`](../research/features/localization.md) | P736 to P747 | 2 (PR 2.6), 6, the next window step, a later step, new decisions |
 | [`team-export.md`](team-export.md) | [`team-export.md`](../research/features/team-export.md) | P826 to P835 | later |
 | [`headless-server.md`](headless-server.md) | [`headless-server.md`](../research/features/headless-server.md) | P836 to P845 | 7, later |
 | [`workspace-backup.md`](workspace-backup.md) | [`workspace-backup.md`](../research/features/workspace-backup.md) | P870 to P883 | 6, 8, later |
@@ -121,12 +121,11 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | [`mcp-server.md`](mcp-server.md) | [`mcp-server.md`](../research/features/mcp-server.md) | P1384 to P1394 | none yet (group "no"), D10 |
 | this file | the plan itself and [`changelog.md`](../research/changelog.md) | P26, P41, P48 | 7, 9, 12 |
 
-- Decide P1 to P7 first, and P218 with them. They change the types of `bot-protocol`, and step
-  2.5 is not typed yet.
+- PRs 2.5 and 2.6 are ready. On 2026-12-12 the author decided P1 (D26) and
+  P5 (D27), kept the error enum of D20 (P736 stays open), and moved P4 and
+  P218 to step 14. P2, P3 and P6 are for step 3. P7 has no change now.
 - Decide [P65 to P67](engine-process-lifecycle.md) before step 3 is
   typed. They change the `interrupt` method of the `Driver` trait.
-- Decide [P736](localization.md) before PR 2.5 is typed. It decides if the
-  code of `runtime.error` is a catalog key.
 - Two proposals change the structure: [P33](chat-driver-tool-calls.md)
   (tools for a bot on the chat API) and P26 (the composition root, which
   blocks PR 7.3).
@@ -217,15 +216,20 @@ table.
 | [x] 2.2 | `feat(protocol): add the identifier types` | `ids.rs`, `lib.rs` | `BotId`, `ThreadId`, `TurnId` and `MessageId`: one struct around a `String` for each. Each one is a plain string in JSON | A test turns each identifier into JSON and back |
 | [x] 2.3 | `feat(protocol): add the message types` | `message.rs`, `lib.rs` | `Role` (`user`, `assistant`) and `Message` (identifier, role, text) | A test shows the JSON of a message |
 | [x] 2.4 | `feat(protocol): add the event envelope and the turn events` | `event.rs`, `lib.rs` | `Event` (thread, turn, kind), and `EventKind` with a `type` field in JSON: `turn.started` and `turn.completed`. `Outcome`: `completed`, `failed`, `interrupted` | One test for each event shows its exact JSON. An unknown `type` is an error |
-| [ ] 2.5 | `feat(protocol): add the content and error events` | `event.rs`, `lib.rs` | `content.delta` (a kind of stream and a piece of text), `item.completed` (the full reply text) and `runtime.error` (a code and a message) | One test for each event shows its exact JSON |
+| [ ] 2.5 | `feat(protocol): add the item identifier and the content delta` | `ids.rs`, `event.rs`, `lib.rs` | `ItemId` (D26). `content.delta`: an item, a kind of stream and a piece of text | One test for each shows its exact JSON |
+| [ ] 2.6 | `feat(protocol): add the item and error events` | `event.rs`, `lib.rs` | `item.completed` (an item, the reply text and `partial`, D27) and `runtime.error` (a code and a message) | One test for each event shows its exact JSON |
 
-**The order of the events of one turn.** Decision D20 records these rules.
+**The order of the events of one turn.** Decisions D20, D26 and D27 record
+these rules.
 The fake driver of step 3 and each real driver must obey them.
 
 1. `turn.started` is the first event.
 2. `content.delta` comes any number of times. It is for the live display.
-3. `item.completed` has the full reply text. A turn that fails before the
-   reply is complete has none.
+3. `item.completed` has the reply text. Its deltas have the same `item_id`,
+   which is unique in the turn (D26). When an error, a stop or a length
+   limit cuts the reply, it has the streamed text and `partial: true`, and
+   the turn ends `failed` or `interrupted` (D27). A turn that stops before
+   the first text has none.
 4. `runtime.error` says why a turn failed. It does not end the turn.
 5. `turn.completed` is the last event of each turn that started: `completed`
    after a reply, `failed` after a `runtime.error`, `interrupted` after a
@@ -236,7 +240,7 @@ The fake driver of step 3 and each real driver must obey them.
 - Who makes an identifier, and its form (UUID or another form). This crate
   does no I/O, so the caller makes it.
 
-**Proposals:** [P1](event-bus-fold.md), [P3](chat-turns.md), [P4](file-modes-atomic-writes-redaction.md), [P5](chat-streaming.md), [P7](chat-driver-tool-calls.md), [P129](turn-limits.md), [P326](mentions.md), [P378](usage-and-budgets.md), [P729](mascot.md), [P730](mascot.md), [P736](localization.md) (before PR 2.5).
+**Proposals:** [P3](chat-turns.md), [P7](chat-driver-tool-calls.md), [P129](turn-limits.md), [P326](mentions.md), [P378](usage-and-budgets.md), [P729](mascot.md), [P730](mascot.md), [P736](localization.md) (open; PR 2.6 keeps the enum).
 
 ### Step 3. The `Driver` trait and a fake driver
 

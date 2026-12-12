@@ -10,7 +10,7 @@ A folder is made when the first code file of its feature is written.
 
 | Folder | Research | Pull requests |
 |---|---|---|
-| [`turn-flow-comparison/`](turn-flow-comparison/README.md) | [`turn-flow-comparison.md`](../research/turn-flow-comparison.md) | 2.1 to 2.5 |
+| [`turn-flow-comparison/`](turn-flow-comparison/README.md) | [`turn-flow-comparison.md`](../research/turn-flow-comparison.md) | 2.1 to 2.6 |
 | `driver-contract/` | [`driver-contract.md`](../research/features/driver-contract.md) | 3.1 to 3.5 |
 | `newer-config-unavailable/` | [`newer-config-unavailable.md`](../research/features/newer-config-unavailable.md) | 4.1 to 4.3, 6.2 |
 | `chat-streaming/` | [`chat-streaming.md`](../research/features/chat-streaming.md) | 5.1 to 5.6 |

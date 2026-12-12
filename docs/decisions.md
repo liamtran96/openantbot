@@ -604,7 +604,8 @@ entry was written. Verify them before relying on them.
 ## D20. A turn has five events, and `turn.completed` is always the last
 
 - **Date:** 2026-11-23
-- **Status:** Accepted
+- **Status:** Accepted. D26 adds `item_id` to the text events. D27 changes
+  rule 3: a cut reply now has an `item.completed`.
 - **What:**
   - An event is an envelope (`Event`: thread, turn, kind) around one
     `EventKind`. In JSON they are one object, and `type` names the kind.
@@ -835,3 +836,67 @@ entry was written. Verify them before relying on them.
 - **Effect:** the Tauri identifier names the folder of the application's
   data, so data that an older build wrote under `dev.opensomething.desktop`
   is not read. No release has stored data yet.
+
+## D26. Each text event has an item identifier that is unique in its turn
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (proposal P1, the author)
+- **What:**
+  - `bot-protocol` has an `ItemId` type, with the form of D17.
+  - `content.delta` and `item.completed` have a mandatory `item_id`. All
+    the deltas of one item and its `item.completed` have the same
+    `item_id`.
+  - An `item_id` is unique in its turn, not in its thread. A driver can
+    give the identifier of the engine without a change.
+  - Reasoning text is a different item from the reply text.
+  - In step 8, the store has a unique index on
+    `(thread_id, turn_id, item_id)`. A second `item.completed` of the same
+    item then changes nothing.
+- **Why:** an engine uses an identifier such as `m1` again in each turn.
+  The reference keeps the identifier of the engine in the scope of its turn
+  (`server/harness/text-items.ts:19-21`). Since v0.1.194 it finds a row by
+  thread, turn and item (`research/features/event-bus-fold.md`).
+- **Better than the reference:** in the reference `itemId` is optional on
+  each event (`packages/phone-protocol/src/runtime-events.ts:33`). It
+  stores a second row for a second `item.completed`, and it keeps a code
+  path for events with no identifier. Here the compiler refuses a text
+  event with no item. A judgment call: no release problem names it.
+- **Alternatives:** an `item_id` that is unique in its thread (the driver
+  or the runner must change the identifier of the engine). No `item_id`
+  (the first form of step 2).
+- **References** (reference project at `1ee770d41a`):
+  `packages/phone-protocol/src/runtime-events.ts:33`, `:134`, `:139`;
+  `server/harness/text-items.ts:19-21`.
+
+## D27. A cut reply is kept and marked partial
+
+- **Date:** 2026-12-12
+- **Status:** Accepted (proposal P5, option a, the author)
+- **What:**
+  - `item.completed` has a mandatory `partial` field. It is in the JSON of
+    each `item.completed`, `false` or `true`.
+  - An error, a stop or a length limit can cut a reply after some text.
+    Then the driver sends `item.completed` with the text that it streamed
+    and `partial: true`. The store keeps the text.
+  - The driver decides the outcome of the turn before it sends
+    `item.completed`. After `partial: true`, the outcome of the turn is
+    `failed` or `interrupted`, never `completed`. After `partial: false`,
+    the driver does not fail the same reply.
+  - A turn that stops before the first text has no `item.completed`.
+- **Why:** in the reference, the person sees the words of a cut reply
+  vanish (`src/state/live-reply.ts:78-80`, `research/features/chat-streaming.md`
+  8.8). For some cuts, the reference sends the reply as complete and then
+  an error (`plan/chat-streaming.md`, P5).
+- **Not the same as the flag of the reference:** the reference has a
+  `partial` flag on `runtime.error`. It says that a step of the turn failed
+  or was not allowed (`packages/phone-protocol/src/runtime-events.ts:235`,
+  `:239`). D20 does not take that flag. Our `partial` is on
+  `item.completed`, and it says that the text of the reply is not complete.
+- **Alternatives:** option b of P5. No `item.completed`, and the window
+  removes the live text, as the reference does. A `partial` field that is
+  only in the JSON when it is `true` (a helper function, and the field is
+  not visible in most JSON).
+- **Not changed (P736):** the `code` of `runtime.error` stays the enum of
+  D20: `setup`, `engine_failed`, `internal`. A text key for the window can
+  come later as an optional field. P736 stays open in
+  [`plan/localization.md`](plan/localization.md).

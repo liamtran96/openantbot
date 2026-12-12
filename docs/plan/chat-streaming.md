@@ -28,41 +28,6 @@ file.
 
 ## Proposals
 
-- **P5 (step 2). What happens to a partial reply.** One rule for text that the window
-  showed before an error, a Stop or a length limit. Option a:
-  `item.completed` with a mark `partial: true`, and the store keeps the
-  text. Option b: no `item.completed`, and the window removes the live text,
-  as the reference does. In both options, the driver decides the outcome
-  before it sends `item.completed`. It never sends a complete item and then
-  fails the same round.
-  - Why: in the reference the person sees words vanish. For
-    `finish_reason: "length"` the reference sends the reply as complete, then
-    a terminal error.
-  - Source: `chat-streaming.md` 8.8, 8.11. `chat.ts:747`, `:756-757`,
-    `src/state/live-reply.ts:78-80`.
-  - Changes: PR 2.5, D20, PR 5.4, PR 7.5. Recommendation: a.
-  - Update (v0.1.186): the reference changed the case of the length
-    limit, but the proposal still has a reason.
-    - The reference now continues a reply cut at the output limit with a
-      new request, at most 8 times in a turn, and sends the pieces as one
-      `item.completed` (`server/drivers/openai-chat-protocol.ts:22-47`,
-      `server/drivers/openai-chat.ts:736-738`, `:747-750`). See P772.
-    - "Item, then error" stays in four cases: the limit of 8, a local
-      model with tools, a cut with reasoning text only, and a finish reason
-      that is not `stop` or `length`. In each one, `answer.end()`
-      (`openai-chat.ts:738`) runs before the error (`:747`, `:751-752`).
-      The lines `chat.ts:747` and `:756-757` above are now
-      `openai-chat.ts:737-738` and `:751-752`.
-    - A failure or a Stop in a chain of pieces now keeps the pieces that
-      finished as a normal reply with no mark (`openai-chat.ts:889`, before
-      `runtime.error` at `:904`). The words of the piece that was
-      streaming still vanish. For one reply, all the words still vanish.
-      `live-reply.ts:78-80` did not change.
-    - So option a now also covers a chain: one item for the chain, and
-      `partial: true` on it when the chain fails or stops. The driver
-      decides the outcome of a reply (complete, continue, cut) before it
-      sends the item.
-
 - **P13 (step 5). An error enum by kind.** `Http { status, body }`, `Connect`, `Idle`,
   `Truncated`, `Protocol`. The status decides the class. The body is only for
   the message.
@@ -547,7 +512,7 @@ section is at `26a102f16` (the tag v0.1.195). The source is the section
 
 Each line in this section is at `26a102f16`.
 
-- **P5.** A local model with tools no longer fails at the first cut. The
+- **P5 (decided in D27, option a).** A local model with tools no longer fails at the first cut. The
   order "item, then error" stays for it: `answer.end()` sends the item of
   the shown text (`server/drivers/openai-chat.ts:706`) before the check of
   the cut (`:708`). Then a retry with `context_full` follows, or at the
