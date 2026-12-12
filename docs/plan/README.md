@@ -253,7 +253,7 @@ The fake driver of step 3 and each real driver must obey them.
 
 | | Commit | Files | What to build | Check |
 |---|---|---|---|---|
-| [ ] 3.1 | `build(engine): add thiserror and tokio` | root `Cargo.toml`, `crates/bot-engine/Cargo.toml` | The dependencies of this step: `thiserror` 2, `tokio` (`sync`; `rt`, `macros` and `time` for tests), `bot-protocol`, and the feature `fake` (D31) | `cargo deny check` passes |
+| [ ] 3.1 | `build(engine): add thiserror and tokio` | root `Cargo.toml`, `crates/bot-engine/Cargo.toml` | The dependencies of this step: `thiserror` 2 and `tokio` (`sync`; `rt`, `macros` and `time` for tests). PR 3.4 adds the feature `fake` (D31) | `cargo deny check` passes |
 | [ ] 3.2 | `feat(engine): add the driver refusals` | `error.rs`, `lib.rs` | The `DriverError` enum: the typed refusals of a driver (`busy`, `setup`, `not_started`), each with a fixed code (D28) | A test shows the code and the message of each error |
 | [ ] 3.3 | `feat(engine): add the Driver trait` | `driver.rs`, `lib.rs` | `TurnRequest` (with the `turn_id` of the runtime) and the trait: `send_turn` returns a boxed future of a channel of events (D29, D30), and `interrupt(thread, turn)`. Each has a doc comment with the rules of D28 | The crate builds, and the trait works as a trait object |
 | [ ] 3.4 | `feat(engine): add the fake driver` | `fake.rs`, `lib.rs` | A driver that gives a fixed list of events that the test sets, and obeys D28 (P59) | A test reads `turn.started`, the deltas, `item.completed` and `turn.completed` in order. A second turn of the same thread gets `busy` |
@@ -269,7 +269,7 @@ The fake driver of step 3 and each real driver must obey them.
 - P60 (one contract test for each driver) can need a PR 3.6 to keep each
   pull request under 200 lines.
 
-**Proposals:** decided: see above. Deferred on 2026-12-12: [P6](chat-turns.md) (step 5 or 7), [P57](driver-contract.md) and [P58](driver-contract.md) (the first reader of a flag, D22), [P66](engine-process-lifecycle.md) and [P67](engine-process-lifecycle.md) (step 9), [P113](approval-levels.md) (step 10), [P254](context.md), [P453](recovery-and-pausing.md) (the reasons of `not_started`, with their first reader), [P499](engines-and-accounts.md) and [P500](engines-and-accounts.md) (step 4 or the accounts step), [P637](helper-bot.md). Not checked yet, still open for step 3: [P1110](chat-turns.md), [P1207](driver-contract.md), [P1209](driver-contract.md), [P1262](chat-turns.md), [P1424](driver-contract.md), [P1426](driver-contract.md), [P1467](chat-turns.md).
+**Proposals:** decided: see above. Deferred on 2026-12-12: [P6](chat-turns.md) (step 5 or 7), [P57](driver-contract.md) and [P58](driver-contract.md) (the first reader of a flag, D22), [P66](engine-process-lifecycle.md) and [P67](engine-process-lifecycle.md) (step 9), [P113](approval-levels.md) (step 10), [P254](context.md), [P453](recovery-and-pausing.md) (the reasons of `not_started`, with their first reader), [P499](engines-and-accounts.md) and [P500](engines-and-accounts.md) (step 4 or the accounts step), [P637](helper-bot.md). Also deferred, after a check at `1ee770d41a`: [P1110](chat-turns.md) (step 7), [P1207](driver-contract.md) (step 9), [P1209](driver-contract.md) (step 5), [P1262](chat-turns.md) (recovery step), [P1424](driver-contract.md) (steps 7 to 9), [P1426](driver-contract.md) (accounts step), [P1467](chat-turns.md) (step 7). **Code to type:** [`code/driver-contract/`](../code/driver-contract/README.md).
 
 ### Step 4. The registry
 

@@ -204,6 +204,8 @@ in section 5 of `docs/research/changelog.md`.
   - The same idea as P1208 in
     [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md). The main
     session decides if they merge.
+  - **Deferred on 2026-12-12 to step 9. Step 3 has no sessions.**
+
 - **P1203 (plan, step 7 or 8, with P64 and P34). A steer that comes
   before the engine accepted the prompt of the turn is `Refused`.** The
   driver answers `Refused`, and the runtime keeps the text in the queue for
@@ -238,6 +240,8 @@ in section 5 of `docs/research/changelog.md`.
     and engine CLIs that change" (for example "failed on Codex 0.160",
     v0.1.101).
   - Source: research "Changes up to `54a74441f`", items 4 and 5, and 4.4.
+  - **Deferred on 2026-12-12 to step 5 (PR 5.5), with P14. Step 5 brings the first HTTP driver.**
+
 - **P1224 (note for P63, step 9). A failure step of the fake engine
   has no usage unless the script gives one.**
   - **Problem in the reference:** a shared helper of the fake engine gave
@@ -364,6 +368,7 @@ SDK coding engine" is the engine in `server/drivers/grok-build/`.
     reversed" (the stop of Claude changed from a kill to an interrupt in
     v0.1.195).
   - Importance: medium. It shapes the trait before step 3 is typed.
+  - **Deferred on 2026-12-12. The time limit of a stop is in D28. The flag goes to step 9 (D22), and the fold to step 7 or 8.**
 
 - **P1425 (step 9 and later, the Claude adapter). The Claude adapter is a
   client of the CLI's control protocol behind the `Driver` trait, and its
@@ -401,6 +406,7 @@ SDK coding engine" is the engine in `server/drivers/grok-build/`.
     v0.1.177, v0.1.178, v0.1.193). A judgment call: the problem is that
     the sign-in flows change often, not that a method was missing.
   - Importance: low.
+  - **Deferred on 2026-12-12 to the accounts step. The sign-in methods are not on the turn trait (`server/contracts.ts:678-689` at `1ee770d41a`).**
 
 ## New facts from the update to `26a102f16` (v0.1.195)
 
