@@ -2116,10 +2116,6 @@ the author can merge them.
 - Section 6 of `changelog.md` now has the four approval changes and stage
   (c2) of Threads in SQLite. Section 8 has v0.1.200 and v0.1.201.
 - Not done:
-  - The notes that the store and team worktrees left for the engines and
-    security files are not applied. The reports are in
-    `.research/batch-26/` of the main checkout (`store/lead.md`,
-    `team/lead.md`).
   - The batch 24 to 26 proposals are not in the table "The problems of
     the reference, and the proposals" of `docs/plan/README.md`.
   - `goals.md`: cites pinned to four older commits are not mapped again.
@@ -2133,3 +2129,32 @@ the author can merge them.
   - The UI, the companion app, announcements and other files (44).
 - The worktrees are removed. The branches stay until their pull requests
   are merged.
+
+### The catch-up after batch 26, 2026-12-12
+
+The author said "apply the leftover notes". The worktrees of each wave
+ran at the same time, so they could not apply each other's "For other
+files" notes. Four catch-up worktrees applied them at `3597bf62b6`, two at
+a time, as the author chose. No new commits were read. Each agent checked
+each note again at `3597bf62b6`, and read the whole `asd-ste100` skill.
+
+| Worktree | Notes from | Readers | Files changed | Checks | Pull request |
+|---|---|---|---|---|---|
+| `catchup-engines-b26` | security, store, team | 6 | 19 (+696 / -49) | 4 of 4 match | #266 |
+| `catchup-security-b26` | engines, store, team | 8 | 20 (+1190 / -81) | 4 of 4 match | #267 |
+| `catchup-store-b26` | team | 4 | 11 (+421 / -16) | 2 of 2 match | #268 |
+| `catchup-team-b26` | store | 3 | 6 (+193 / -5) | 2 of 2 match | #269 |
+
+- The author chose to search, not read completely, the files that no note
+  names: seven engines files, the files of the security sweep and six
+  store files. A fact that the search terms did not find can still be
+  stale in those files.
+- No new proposals. The next free number stays P1905.
+- Notes refused because their fact belongs to another file: the
+  `muse-code.ts` driver answers alone at `allowAll` with no floor test
+  (for `safety-floor.md`); the phone import of skills (for `skills.md`).
+- The status line showed 55% of the weekly limit left at the start and
+  50% after the first pair.
+- The computer ran on battery down to 3% during the first pair. Keep it
+  on power.
+- The reports are in `.research/batch-26-catchup/` of the main checkout.
