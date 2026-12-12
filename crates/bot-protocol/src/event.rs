@@ -31,6 +31,21 @@ pub enum EventKind {
         delta: String,
     },
 
+    /// The text of an item, sent one time when the item ends. `partial` is
+    /// true when an error, a stop or a length limit cut the text. Then the
+    /// turn ends `failed` or `interrupted`, never `completed`.
+    #[serde(rename = "item.completed")]
+    ItemCompleted {
+        item_id: ItemId,
+        text: String,
+        partial: bool,
+    },
+
+    /// Why the turn failed. It does not end the turn: a `turn.completed` with
+    /// the outcome `failed` follows.
+    #[serde(rename = "runtime.error")]
+    RuntimeError { code: ErrorCode, message: String },
+
     /// The last event of each turn that started.
     #[serde(rename = "turn.completed")]
     TurnCompleted { outcome: Outcome },
@@ -44,6 +59,20 @@ pub enum StreamKind {
     AssistantText,
     /// Text that the model wrote while it reasoned. It is not part of the reply.
     ReasoningText,
+}
+
+/// What the person can do about an error. Programs decide on the code; people
+/// read the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    /// A setting is absent or wrong, for example the API key. To try again
+    /// does not help.
+    Setup,
+    /// The engine refused or failed the request. To try again can help.
+    EngineFailed,
+    /// A fault in this application.
+    Internal,
 }
 
 /// How a turn ended.
@@ -60,7 +89,7 @@ pub enum Outcome {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{Event, EventKind, Outcome, StreamKind};
+    use super::{ErrorCode, Event, EventKind, Outcome, StreamKind};
     use crate::ids::{ItemId, ThreadId, TurnId};
 
     fn assert_json(kind: EventKind, expected: Value) {
@@ -116,6 +145,77 @@ mod tests {
                 "stream_kind": "reasoning_text",
                 "delta": "The person asks",
             }),
+        );
+    }
+
+    #[test]
+    fn item_completed_json() {
+        assert_json(
+            EventKind::ItemCompleted {
+                item_id: ItemId::new("item-1"),
+                text: "Hello".to_owned(),
+                partial: false,
+            },
+            json!({
+                "thread_id": "thread-1",
+                "turn_id": "turn-1",
+                "type": "item.completed",
+                "item_id": "item-1",
+                "text": "Hello",
+                "partial": false,
+            }),
+        );
+    }
+
+    #[test]
+    fn partial_item_completed_json() {
+        assert_json(
+            EventKind::ItemCompleted {
+                item_id: ItemId::new("item-1"),
+                text: "Hel".to_owned(),
+                partial: true,
+            },
+            json!({
+                "thread_id": "thread-1",
+                "turn_id": "turn-1",
+                "type": "item.completed",
+                "item_id": "item-1",
+                "text": "Hel",
+                "partial": true,
+            }),
+        );
+    }
+
+    #[test]
+    fn runtime_error_json() {
+        assert_json(
+            EventKind::RuntimeError {
+                code: ErrorCode::EngineFailed,
+                message: "the engine closed the connection".to_owned(),
+            },
+            json!({
+                "thread_id": "thread-1",
+                "turn_id": "turn-1",
+                "type": "runtime.error",
+                "code": "engine_failed",
+                "message": "the engine closed the connection",
+            }),
+        );
+    }
+
+    #[test]
+    fn each_error_code_json() {
+        assert_eq!(
+            serde_json::to_value(ErrorCode::Setup).unwrap(),
+            json!("setup")
+        );
+        assert_eq!(
+            serde_json::to_value(ErrorCode::EngineFailed).unwrap(),
+            json!("engine_failed")
+        );
+        assert_eq!(
+            serde_json::to_value(ErrorCode::Internal).unwrap(),
+            json!("internal")
         );
     }
 

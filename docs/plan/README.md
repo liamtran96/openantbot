@@ -165,7 +165,7 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | 7 | The event bus. The window shows the streamed reply. The settings panel takes the API key | `bot-core`, `bot-desktop` | Channels, Tauri commands and events | You enter a key, send a message, and the answer appears word by word |
 
 - [x] 1
-- [ ] 2
+- [x] 2
 - [ ] 3
 - [ ] 4
 - [ ] 5
@@ -217,7 +217,7 @@ table.
 | [x] 2.3 | `feat(protocol): add the message types` | `message.rs`, `lib.rs` | `Role` (`user`, `assistant`) and `Message` (identifier, role, text) | A test shows the JSON of a message |
 | [x] 2.4 | `feat(protocol): add the event envelope and the turn events` | `event.rs`, `lib.rs` | `Event` (thread, turn, kind), and `EventKind` with a `type` field in JSON: `turn.started` and `turn.completed`. `Outcome`: `completed`, `failed`, `interrupted` | One test for each event shows its exact JSON. An unknown `type` is an error |
 | [x] 2.5 | `feat(protocol): add the item identifier and the content delta` | `ids.rs`, `event.rs`, `lib.rs` | `ItemId` (D26). `content.delta`: an item, a kind of stream and a piece of text | One test for each shows its exact JSON |
-| [ ] 2.6 | `feat(protocol): add the item and error events` | `event.rs`, `lib.rs` | `item.completed` (an item, the reply text and `partial`, D27) and `runtime.error` (a code and a message) | One test for each event shows its exact JSON |
+| [x] 2.6 | `feat(protocol): add the item and error events` | `event.rs`, `lib.rs` | `item.completed` (an item, the reply text and `partial`, D27) and `runtime.error` (a code and a message) | One test for each event shows its exact JSON |
 
 **The order of the events of one turn.** Decisions D20, D26 and D27 record
 these rules.
