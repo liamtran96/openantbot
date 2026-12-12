@@ -2017,3 +2017,119 @@ VS and VE, file by file for VX. The next free number is P1790.
   - Announcements (1): `b25a7d4e28`.
 - The worktrees are removed. The branches stay until their pull requests
   are merged.
+
+## Batch 26, started 2026-12-11
+
+The author said "just update the lasest version". The reference published
+v0.1.200 (`a475ee0999`, 2026-12-09) and v0.1.201 (`3597bf62b6`,
+2026-12-10) after the pin of batch 25. The main session pinned the clone at
+the tag v0.1.201 with `scripts/reference.sh 3597bf62b6`. Upstream main had
+a bump to 0.1.202 with no tag, and 38 backend commits after v0.1.201; the
+next batch starts at `3597bf62b6`. The status line showed 100% of the
+weekly limit left at the start and 56% at the end.
+
+The range is `551b3a887f..3597bf62b6`: 129 commits (not merges). Both
+tags are ancestors of `3597bf62b6`, so the range has no copied commits.
+80 commits change backend files (listed with `--full-history`). One
+commit, `15d2d6af85` (the Chrome extension sign-in), changes
+`enterprise/`; its agent read only `git show 15d2d6af85 -- server`.
+`server/data-format-released.json` goes to reads 3: v0.1.200 reads a newer
+data format, and writes stay at 2.
+
+Each research file had one owner worktree, and each commit had one owner.
+A script checked that the four lists hold the 80 commits one time each.
+The files `skills` and `memory` moved from the security worktree to the
+team worktree for this batch, so that the security worktree was not too
+large. The worktrees ran two at a time: engines and security first, then
+store and team. The second wave applied the notes of the first wave.
+
+| # | Worktree | Research files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-engines-b26` | 21: engines, ACP, the driver contract, tools, approvals, the turn and process lifecycles, context, chat, limits | 25: the warm pi process, Claude subagents, Claude Code's terminal-only extras, `ask_user` with several questions, Qoder, Hermes, grok-build, Antigravity, the local model address, the reply length, the Cloud turn limit, the upgrade card, seven browser fixes | 30M to 55M, 9 readers | 4 of 4 match | P1790 to P1821 | #261 |
+| 2 | `update-security-b26` | 13: automations, the bot box, chat apps, chat widgets, connected apps, MCP, security, secrets and 5 more | 23: the routine scripts that decide whether a bot wakes, routines that share a model, live pages, the Chrome extension sign-in, webhook confinement, the paired phone, members on local VMs, Composio, the connectors, Bitwarden match modes, secret masking, the safety floor tests | 30M to 50M, 7 readers and a second pass of 7 agents for `automations` | 4 of 4 match | P1822 to P1855 | #262 |
+| 3 | `update-store-b26` | 15: the store, threads, backup, the headless server, file modes, flags, settings and 8 more | 18: SQLite stage (c2) and reads 3, the recovery page, the paged conversation lists, `thread_purges`, the row that opens a thread, the thread id check in retention, memory pressure, job slots, the cold load, three backup commits, the routine report push switch, two test speed-ups, two release bumps | 13M to 26M, 6 readers | 5 of 5 match | P1856 to P1877 | #263 |
+| 4 | `update-team-b26` | 26: team, coordination, attachments, `skills`, `memory`, `mascot`, `onboarding` and the backend parts of the UI pages | 14: the rooms hand-off, Places S10, attachments that stream, a message that carries a browser page, seven skills commits, archived memory facts in recall | 30M to 50M, 10 readers | 5 of 5 match | P1878 to P1904 | #264 |
+
+The agents numbered their proposals VE (with a group name, such as
+VE-acp1), VX, VS and VT (from 1 in each file). The main session gave the
+P-numbers in the order in which the worktrees finished: in label order for
+VE, file by file for VX, VS and VT. The next free number is P1905.
+P1893 (`onboarding`) and P1903 (`team-structure`) propose the same rule;
+the author can merge them.
+
+- What went wrong, and what to do next time:
+  - **The watcher missed a finished agent.** The security agent finished
+    at 21:53, and the watcher saw it as busy for more than an hour: the
+    panel of its finished workflow stayed open, and its line "7/7 agents
+    · 30m37s · done" matched the busy pattern. The watcher now ignores
+    lines with "· done".
+  - **The usage limit.** Both wave 2 agents hit the 5-hour limit at 23:28
+    and continued by themselves after the reset. The store and team
+    worktrees took about 14 hours of wall time.
+  - **The computer slept again.** Five team readers stopped and were
+    started again from their reports. Keep the computer on power.
+  - **The writing skill.** The Skill tool did not list `asd-ste100` in the
+    worktrees. The store and team agents read only the first 80 and 120
+    lines of the fallback file, and did not check that their readers
+    read it. The prose of those files can need a later pass. Tell the
+    agent to read the whole skill file.
+  - **The renumbering.** The labels sat in sentences such as "The agent
+    numbered the new proposals VS1 and VS2. The main session gives the
+    P-numbers." The main session changed only those sentences. One script
+    also matched an old sentence in `driver-contract.md`, a file that the
+    store worktree does not own; the main session reverted it before the
+    commit.
+  - **A wrong claim of the main session.** Before the batch, the main
+    session told the author that upstream main had only a version bump
+    after v0.1.201. It had 38 backend commits.
+- Findings that the author can want to see first:
+  - A browser extension session can confirm a script card: on a server
+    with one owner, `cardAnswerRefusal` refuses nothing
+    (`server/request-auth.ts:453-454`, `server/index.ts:1063`). The
+    release note of v0.1.201 says that the extension sign-in stays off
+    until its follow-up ships (`OMB_EXTENSION_IDS` unset). P1827.
+  - The approval model changed in v0.1.200 and v0.1.201: a skill from an
+    MCP server waits on a card at every level (`server/direct-apply.ts:30-34`);
+    a bot's script change needs a card, except at Full access
+    (`server/routine-requests.ts:988`); the owner's paired phone can set
+    `approvalMode` (`server/request-auth.ts:678-687`); on a solo Cloud or
+    a desktop, a webhook turn hands the owner's level down
+    (`server/host/outside-lineage.ts:136`,
+    `server/host/delegated-level.ts:51`).
+  - A script waits for a turn with no time limit, which reverses part of
+    `01b5742ee3` (`server/routine-script-runner.ts:60-65`), and a team
+    backup carries a script's code with no scrub
+    (`server/team-backup.ts:140`).
+  - A bot can send the custom image key to an address that it chooses
+    (`server/app-settings/registry-config.ts:77`,
+    `server/image-generation.ts:218-219`).
+  - Bitwarden "starts with" compares raw strings, so `https://example.com`
+    fills on `https://example.com.evil.net`
+    (`server/host/bitwarden-uri-match.ts:182-183`).
+  - launchd restarts a server that stops with exit 78 ("a person must
+    choose") in a loop; systemd does not (`server/service-unit.ts:54-55`,
+    `:100-101`).
+  - `Store.deleteThreadRecord` still joins an unchecked thread id into four
+    file paths (`server/store.ts:849-862`).
+  - The person's own Claude settings files decide whether a bot turn can
+    use `AskUserQuestion` (`server/drivers/claude-unusable-tools.ts:67-91`).
+- Section 6 of `changelog.md` now has the four approval changes and stage
+  (c2) of Threads in SQLite. Section 8 has v0.1.200 and v0.1.201.
+- Not done:
+  - The notes that the store and team worktrees left for the engines and
+    security files are not applied. The reports are in
+    `.research/batch-26/` of the main checkout (`store/lead.md`,
+    `team/lead.md`).
+  - The batch 24 to 26 proposals are not in the table "The problems of
+    the reference, and the proposals" of `docs/plan/README.md`.
+  - `goals.md`: cites pinned to four older commits are not mapped again.
+    `bot-coordination.md`: the cites of `threads-in-sqlite.md` are not
+    mapped again, and only part of the `pi.ts` rewrite was read.
+- Commits with no `server/` file (49), not read:
+  - Backend code outside `server/` (3): `2685c3d1a9` (the connector image
+    digest pin), `b10b9de634` (the relay probe lifetimes),
+    `959987995d` (`shared/`, the MausBot MCP settings).
+  - CI and scripts (2): `04312921c9`, `ee52c116e6`.
+  - The UI, the companion app, announcements and other files (44).
+- The worktrees are removed. The branches stay until their pull requests
+  are merged.
