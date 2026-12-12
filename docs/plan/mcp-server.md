@@ -434,3 +434,87 @@ From `741b0e8684` to `551b3a887f`:
 - `server/routes/bot-patch.ts`, `server/routes/channels.ts`,
   `server/routes/jobs.ts`, `server/send-idempotency.ts` and
   `server/grok-link.ts` did not change.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". The two commits of this batch
+(`0db1c787b2`, `06283592b4`) do not change the stdio server or the hosted
+link. Other commits of the range change three facts that the proposals
+use. No proposal of this file is now wrong. This update makes one new
+proposal, P1842.
+
+### New facts for the proposals that exist
+
+- **P1386** (a narrow scope for the MCP client). The problem is still in
+  the reference. `372ee8c9fb` (v0.1.201) lets the owner's phone, through
+  the desktop companion, set the approval level, the backup AIs and the
+  MCP servers of a bot (`server/request-auth.ts:678-687`,
+  `server/routes/bot-patch.ts:135`). A session with only the `client`
+  scope still gets 403 for these fields (`server/request-auth.ts:92-94`,
+  `server/routes/bot-patch.ts:143`). So the reference widens one device
+  kind, not the scope.
+- **P1390** (a maximum line length on stdin). The reader now decodes with
+  `TextDecoder`, because `node:string_decoder` aborted the process on
+  Node 24.22 (`server/stdio-lines.ts:3-4`, `:8`; `b0b1bb2148`). The
+  buffer still has no limit (`:13-22`). The problem of P1390 does not
+  change.
+- **P1481** (the hosted link). Since v0.1.201 a task that an outside agent
+  hands off on a desktop can hand the level of a Chief's conversation down
+  to teammates (`server/host/outside-lineage.ts:136`,
+  `server/host/delegated-level.ts:49-57`; `fc917b752e`). v0.1.194 added
+  the link with the rule that a hand-off "hands no level down". This is a
+  second reason for option (a) of P1481. If we do option (b), P1842 applies.
+
+### New proposals
+
+#### P1842. A task from outside never hands a level down (the step of P1481, if (b))
+
+- **Problem in the reference:** at v0.1.194 the host of a hand-off marked
+  its conversation before the turn, so that the task "hands no level
+  down" (`server/host/grok-handoff.ts:3-8` at `551b3a887f`). v0.1.201
+  removes the mark and confines the work of an outside event only on a
+  Team Cloud (`server/host/outside-lineage.ts:1-6`, `:78`). Off a Cloud,
+  `handsNoLevel` is false for the hand-off turn (`:136`). The level of a
+  Chief of Staff then flows to each teammate that gets the work
+  (`server/host/delegated-level.ts:49-57`). The main bot of a hand-off is
+  the default bot or the Chief (`server/host/grok-handoff.ts:67-70`). The
+  test asserts it: "off a Cloud its level is the owner's, so it hands
+  that down as their own work would" (`server/host/grok-handoff.test.ts:73-74`).
+  So an agent on any computer that has the link address can start work
+  that a teammate runs at Full access (derived from the code, not run).
+  Theme: "The approval model changed" (changelog section 5).
+- **Why:** better than the reference. The origin of the work decides the
+  level, not the kind of install. A person who wants a level for outside
+  work sets it on the bot that takes the work.
+- **Step:** the step of P1481, only if P1481 takes option (b).
+- **Options:**
+  - (a) Work with an outside origin never takes a level from a Chief, on
+    each install. The runtime in `bot-core` keeps the origin on each
+    hand-off row and refuses the level with a typed refusal.
+    Recommended.
+  - (b) Follow the reference: no level on a Team Cloud, the owner's level
+    elsewhere.
+- **References:** `server/host/grok-handoff.ts:3-5`, `:123`,
+  `server/host/outside-lineage.ts:75-78`, `:136`,
+  `server/host/delegated-level.ts:1-2`, `:49-57`,
+  `server/host/grok-handoff.test.ts:68-76`.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/request-auth.ts:805-807` is `:875-877`. `:702-731` is
+  `:766-795`. `:711-714` and `:717-720` are `:775-778`. `:789-836` is
+  `:859-906`. `:343-344` is `:352-353`, `:376-480` is `:392-496`, and
+  `:419` is `:435`.
+- `server/index.ts:12541-12544` is `:12527-12529`. `:7094-7122` is
+  `:7082-7113`.
+- `server/host/grok-handoff.ts:92` is `:90`. `:113-116` is `:111-114`.
+  `:118-155` is `:116-151`.
+- `server/routes/bot-patch.ts:129-141` is `:129-144`.
+- `scripts/mcp-server.ts`, `scripts/mcp-base-url.ts`,
+  `server/listen-url.ts`, `server/routes/jobs.ts`,
+  `server/send-idempotency.ts`, `server/grok-link.ts`,
+  `server/grok-move-mcp.ts` and the files of the hosted link in
+  `cloudflare/composio-broker/src/` did not change.

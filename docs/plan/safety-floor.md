@@ -37,6 +37,11 @@ folder.
   block. The cited lines of `index.ts` and four other files are mapped
   from `96ff84455`. No new proposal. The part "Update to `551b3a887f`
   (v0.1.199 and after)" at the end has the facts.
+- **Updated on 2026-12-11 to reference commit `3597bf62b6`** (the tag
+  v0.1.201, batch 26). The floor code has no change. A new test runs each
+  rule class through the three gate functions. New proposals P1843 and P1844
+  are in the part "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the
+  end.
 - **The main finding:** the safety floor is a fixed list of shell commands
   that the server never allows by itself. It changes only an automatic
   allow, it is off by default, and it does nothing on a Windows server. The
@@ -347,7 +352,8 @@ upstream main after the tag v0.1.199 = `e096d48b4c`).
   (v0.1.199) the chat gate counts a person's "no" on a card like a floor
   block. A routine run whose reply came beside the refused step then
   completes, partly done, and does not fail (`drivers/openai-chat.ts:849`,
-  `routines.ts:1293`). A timeout of the card or a closed turn still fails
+  `routines.ts:1293`, now `:1290`: see the part "Update to `3597bf62b6`").
+  A timeout of the card or a closed turn still fails
   the run (`drivers/chat-tool-approval.ts:40-67`). The reference stores
   this as one flag, `refusedAfterReply`. When our routines come, the
   record of a refused step names who refused it (the floor, a person, a
@@ -355,7 +361,7 @@ upstream main after the tag v0.1.199 = `e096d48b4c`).
   fact to P387 (the answer and the result are two enums): the runtime
   event and the facts of a routine run carry one flag,
   `refusedAfterReply`, for a floor block and for a person's "no" alike
-  (`packages/phone-protocol/src/runtime-events.ts:215-218`,
+  (`packages/phone-protocol/src/runtime-events.ts:215-218`, now `:236-239`,
   `routine-recovery.ts:41-44`).
 - The cited lines of `index.ts` (batch 24 note ON7), `request-auth.ts`,
   `routes/tasks.ts`, `read-and-draft.ts`, `host/proactive.ts` and the chat
@@ -365,3 +371,69 @@ upstream main after the tag v0.1.199 = `e096d48b4c`).
   `:9132-9133` is `:9098-9099`, `:11195-11208` is `:11155-11168`,
   `:14207-14216` is `:14221-14230`, and `:14236-14260` is
   `:14249-14273`. `:11180-11198` (P387) was not mapped.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6` (the
+tag v0.1.201). The tag v0.1.200 = `a475ee0999` is in the range. The new
+proposals are P1843 and P1844.
+
+- `git diff` is empty from `551b3a887f` to `3597bf62b6` for the floor,
+  the gate, the decision log, `drivers/permission-command.ts`,
+  `auto-approve.ts` and the chat gate. Each proposal stays open as it is.
+- `b96a9964bf` (v0.1.200) adds the test "every never-list class on every
+  automatic path" (`safety-floor-gate.test.ts:464-512`). It calls the
+  three gate functions (`denyAtSafetyFloor`, `floorBlockForToolCall`,
+  `safetyFloorClears`) with one command for each of the six classes. It
+  does not run a caller: the fold in `index.ts:6430`, `:6468`, the chat
+  gate (`drivers/chat-tool-approval.ts:72-75`) or the drivers that answer
+  by themselves (`drivers/codex.ts:797`, `drivers/muse-code.ts:468`,
+  `drivers/acp/core.ts:581`, `:588`).
+
+### New proposals
+
+- **P1843 (plan, step 10, `bot-core`, `approval/`). Each automatic allow
+  goes through one function that takes the path as an enum.**
+  - Kind: better than the reference. The theme is "The approval model
+    changed": each new path that allows by itself must not forget the
+    floor.
+  - **Problem in the reference:** an automatic allow is made in six
+    places, and each place calls the gate in its own way: the fold calls
+    `heldAtSafetyFloor` and then `denyAtSafetyFloor` (`index.ts:6430`,
+    `:6468`), the chat gate calls `floorBlockForToolCall`
+    (`drivers/chat-tool-approval.ts:72-75`), and three drivers call
+    `answersAlone` or `acpAnswersAlone` (`drivers/codex.ts:797`,
+    `drivers/muse-code.ts:468`, `drivers/acp/core.ts:581`, `:588`). A new
+    path that does not call one of them is not checked, and no test or
+    type finds it. The test of `b96a9964bf` checks the gate functions
+    only (`safety-floor-gate.test.ts:464-512`).
+  - What: `AutoAllow` is an enum of the paths (level, saved command, saved
+    tool, own-file read, session allow, engine self-answer). The only
+    function that returns an allow with nobody looking takes an
+    `AutoAllow` and the command, and runs the floor first. The type of an
+    allow has no public constructor, so a driver cannot make one in
+    another way. Our rule in `AGENTS.md`: engine behaviour is gated by
+    capability flags, so a driver tells the runtime that it can answer by
+    itself, and the runtime decides.
+- **P1844 (plan, step 10, the tests of `approval/floor.rs`, with P766).
+  One table test runs each rule class through each path.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the drivers have floor tests for one
+    class only (`drivers/self-answer-safety-floor.test.ts`, `rm -rf /`),
+    and the driver `muse-code.ts` has none. The argv form of a Codex
+    request and the two ACP keys are not tested for each class.
+  - What: a test iterates over all values of the rule enum and of the
+    `AutoAllow` enum of P1843, with a fake driver, and checks one deny and
+    one log row for each pair. A new value of either enum adds cases by
+    itself.
+
+### Lines that moved
+
+- `index.ts`: `:6440` is `:6430` and `:6478` is `:6468`. `:787` is
+  `:791`. The other cites of this file are not mapped again.
+- `routines.ts:1293` is `:1290`.
+  `packages/phone-protocol/src/runtime-events.ts:215-218` is `:236-239`.
+- `routes/status.ts`: from 154, +1, and from 176, +2 (`372ee8c9fb`). So
+  `:189` is `:191`, `:198` is `:200`, `:233` is `:235` and `:246-248` is
+  `:248-250`.

@@ -2295,7 +2295,7 @@ They are proposals until the author decides.
 |---|---|---|
 | `docs/decisions.md` D12 references | `server/connector-proxy.ts` is the proxy that filters the tool list and checks each call | `server/connector-proxy.ts` is the Composio connector: "Connection requests become … chat cards" (`:1-2`). For custom servers, the gate (`server/mcp-gate.ts`) filters and checks, and the remote proxy (`server/mcp-remote-proxy.ts`) talks to a URL server |
 | `docs/decisions.md` D12 | "a proxy of ours stands between the engine and the tool server" | Not always. Claude Code connects to a URL server itself unless a gate is necessary, and keeps its own tool search (`server/drivers/claude.ts:1064-1068`, `:999-1003` at `e1cc6a290`; `server/mcp-gate-config.ts:47`). A command server has no gate when it has no scope, no budget, no MCP apps mount and no schema profile (`:190`, `server/drivers/turn-mcp.ts:47-50`). The first read named only the scope and the budget. Since v0.1.182 Gemini CLI and Antigravity have a schema profile, so on these engines each command server has a gate |
-| `docs/comparison.md:139` | the Streamable HTTP relay has a 20 MB limit | 20 MB is the limit of the Composio connector (`server/connector-proxy.ts:37`, `:38` at `e1cc6a290`). The client of custom servers has 32 MiB (`server/mcp-http.ts:37-38`) |
+| `docs/comparison.md:139` | the Streamable HTTP relay has a 20 MB limit | 20 MB is the limit of the Composio connector (`server/connector-proxy.ts:37`, `:38` at `e1cc6a290`, `:40` at `3597bf62b6`, see "Changes up to `3597bf62b6`", change 58). The client of custom servers has 32 MiB (`server/mcp-http.ts:37-38`) |
 | `docs/comparison.md:138` | the connector proxy filters the tool list to the grants of the bot | True for Composio (`server/connector-proxy.ts:6-12`, `:5-11` at `e1cc6a290`). For custom servers the grant is the bot's `mcpServers` list plus `toolScope`, and the gate enforces the scope (section 3.6) |
 
 Points where our rules already differ:
@@ -3154,3 +3154,205 @@ The cited lines of these changed files do not move: `electron/main.mjs`,
   `GET /api/mcp/servers`.
 - Whether the Settings window shows "signed in" after a Test that got
   `"again"`.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The range is `551b3a887f..3597bf62b6` on the upstream `main`. The tags
+v0.1.200 (`a475ee0999`) and v0.1.201 are inside the range. Each line
+number in this section is at `3597bf62b6`, unless it names another commit.
+Batch 26 gave two commits to this file: `0db1c787b2` and `06283592b4`.
+Both are in v0.1.200 and v0.1.201 (`git tag --contains`). This update read
+both diffs, `server/connector-proxy.ts` (443 lines) and
+`server/connector-response-lifetime.test.ts` (56 lines) completely, and
+`server/mcp-http.ts` in ranges. It mapped the cited lines of the other
+changed files by the diff. The report is `.research/mcp.md` in the
+batch-26 worktree.
+
+58. **The Composio bridge releases each rejected answer** (`0db1c787b2`,
+    #9035). This bridge is not a server of the person. It is in this file
+    because section 7 compares its 20 MB limit with the client of the
+    person's servers. Its feature page is `connected-apps.md`.
+    1. The bridge sends each MCP frame of the engine to the harness
+       itself, at `<harness>/api/internal/connectors/mcp`
+       (`server/composio.ts:260`, the route at `server/index.ts:14124`).
+    2. Before the fix, two refusals left the answer body open:
+       - an HTTP status that is not OK: `relay` threw with no read and no
+         cancel.
+       - a declared `Content-Length` over 20 MB: `readBounded` threw
+         before it took a reader.
+       Only a streamed body that grew over 20 MB was cancelled.
+    3. Now `relay` cancels the body in a `finally` after each answer, also
+       after a good one (`server/connector-proxy.ts:144-151`).
+       `readBounded` releases its reader in a `finally` (`:98-109`). The
+       texts do not change: "connector service returned HTTP \<status\>"
+       (`:147`) and "connector response exceeded 20 MB" (`:92`, `:103`).
+       The limit is `MAX_RESPONSE_BYTES` (`:40`).
+    4. The time limits of a relay do not change: 1 s for `initialize`
+       (`:41`), 10 minutes for a call (`RELAY_TIMEOUT_MS`, `:42`), and at
+       most 3 s for the tool list (`:45`). The signal is
+       `AbortSignal.timeout` (`:142`).
+    5. The test serves three refusals: HTTP 503, a declared length of
+       20 MB + 1, and a streamed body of 20 MB + 1. In each case the body
+       never ends by itself. The test waits until the fixture sees the
+       body closed, and checks that the bridge still runs
+       (`server/connector-response-lifetime.test.ts`).
+    6. How much this held before the fix is derived from the code, not
+       run. The engine got the error at once, so no tool call waited. An
+       open body could keep its loopback socket until the server ended
+       it, or until the abort of the request (10 minutes for a call). The
+       harness route sends a whole buffered answer with one `res.end`
+       (`server/index.ts:14291-14292`), so a body that never ends comes
+       only from the test fixture.
+    7. The client of the person's URL servers already did this.
+       `readBounded` cancels in a `finally` (`server/mcp-http.ts:205-208`),
+       and a status that is not OK drains the body first (`drain`,
+       `:211-213`, called at `:325-327`). Two clients in one product had
+       two rules until v0.1.200.
+    8. Still the same: the bridge keeps the `mcp-session-id` of an answer
+       before it checks the status (`server/connector-proxy.ts:145-147`).
+    - Problem of changelog section 5: "One slow or stuck part blocks all
+      the others" is the nearest theme. This is a judgment call.
+59. **A stray `%` in the proxy user name or password no longer stops the
+    remote proxy** (`06283592b4`, #9030). The file did not describe the
+    proxy setting of the remote proxy before. Section 3.5 now has it
+    here.
+    1. **What the setting does.** The remote proxy child takes
+       `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and the CA settings in its
+       descriptor, because "some engines start MCP children with a bare
+       environment (Codex keeps a handful of names)"
+       (`server/mcp-gate-config.ts:102-103`, `:111-113`, `:165`).
+       - For an `https://` server the child uses the env proxy of Node
+         (`NODE_USE_ENV_PROXY`), and loopback names are added to
+         `NO_PROXY` (`:106-107`, `:116-121`).
+       - For an `http://` server the switch is "0", because "on Node 24,
+         fetch through an env proxy (NODE_USE_ENV_PROXY) hangs on a plain
+         http:// request, ignoring its AbortSignal" (`:109-110`, `:114-115`).
+         The child then sends the request to `HTTP_PROXY` itself, in
+         absolute form, "as curl does" (`server/mcp-http.ts:487`,
+         `:526-579`, the path is `target.href` at `:555`).
+       - `NO_PROXY` follows curl's rules, and loopback always bypasses the
+         proxy (`:489-522`).
+       - A user name in the proxy address becomes a `Proxy-Authorization:
+         Basic` header (`:535-537`, `:547`). It is sent only to an
+         `http://` target that does not bypass the proxy (`:541`).
+       - The child builds this once, when it loads
+         (`server/mcp-remote-proxy.ts:170`).
+    2. **The fault.** Since v0.1.101 (`ddab4356bb`) the user name and the
+       password went through `decodeURIComponent`. A `%` that starts no
+       escape threw `URIError` while the child loaded, so the child
+       exited. The commit says that "an http:// MCP server behind that
+       proxy never connected".
+    3. **Wider than the commit says** (derived from the code, not run).
+       The descriptor copies `HTTP_PROXY` for each URL server, also for
+       an `https://` one (`server/mcp-gate-config.ts:113`, `:165`), and
+       `plainHttpProxyFetch` reads `HTTP_PROXY` for each child
+       (`server/mcp-http.ts:527`). So each URL server that the remote proxy
+       serves failed, not only `http://` ones. A URL server that Claude
+       Code connects to itself was not hit.
+    4. **The fix.** `decoded` gives the decoded part, or the part as
+       typed when it cannot be decoded (`server/mcp-http.ts:524`, used at
+       `:536`). The tests: "user:pa%ss" stays "user:pa%ss",
+       "100%user:pa%25ss" gives "100%user:pa%ss", and "us%40er:p" gives
+       "us@er:p" (`server/mcp-http.test.ts:177-192`).
+    5. **The rule is all or nothing for each part.** A part with one
+       stray `%` keeps all its other escapes. The URL parser also escapes
+       a space in the password: `new URL("http://us er:a%z b@h:1")` gives
+       the password `a%z%20b` (run with `node -e`). So the proxy gets
+       `a%z%20b`, not `a%z b`.
+    6. The same fault and fix are in the mail server of the email sign-in
+       (`server/sign-in-mail.ts:33`). That is not a feature of this file.
+    - Problem of changelog section 5: "One slow or stuck part blocks all
+      the others" (v0.1.184: "One saved key with a stray character can no
+      longer take a Cloud down" is the same kind of fault).
+
+Small changes:
+
+- **The stdio line reader decodes with `TextDecoder`** (`b0b1bb2148`,
+  v0.1.200). Row 11 of the release table uses this reader for the gate and
+  the remote proxy. Its comment now says that `node:string_decoder`
+  "aborts the process (SIGABRT) when its incomplete-character state is
+  inconsistent (Node 24.22)" (`server/stdio-lines.ts:3-4`, `:8`, `:23`,
+  `:25`). The split on `\n` does not change.
+- **The chat driver counts a long frame in bytes** (`181d94661c`,
+  v0.1.201). A chunk with no line end only adds its size, because a scan of
+  the whole buffer for each chunk "is quadratic (seconds of this thread for
+  one big screenshot)". The frame limit and its error text do not change
+  (`server/drivers/chat-mcp-tools.ts:191`, `:282-288`, `:315-316`).
+- **The owner's phone may set a bot's MCP servers** (`372ee8c9fb`,
+  v0.1.201). Through the desktop companion, the owner's paired phone may
+  now patch `mcpServers` of a bot, with its approval level and backup AIs
+  (`server/request-auth.ts:678-687`, `server/routes/bot-patch.ts:135`).
+  Before, only the "look" fields were open to it. A session with only the
+  `client` scope keeps the old rule (`server/request-auth.ts:92-94`).
+- **Qoder is an engine that loads its own MCP servers** (`c241ac559c`,
+  v0.1.200). Its tool scope support is `"none"`: "Qoder also loads MCP
+  servers from its own settings, which a scope cannot filter"
+  (`shared/tool-scope-support.ts:10-11`). This is the same case as MiniMax
+  Code (change 55).
+- **A removed header key stays in the dated copies.** From the note of
+  batch 25 (`team/F-profile.md:63`), checked at `3597bf62b6`. Each save
+  of `config.json` first writes a dated copy of the old file
+  (`server/config.ts:953`), and 10 copies are kept
+  (`server/config-backup.ts:16`, `:141-153`). So a header key or an
+  environment key that the person removes from a server stays in clear
+  text in up to 10 copies, until newer saves push them out. Section 4.1
+  names the copies. Section 8 item 2 and P232 cover the fix.
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 25 `team/F-profile.md:63`: a removed MCP header key stays in up to 10 dated copies | applied (small changes). `server/config.ts` and `server/config-backup.ts` did not change in the range |
+| batch 25 `team/G-mentions.md:60`: `GET /api/mcp/servers` and `/api/updates/clis` in `mutatingPublicRoute` | already in the file (change 57). The lines are now `server/request-auth.ts:775-778`. `/api/updates/clis` (`:782`) is not a route of this feature: refused |
+| batch 25 `security/lead.md:23`: the observer mount gets no list cache | already in the file (batch 25 small changes) |
+| batch 25 `security/lead.md:30`: the list front of `server/connector-proxy.ts`, not read by anyone | read in this update: the bridge serves its first lists from a saved record, with the secrets of its environment kept out (`server/connector-proxy.ts:65-68`). It is the Composio bridge, so it goes to `connected-apps.md` ("For other files" of the report) |
+| batch 25 `engines/turn-lifecycle.md:116`: `engine-launches.json` held the keys of a bot's own servers between two commits | already in the file (batch 25 small changes) |
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`. The cites of `server/index.ts` were
+found by their text:
+
+| Cite in this file | Line at `3597bf62b6` |
+|---|---|
+| `server/index.ts:1356` (`startsServers`, `customMcp`) | `:1360` |
+| `server/index.ts:1357` (`McpOAuthManager`), `:1360` (`onRefresh`) | `:1361`, `:1364` |
+| `server/index.ts:1924-1929` (`reconcileParkedNode`, `parkedAnswer`) | `:1915-1932` (the sign-in card at `:1929-1932`) |
+| `server/index.ts:2011-2023` (`stopCards`) | `:2017-2029` (the connector card at `:2022`) |
+| `server/index.ts:2867-2873` (`toolScopeForTurn`) | `:2878-2884` |
+| `server/index.ts:4619` (`mcpOAuth.revokeOwner`) | `:4627` |
+| `server/index.ts:6359` (`engineFailed`) | `:6349` |
+| `server/index.ts:6390` (a tool step counts) | `:6380` |
+| `server/index.ts:7764-7765`, `:9637` (the prepare of the turn) | `:7753-7754`, `:9633` |
+| `server/index.ts:11633-11636` (`persistMcpServers`) | `:11613-11616` |
+| `server/index.ts:12181` (the reload signal) | `:12162` |
+| `server/request-auth.ts:711-714`, `:805-807` (change 57) | `:775-778`, `:875-877` |
+| `server/connector-proxy.ts:39-40` | `:40` (`MAX_RESPONSE_BYTES`) |
+| `server/drivers/chat-mcp-tools.ts:226-249`, `:295-309` | `:227-250`, `:304-319` (by the diff: from 191 +1, from 256 +2, from 280 +9, from 307 +10) |
+| `server/drivers/chat-mcp-tools.ts:563`, `:576` and each later cite | plus 10 |
+
+The cited lines of these changed files do not move:
+`server/bot-box/env.ts` (the cites of this file),
+`server/chat-apps-mcp.ts` up to line 81, `shared/tool-scope-support.ts` up
+to line 9 and `server/mcp-http.ts` up to line 523.
+`server/mcp-gate.ts`, `server/mcp-gate-config.ts`,
+`server/mcp-remote-proxy.ts`, `server/mcp-oauth.ts`,
+`server/routes/mcp-servers.ts`, `server/host/mcp-config.ts` and
+`server/config.ts` did not change.
+
+### Not verified in this update
+
+- `abb4627265` (#8422, v0.1.201) imports skills that a bot's remote MCP
+  servers serve over the Skills extension (`mcp:<server>:<skill uri>`),
+  and lists them in `skills_list`. The commit message says that it checks
+  the size and the SHA-256 of each file against the manifest, uses the
+  sign-in of the MCP apps path, and has its own connection pool. It adds
+  `signedInServer` to `server/chat-apps-mcp.ts:82`. The code was not read.
+- `2493e50be8` (v0.1.200) changes how the vault masks held secrets: one
+  pass over the original text, the longest form first
+  (`server/secret-vault.ts:29-31`, `:281-290`). Whether this changes the
+  redaction of server keys in tool output was not checked.
+- Whether the engine descriptors put `HTTP_PROXY` with its password in a
+  file or in the arguments of an engine
+  (`server/mcp-gate-config.ts:102-103`).
+- Whether undici keeps the socket of a finished body that nobody read.

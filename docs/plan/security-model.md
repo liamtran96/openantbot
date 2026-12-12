@@ -7,6 +7,10 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-11 to commit `3597bf62b6`, the tag
+  v0.1.201 (v0.1.200 is in the range), batch 26. The section "Update to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" has the new proposals P1845 to P1850
+  (agent numbers) and the new facts.
 - **Updated:** Updated on 2026-12-09 to commit `551b3a887f` (after
   v0.1.199, no tag), batch 25. The section "Update to `551b3a887f`
   (v0.1.199 and after)" has the new proposals P1783 and P1784 (agent numbers)
@@ -1090,3 +1094,215 @@ From `741b0e8684` to `551b3a887f`:
   `server/config-reload.ts`, `server/doctor/checks/secret-modes.ts`,
   `server/host/personal-reach.ts` and
   `packages/phone-protocol/src/departments.ts`: no change.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference below
+is at `3597bf62b6` (2026-12-10, the tag v0.1.201). The main session gives
+the P-numbers. The new proposals are P1845 to P1850. The
+proposal for the public-only fetch is in
+[`guarded-requests.md`](guarded-requests.md).
+
+### New proposals
+
+- **P1845 (with P1701, when a session store comes into the plan). A narrow
+  session is its own kind, and it records only the scopes it uses.** A
+  session row has a required field `kind` (owner device, chat device,
+  browser extension, and so on). The scopes in the row are the scopes
+  that the gate gives. The gate never widens or narrows them by an
+  optional field. A row with a kind that this build does not know is
+  refused at load, and the person must sign that device in again.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the session of the browser extension
+    records the scopes `admin` and `client`
+    (`server/routes/extension-login.ts:233`). Only the optional field
+    `installation` limits it to chat device rights
+    (`server/request-auth.ts:838-847`). The field is
+    `.optional().catch(undefined)` (`server/sessions.ts:110`), so a value
+    that does not parse removes the limit. v0.1.200 has no such field and
+    drops it, and the data format does not change
+    (`server/data-format-released.json`), so after a downgrade each such
+    session is a full owner session. Release problem: "A secret or an
+    access right in the wrong place".
+  - What: in `bot-core` (or the crate of the session store), an enum
+    `SessionKind` with no default, and a test that loads a row with an
+    unknown kind and gets a refusal, not a wider session. A test for each
+    kind that checks the stored scopes equal the scopes that the gate
+    gives.
+  - Options:
+    - a. Follow the reference: store a wide scope and narrow it by an
+      optional field.
+    - b. This proposal: one kind per session, and stored scopes are the
+      real scopes. (Recommended.)
+
+- **P1846 (with P1700). A list that blocks access is never dropped by a
+  failed read, and an older build cannot write it away.** A list of
+  removed devices or ended tokens is its own file, or a required part of
+  the store. One bad row makes the store refuse to start with a typed
+  error. It never makes an empty list. A new list that blocks access
+  raises the data format, so an older build refuses the folder.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `ended` and `removedInstallations` are
+    `.optional().catch(undefined)` (`server/sessions.ts:115`). One bad row
+    drops the list, and the next save writes the file without it (`:342`).
+    v0.1.200 opens the same folder and its schema drops both lists on the
+    next save. A copy of the browser extension that the person removed
+    can then pair again. The old case also stays: a file that is not JSON
+    loads as an empty store (`:315-324`). Release problem: "A file written
+    over after a failed read".
+  - What: the store type has the list as a required field. A test writes
+    one bad row and checks that the start fails and the file is the same.
+    A test checks that the data format goes up when such a list is added.
+  - Options:
+    - a. Follow the reference: an optional list that falls back to none.
+    - b. This proposal: a required list, fail closed, and a format bump.
+      (Recommended.)
+
+- **P1847 (with the approval levels, if webhooks come into the
+  plan). A conversation that outside words reached keeps a mark, and a
+  turn there runs at the lower level.** The mark is on the conversation
+  and stays. A person's later line there runs at the lower of the person's
+  level and the level for outside work, because the engine reads the
+  outside words as context. A level never goes down a hand-off from such
+  a conversation, on any kind of server. The person can start a new
+  conversation to work at their own level.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `fc917b752e` removes the permanent mark.
+    On a Team Cloud a person's line in a conversation that a webhook wrote
+    into now runs at the person's level, with the payload still in the
+    history (`server/host/outside-lineage.ts:1-6`, `:91`). On a solo Cloud
+    and a desktop nothing an outside event starts is confined (`:78`,
+    `:92`). On a desktop and a solo Cloud a webhook turn can now hand its
+    level down, because `handsNoLevel` needs a Cloud home that is not
+    solo (`:136`). The earlier
+    releases added the mark for this risk. Release problems: "The approval
+    model changed" and "A feature added, then reversed".
+  - What: the conversation row gets `outside_reached: bool`, set in the
+    same transaction as the outside line. The level function takes it as
+    an input. A test sends a webhook line, then a person's line, and
+    checks the lower level and that no level goes down a hand-off.
+  - Options:
+    - a. Follow the reference: confine only the turn that the event
+      starts, and only on a Team Cloud.
+    - b. This proposal: a mark that stays, the lower level, on every kind
+      of server. (Recommended.)
+
+- **P1848 (with P99, if a phone or other remote device comes into the plan).
+  A remote device cannot raise the approval level of a bot.** A paired
+  device may lower a level. A raise, an MCP server added to a bot, a
+  saved command permission and a skill switched on all go to the desktop
+  as a request, and the person confirms there. The confirmation is a
+  proof from our own window (P99), never a field of the request body.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the owner's phone may now set
+    `approvalMode`, `fallback`, `mcpServers` and `acknowledgeLocalAuto` on
+    a bot (`server/request-auth.ts:678-687`). The handler asks for
+    `acknowledgeLocalAuto` before Auto on This computer, and the comment
+    says that only the desktop's warning sends it
+    (`server/routes/bot-patch.ts:643-653`). The phone may now send that
+    field itself. The phone may also import a skill from a link, write
+    bot memory and add a command permission (`companion/src/routes.ts`).
+    Release problem: "The approval model changed".
+  - What: the route table (P1701) marks each route that can raise what a
+    bot may do. Such a route refuses a caller that is not our window. A
+    test sends a raise from a device session and gets a typed refusal.
+  - Options:
+    - a. Follow the reference: the owner's phone may raise, and the
+      warning is a body field.
+    - b. This proposal: a remote device lowers only, and a raise needs
+      the desktop. (Recommended.)
+
+- **P1849 (with P1783). A credential that a browser or a phone holds cannot
+  approve a tool call unless the person chose that for it.** A session
+  has the right `approve` only when it is a person's own app session or
+  the person turned it on for that device. A browser extension session
+  starts without it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a session of the browser extension
+    reaches each `client` route except five
+    (`server/request-auth.ts:647-656`). That includes
+    `POST /api/bots/<id>/respond` and `POST /api/threads/<id>/respond`,
+    the answers to approval cards (`:453-454`). On a personal Cloud the
+    owner's extension session also answers the cards that only the owner
+    may answer, because `cloudCardRefusal` reads the recorded `admin`
+    scope (`server/index.ts:1048-1050`, `:1062`). The token lives in the
+    browser and renews with no click (`server/routes/extension-login.ts:311`).
+    The same session can also confirm the card of a routine script below
+    Full access, and so the code that the routine then runs
+    (`server/routes/bot-messages.ts:786`, `:814-828`;
+    `server/index.ts:9139-9143`; `server/routine-request-script.ts:1-3`).
+    On a server with one owner, only a card for team memory or an outside
+    write refuses it (`server/index.ts:1059-1060`, `:1063`).
+    Release problem: "A secret or an access right in the wrong place".
+  - What: a scope `approve`, separate from `client`. The respond routes
+    need it. A test answers a card with an extension session and gets a
+    refusal.
+  - Options:
+    - a. Follow the reference: each chat device answers cards.
+    - b. This proposal: the right to approve is its own scope.
+      (Recommended.)
+
+- **P1850 (with P1848). One rule for what a device may send, in one place.**
+  The check of a phone's key patch (fields, types, the address) is one
+  function in `bot-protocol`. The desktop path and the server path both
+  call it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the desktop save of a phone key reaches
+    the server as the desktop, so the server check does not run on it.
+    `electron/credential-patch.mjs` keeps its own copy of
+    `isPhoneProviderUrl` and `PHONE_KEY_FIELDS`. Its comments say that it
+    "mirrors" `isPhoneKeyPatch` and uses "the same rule" as
+    `isPhoneProviderUrl` (`server/provider-key-check.ts:24-26`, `:31-43`). Two copies
+    of an access rule can drift. Release problem: "A secret or an access
+    right in the wrong place".
+  - What: a pure function in `bot-protocol` with a table test. No second
+    copy in another language: our desktop is TypeScript, so it calls the
+    server route, and the server checks.
+  - Options:
+    - a. Follow the reference: a copy of the rule in each process.
+    - b. This proposal: one function, one test. (Recommended.)
+
+### New facts for the proposals that exist
+
+- **P99** (a loopback address alone gives a bot nothing):
+  - The sign-in of the browser extension starts from any local program
+    with a trusted extension origin. The defence is the code that the
+    person types, and only Electron main may confirm it
+    (`server/routes/extension-login.ts:1-5`, `:146-154`, `:287`). The
+    origin "proves nothing about the caller" (`:5`).
+  - `mutatingPublicRoute` is now `server/request-auth.ts:766-795`, the
+    window check `:875-877`, and the owner default of a self-hosted
+    server `:135`. No rule of it changed.
+- **P1701** (the scope of a route in its row): `CLIENT_ALLOW` rows now
+  have `feature` and `memberOnly` (`server/request-auth.ts:353-358`). Five
+  rows give a member the Local VM of a bot (`:610-616`). A second list
+  for the browser extension (`:640-651`) sits beside them. Our route row
+  needs a field for each kind of session (P1845).
+- **P1783** (a route that gives a secret): the refusal of a dead
+  credential now names why it ended (`server/request-auth.ts:43-47`,
+  `:851-857`). Only the holder of the old token learns it. The server
+  keeps only the SHA-256 of the token (`server/session-ends.ts:38-52`).
+- **P95** (the threat model): add the browser extension, its renewal
+  with no click, and the fan-out of codes to up to 64 places in one
+  answer (`server/routes/extension-login.ts:27`;
+  `shared/extension-login.ts:70-94`).
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/request-auth.ts`: from 40, +9. From 345, +14. From 625, +64.
+  From 787, +70. So `:126` is `:135`, `:83-85` is `:92-94`, `:702-731` is
+  `:766-795`, `:711-714` is `:775-778`, `:717-720` is `:781-784`, and
+  `:805-807` is `:875-877`.
+- `server/index.ts`: from 2333, +8. From 2776, +11. From
+  12323, -18. From 12479, -14. So `:3843` is `:3854`. `:12181` changed in
+  place (the config reload now also rechecks the desktop viewer). The
+  pairing route moved to `server/routes/pairing-code.ts`.
+- `server/routine-input.ts`: `:121` is `:132` (`cb448ef3c0`).
+- `server/routes/routines.ts`, `server/places/place-proxy.ts`,
+  `server/routes/mcp-servers.ts`, `server/host/mcp-chat.ts`,
+  `scripts/mcp-base-url.ts`, `server/listen-url.ts`,
+  `server/engine-prestart-saved.ts`, `server/bot-attachment.ts` and
+  `server/code-files.ts`: no change.

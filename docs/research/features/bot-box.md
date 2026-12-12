@@ -74,6 +74,14 @@ self-check.
   owner that changes `env.ts`, and the notes of batches 24 and 25 for this
   file. Each fact there is at `551b3a887f`. Only those commits were read
   for this file.
+- Updated on 2026-12-11 (batch 26) to commit `3597bf62b6` (the tag
+  v0.1.201, 2026-12-10). The release v0.1.200 (`a475ee0999`) is inside the
+  range. The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)"
+  at the end of this file has one commit (`4af3a242ed`: a signed-in member
+  can use the per-bot Local VM of a bot), the note of batch 25 for this
+  file, and a short list of other commits that change
+  `server/bot-box/env.ts`. Each fact there is at `3597bf62b6`. Only those
+  commits were read for this file.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -1521,7 +1529,9 @@ with the box on, the stdio proxy of a VPS computer also runs on the host,
 not boxed, with the full environment of the server
 (`server/vps-computer-rpc.ts:170-173`, at `238f2c67e`). The engine in the
 box reaches it through the harness gate (section "Changes up to
-`238f2c67e`") (changed in v0.1.187).
+`238f2c67e`") (changed in v0.1.187). Since v0.1.201 the shell of a
+routine script is also an owner-`bot` spawn with an explicit `box` (see
+the section "Changes up to `3597bf62b6`", item 11).
 
 A driver states its needs as data in each spawn:
 `box: { rw, ro, net, allowEnv, botThreads, relay, configured, engine }`
@@ -1636,6 +1646,9 @@ name, `boxEnvironmentAllows` (`env.ts:66-72`) decides in this order:
 5. Else accepted only if it is one of about 50 names (shell, locale, Node
    and TLS, proxies, XDG, display, git identity, `:6-17`) or has one of 35
    prefixes (`:46-51`, `:71`).
+- At `3597bf62b6` step 3 also refuses a key of one engine, unless the spawn
+  names it in `allow` (`server/bot-box/env.ts:65-69`, `:76`) (changed in
+  v0.1.201: see the section "Changes up to `3597bf62b6`", item 8).
 
 Edge cases:
 
@@ -2291,6 +2304,10 @@ The limits that apply to a boxed bot are outside the box:
 - After v0.1.199 the Podman installer of the reference can run the Local
   VM on its service with `--local-vm`, and bots there run with no box.
   The socket of the user's Podman is then in reach of each bot process (changed after v0.1.198: see the section "Changes up to `551b3a887f`").
+- At `3597bf62b6` a signed-in member can see, wake and drive the per-bot
+  Local VM of a bot. These routes do not check the box. The box still
+  refuses only the MCP mount of a turn (`server/local-vm-box.ts:28-29`)
+  (changed in v0.1.201: see the section "Changes up to `3597bf62b6`").
 
 ### 3.16 What this file adds to the files that are done
 
@@ -3027,10 +3044,12 @@ the memory read of section 3.13 is at `:238-245`.
 
 - A routine run is the third way that `sharedComputerPrincipal` finds the
   person whose computer a turn may use (`server/index.ts:892-896`, the
-  routine branch at `:895`).
+  routine branch at `:895`). At `3597bf62b6` the function is
+  `server/index.ts:894-898` (see the section "Changes up to `3597bf62b6`",
+  "Lines that moved").
 - `routineLending()` says whether routines may use a lent computer
   (`server/index.ts:698`). `GET /api/config` sends `routineLending: true`
-  when it is on (`:11552`).
+  when it is on (`:11552`). At `3597bf62b6` these are `:701` and `:11531`.
 - The lines of the section "Changes up to `26a102f16`", item "Lent
   computers", stay correct, except `server/host/browser.ts:318-322`, which
   is now `:319-323` (`ac9d63cf90` adds an import line at `:45`). At
@@ -3230,7 +3249,8 @@ are now:
   newest link (`server/device-links.ts:89-107`).
 - The typing session of a turn is kept in memory, at most 2,000
   (`server/sending-sessions.ts:5`, `:30-42`). The server notes it at
-  `server/index.ts:7580`.
+  `server/index.ts:7580` (`:7568` at `3597bf62b6`, see the section
+  "Changes up to `3597bf62b6`").
 - A new turn from another lending computer closes the open Chrome door
   (`server/host/browser.ts:328-337`, the drop at `:336`). `6cd9fd92ae`
   moved it by 13 lines. So the cite `:318-322` and the correction
@@ -3577,3 +3597,360 @@ the code at `551b3a887f`. Nobody ran it.
    (`announcements/releases.json:58`). See
    [`guarded-requests.md`](guarded-requests.md), section "Changes up to
    `551b3a887f`".
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This update reads the commits from `551b3a887f` to `3597bf62b6`
+(2026-12-10, the tag v0.1.201) that change the computers of a bot near the
+box. The release v0.1.200 (`a475ee0999`) is inside the range. Each line
+number in this section is at `3597bf62b6`. One reader read the backend diff
+of `4af3a242ed` completely, the changed files completely, and
+`server/index.ts` in ranges. It also checked the notes that batch 25 left
+for this file.
+
+A per-bot Local VM is not a bot box (section "Changes up to `54a74441f`",
+item 5). It is a desktop container for each bot. This section records it
+here because this file already has the Local VM and the box side by side
+(section 3.15).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A signed-in member (a session with an email and the scope `client`) can see the status of a bot's per-bot Local VM, wake it, take a screenshot, join it, take and release its control, and open its desktop viewer. This works only on a self-hosted server in per-bot mode, for a bot that is not hidden, at the level chat or edit. Create, stop and remove stay admin-only | `4af3a242ed` (#8984) | v0.1.201 | `server/request-auth.ts:612-616`, `:619-632`; `server/desktop-viewer-targets.ts:64-132`; `server/routes/computers.ts:366-492`; `server/routes/desktop-viewer.ts:64-116`, `:197-202`; `server/index.ts:4592`, `:4602-4607`, `:12154`, `:12162`, `:12515`, `:14467-14535`; tests `server/routes/computers.test.ts:98-189`, `server/routes/desktop-viewer.test.ts:449-544`, `server/request-auth.test.ts:259-292` | 3.15; new |
+| A non-admin gets the status of a Local VM with no folder path of the host, no viewer port, a fixed problem text and no setup commands | `4af3a242ed` | v0.1.201 | `server/desktop-viewer-targets.ts:14-41`; `server/index.ts:11426-11437` | new |
+| The desktop viewer checks its access again: at the open, after the status read, every 5 s, and at once when an audience, the config or the Local VM mode changes | `4af3a242ed` | v0.1.201 | `server/routes/desktop-viewer.ts:65`, `:93`, `:109-111`, `:174-177`, `:197-202`; `server/index.ts:4592`, `:12154`, `:12162` | new |
+| A routine script runs its shell command as the bot, through the same spawn as an engine: in the box when the box is on, refused when the box is required and refuses, and unboxed on this computer when the box is off. `where: "vm"` is refused | `8f23bf6eab` (#8940), `36f5e324bc` (#9256) | v0.1.201 | `server/host/routine-script-tools.ts:1-5`, `:18`, `:107-109`; `server/skill-burger/executors.ts:120-131`, `:339`; `server/procs.ts:346-354`, `:409-425`; `server/bot-box/box.ts:433-445` | 3.2 (item 11 here) |
+
+`4af3a242ed` is not in v0.1.200 (`git merge-base --is-ancestor 4af3a242ed
+a475ee0999` fails). The release note of v0.1.201 names it only in the list
+of pull requests. The in-app note `announcements/releases.json` ends at
+0.1.200 (`:7`).
+
+### 1. Who is a member here
+
+- A member is a session with an email and with the scope `client`, not
+  `admin`. The person who runs the server names members in
+  `signIn.members` of the settings (`server/config.ts:394`).
+- `requiredScope` gets a fourth argument, `member`. It is true when the
+  session has an email that is not empty (`server/request-auth.ts:619-632`,
+  `:837`). A rule with `memberOnly` counts only for a member (`:628`). So a
+  paired device with no email, such as a phone that can only chat, still
+  needs `admin` for these routes.
+- A rule with the feature `perBotLocalVm` counts only when that feature is
+  on (`:627`). The server sets it for each request: on when the server is
+  not a Cloud home and the Local VM mode is `per-bot`
+  (`server/index.ts:12515`). A Team Cloud is a kind of Cloud home
+  (`server/index.ts:695-696`), so no Cloud opens these routes to a member.
+- The five new rows of `CLIENT_ALLOW` (`server/request-auth.ts:612-616`):
+  1. `GET /api/bots/<id>/local-computer`.
+  2. `POST /api/bots/<id>/local-computer/start`, `/screenshot` and `/join`.
+  3. `GET` and `POST /api/bots/<id>/computer/control`.
+  4. `POST /api/bots/<id>/computer/viewer-close`.
+  5. `GET /api/desktop-viewer/local/bot-<64 hex>` and its `/websockify`.
+- Still admin-only for a member (test `server/request-auth.test.ts:259-292`):
+  the shared Local VM (`/api/local-computer`), `run`, `stop` and `remove`
+  of a per-bot VM, `computer/exec` and `computer/join` (the cloud computer),
+  and the viewers of the shared desktop, a pool seat and a VPS.
+
+### 2. The checks, layer by layer
+
+A member request passes these layers in order. Each later layer runs only
+when the earlier one lets the request through.
+
+1. **The scope of the session** (`server/request-auth.ts:837-844`): the
+   feature `perBotLocalVm` is on, the session has an email, and the path is
+   on one of the five rows.
+2. **The visibility gate** (`server/index.ts:12546-12548`): a bot that the
+   member cannot see gives 404 before any route runs. The level gate there
+   acts only on a server where conversations have audiences
+   (`server/host/bot-access-gate.ts:67`, `server/bot-visibility.ts:300-302`).
+3. **The guard of the route.** Three guards do this work, and they do not
+   check the same things:
+
+| Guard | Where | Session with an email | Per-bot mode | Not a Cloud home | Bot not hidden | Level chat or edit | Not VPS | No team computer | Place not `cloud` or `local` |
+|---|---|---|---|---|---|---|---|---|---|
+| `memberPerBotVmAllowed` (status, start, screenshot, join) | `server/routes/computers.ts:366-368` | yes | yes | no (layer 1 only) | yes | yes | no | no | no |
+| `authorize` (desktop viewer) | `server/desktop-viewer-targets.ts:103-110` | yes | yes | yes | yes | yes | no (the target is `local/bot-<hash>`) | no | no |
+| `memberPerBotControlAllowed` (`computer/control`) | `server/desktop-viewer-targets.ts:114-122`, called at `server/index.ts:14480` | yes | yes | yes | yes | yes | yes | yes | yes |
+| `memberPerBotViewerCloseAllowed` (`computer/viewer-close`) | `server/desktop-viewer-targets.ts:124-132`, called at `server/index.ts:14530` | yes | yes | yes | yes | yes | yes | no | no |
+
+   - The control and close guards count a missing level as allowed
+     (`server/desktop-viewer-targets.ts:119`, `:129`). So does
+     `memberPerBotVmAllowed` when it has no `levelOf`
+     (`server/routes/computers.ts:368`). The server always passes `levelOf`
+     (`server/index.ts:12187`, `:14480`, `:14530`, `:4606`).
+   - `levelOf` reads the level of the bot for the viewer
+     (`server/host/bot-access-gate.ts:122`). Off a Team Cloud a member
+     "chats with every bot they see" (`server/bot-visibility.ts:242-250`).
+     So where these routes open, the level is `chat` for a bot that the
+     member sees and `none` for one that the member does not see. The level
+     check is a second line behind layer 2. The commit text says that a
+     "view-only member could wake or join the VM" before the third part of
+     the commit. Where the feature opens, `level()` never gives `view`.
+   - `hidden` marks a bot that the server keeps out of view, for example
+     the first default bot and a bot that moved away
+     (`server/default-bot.ts:179`, `server/bot-moves.ts:191`,
+     `server/routes/bots-create.ts:260`).
+4. **The limits of the action:**
+   - Of `run`, `start`, `stop` and `remove`, a member may only `start`
+     (`server/routes/computers.ts:380-382`). `start` wakes a container that
+     exists and is stopped. It does not make one
+     (`server/container-computer.ts:865-866`).
+   - `join` needs a control lease that holds the key of the bot
+     (`server/routes/computers.ts:473-477`). Pool mode is refused (`:470-472`).
+   - `computer/control` (`server/index.ts:14467-14524`):
+     1. The server reads the body, then checks again that the session is
+        live (`:14476`) and runs the guard (`:14480`).
+     2. A member's `check` or `release` with a lease acts only on the key of
+        the bot (`:14500`, `:14504`). An admin's acts on the key that the
+        lease holds, which can be another key
+        (`server/host/shared-vm-control.ts:105-109`, `:161-166`).
+     3. A member may name only the desktop of the bot's own per-bot VM as
+        `target` (`server/index.ts:14509`).
+     4. The key of a member's take or release must be the id of the bot
+        (`:14512`).
+   - `viewer-close` closes only the viewers that this session opened
+     (`server/index.ts:14534`). A member never closes the VPS tunnel
+     (`:14535`).
+5. **The output of the status** (`server/desktop-viewer-targets.ts:14-41`,
+   used at `server/index.ts:11426-11437` and
+   `server/routes/computers.ts:428-429`). For a caller that is not the
+   owner or an admin:
+   - `workspace_path` is empty, and `viewer_port` is null (`:22-23`).
+   - A `problem` becomes "Local VM is unavailable. Ask a server admin to
+     check Local VM status." (`:24`).
+   - All setup commands are null, and `view` is empty (`:29-41`).
+   - A caller that is not loopback gets the URL of the desktop viewer of
+     the server, never the direct noVNC URL with its password (`:15-18`).
+6. **The viewer checks again** (section 4 below).
+
+The member routes do not check the bot box. With the box on, the server
+refuses only the MCP mount of the Local VM for a turn
+(`server/local-vm-box.ts:28-29`). So a member can wake, see and drive a
+per-bot VM on a server with the box on or off. A process in a box reaches
+only `/api/internal/` (section 3.6), so a boxed bot cannot call these
+routes.
+
+### 3. The password of the desktop
+
+- `join` gives the password of the desktop and a socket path that names the
+  lease (`server/routes/computers.ts:486-491`). The comment says that the
+  route is "Granted only to the control lease holding this bot's computer"
+  (`:455-456`).
+- The desktop viewer route gives the same password with no lease. A `GET`
+  of `/api/desktop-viewer/local/bot-<hash>` with no `botId` and no
+  `controlLeaseId` answers `{ password }` (`server/routes/desktop-viewer.ts:85`,
+  `:116`). The `/websockify` form then opens the RFB stream
+  (`:117-179`). The proxy pipes both ways (`:170`). The test of the commit
+  expects this for a member (`server/routes/desktop-viewer.test.ts:449-482`).
+- So a member who did not take control can open the desktop of the bot
+  while the bot works on it. Whether the window of the reference sends
+  input on such a view was not read (UI).
+- The admin had the same path before this commit. This commit opens it to
+  each member who may chat with the bot.
+
+### 4. The viewer checks again
+
+- `allowed()` is the scope `admin`, or a `local/bot-` target that
+  `authorize` accepts (`server/routes/desktop-viewer.ts:65`). Each check
+  below calls it again.
+- At the open (`:66`), after the status read of the container (`:109-111`),
+  and every 5 s while the stream is open (`:12`, `:174-177`).
+- `recheck()` runs the check of each open viewer and closes the ones that
+  fail (`:197-202`). The server calls it when an audience changes
+  (`server/index.ts:4592`), when a change of the Local VM mode ends
+  (`:12154`), and when a reload of `config.json` applies (`:12162`).
+- `targetBotId` finds the bot of a `local/bot-<hash>` target
+  (`server/desktop-viewer-targets.ts:102`). So `closeForOwner(session,
+  bot)` also closes a viewer that has no lease
+  (`server/routes/desktop-viewer.ts:90`, `:95`, `:186-196`).
+
+### 5. A hold of the computer outlives the access
+
+`computer/control` takes or releases the hold of a person on the
+computer of the bot. While a person holds it, the bot's actions are
+refused, not queued (`server/computer-control.ts:1-2`).
+
+1. A release with no lease drops the hold on the key, whoever took it
+   (`server/index.ts:14513`, `server/computer-control.ts:141-147`). A hold
+   entry keeps a lease id but no person (`:32-39`). So a member can end the
+   hold of an admin or of another member on the same bot. The commit text
+   says that a member's release is limited to the bot's own key. That is
+   true, but the key is the same for each person.
+2. A take with no lease never expires: "A hold that never beats never
+   expires" (`server/computer-control.ts:126-130`). A web take of a member
+   is a cookie session, not a phone, so it gets no expiry clock
+   (`server/host/shared-vm-control.ts:156-160`).
+3. A revoked session and a change of the audience close the viewers of the
+   person (`server/index.ts:4590-4596`, `:4618-4631`; the revoke hook is `:4625-4631`). They release no
+   hold. So a member who loses the access can leave the bot's computer
+   held. A change of the Local VM mode releases the holds whose key moves
+   (`server/host/shared-vm-control.ts:170-176`).
+
+Whether a turn of the bot waits on such a hold, or fails at once, was not
+read.
+
+### 6. The text of a problem still reaches a member
+
+The commit text says that the raw problem text of the host goes to a
+member as a fixed text. Three paths still give it:
+
+1. `join` of a VM that is not ready answers 409 with `status.problem`
+   (`server/routes/computers.ts:482`).
+2. `start` of a VM that cannot resume throws `before.problem`
+   (`server/container-computer.ts:865-866`). The request handler sends the
+   message of a thrown error as it is (`server/index.ts:14665-14670`).
+3. The status keeps `desktop_error` (`server/container-computer.ts:280`).
+   It holds up to 320 characters of the error log of the desktop driver in
+   the container, or of the error of the command
+   (`:630-639`). The `problem` text is built from it (`:372`), and only
+   `problem` is replaced (`server/desktop-viewer-targets.ts:24`).
+   `container_name`, `image_ref` and `workspace_guest_path` also stay
+   (`server/container-computer.ts:287-294`).
+
+The test fixture of the commit gives an example of such a problem: a
+`chown` command with a folder of the host
+(`server/routes/desktop-viewer.test.ts:487`). Whether the first two paths
+can carry that text was not run.
+
+### 7. Old note of batch 25 (team, checked again)
+
+The reach of `attach_file` outside the workspace at Full access is off when
+the box is on or refuses. The gate is
+`outsideReachGate(full, () => botBox.enabled() || botBox.refusing())`
+(`server/index.ts:13011`, `server/bot-attachment.ts:328-332`).
+`enabled` is `server/bot-box/box.ts:447`, and `refusing` is `:456`. So a
+boxed bot never reads a file outside its folders through `attach_file`.
+On the desktop app the box is off (section 1), so the reach is on there at
+Full. [`bot-attachments.md`](bot-attachments.md) has the reach.
+
+### 8. Other commits of the range that change a file of the box
+
+These commits belong to other owners. This reader read only the diff of
+`server/bot-box/env.ts` and the line moves.
+
+- `c241ac559c` (a new ACP engine) changes `server/bot-box/env.ts`:
+  - The prefix `QODER_` joins the allow list (`:52`).
+  - A new set `BOX_ENV_OWN_ENGINE_ONLY` (`:65-69`) names keys that a
+    prefix lets in but that belong to one engine. Today it names one
+    token. Such a key passes only into a spawn that names it in `allow`
+    (`:76`). `spawnAllowEnv` adds it to the `allow` of its own engine
+    (`:103-108`). This is a new step in the order of section 3.4.
+  - It also changes `server/bot-box/broker-env.ts` and
+    `server/credential-env.ts` by one line each. They were not read.
+- `server/bot-box/env.test.ts` changes in seven commits (`15d2d6af85`,
+  `ccc00ac386`, `eaf93fb281`, `f711f7bbf6`, `706bcccac4`, `c241ac559c`,
+  `4fb8c7a143`). They were not read.
+- `fc7eb31a5b` adds two lines at `deploy/podman/install.sh:505-506`. No
+  cited line of this file moves.
+
+### 9. Problems of `changelog.md` section 5 and section 6
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | New: each member who may chat with a bot can see, wake and drive its per-bot VM, and gets the password of the desktop with no control lease. New: a member can end another person's hold, and a hold stays after the access ends. Partly fixed by the same commit: the folder path, the port and the setup commands of the host stay with the admin. Still open: three paths give the raw problem text of the host to a member | `request-auth.ts:612-616`; `desktop-viewer.ts:85`, `:116`; `index.ts:14513`; `computer-control.ts:126-130`; `desktop-viewer-targets.ts:14-41`; `computers.ts:482`; `index.ts:14665-14670` |
+| A turn or a wait that does not end | A take with no lease never expires. Whether a turn waits on it was not read | `computer-control.ts:126-130` |
+| The same work done two times, or lost | Not seen | |
+| A file written over after a failed read | Not seen | |
+| The approval model changed | No. A hold refuses the actions of the bot, as before | `computer-control.ts:1-2` |
+| A feature added, then removed or reversed | No reversal. The three parts of the commit tighten the first part on the same day | commit text of `4af3a242ed` |
+
+### 10. Corrections of this file
+
+Each place below has a note that points to this section.
+
+- Section 3.4: the order has a new step for keys of one engine
+  (`server/bot-box/env.ts:76`).
+- Section 3.15: the member routes of a per-bot VM do not check the box.
+- Section "Changes up to `68e42e6e61` (v0.1.198), batch 23", item 6: the
+  lines of `server/index.ts`.
+- Section "Changes up to `741b0e8684` (after v0.1.198)", item 6: the line
+  of the typing session.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`. The cite of the older commit is first.
+
+- `server/index.ts` (14,888 lines): `sharedComputerPrincipal` `:890` is
+  `:894`. At `68e42e6e61` the batch 23 section cites `:892-896` and
+  `:698`. At `3597bf62b6` the function is `:894-898`, and `routineLending`
+  is on `:701`. `routineLending: true` in `GET /api/config` (`:11552` at
+  `68e42e6e61`, `:11551` at `551b3a887f`) is `:11531`. The note of the
+  typing session (`:7580` at `741b0e8684`) is `:7568`. The gate of
+  `attach_file` (`:13054` at `551b3a887f`) is `:13011`. Each was checked
+  by its text.
+- `server/bot-box/env.ts`: lines up to 64 do not move. Each line from 65
+  moves by 5. So the never list `:58-62` and the prefixes `:48-53` stay,
+  and the check with letter case `:73` is `:78`.
+- `server/bot-box/egress-gate.ts`, `box.ts`, `detect.ts`, `plan.ts`,
+  `server/local-vm-box.ts`, `server/container-computer.ts` and
+  `server/procs.ts`: no change.
+
+### Not verified
+
+- Whether a turn of the bot waits on a hold that a member left, or fails at
+  once.
+- Whether the noVNC window of the reference sends input when a member views
+  with no lease. The server pipes both ways
+  (`server/routes/desktop-viewer.ts:170`).
+- Whether `join` (`server/routes/computers.ts:482`) and `start`
+  (`server/container-computer.ts:866`) can give a problem text with a path
+  of the host. The text of `statusProblem` was read only at `:365-375`.
+- Whether a member who leaves `signIn.members` loses a live session at once.
+  `sessions.isLive` was not read.
+- `server/computer-control.ts` was read at lines 1-160 of 233, and
+  `server/host/shared-vm-control.ts` at lines 60-180 of 180.
+- The diffs of `server/bot-box/env.test.ts`, `broker-env.ts` and
+  `server/credential-env.ts` in the range.
+
+### 11. The shell of a routine script (batch 26, security group)
+
+A routine script is a program that a routine runs before it wakes the
+bot. [`automations.md`](automations.md), section "Changes up to
+`3597bf62b6`", has the script itself. This item has only its shell and
+the box. Each line is at `3597bf62b6`. Nobody ran it.
+
+1. The script calls `shell`. The host refuses `where: "vm"` with the text
+   `NO_VM` ("A routine script runs commands in the bot's box only…")
+   (`server/host/routine-script-tools.ts:18`, `:107`).
+2. Else the host calls the shell executor of the Skill Burgers with
+   `env: {}`, `where: "bot"` and a limit of 25 s
+   (`server/host/routine-script-tools.ts:108-109`,
+   `server/routine-script.ts:28`).
+3. The executor sends a command that is not for the VM to `runInBox`
+   (`server/skill-burger/executors.ts:339`). The doc comment says: "Runs
+   `script` as the bot, in its box where the box is on" (`:120`).
+4. `runInBox` calls `spawnCli` with owner `bot` and `box: { botId }`
+   (`:121-131`). The environment is `PATH`, `HOME` and `LANG` of the
+   server, and then the empty `env` of the script (`:128`).
+5. `spawnCli` asks `boxedSpawn` for the box (`server/procs.ts:422`), and
+   `boxedSpawn` calls `botBox.wrap` (`:346-354`). This is the same path
+   as an engine spawn (section 3.2). Then one of three things occurs
+   (`server/bot-box/box.ts:433-445`):
+   - The box is on: the command runs in the box of the bot.
+   - The box is required and refuses, or its self-check failed: `wrap`
+     throws `BoxRequiredError`. `runInBox` catches the error and gives a
+     failed result with its message (`executors.ts:132-135`). The command
+     does not run.
+   - The box is off: `wrap` returns null, and the command runs on this
+     computer as the user of the server. This is the default on the
+     desktop and outside a Cloud (section 3.14).
+6. An unboxed spawn with owner `bot` also gets the GitHub sign-in of the
+   server as a git credential helper (`server/procs.ts:424-425`). Section
+   3.14 has this fact for each unboxed bot spawn. It applies to the shell
+   of a routine script too.
+
+The header of `server/host/routine-script-tools.ts` says that "a command
+runs as the bot in its box" (`:3-4`). With the box off there is no box.
+The command then runs with the reach of the user of the server, and a
+person approved the script before it runs
+([`automations.md`](automations.md)).
+
+[`automations.md`](automations.md) says that the environment of this shell
+"is empty". That is true for the `env` that the host passes. The process
+still gets `PATH`, `HOME` and `LANG`, and with the box off also the git
+credential of item 6. `automations.md` is not changed by this batch.
+
+Lines of section 3.14 at `3597bf62b6`: `boxedSpawn` is
+`server/procs.ts:346-354`, and the git credential is `:424-425`. Section
+3.14 cites `:345-353` and `:423-425` at an older commit.
+

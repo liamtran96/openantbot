@@ -34,6 +34,11 @@ after the tag v0.1.199. New proposals P1781 and P1782 (agent numbers) and the
 new facts are in the part "Update to `551b3a887f` (v0.1.199 and after)" at
 the end. No proposal is overtaken. P1698 is now half in the reference.
 
+Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`, the tag
+v0.1.201. New proposal P1840 and the new facts are in the
+part "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end. No
+proposal is overtaken.
+
 - **Steps:** the rows are in the group "no". P1346 adds a rule to D10 and
   to P99. P1347, P1349 and P1352 are notes for step 13. P1348 goes to step
   2 or 14, and P1351 to step 10. P1350 applies only if the feature comes.
@@ -718,3 +723,72 @@ From `741b0e8684` to `551b3a887f`, for the cites of this file:
   `shared/network-sites.ts`, `server/admission.ts`,
   `server/routes/bot-messages.ts` and `server/host/bot-access-gate.ts`:
   no change.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6`
+(2026-12-10, the tag v0.1.201). The guarded send, the fence, the external
+runtime and loopback trust do not change in behaviour. No proposal is
+overtaken. The main session gives the P-numbers. The agent numbered the
+new proposal P1840. P1845 to P1850 of [`security-model.md`](security-model.md)
+are other proposals with the same agent numbers.
+
+### New proposals
+
+- **P1840 (with P1346, when a bot can make an outbound request through the
+  server). One client for each outbound request that the server makes
+  for a bot: public addresses only, the address pinned, a check on each
+  redirect, and a time limit of its own.** The client resolves the name,
+  checks every address, connects to the checked address, and checks again
+  on each redirect. It also refuses the addresses of this server (its
+  public URL and its own interfaces). Each request has a connect timeout
+  and a total timeout that do not depend on the caller.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the fetch of a routine script does the
+    check and the pin well (`server/host/routine-script-fetch.ts:32-49`,
+    `:76-101`), but it has no time limit of its own. It ends only with the
+    signal of the script (`:42-53`; `server/routine-script.ts:16`). The
+    address rule (`server/custom-domain.ts:44-62`) refuses fixed ranges
+    only, so the public address of the server itself is reachable. The
+    rule lives in the module of custom domains, and the fetch imports it
+    from there (`routine-script-fetch.ts:12`). Release problem: "A turn or
+    a wait that does not end" (a request that hangs holds the script to
+    its limit), and "A secret or an access right in the wrong place"
+    (compare "Image endpoints refuse cloud metadata addresses",
+    v0.1.190, a separate check).
+  - What: a module `outbound` in the crate that makes requests, with a
+    `reqwest` client that has a custom resolver (the pin), no proxy from
+    the environment, redirects turned off (the module follows them
+    itself), and fixed timeouts. A table test for the refused ranges,
+    a test with a resolver that changes its answer, a test of a redirect
+    to `127.0.0.1`, and a test of a server that never answers.
+  - Options:
+    - a. Follow the reference: one fetch with the pin, a time limit from
+      the caller, and a rule kept in another module.
+    - b. This proposal: one outbound client for all such requests, with
+      its own limits and a refusal of our own addresses. (Recommended.)
+
+### New facts for the proposals that exist
+
+- **P1346** (no route trusts a caller for its address): the browser
+  extension's sign-in starts from any local program with a trusted
+  extension origin. The defence is a code that the person types, not the
+  address (`server/routes/extension-login.ts:1-5`, `:146-154`). See
+  [`security-model.md`](security-model.md), P1845 and P1849.
+- **P1546** (an audit event for each route): no change. The new routes of
+  the extension write no audit row. The change event is a broadcast to
+  admins (`server/index.ts:11866`, `extension-login`).
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/request-auth.ts`: from 40, +9. From 345, +14. From 625, +64.
+  From 787, +70. So `:805-807` is `:875-877`, `:808-831` is `:878-901`,
+  `:838-844` is `:908-914`, and `:104-127` is `:113-136`.
+- `server/index.ts`: the route of a guarded request is `:14428-14452`.
+  The log line of the loopback trust is `:14685-14688`. `:752` is `:756`,
+  `:1049-1063` is `:1053-1067`, and `:11895` is `:11875`.
+- `server/routes/tasks.ts`: no change. `:224-231` stays.
+- `server/workspace-backup-policy.ts`: `:72-73` is `:73-74`.

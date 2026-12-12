@@ -33,6 +33,12 @@ the follow-ups of the Node connector (`bed4ea486b`), a check of the
 release note about old copies of the connector, and the lines that
 moved. Only that range was read.
 
+Updated on 2026-12-11 (batch 26) to commit `3597bf62b6` (the tag
+v0.1.201, with v0.1.200 in the range). The section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" at the end of this file has the
+public-only fetch of a routine script (`36f5e324bc`) and the lines that
+moved. Only that range was read.
+
 The rows of [`../reference-features.md`](../reference-features.md) that this
 file covers:
 
@@ -1764,3 +1770,152 @@ From `741b0e8684` to `551b3a887f` (hunk headers of `git diff -U0`):
 - The Rust and the interop tests were read, not run.
 - The `electron/device-link-protocol.mjs` part of `bed4ea486b` (backend
   only).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (2026-12-10, the
+version commit of the tag v0.1.201). The range starts at `551b3a887f` and
+holds the tag v0.1.200 (`a475ee0999`). Batch 26 reads one part of one
+commit for this file: the public-only fetch of `36f5e324bc` (#9256, only
+in v0.1.201). The guarded send, the fence, the external runtime, the
+office network connector and the rule of loopback trust (`owner` or
+`service`) do not change in behaviour. A paired phone still arrives as a
+loopback caller with owner scopes, and it can now do more: see
+[`security-model.md`](security-model.md), section "Changes up to
+`3597bf62b6`", part 3.
+The changes of the request gate (the browser extension, the owner's
+phone, members on a Local VM) are in
+[`security-model.md`](security-model.md), section "Changes up to
+`3597bf62b6`". The report is `.research/security.md` in the worktree
+`update-security-b26`.
+
+| Change | Commit | File and line | Part below |
+|---|---|---|---|
+| The fetch of a routine script reaches public addresses only | `36f5e324bc` | `server/host/routine-script-fetch.ts:1-5`, `:32-40`, `:42-53`, `:76-101` | 1 |
+
+### 1. The public-only fetch of a routine script
+
+A routine script can call `fetch`. The server makes the request from its
+own process (`server/host/routine-script-tools.ts:113`;
+`server/routine-script-globals.ts:127-159`). The file states the security
+invariant: "it reaches public addresses only. Every name is resolved
+here, each address checked, and the connection pinned to the checked
+address" (`server/host/routine-script-fetch.ts:1-5`). A script that needs
+this computer or its network must run a command as the bot instead.
+
+**How one request goes** (`publicFetch`, `:76-101`):
+
+1. The scheme must be `http` or `https` (`:82`).
+2. The server resolves the name to all its addresses (`:36`). Each
+   address must be public. If one address is not, the request is refused
+   before it connects (`:38`).
+3. The request connects to the first address only. A lookup function
+   that always gives that address is set on the request, and no shared
+   agent is used (`:42-49`). So a DNS answer that changes between the
+   check and the connect (DNS rebinding) cannot move the request.
+4. A redirect (3xx with `Location`) goes back to step 1 with the new URL.
+   At most 5 redirects are followed (`:15`, `:86-88`).
+5. A redirect to another origin drops the headers `authorization`,
+   `cookie` and `proxy-authorization` (`:91`). A 303, and a 301 or 302 of
+   a `POST`, become a `GET` with no body (`:92-96`).
+6. The body may be 1 MiB at most (`:16`, `:55-66`).
+
+**Which addresses are refused.** The rule is `isPublicDomainAddress`
+(`server/custom-domain.ts:44-62`), the same rule as the check of a custom
+domain:
+
+| Family | Refused |
+|---|---|
+| IPv4 | `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16` (cloud metadata), `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.88.99.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4`, `240.0.0.0/4` |
+| IPv6 | all outside `2000::/3`, and in it `2001::/23`, `2001:db8::/32`, `2002::/16`, `3fff::/20`. So `::1`, `fc00::/7`, `fe80::/10`, mapped IPv4 (`::ffff:0:0/96`) and NAT64 (`64:ff9b::/96`) are refused |
+
+**What is not refused** (derived from the code, not run):
+
+1. The public address of this server itself, and a public address of the
+   person's own network. A script can reach the public port of its own
+   server.
+2. A `Host` header that the script sets. The pin keeps the address, so
+   this does not reach a private address.
+
+**Time limit.** The request has no timeout of its own. It ends with the
+signal of the script, and a script stops after 30 seconds
+(`server/routine-script.ts:16`).
+
+**Tests** (read by name only): a private address, a name with one
+private address, a public fetch, a redirect to a private address, a
+cross-site redirect without credentials and a 303, a size limit, and a
+wrong scheme (`server/host/routine-script-fetch.test.ts:38-80`).
+
+**What it means for us.** The guarded send of a bot (section 3.1) and
+this fetch are two kinds of outbound request that the server makes for a
+bot. The reference keeps one address rule for both the domain check and
+the fetch, and pins the address. Our port needs the same pin and the
+check on each redirect. The plan file has P1840.
+
+### 2. Old notes
+
+No note of batch 25 names this file and is still open. The licences of
+`reqwest`, `tokio-tungstenite` and `url` are already in the section for
+`551b3a887f` ("Not verified").
+
+### 3. Problems of `changelog.md` section 5
+
+- **A turn or a wait that does not end.** The fetch has no timeout of
+  its own (part 1). The script limit of 30 seconds ends it.
+- **A secret or an access right in the wrong place.** None in this part.
+  The fetch drops credentials on a cross-site redirect (part 1, step 5).
+- The other themes: none found in this range for this file.
+
+### 4. Corrections in place
+
+None. No fact of the earlier sections is wrong at `3597bf62b6`. Only
+lines moved (part 5).
+
+### 5. Lines that moved
+
+From `551b3a887f` to `3597bf62b6` (hunk headers of `git diff -U0`):
+
+- `server/request-auth.ts` (915 lines, `15d2d6af85`, `372ee8c9fb`,
+  `4af3a242ed`): from 7, +1. From 38, +3. From 40, +9. From 345, +14.
+  From 360, +16. From 594, +23. From 597, +28. From 600, +29. From 605,
+  +53. From 625, +64. From 775, +68. From 780, +69. From 787, +70. So
+  `:717-720` is `:781-784`, `:752` is `:816`, `:805-807` is `:875-877`,
+  `:808-831` is `:878-901`, `:821-824` is `:891-894`, `:826-834` is
+  `:896-904`, `:838-844` is `:908-914`, `:26-28` is `:27-29`, `:43-68` is
+  `:52-77`, `:83-85` is `:92-94`, `:104-127` is `:113-136`, `:206-209` is
+  `:215-218`, `:357-359` is `:371-373`, `:388-389` is `:404-405`,
+  `:407-409` is `:423-425`, `:470` is `:486`, and `:603` is `:632`.
+  `:773-776` and `:596-602` changed in place (`requiredScope` is now
+  `:619-631`, the scope check `:841-847`).
+- `server/index.ts` (14,888 lines): from 632, +5. From 716, +4. From
+  1917, +5. From 1996, +6. From 2046, +7. From 2333, +8. From 7579, -11.
+  From 8638, -7. From 11917, -19. From 12479, -14. From 14386, -33. From
+  14558, -27. So `:752` is `:756`, `:1049-1063` is `:1053-1067`,
+  `:1613-1638` is `:1617-1642`, `:1877-1883` is `:1881-1887`,
+  `:2186-2189` is `:2193-2196`, `:7576` is `:7566`, `:8125` is `:8114`,
+  and `:11895` is `:11875`. The route of a guarded request moves from
+  `:14461-14485` to `:14428-14452` (so `:14475-14478` is
+  `:14442-14445`). The log line of the loopback trust moves from
+  `:14712-14715` to `:14685-14688`, and `:14692-14697` is
+  `:14665-14670`.
+- `server/workspace-backup-policy.ts` (`fc7eb31a5b`): line 56 changes in
+  place again. `:72-73` is `:73-74`.
+- `server/host/bot-access-gate.ts` (`33b48293fd`): `setupCardRefusal`
+  also counts a batch of skills (`:93`, `:99`). `:103-108` and
+  `:127-128` do not move.
+- `server/routes/tasks.ts`, `scripts/network-connector.mjs`,
+  `scripts/network-connector.test.ts`, `connector/rust/`,
+  `shared/network-sites.ts`, `server/network-connectors.ts`,
+  `server/routes/network-connectors.ts`, `server/network-route.ts`,
+  `server/bot-box/egress-gate.ts`, `server/guarded-requests.ts`,
+  `server/external-runtime.ts` and `server/admission.ts`: no change.
+
+### 6. Not verified
+
+- The tests of `36f5e324bc` were read by name, not run.
+- The rest of `36f5e324bc` (confirmable cards, a thread of its own,
+  labelled wake data) was not read. It is for the automations reader.
+- Whether `fetch` of a script passes through the egress gate of the bot
+  box when the box is on. The fetch runs in the server process
+  (`server/host/routine-script-tools.ts:113`), so the box gate does not
+  see it. This was derived, not checked.

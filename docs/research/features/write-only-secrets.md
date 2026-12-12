@@ -46,6 +46,12 @@ to `551b3a887f` (v0.1.199 and after)" at the end of this file. It reads
 the Codex part of the security fix `016ad5873d`, applies the notes of the
 first wave of batch 25 (the kept engine launches) and maps the cited lines
 to `551b3a887f`.
+Updated on 2026-12-11 (batch 26) to commit `3597bf62b6` (the tag
+v0.1.201): the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" at the end of this file. It reads `2493e50be8`, the mask of
+held secrets in one pass, and lists the cases that still leak. It applies
+two notes of the other readers of batch 26: the phone key fields
+(`372ee8c9fb`) and the login of the sign-in mail server (`06283592b4`).
 
 ## 1. In short
 
@@ -616,7 +622,11 @@ does not change the write-only secrets.
    - `scrub(text, botId?)` skips a value when the viewer may not use it
      (`:274-284`). The viewer is `baseBotId(botId)` (`:277`), so a room or
      member memory layer of the bot masks it too. With no bot id, every
-     live value is masked.
+     live value is masked. (Changed by v0.1.200: the scrub is now at
+     `:277-291` and masks all forms in one pass over the original text.
+     Before, a held value that was the start of another left the tail of
+     the longer one readable. See the section "Changes up to `3597bf62b6`
+     (v0.1.200 and v0.1.201)", items 1 to 3.)
    - `owner.botId` is the id of a real bot. `handOver` builds the owner
      from the bot id of the route (`server/host/secret-cards.ts:229-235`).
      `secretMessage` checks that id with `connectorThread` (`:391-396`).
@@ -1312,7 +1322,9 @@ Each point has a reason.
 - Whether a crash record of the desktop can hold a key
   (`formatDesktopCrashRecord`).
 - The companion process of a paired phone: whether it can call
-  `/api/config`.
+  `/api/config`. (Answered at `3597bf62b6`: a phone may send only a key
+  patch or a profile photo patch, `server/routes/config.ts:167-168`. See
+  "Changes up to `3597bf62b6`", item 6.)
 - The tool that lets a bot change settings (`routeBackedRegistry`,
   `server/index.ts:12249`) passes the config routes to a bot turn. Part 61
   covers it.
@@ -1729,3 +1741,132 @@ other groups, except as items 2 and 3 say.
   the comment in `server/request-auth.ts`.
 - Whether a build between `bfefcb28e6` and `d29f7bbd14` reached people,
   for example as a nightly build.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (2026-12-10, the tag
+v0.1.201). The tag v0.1.200 = `a475ee0999` is in the range. This batch
+reads one commit of the range for this feature: `2493e50be8` ("mask held
+secrets over the original text, in one pass", v0.1.200). The release notes
+have no line for it. Items 6 and 7 come from the notes of the other
+readers of batch 26 (`372ee8c9fb`, v0.1.201; `06283592b4`, v0.1.200 and
+v0.1.201). The change of the Bitwarden fill (`08143731d8`) is in
+[`vault-bitwarden.md`](vault-bitwarden.md).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The card vault masks all held values in one pass over the original text | `2493e50be8` | `server/secret-vault.ts:277-291` | "Changes up to `68e42e6e61` (v0.1.198)" item 1 |
+| A phone may write more key kinds, and the address of an OpenAI-compatible server with its key | `372ee8c9fb` | `server/provider-key-check.ts:13-20`, `:22-26`, `:28-42` | "Not verified" of an older section (the companion and `/api/config`) |
+| The login of the sign-in mail server keeps a stray `%` | `06283592b4` | `server/sign-in-mail.ts:33`, `:46`, `:50` | none |
+
+1. **What leaked before the fix.** `SecretVault.scrub` masked the held
+   values entry by entry. Each entry searched the text that an earlier
+   entry had already changed. `hold` sorts the forms longest first only
+   inside one entry. So when one held value was the start of another held
+   value, and the shorter one was held first, the mask ate the front of
+   the longer one. The tail of the longer value stayed readable.
+   - Example from the test: values `secret123` and `secret123456`. The
+     text `code secret123456` became `code ••••••456`
+     (`server/secret-vault.test.ts:197-208`).
+   - A copy of the old loop, run with Node, gave the same result.
+2. **What the code does now.** The scrub collects each live form, that
+   the viewer may use, that the original text holds. It sorts them
+   longest first and replaces them with one regular expression (the forms
+   escaped by `escaped`, `:30`, flag `u`) over the original text
+   (`server/secret-vault.ts:277-291`). The comment says why: "a shorter
+   value ate the front of a longer one and that longer one's tail came
+   back readable" (`:287-288`).
+3. **What still leaks.** A copy of the new code and of the scrub chain,
+   run with Node, gave these results. Each case shows the readable rest.
+   - **Two scrubbers.** `scrubHeldSecrets` runs each scrubber in turn, and
+     each one reads the text that the one before changed
+     (`shared/redact.ts:151-157`). The Vault store scrubber is registered
+     first (`server/index.ts:739`), the card vault later
+     (`server/host/secret-cards.ts:175`). With `secret123` saved in the
+     Vault and `secret123456` held by a card, the text `code secret123456`
+     becomes `code ••••••456`.
+   - **Two viewers.** The chain runs each scrubber once for each viewer,
+     the bot and each bot that shares its browser (`shared/redact.ts:155`).
+     When the bot may use `secret123` and its mate may use
+     `secret123456`, the result is again `code ••••••456`.
+   - **Two values that overlap but start at different places.** The
+     regular expression takes the leftmost match. For `abcdXYZ1` and
+     `XYZ1-longer-tail` in the text `abcdXYZ1-longer-tail`, the result is
+     `••••••-longer-tail`. 12 of the 16 characters of the second value
+     stay readable.
+   - `HeldSecrets.scrub` of the Vault store did not change. It still
+     masks form by form over the changed text, but over one list sorted
+     longest first (`server/vault-store.ts:683-685`, `:690-703`). So the
+     start case is masked there. For the overlap case it gives
+     `abcd••••••`. Its one-time codes are masked after the values, on the
+     changed text (`:694-701`).
+4. **How likely each case is.** A value must be at least 4 characters to
+   be a form (`MIN_SECRET`, `server/vault-store.ts:614`). The cases need
+   two held values that share characters. This is rare for random keys,
+   but common for passwords that a person makes from one base word.
+5. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": yes. The fix closes the case inside one scrub call
+   of the card vault. Item 3 lists the cases that stay open. No other
+   theme of section 5 is in the range for this feature.
+6. **The keys that a phone may write** (`372ee8c9fb`). A paired phone may
+   change only a key patch or the profile photo through `/api/config`.
+   Any other patch gets 403 "From a phone, only API keys and your profile
+   photo can be changed" (`server/routes/config.ts:167-168`).
+   `PHONE_KEY_FIELDS` now lists `deepseek` (`key`), `opencodeGo`
+   (`apiKey`) and `openaiCompat` (`key`, `url`, `model`)
+   (`server/provider-key-check.ts:13-20`). Before, the comment said "a
+   key, never a URL", and `openaiCompat` was not in the list, because it
+   carries an address. The DeepSeek and OpenCode keys are saved without a
+   check, as the desktop saves them (`:13`). `isPhoneKeyPatch` takes a
+   `url` only with a key that is not empty, and only when
+   `isPhoneProviderUrl` passes: `https`, no `@`, `?`, `#` or space in the
+   host, at most 2048 characters (`:22-26`, `:28-42`, the key rule at
+   `:39-40`). So "a saved key never follows an address a phone chose"
+   (`:28-30`). The desktop process keeps a second copy of these rules.
+   See [`security-model.md`](security-model.md), section "Changes up to
+   `3597bf62b6`", part 3.
+7. **The login of the sign-in mail server** (`06283592b4`). The SMTP user
+   name and password come from the environment value
+   `OMB_SIGNIN_SMTP_URL` (`server/account-signin.ts:57`). A search of
+   `server/`, `shared/` and `scripts/` finds no other reader of that name
+   outside the tests.
+   The box self-check puts the name in its list of values that must not
+   reach a bot (`server/bot-box/self-check.ts:150`). Each part is now decoded on its
+   own, all or nothing: when `decodeURIComponent` throws, the part stays
+   as typed (`server/sign-in-mail.ts:33`, `:46`, `:50`;
+   `server/sign-in-mail.test.ts:18-19`). Before, a stray `%` threw, and
+   the sign-in failed with the text "the mail server refused it"
+   (`server/account-signin.ts:121-125`). The server logs only the error
+   message (`:123`). The message of that `URIError` is "URI malformed"
+   in the local Node, with no part of the password (run with Node, not
+   with the server). See
+   [`security-model.md`](security-model.md), section "Changes up to
+   `3597bf62b6`", part 12.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/secret-vault.ts`: the lines up to 25 do not move. The new
+  function `escaped` adds 3 lines at `:30-32`, so from 32, +3. `scrub`
+  was at `:274-284` and is now at `:277-291`. From 287, +7. So `:87` is
+  `:90`, `:94-109` is `:97-112`, `:107` is `:110`, `:109` is `:112`,
+  `:146-147` is `:149-150`, `:149` is `:152`, and `:290-295` (the cap of
+  the holds) is `:297-302`. `:3-6`, `:20`, `:21`, `:22` and `:23` hold.
+  The test file adds `:197-208`.
+- `server/vault-store.ts`, `shared/redact.ts` and
+  `server/host/secret-cards.ts` have no diff in the range.
+- No other cited file of this page is in the diff of the two commits of
+  this feature. This batch did not map the cites of other files.
+- Items 6 and 7 bring in `372ee8c9fb` and `06283592b4`. They change
+  `server/provider-key-check.ts`, `server/routes/status.ts` and
+  `server/sign-in-mail.ts`. The cites of these files in older sections
+  were not mapped to `3597bf62b6`.
+
+### Not verified
+
+- Whether a person can hold the same value as a saved Vault secret and as
+  a card value at the same time in practice. The code allows it.
+- The masks of other places that do not use `scrubHeldSecrets` (for
+  example the redaction of keys in `server/redact.ts`). This batch read
+  only the held-secret chain.

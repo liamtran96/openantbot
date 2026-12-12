@@ -32,6 +32,10 @@ the reference project.
   P-number). New facts for P576, P581, P869, P61 and P508, and the lines
   that moved, are in the part "Update to `551b3a887f` (v0.1.199 and
   after)" at the end.
+- **Updated on 2026-12-11 to commit `3597bf62b6` (v0.1.200 and v0.1.201,
+  batch 26).** Two new proposals, P1829 and P1830. New facts for P581, P869, P1778 and P61, and the lines
+  that moved, are in the part "Update to `3597bf62b6` (v0.1.200 and
+  v0.1.201)" at the end.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -1167,3 +1171,116 @@ From `741b0e8684` to `551b3a887f`, for the cites of this file:
   and `:20`.
 - `server/bot-box/env.ts`, `plan.ts`, `box.ts`, `bridge.ts`,
   `egress-gate.ts` and `broker-mcp.ts`: no line moves in the range.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6`. The
+release v0.1.200 (`a475ee0999`) is inside the range. The commit of this
+part, `4af3a242ed`, is first in the tag v0.1.201.
+
+We have no Local VM (P308) and one person on each install (D10, P351). So
+both proposals apply only when a server with members and a desktop for
+each bot is a step. They give the design for that step now, because the
+access rules are difficult to add later (D10, the rules for step 2 on).
+
+### New proposals
+
+The main session gives the P-numbers.
+
+- **P1829 (a later server step, with P308 and P1778). One typed access
+  decision and one member view for every route of a bot's computer.** A
+  function takes the session, the bot and the action and returns an enum:
+  allowed as owner, allowed as member, or a typed refusal. Each route of
+  the computer (status, wake, screenshot, join, control, viewer, close)
+  calls it. Its answer to a member is one type, `MemberComputerView`, made
+  from fields that the type names. It has no folder path, port, container
+  name, image, error log or raw problem text of the host. A refusal to a
+  member is a fixed text.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `4af3a242ed` opens a bot's per-bot Local
+    VM to each member who may chat with it. Four guards decide it, and
+    they do not check the same things. Only the control guard checks VPS,
+    a team computer and the place
+    (`server/desktop-viewer-targets.ts:114-122`). The guard of the status,
+    wake, screenshot and join routes checks no Cloud home and relies on the
+    feature flag of the request (`server/routes/computers.ts:366-368`,
+    `server/index.ts:12515`). Each guard counts a missing level as allowed
+    (`server/desktop-viewer-targets.ts:119`, `:129`,
+    `server/routes/computers.ts:368`). The redaction replaces only some
+    fields (`server/desktop-viewer-targets.ts:14-41`). Three paths still
+    give the raw problem text of the host to a member: the 409 of `join`
+    (`server/routes/computers.ts:482`), a thrown `start`
+    (`server/container-computer.ts:865-866`, sent as it is by
+    `server/index.ts:14665-14670`), and `desktop_error` in the status
+    (`server/container-computer.ts:280`, `:630-639`). The release problem:
+    "A secret or an access right in the wrong place" (`changelog.md`
+    section 5; v0.1.113 "Web pages no longer get owner access", v0.1.181).
+    The release note of v0.1.201 names the commit only in its list of pull
+    requests.
+  - Our design: a `ComputerAccess` enum in the crate that owns the
+    computer, and a `MemberComputerView` struct with no field of the host.
+    A test calls each route as a member, with a fake runtime that fails
+    with a path of the host, and checks that no answer has the path.
+
+- **P1830 (a later server step, with P1829). A hold of a bot's computer is
+  owned by one person, has a deadline, and ends when that person's access
+  ends.** A take names the person and gets a lease with a deadline. A
+  release must name the lease of the person who holds it, or come from the
+  owner. When a session is revoked, or the audience of the bot changes,
+  the holds of that person end in the same step as their viewers.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a member's release with no lease drops
+    the hold on the bot's key, whoever took it
+    (`server/index.ts:14513`, `server/computer-control.ts:141-147`). A
+    hold entry has a lease id but no person (`:32-39`). A take with no
+    lease never expires: "A hold that never beats never expires" (`:126-130`).
+    A web take of a member gets no expiry clock
+    (`server/host/shared-vm-control.ts:156-160`). A revoked session and a
+    change of audience close only the viewers
+    (`server/index.ts:4590-4596`, `:4618-4631`). While a person holds the
+    computer, the bot's actions are refused (`server/computer-control.ts:1-2`).
+    So a member who lost the access can leave the bot unable to act, and
+    another member can end the hold of an admin. The release problems: "A
+    secret or an access right in the wrong place" and "A turn or a wait that
+    does not end" (`changelog.md` section 5). The row "Busy and races
+    between bots" quotes an earlier fix of the reference (v0.1.21): "a renewable lease with an expiry rather than a
+    flag". A hold of a person with no lease is such a flag. It is
+    not verified that a turn waits on the hold.
+  - Our design: the hold is a row with the person and a deadline, written
+    with its event in one transaction (the runtime rule). The revoke of a
+    session ends its holds in the same transaction. A test with a fake
+    clock takes a hold, revokes the session and checks that the bot can act.
+
+### New facts for older proposals
+
+- **P581 and P869.** The member routes of a per-bot VM do not check the
+  box. The box still refuses only the MCP mount of a turn
+  (`server/local-vm-box.ts:28-29`). So a member can wake and drive the
+  desktop of a bot with the box on. The process of a boxed bot cannot
+  call these routes, because it reaches only `/api/internal/`.
+- **P1778.** A member also gets the VNC password of a bot's desktop with
+  no control lease (`server/routes/desktop-viewer.ts:85`, `:116`), and the
+  proxy pipes both ways (`:170`). The comment of `join` says that the
+  password is "Granted only to the control lease"
+  (`server/routes/computers.ts:455`). The design of P1778 b must give the
+  password only to a lease.
+- **P61.** `c241ac559c` adds a set of keys that a prefix lets in but that
+  belong to one engine (`server/bot-box/env.ts:65-69`). Such a key passes
+  only into a spawn that names it (`:76`, `:103-108`). It is more evidence
+  for an allow list on each process: the list of the reference now has an
+  exception for each engine.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`, for the cites of this file:
+
+- `server/bot-box/env.ts`: lines up to 64 do not move, and each line from
+  65 moves by 5.
+- `server/local-vm-box.ts`, `server/container-computer.ts`,
+  `server/procs.ts`, `server/bot-box/plan.ts`, `box.ts`, `detect.ts` and
+  `egress-gate.ts`: no change.
+- `deploy/podman/install.sh`: two lines added at `:505-506`. The cites
+  `:394-399`, `:479-483` and `:490` do not move.
+- `server/credential-env.ts`: `c241ac559c` adds one line at `:113`. The
+  cite `:5-48` (P1778) does not move.

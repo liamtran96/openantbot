@@ -24,6 +24,10 @@ file.
   v0.1.199). New proposal P1787 (the main session gives its P-number), new
   facts for P40, P1549, P20 and P1184, and the lines that moved are in the
   part "Update to `551b3a887f` (v0.1.199 and after)" at the end.
+- **Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`** (the tag
+  v0.1.201). New proposals P1854 and P1855 (the mask of held secrets), new
+  facts for P1184 and P20, and the lines that moved are in the part
+  "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end.
 
 ## Proposals
 
@@ -683,3 +687,70 @@ From `741b0e8684` to `551b3a887f`:
   the driver of the SDK coding engine, `server/composio-sign-in.ts`,
   `server/routes/composio-users.ts` and `server/routes/secret-cards.ts`
   have no diff in the range.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6` (the
+tag v0.1.201). The tag v0.1.200 = `a475ee0999` is in the range. The new
+proposals are P1854 and P1855.
+
+### New proposals
+
+- **P1854 (step 6, with P20 and P1184). One mask pass over the original
+  text, for all held values of all viewers, by ranges.**
+  - Kind: better than the reference. The theme is "A secret or an access
+    right in the wrong place".
+  - **Problem in the reference:** `2493e50be8` masks the values of the
+    card vault in one pass (`server/secret-vault.ts:277-291`). But the
+    chain still runs each scrubber, and each viewer, on the text that the
+    one before changed (`shared/redact.ts:151-157`). A short value in the
+    Vault store and a long value on a card give `code ••••••456`. The same
+    happens for one value of the bot and one of a bot that shares its
+    browser. And one regular expression takes the leftmost match, so two
+    values that overlap but start at different places leave the rest of
+    the second readable (`••••••-longer-tail`). A copy of the code, run
+    with Node, gave each of these results.
+  - What: one function collects the held forms of every source and of
+    every viewer of the text. It finds each place in the original text
+    where a form occurs, as a range of bytes. It joins the ranges that
+    overlap or touch, then writes one mask for each joined range. No
+    source masks text on its own.
+  - Test: the four cases above, each with the result `code ••••••` or
+    `••••••`. A property test makes random values with shared parts and
+    checks that no held value of 4 characters or more is in the output.
+- **P1855 (step 6, with P1854). A one-time code is masked in the same pass.**
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:** the Vault store masks its one-time codes
+    after its values, on the changed text (`server/vault-store.ts:694-701`).
+    A value that covers the start of a code breaks the code. A copy of
+    the logic, run with Node: a saved value `ab12`, a code `123456` and
+    the text `ab123456` give `••••••3456`. The code pass then finds no
+    code, and 4 of its 6 digits stay readable. With no saved value the
+    same text gives `ab••••••`.
+  - What: the codes are one more source of ranges for P1854. The rule "not
+    inside a longer number" is checked on the original text.
+
+### New facts for the proposals that exist
+
+- **P1184** (the chat driver masks each known secret value): the reference
+  now says in a comment why a mask must work on the original text
+  (`server/secret-vault.ts:286-288`). Our redaction of step 6 takes that
+  rule from the start, for all sources (P1854).
+- **P20** (a secret type that cannot leave): the held forms of a value
+  are derived values (encoded forms, `secretForms`,
+  `server/vault-store.ts:623-631`). They are secrets too. In our type they
+  stay inside the redaction and are never a `String` outside it.
+
+### Lines that moved
+
+- `server/secret-vault.ts`: `scrub` was at `:274-284` and is now at
+  `:277-291`.
+- `server/vault-store.ts`, `shared/redact.ts`,
+  `server/host/secret-cards.ts` and `server/drivers/openai-chat.ts` have
+  no diff in the range.
+- `server/request-auth.ts` changes in the range by three commits of other
+  groups (sign-in for the browser extension, setup from a paired phone,
+  Local VMs for members). It grows from 845 to 915 lines. The loopback
+  rule of P20 (`:711-714` at `551b3a887f`) is now `:775-778`. The other
+  cites of this file in `request-auth.ts` are not mapped.

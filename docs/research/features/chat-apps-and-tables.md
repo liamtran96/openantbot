@@ -67,6 +67,13 @@ steps that fit.
   applies a batch 24 note about `server/pointed.ts` and gives the release
   note of v0.1.199 for the commits of batch 24. A line that the range made
   wrong has a mark "(changed in v0.1.199, ...)".
+- **Batch 26, at `3597bf62b6` (the tag v0.1.201, 2026-12-10, after the tag
+  v0.1.200 = `a475ee0999`):** the section "Changes up to `3597bf62b6`
+  (v0.1.200 and v0.1.201)" at the end of this file. It reads two commits:
+  a live page that tells the person and the bot when its folder stops
+  making a page, with a 2 MiB index.html (`76bee28698`), and its Windows
+  test (`3597bf62b6`). A line that the range made wrong has a mark
+  "(changed in v0.1.201, ...)".
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -496,7 +503,11 @@ writer of this update checked the key facts against the code at `54a74441f`.
    live rows. It starts again when the server watches a new live row. It stops after a pass
    that leaves no live row (`server/chat-apps.ts:551-562`, `:569`, `:631`,
    `:635`). `close()` stops it for good (`:663-666`). The limits stay: 5 s,
-   50 rows, a retry after 60 s (`:495-498`).
+   50 rows, a retry after 60 s (`:495-498`). (Changed in v0.1.201,
+   `76bee28698`: the limits are at `chat-apps.ts:502-510`, with a grace of
+   15 s and a wake retry of 5 minutes. A folder that keeps refusing is now
+   shown on the card, and a size refusal wakes the bot. See the section
+   "Changes up to `3597bf62b6`", items 3 and 4.)
    - Problems of section 5: "Memory and the number of processes": it fixes
      a timer that ran on a quiet server.
 
@@ -985,7 +996,9 @@ The verifier opened the cited lines of each key claim. Its result:
    description gives the model these rules (`:5`):
    - no network requests, storage, popups or form posts.
    - scripts only from three CDNs and Google Fonts.
-   - at most 256 KB.
+   - at most 256 KB. (Changed in v0.1.201, `76bee28698`: "html or jsx at
+     most 256 KB, a folder's index.html 2 MB". See the section "Changes up
+     to `3597bf62b6`", item 1.5.)
    - "Call again with its app_id to replace it".
    - "Never put secrets in it".
    - "In rooms everyone sees it, view-only".
@@ -1021,6 +1034,9 @@ The verifier opened the cited lines of each key claim. Its result:
    - `path` at most 4,096 characters (`:314`). It must be a folder with an
      `index.html` inside the bot's own folders: outside gives 403, missing
      gives 404, no `index.html` gives 400 (`chat-apps.ts:69, 81-90`).
+     (Changed in v0.1.201, `76bee28698`: the index.html of a folder can be
+     2 MiB, not 256 KiB, at `chat-apps.ts:71-97`. See the section "Changes
+     up to `3597bf62b6`", item 1.)
      Hidden files (`.env`, `.git/`) and unknown types are left out with a
      note (`chat-apps.test.ts:283-299`).
    - `title` one line, 1 to 80 characters (`app.ts:325-330`).
@@ -1498,7 +1514,11 @@ These are on the same row. This file records only how they touch it:
   the 5 s timer now runs only while the server watches a live row, and it
   stops when none is left. At `54a74441f` the live block is at
   `chat-apps.ts:547-635`, and `liveAppRows` is at `message-db.ts:673-675`.
-  See the section "Changes up to `54a74441f`", item 3.)
+  See the section "Changes up to `54a74441f`", item 3.) (Changed in
+  v0.1.201, `76bee28698`: a folder that keeps refusing for 15 s puts
+  `liveHeld` on the card, and a size refusal wakes the bot in its direct
+  chat. The live block is at `chat-apps.ts:502-547` and `:603-753`. See the
+  section "Changes up to `3597bf62b6`", items 3 to 5.)
 - **Download:** `GET .../app/download` gives the HTML as
   `application/octet-stream` with `content-security-policy: sandbox`,
   `nosniff` and `no-store`. "a bot's page is untrusted HTML; it leaves only
@@ -1794,6 +1814,7 @@ file is written when the content changes or one hour after `at` (`:130`).
 |---|---|---|
 | Page HTML or JSX | 256 KiB | `app.ts:12` |
 | Folder page | 5 MB | `agents-app-tools.ts:5` |
+| The index.html of a folder page (added in v0.1.201, `76bee28698`; it was 256 KiB; see the section "Changes up to `3597bf62b6`", item 1) | 2 MiB | `app.ts:13-14` at `3597bf62b6` |
 | MCP page | 2 MiB | `app.ts:25` |
 | Title | 80 characters | `app.ts:13` |
 | Fallback text, excerpt | 1,500, 600 | `app.ts:14-15` |
@@ -2789,3 +2810,247 @@ this file.
 - `server/mcp-list-front.ts` was read only at `:1-30`.
 - `server/drivers/chat-mcp-tools.ts` was read only by search for the lines
   of item 5.2.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6`. The tag v0.1.200
+is `a475ee0999` (2026-12-09). The tag v0.1.201 is `3597bf62b6`
+(2026-12-10). Each line in this section is at `3597bf62b6`, except where a
+line names another commit. Only the backend was read (`MEMORY.md`,
+2026-12-02).
+
+| Change | Commit | Tag | File and line |
+|---|---|---|---|
+| A live page tells the person when its folder stops making a page, and wakes the bot for a size refusal | `76bee28698` (#9330) | v0.1.201 | `server/chat-apps.ts:502-547`, `:633-752`, `server/host/live-page-wake.ts:16-27` |
+| The index.html of a folder page can be 2 MiB, not 256 KiB | `76bee28698` (#9330) | v0.1.201 | `packages/phone-protocol/src/app.ts:12-14`, `server/chat-apps.ts:71-86` |
+| A refusal of a page bundle has a type | `76bee28698` (#9330) | v0.1.201 | `server/pages/bundle.ts:46-56`, `:143-144`, `:152`, `:187`, `:195` |
+| The live page test uses the root of the temp folder (Windows) | `3597bf62b6` (#9342) | v0.1.201 | `server/chat-apps.test.ts:1121-1123` |
+
+The file `announcements/releases.json` at `3597bf62b6` has no note for
+v0.1.201. Its newest note is v0.1.200 (`announcements/releases.json:7`).
+
+1. **The index.html of a folder page can be 2 MiB** (`76bee28698`).
+   1. `APP_LIMITS` has a new limit `pageIndexBytes` of 2 MiB: "A folder
+      page's index.html (show_html `path`), UTF-8 bytes: as much as an MCP
+      server's UI, which every client loads" (`app.ts:13-14`).
+   2. `htmlBytes` stays 256 KiB. It is now only for `html` and `jsx`
+      (`app.ts:11-12`).
+   3. `bundlePage` checks the index.html against `pageIndexBytes`. Over
+      the limit, it returns the refusal `page-too-large` and the text
+      "index.html is N bytes, over the 2097152-byte limit for a page's
+      index.html. Keep the data out of it: save it in files beside
+      index.html and fetch them from the page by relative path."
+      (`chat-apps.ts:79-82`). Before, the limit was `htmlBytes`, and the
+      text was "path: index.html is over the 262144-byte limit; move data
+      into files beside it." (`chat-apps.ts:71-72` at `551b3a887f`).
+   4. `bundlePage` returns the refusal `no-index` for a folder with no
+      index.html (`chat-apps.ts:74`). `folderPage` now adds the prefix
+      "path: " to each refusal (`:88-97`).
+   5. The tool text changes. `show_html` now says "html or jsx at most
+      256 KB, a folder's index.html 2 MB". The `live` field adds "keep
+      its data in files beside index.html"
+      (`server/drivers/agents-app-tools.ts:5`, `:17`). The folder limit
+      stays 5 MB and 200 files
+      (`packages/phone-protocol/src/published-page.ts:41-42`).
+   6. The skill `skills/data-dashboards/SKILL.md` says the same limits.
+      "A live folder page never embeds its data in index.html"
+      (`skills/data-dashboards/SKILL.md:70-71`).
+   7. Test: "shows and reloads a folder page whose index.html is past the
+      256 KB inline limit, up to 2 MB" (`chat-apps.test.ts:698`).
+   8. Problems of section 5 of `changelog.md`: none. The limit is larger,
+      but the folder limit of 5 MB is still the cap of the whole page.
+
+2. **A page bundle refusal has a type** (`76bee28698`).
+   `PageRefusal` is `page-too-large`, `folder-too-large`, `too-many-files`
+   or `no-index` (`server/pages/bundle.ts:46`). `PageBundleError` keeps it
+   in `refusal` (`:48-56`). The single-file check gives `page-too-large`
+   (`:152`). The folder check gives `too-many-files` (`:143-144`) and
+   `folder-too-large` (`:187`). A folder with no index.html gives
+   `no-index` (`:195`). The texts do not change.
+
+3. **A live page that stops updating is "held"** (`76bee28698`). Before
+   this commit, a folder that could not make a page was read again only on
+   its next change, and the card kept the last page with no sign. Now:
+   1. The wire type. `AppLiveHeldReason` is the four reasons of item 2
+      and `missing` (`app.ts:114`). `AppLiveHeld` has `reason`, `detail`
+      ("The host's own words for it, as the bot is told (English, no page
+      content)"), `since` and `told` (`:117-124`). The card has
+      `liveHeld` while the folder cannot make a page (`:163-164`).
+   2. The refusal. `liveRefusal` maps a `PageBundleError` with a
+      `refusal` to that reason and its message. A 404 or `ENOENT` gives
+      `missing` with the text "The folder is gone, or is no longer where
+      the page was shown from. Put it back, or call update_html with the
+      page's new path." Any other error gives null, and the read is tried
+      again after 60 s (`chat-apps.ts:512-525`, `:672-675`).
+   3. `reload` calls `refuse` for each refusal: a folder that is gone
+      (`pageSignature` null, or a bundle from another folder), a refused
+      bundle and a refused `bundlePage` (`:637-676`). `refuse` keeps
+      `since` from the entry, else from the card, else now (`:633-635`).
+      So after a restart the grace does not start again.
+   4. The grace. `showHeld` writes `liveHeld` on the card only when the
+      refusal is 15 s old or more (`LIVE_HELD_GRACE_MS`, `:507`). It
+      writes again only when the reason or the text changes, and it keeps
+      `told` (`:678-686`). "a folder half written, or rewritten in place,
+      makes a page again well within it" (`:505-506`).
+   5. The end of a hold. A good reload clears `entry.held` (`:666`).
+      `replacePage` drops `liveHeld` from the card, also when the page is
+      the same document (`:185-191`). A new version from `update_html`
+      clears the hold (`:721-725`). When the bot can no longer read the
+      folder, the card drops `live` and `liveHeld` (`:729-735`).
+   6. A backup. `showHeld` and the wake run only when the server is not
+      paused (`:742`, `:747`). Test: "writes nothing and wakes nobody while
+      the workspace is being backed up" (`chat-apps.test.ts:1150`).
+
+4. **The bot is woken for a size refusal** (`76bee28698`).
+   1. Which reasons. Only `page-too-large`, `folder-too-large` and
+      `too-many-files` wake the bot. "A folder with no index.html, or none
+      at all, is also what a rewrite in progress or a deliberate clean-up
+      looks like, so the card says so but no bot is started"
+      (`chat-apps.ts:545-547`).
+   2. One note for each conversation. `wakeHeld` collects each held page
+      with a wake reason, no `told`, and a `wakeAt` in the past. It groups
+      them by thread and sends one note for each thread (`:688-711`). The
+      bot is the speaker of the first page (`:695`, `:699`).
+   3. The note. `liveHeldPrompt` starts with "[Live page: A live page you
+      showed in this chat has stopped updating, because its folder no
+      longer makes a page." It lists each page as its title, `app_id`,
+      folder and the refusal text. Each of the three goes through
+      `quoteInNote` (`:535-543`). `quoteInNote` puts `(` and `)` in place
+      of `[` and `]` and redacts secrets
+      (`server/peer-provenance.ts:25-30`). The note tells the bot to keep
+      the data in files beside index.html, or past a few MB in its
+      database with `uses "data"`. It tells the bot to check the fix with
+      `update_html` and to tell the person in a sentence what changed.
+   4. The host side. `createLivePageWake` answers `skip` when the bot is
+      gone, when the thread is a room, or when the thread is not the
+      bot's own direct chat. It answers `busy` when a turn runs or waits
+      there. Else it calls `startTurn` with `cardContinuation: true`,
+      `ownRoot: true` and the origin `OUTSIDE`. An error gives `refused`
+      (`server/host/live-page-wake.ts:16-27`). The server wires it with
+      `directChatOf` and `threadBusy || queuedThreadPosition !== null`
+      (`server/index.ts:11886`). Tests:
+      `server/host/live-page-wake.test.ts:16`, `:22`, `:30`.
+   5. The answers. `started` writes `told` on the card, but only when
+      `since` is still the same hold (`chat-apps.ts:704-708`). `refused`
+      asks again after 5 minutes (`LIVE_WAKE_RETRY_MS`, `:509`, `:701`).
+      `skip` never asks again for this hold (`:702`). `busy` asks again at
+      the next check, 5 s later.
+   6. The wait. `refreshOnce` starts `wakeHeld` and does not wait for it:
+      "Starting a turn can take a while; the next check must not wait for
+      it" (`:746-747`). `refreshLive` and `settleLive` wait for it
+      (`:753`, `:781`). The backup flush calls `settleLive`
+      (`server/index.ts:11850`).
+   7. Test: "wakes the bot once for every held page in a conversation, and
+      not again on a later check or after a restart"
+      (`chat-apps.test.ts:1001`). Test: "clears once a reload works, even
+      to the same page as before, and a later refusal wakes the bot once
+      more" (`:1100`).
+
+5. **Can a wake loop or not end?** Read from the code, not run.
+   1. One hold wakes the bot once. `told` is on the card row, so a restart
+      does not wake it again (`chat-apps.ts:683`, `:692`).
+   2. A fix by the bot that still fails keeps the hold and its `told`
+      (`:683`). The bot is not woken again. But `update_html` gives a new
+      document, and a new document clears the hold (`:721-725`). If the
+      folder of the new document still refuses, a new hold starts with no
+      `told`, and after 15 s the bot is woken again. So a bot that keeps
+      sending a page that its folder cannot make gets a new wake after
+      each attempt. Nothing caps the wakes of one page. The `update_html`
+      call itself returns the refusal at once when the folder is refused
+      (`:88-97`), so a refused call makes no new document. Only a call
+      that works and a folder that breaks again starts this cycle.
+   3. A `refused` answer asks again every 5 minutes with no cap. The time
+      is kept only in memory (`:607`, `:701`). A turn that cannot start,
+      for example because the workspace is paused for maintenance
+      (`workspaceMaintenance.assertAvailable`, `server/index.ts:7423`),
+      gives `refused`.
+   4. A `skip` answer is kept only in memory (`:702`). After a restart, the
+      server asks the host again. The host skips again, so no turn starts.
+   5. `startTurn` returns after the setup of the turn
+      (`server/index.ts:7375`, `:8464`). The run itself is a `void async`
+      block (`:7623`). So `settleLive`
+      waits only for the setup, not for the whole turn. If the setup does
+      not end, `settleLive` and the backup flush do not end. This was not
+      seen in a test.
+   6. A wake that starts during a backup flush is possible. `wakeHeld`
+      checks `paused` before each thread (`chat-apps.ts:697`). After the
+      flush, the backup checks again that the work is idle
+      (`server/workspace-backup-maintenance.ts:21-27`). A turn that the
+      wake started then makes the backup refuse with "still finishing
+      background work". It does not corrupt the backup.
+
+6. **The wake turn and the approval model.** Read from the code, not run.
+   1. The turn is a new turn that no person started. It runs at the
+      approval level of the bot in that conversation. Its origin is
+      `OUTSIDE`, not `OUTSIDE_EVENT`
+      (`server/peer-provenance.ts:21-22`). So it is not the person's
+      request, and on a Team Cloud it is not confined as an outside event
+      (`server/host/outside-lineage.ts:73-81`). It is a `cardContinuation`,
+      so the server makes a message for it that it does not store
+      (`server/index.ts:7524`).
+   2. The note is built by the host. It holds the stored title of the
+      page, which the model wrote earlier, the folder path and the refusal
+      text. All three are escaped. `AGENTS.md` asks that text that opens a
+      delegated turn is built from stored data. The title is stored data
+      that a model wrote.
+   3. Problems of section 5 of `changelog.md`: "A turn or a wait that does
+      not end" (item 5.5) and "The approval model changed" (a turn that no
+      person started). The 2 MiB limit (item 1) is a change of a limit,
+      not "A feature added, then removed or reversed".
+
+7. **The Windows test** (`3597bf62b6`, 2026-12-10). The test of item
+   3.5 gives `liveRoots` the root of the temp folder,
+   `parse(tmpdir()).root`, in place of `/`. On Windows `/` is the root of
+   another drive (`chat-apps.test.ts:1121-1123`). Only the test changes.
+
+8. **Other commits that change files this file cites.** These commits are
+   in the range. This file gives only what moves its lines.
+   1. `e6447a8aed` (v0.1.200) adds picks from the bot's browser to the
+      `pointed` list. `AppPointedRef` gets `picture?`. The text `BAD` is
+      now "pointed must list 1 to 100 parts of a page or the browser, or
+      comments on files in this conversation." (`server/pointed.ts:52`).
+      The release note says "Point at part of a page in the bot's browser
+      and attach a note saying what to change."
+      (`announcements/releases.json:22`). This file does not read the
+      browser pick.
+   2. `abb4627265` gives `server/chat-apps-mcp.ts` a `signedInServer`, and
+      `server/mcp-app-connections.ts` capabilities and a private `client()`
+      helper. These files were not read again.
+   3. `b7974662a0` and `33b48293fd` build `app-host.html` again. That is
+      UI, not read.
+
+9. **Lines that moved.** From the citations of the older sections to
+   `3597bf62b6`:
+
+   | Cite | Line at `3597bf62b6` |
+   |---|---|
+   | `server/chat-apps.ts:495-498` (the live limits) | `:502-510` |
+   | `server/chat-apps.ts:69`, `:81-90` (`bundlePage`, `folderPage`) | `:71-86`, `:88-97` |
+   | `server/chat-apps.ts:514` (`app-state`) | `:570` |
+   | `server/chat-apps.ts:553` (`disarmLive`), `:634` (`refreshLive`), `:663` (`close`) | `:611`, `:753`, `:782` |
+   | `server/message-db.ts:683-685` (`liveAppRows`), `:682` (its SQL) | `:669-671`, `:668` |
+   | `server/index.ts:8234`, `:9998` (the prompt part "tool-cues") | `:8223`, `:9994` |
+   | `server/index.ts:11913` (the published pages) | `:11893` |
+   | `server/index.ts:12459` (the file routes) | `:12443` |
+   | `server/request-auth.ts:466` (`rpc` and `context`) | `:482` |
+   | `server/request-auth.ts:83-85` (`ownerOrAdmin`) | `:92-94` |
+   | `server/system-prompt.ts:323-324` (`WIDGET_PROMPT`) | `:340-341` |
+   | `server/pointed.ts:45`, `:49`, `:82`, `:125` | `:47`, `:52`, `:86`, `:131` |
+   | `server/drivers/chat-mcp-tools.ts:327`, `:388`, `:569`, `:762-764`, `:886` | `:337`, `:398`, `:579`, `:772-774`, `:896` |
+   | `server/mcp-gate.ts:369`, `:461-464` | do not move |
+
+**Not verified in the update to `3597bf62b6`:**
+
+- The wake was read from the code. No test runs a whole wake turn with a
+  real engine. The cycle of item 5.2 and the backup case of item 5.6 are
+  not in a test.
+- `startTurn` and `beginTurn` (`server/index.ts:7375-8464`) were read only
+  for the lines of items 5 and 6. What a turn with the origin `OUTSIDE`
+  may do, beyond the lines of item 6.1, was not followed.
+- `server/pages/bundle.ts` (281 lines) was read only as the diff and at
+  `:40-60` and `:238-254`.
+- `skills/data-dashboards/SKILL.md` was read only for its limit lines.
+- `server/index.ts` was read in ranges only. The ranges are in the report
+  of this update.
+- `server/chat-apps-mcp.ts` and `server/mcp-app-connections.ts` were not
+  read again (item 8.2).
