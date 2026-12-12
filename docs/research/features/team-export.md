@@ -598,7 +598,8 @@ other groups of batch 26. Three of them change a fact of this file.
    (`shared/team-backup.ts:172`). The test gives the restored script
    `uses: []` and checks that a Team Cloud makes no routine from it
    (`server/team-backup.test.ts:228-244`). The move to a Cloud is not
-   read here. Problems of section 5: a routine that is left out with no
+   read here (corrected in the batch 26 catch-up: see "Changes up to
+   `3597bf62b6`", item 6). Problems of section 5: a routine that is left out with no
    word in the import result would be "work lost". The import result was
    not read for this case (section 9). (A note of the batch 26 security
    worktree, `security/automations.md`, checked here.)
@@ -649,6 +650,39 @@ other groups of batch 26. Three of them change a fact of this file.
    - `server/routes/bot-skills.ts`: lines after `:16` move by +1, after
      `:37` by +2, after `:87` by +4, after `:128` by +8. The cites of
      this file outside the dated sections are at `26a102f16`.
+6. **What a routine loses in a move to a Cloud** (added in the batch 26
+   catch-up). `server/cloud-send-kinds.ts` has no commit in
+   `551b3a887f..3597bf62b6`. It still has 447 lines. The comment on
+   `accounts` is at `:42-43`, and the list `ROUTINE_FIELDS` is at `:44-45`.
+   The rule is older than this range: it came with `379ab3015c`
+   (v0.1.199), and item 1 of "Changes up to `551b3a887f`" records it.
+   1. The move sends a routine as `pick(routine, ROUTINE_FIELDS)` with its
+      on or off state (`:226`). The Cloud keeps only the same fields
+      (`:332`), and then runs `withCheckFields`
+      (`server/routine-load.ts:94-100`). So the routine arrives with no
+      `accounts`. The comment says that its checks then pick an account on
+      the Cloud by themselves (`:42-43`). That choice was not read.
+   2. `ROUTINE_FIELDS` has no `script` either. No line of
+      `server/cloud-send*.ts` or `server/routes/cloud-send*.ts` names
+      `script`. So a script routine arrives on the Cloud with no script.
+      The team backup carries the script since `01b5742ee3` (item 1), but
+      that commit did not change the move. The backup gives the reason:
+      "Without its script a script routine would start the AI on every
+      tick" (`server/team-backup.ts:139-140`). Scripts run on My Cloud.
+      Only a Team Cloud refuses them (`server/routine-script-place.ts:1-13`).
+      So when the person turns the moved routine on, the Cloud starts the
+      AI on each tick. Derived from the code, no test.
+   3. The Cloud makes the routine off, unless it already held the same
+      routine and that copy was on. When it held one, the moved record
+      replaces it, and only `enabled` and `nextRunAt` stay (`:341-344`).
+      So a second move also removes the `accounts` that a person chose on
+      the Cloud. Derived from the code, no test.
+   4. The move compares a routine by a hash of the same fields (`:163`,
+      `definitionHash` `:86`). So a change of `accounts` or of the script
+      alone does not mark the routine as changed.
+
+   Problems of section 5: "The same work done or delivered two times, or
+   lost". The script and the Cloud's own accounts are lost with no word.
 
 ### Notes from other groups and worktrees (checked at `3597bf62b6`)
 
@@ -1914,3 +1948,7 @@ main session gives each one its P-number.
 - Batch 26: the meaning of the cited lines of `server/request-auth.ts`
   and `server/store.ts` after the commits of other groups. Only their
   moves were checked (section "Changes up to `3597bf62b6`", item 5).
+- Batch 26 catch-up, item 6 of "Changes up to `3597bf62b6`": how the
+  checks of a moved routine pick an account on the Cloud. Also what a
+  script routine with no script does there after a move. No move test was
+  run.

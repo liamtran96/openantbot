@@ -2055,6 +2055,44 @@ At `3597bf62b6` the same tests are here, found by their names:
 
 Only the names and the first lines of these tests were read.
 
+**6. How a bot moves the custom image key** (added in the batch 26
+catch-up). It comes from finding 1 of the batch 26 store worktree. Section 3.15 and point 1 of section 8 have the fact. This item
+gives the current lines and the guards of the write. No file below has a
+commit in the range.
+
+1. The setting `ai.images` is at
+   `server/app-settings/registry-config.ts:75-81`. Its strict object takes
+   `customUrl` (at most 2048 characters) and a `primary` or `fallback`
+   slot with any provider of `IMAGE_PROVIDERS`, `custom` too (`:26`,
+   `:77`). The field came with `2d5a53925f` (2026-11-13), first in
+   v0.1.158.
+2. Each writable setting gets the tier "safe" (`server/app-settings/registry.ts:153`).
+   `ai.routing` leaves out its custom address (`registry-config.ts:62`),
+   and a provider address with a saved key moves only by the person
+   (`registry.ts:257`). `ai.images` has no such rule.
+3. A bot writes it with the `set` action of the `app_settings` tool, on
+   the route `/api/internal/app-settings` (`server/routes/app-settings.ts:5`,
+   `server/app-settings/host.ts:162-193`). The guards:
+   - a setting with the tier "owner-only" is refused (`:167`). `ai.images`
+     does not have that tier.
+   - the turn must be the owner's own. A guest turn, a Team Cloud and a
+     hosted workspace are refused (`:69-70`, `:101`, `:168-171`).
+   - at most 10 writes in one turn (`:19`).
+   - the change applies at once. The card is marked as auto-applied and
+     has Undo (`:151`, `:193`).
+4. The custom key `imageGen.customApiKey` goes to
+   `<customUrl>/images/generations` (`server/image-generation.ts:218-219`,
+   `customImageUrl` `:302-304`) as `authorization: Bearer <key>` (`:439`).
+5. So in the owner's own conversation, a bot can set `customUrl` and a
+   custom slot. The next image of a person's turn then sends the saved
+   custom key to that host. The URL check still refuses the metadata
+   addresses and plain HTTP to a public host (section 3.14). Derived from
+   the code, not tested.
+
+The app settings plan has the same finding as P1856
+([`../../plan/app-settings.md`](../../plan/app-settings.md), on `main`).
+Point 1 of section 8 and P1338 of this feature's plan stay open.
+
 Read for this section: `git log` and `git diff --stat` of the range on the
 cited paths, the diffs of `372ee8c9fb` (`server/request-auth.ts`,
 `server/routes/bot-patch.ts`), `01b5742ee3` (`server/team-backup.ts`),
@@ -2378,7 +2416,9 @@ of [`changelog.md`](../changelog.md) where one applies.
    v0.1.194. The same files make this
    person-only for the routing endpoint and for the provider addresses
    (`registry-config.ts:55-56`, `:62` at `551b3a887f`, `registry.ts:256-257`).
-   The rule is still the same at `551b3a887f`. Better: a bot
+   The rule is still the same at `551b3a887f` and at `3597bf62b6`. At
+   `3597bf62b6` a bot can write it only in the owner's own conversation
+   (batch 26 catch-up: see "Changes up to `3597bf62b6`", item 6). Better: a bot
    cannot change the address of a slot that has a saved key. The type of
    the setting leaves out the field.
 2. **The parked images are only in memory.** Theme "State lost at a
@@ -2544,6 +2584,10 @@ The problems of section 5 of `changelog.md` that the reference has here:
   gets no abort signal (`server/routes/speech-tools.ts:141`).
 - The text of the secure card for the Gemini key
   (`server/host/secret-cards.ts:557-560`). The locales were not read.
+- Batch 26 catch-up: whether a routine or webhook turn of the owner's own
+  bot passes the owner check of the `app_settings` tool
+  (`server/app-settings/host.ts:101`, `turnOwner`). Only the refusal path
+  was read, not `phones.turnOwner`.
 
 **Not verified in the update to v0.1.198:**
 

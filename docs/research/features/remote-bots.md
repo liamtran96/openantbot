@@ -10,6 +10,8 @@ and v0.1.201) for this file: `0065274935` (the grant route and the
 desktop main code that sets it) and `9b24cd62c5` (tests). See the section
 "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". A line that it
 corrected in an older section has the mark "(corrected in batch 26)".
+The batch 26 catch-up added part 5 of that section (`181d94661c`, a test
+option for the file retry of the bot link).
 
 Batch 25 (2026-12-09) read the range `741b0e8684..551b3a887f` (v0.1.199
 and after) for this file: the backend part of `34057b388f`, `d4b921748a`,
@@ -1495,7 +1497,7 @@ Each line was checked by its text at `3597bf62b6`.
 - `server/bot-link/link.ts` (`181d94661c`, a test option for the retry of
   files): lines after `:66` move by +2. `dials()` `:735` → `:737`,
   `turnOn` `:759` → `:761`, `turnOff` `:807` → `:809`, `setLevel` `:840`
-  → `:842`.
+  → `:842`. Part 5 gives what the option does.
 - `server/environment.ts` (`15d2d6af85` and `0065274935`): the bot link
   capabilities are `:152` (cited `:145`).
 - `server/sessions.ts` (`15d2d6af85`): `fixedTerm` `:94` → `:97`; the
@@ -1545,7 +1547,42 @@ Each line was checked by its text at `3597bf62b6`.
 - `server/workspace-backup-policy.ts` (`fc7eb31a5b`): lines up to `:58` do
   not move (`:41-42`, `:43-58`). Lines after `:61` move by +1.
 
+### 5. `181d94661c`: a test option for the first wait of a file retry (added in the batch 26 catch-up)
+
+This is the bot link, not the remote teammate. Commit `181d94661c`
+(PR #9205) is a test speed-up. It is the only commit of the range that
+changes `server/bot-link/link-files.ts`. It adds an optional argument in
+two places, and the default does not change.
+
+1. **The rule of the retry.** When a file of a hand-off or a result cannot
+   cross the link yet, `retryLater` tries again on a timer. The first wait
+   is `FILE_RETRY_MS` (5 s). Each next wait is two times the last one, up
+   to `FILE_RETRY_MAX_MS` (5 minutes)
+   (`server/bot-link/link-files.ts:17-19`, `:64-70`). `link.ts` calls it
+   for four cases: a sent hand-off, a returned result, an arriving
+   hand-off and an arriving result (`server/bot-link/link.ts:304`, `:334`,
+   `:362`, `:449`). The row of `1c68b23155` in "Changes up to `26a102f16`"
+   calls this part "the file spool and its retries".
+2. **The new option.** `createLinkFiles` takes `retryMs?`. The first wait
+   is `deps.retryMs ?? FILE_RETRY_MS` (`link-files.ts:46-47`, `:49`).
+   `BotLinkDeps` takes `fileRetryMs?` (`link.ts:67-68`). `createBotLink`
+   passes it on only when it is not 0 (`link.ts:163`). So a value of 0
+   gives the default of 5 s.
+3. **Who passes it.** Only a test. The product host makes the link with no
+   `fileRetryMs` (`server/host/bot-link-host.ts:109-110`). The test "a file
+   that could not cross is tried again on a timer, on a link that never
+   drops" passes 1,500 ms (`server/bot-link/link.test.ts:892-910`, the
+   value at `:894`). Its comment says: "The first wait is 5 s in the app".
+4. **No change of behaviour.** At `551b3a887f` the two constants were the
+   same, and the retry used `FILE_RETRY_MS` directly
+   (`link-files.ts:18-19`, `:63` at that commit). In `link-files.ts`,
+   lines after `:45` move by +2. Part 4 gives the move in `link.ts`.
+
 ### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Store, batch 26 (`C-server.md:181`, context `:56`): the optional
+  `retryMs` of `link-files.ts` and `fileRetryMs` of `link.ts`. Checked at
+  `3597bf62b6` and applied in part 5 (added in the batch 26 catch-up).
 
 - Security, batch 26 (`security.md`): the grant route of `0065274935`
   behind `ownersOwn` (`server/routes/bot-link.ts:219-235`, `:286`).
