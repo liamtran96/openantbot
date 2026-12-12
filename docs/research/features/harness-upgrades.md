@@ -595,7 +595,9 @@ commit and its result.
       while a batch is open (`server/registry-verify.ts:118`).
 4. **`save-batch.ts` at `68e42e6e61`.** It did not change in
    `26a102f16..2bd09a761d`. A new caller settles routine runs in one batch
-   (`server/host/outside-lineage.ts:152`). The rules of section 3 hold:
+   (`server/host/outside-lineage.ts:152`). At `3597bf62b6` this caller
+   is removed: see item 7 of "Changes up to `3597bf62b6`". The rules of
+   section 3 hold:
    `batchSaves` is at `server/save-batch.ts:10-17`. Outside a batch,
    `saveSoon` writes at once (`:36-39`). A failed batched save is only
    logged, and the next save of the file writes the change
@@ -843,6 +845,17 @@ was not read.
    - `server/index.ts:2864` is `:2875`. `:12209`, `:13043` and `:13706`
      are `:12190`, `:13000` and `:13672` (partial reads, found by their
      text).
+7. **The outside lineage no longer batches saves** (`fc917b752e`,
+   v0.1.201, from a note of the security worktree of batch 26).
+   - The commit removes `settle` and its import of `batchSaves` from
+     `server/host/outside-lineage.ts`. At `3597bf62b6` the file has no
+     `settle` and no `batchSaves`.
+   - So the caller that item 4 of "Changes up to `68e42e6e61`
+     (v0.1.198), batch 23" names (`outside-lineage.ts:152`) is gone.
+   - The callers of `batchSaves` at `3597bf62b6` are `startTurn`
+     (`server/index.ts:7376`), `server/registry-store.ts:240` and
+     `server/registry-flipped.ts:235`.
+   - The rules of `save-batch.ts` in section 3 do not change.
 
 The problems of the brief in these commits are in the tables of
 [`engine-process-lifecycle.md`](engine-process-lifecycle.md) and

@@ -1268,6 +1268,54 @@ reads its input with the shared line reader. No owned commit changes
      `engineCapabilities` of `server/runtime/capabilities.ts`. Only its
      test reads the flag (`server/runtime/capabilities.test.ts:14`). So
      the flag changes no behaviour yet.
+6. **What a driver emits for a subagent** (`c699f80144`, v0.1.200, and
+   `3ae5232968`, v0.1.201; note of the store and team readers). A
+   **subagent** is a child run that the model of a turn starts with a
+   tool such as `Agent`. The turn side is in
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), "Changes up to
+   `3597bf62b6`", items 1 to 5.
+   - `RuntimeEvent` has three more values of `type`
+     (`packages/phone-protocol/src/runtime-events.ts:140-158`):
+     1. `subagent.started`: `agentId`, `parentItemId`, `description`,
+        and the optional `subagentType`, `model` and `prompt`.
+     2. `subagent.updated`: `agentId`, and the optional `model`,
+        `entries`, `usage` and `liveText`.
+     3. `subagent.completed`: `agentId`, `status` (`done` or `failed`)
+        and the optional `output`.
+   - `isRuntimeEvent` checks these fields when the server reads a line
+     of the events file (`server/thread-events.ts:146`, `:206-212`).
+   - The contract of a driver for a child, as the Claude driver does it:
+     1. The events of a child carry the thread id and the turn id of the
+        parent turn (`server/drivers/claude.ts:1085-1089`). A child has
+        no thread, no session and no turn of its own.
+     2. Since `c699f80144`, a child frame of type `assistant`, `user`,
+        `stream_event`, `system` or `result` returns before the parent
+        handlers (`claude.ts:1158-1161`). So such a frame gives no parent
+        `item.*`, `content.delta`, `session.started`, usage or
+        `turn.completed`, and it does not start the sign-in recovery. A
+        child `user` frame goes to `handleClaudeUserFrame`, which skips
+        the parent `item.completed` for a frame with
+        `parent_tool_use_id` (`claude-subagents.ts:161`).
+     3. One exception: a child `tool_progress` frame whose owner the
+        tracker does not know falls through to the parent
+        `tool_progress` case (`claude-subagents.ts:131`,
+        `claude.ts:1293`).
+     4. The driver emits `subagent.completed` with `failed` for each
+        child that still runs, before its own `turn.completed`
+        (`claude.ts:1125`, `server/drivers/claude-subagents.ts:118-121`).
+        So the end of the parent is the end of each child.
+   - The host keeps each child as a message of kind `subagent` on the
+     parent thread (`server/host/subagent-messages.ts:77-78`). The bus
+     listener that writes these rows is at `server/index.ts:6223`.
+   - Only the Claude driver emits these events. A search of `server/`
+     and `packages/` at `3597bf62b6` finds the three types only in
+     `claude-subagents.ts`, `subagent-messages.ts`, `thread-events.ts`
+     and `runtime-events.ts`, apart from tests. Each other driver emits
+     no subagent event. The contract does not require a driver to emit
+     them.
+   - No flag of the `Driver` contract declares these events. The only
+     marker is the `subagents` value of item 5, which reads the driver
+     kind.
 
 ### The problems of the brief in these commits
 
@@ -1716,8 +1764,10 @@ each driver. New facts:
 ### 3.8 The end of a turn
 
 Each driver ends a turn that started with one `turn.completed {ok,
-stopReason, cost, usage?}`, with an optional `runtime.error` before it. The
-ACP core has one `settle` (`acp/core.ts:558-579`). It does these steps:
+stopReason, cost, usage?}`, with an optional `runtime.error` before it.
+(Changed in v0.1.201: the Claude driver also emits `subagent.completed`
+with `failed` for each running child before `turn.completed`. See
+"Changes up to `3597bf62b6`", item 6.) The ACP core has one `settle` (`acp/core.ts:558-579`). It does these steps:
 
 1. It returns if the turn is already settled (`:560`).
 2. It cancels each open request (`:565`) and fails the pending RPC calls
@@ -1941,7 +1991,10 @@ The turn id is not an input. The driver makes it (`acp/core.ts:930`:
 full list. At `eb9059671` `request.opened` has `declinable?: boolean` for a
 question that the person may decline (an MCP elicitation form)
 (`packages/phone-protocol/src/runtime-events.ts:155-157`, `fae1b3d895`)
-(changed in v0.1.193).
+(changed in v0.1.193). At `3597bf62b6` the union has three more values:
+`subagent.started`, `subagent.updated` and `subagent.completed`
+(`runtime-events.ts:140-158`) (changed in v0.1.201). See "Changes up to
+`3597bf62b6`", item 6.
 
 ### 4.6 What the client gets
 

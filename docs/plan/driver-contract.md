@@ -766,6 +766,16 @@ order of its table.
   `:499`). The two run texts come from fake agents. Only the bad line
   gets its text from the real SDK store. P1209 asks for a
   test that names that engine.
+- **P1818 and P1819 (in
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)), the driver
+  side:** the reference adds three subagent events to `RuntimeEvent`
+  (`packages/phone-protocol/src/runtime-events.ts:140-158`). Only the
+  Claude driver emits them. They carry the thread and turn id of the
+  parent (`server/drivers/claude.ts:1085-1089`), and the driver fails
+  each running child before its own `turn.completed` (`:1125`). Since
+  `c699f80144` (v0.1.200), a child frame gives no parent event
+  (`:1158-1161`). The research file has the facts in "Changes up to
+  `3597bf62b6`", item 6. No new proposal.
 - **P57:** the keep rule of pi reads no capability flag
   (`pi.ts:249`, `server/drivers/pi-warm.ts:67`). The prestart refusal
   reads a set of server names (`OWN_LISTED_BY_HARNESS`,

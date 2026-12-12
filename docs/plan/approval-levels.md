@@ -641,8 +641,14 @@ at `3597bf62b6`. The main session gives the P-number for P1794.
   commit `372ee8c9fb`). A move to or from Custom still needs the
   packaged desktop app (`bot-patch.ts:614-623`). The comment on Auto with
   "This computer" still says that only the desktop's warning dialog sends
-  `acknowledgeLocalAuto` (`:644-645`), but that field is now on the
+  `acknowledgeLocalAuto` (`:643-644`), but that field is now on the
   phone's list. P117 still holds, and the reference moves away from it.
+  A raise to Full also leaves no record: the route's list of changes
+  that loosen a bot has no `approvalMode` (`bot-patch.ts:714-741`), so
+  no console warning and no 409 apply to it (`:743-750`), and the route
+  writes no decision row. This holds for each client, the phone
+  included. The server reads the phone as the owner
+  (`server/request-auth.ts:870`, `:92-94`, derived, not run).
 - **P120 and the reach of Full.** Since v0.1.199, `attach_file` at Full
   reads any readable file outside the bot's folders on an unboxed
   self-hosted install (`server/index.ts:1807`, `:10919`, `:13011`,
@@ -661,6 +667,16 @@ at `3597bf62b6`. The main session gives the P-number for P1794.
   grant" in one more place.
 - **P112.** `chat-tool-approval.ts` and `openai-chat.ts` have no commit in
   the range.
+- **P120 and the reach of Full (2).** Full access now also lets a bot add
+  a routine script, or change its code or args, with no card
+  (`server/routine-requests.ts:984-988`, commits `8f23bf6eab`,
+  `01b5742ee3`). Full is the level of the asking conversation, also for a
+  routine of a teammate (`server/index.ts:3043-3044`, `:3052-3053`,
+  `server/direct-apply.ts:44`). The list of what Full gives must name it
+  too.
+- **P1794.** A level can now travel from a webhook's turn. A teammate
+  thread that gets a Chief's Full that way can add a routine script with
+  no card (derived, not run).
 
 ### New proposals
 

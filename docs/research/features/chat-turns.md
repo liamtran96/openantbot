@@ -624,7 +624,8 @@ the driver. The stream facts are in
 [`chat-streaming.md`](chat-streaming.md), section "Changes up to
 `3597bf62b6`". The turn-lifecycle reader owns the turn facts of
 `3ae5232968`. This section has only the facts that touch the end of a
-chat turn.
+chat turn. Item 5 is a catch-up note of batch 26 about the start of a
+direct send.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
@@ -663,7 +664,24 @@ chat turn.
    the new kind `subagent` and the field `subagent?: SubagentRecord`
    (`packages/phone-protocol/src/wire.ts:445-446`,
    `packages/phone-protocol/src/subagents.ts:14-30`).
-5. **Cites that this update did not check.** `wire.ts` and
+5. **A direct send is refused first during a restart hold** (a
+   catch-up note of batch 26). This came with `5cb1bf1b0d` (v0.1.198).
+   That commit is older than the range `551b3a887f..3597bf62b6`: the
+   check is already at `server/index.ts:7075` at `551b3a887f`. This item
+   corrects step 5.1 of section 3.1.
+   - At `3597bf62b6`, `directSendRefusal` checks four refusals in this
+     order (`server/index.ts:7065-7075`):
+     1. A restart hold: 409 with the code `restarting` and the text
+        "<product> is restarting to update. Send this again in a few
+        minutes." (`server/restart-hold.ts:8`, `:78`). `<product>`
+        stands for the product name of the reference.
+     2. The bot moved: 409 `moved`.
+     3. The budget or the usage cap is spent: 409 `spend_cap`.
+     4. The task does not exist: 409 with no code.
+   - The callers are `acceptDirectSend` (`server/index.ts:7082`), and in
+     `server/routes/bot-messages.ts` the goal path (`:289`), the send
+     route (`:316`) and the skill review route (`:603`).
+6. **Cites that this update did not check.** `wire.ts` and
    `server/message-db.ts` changed in this range (50 and 52 lines). Their
    cites in this file keep the commit that they state. They are not
    checked at `3597bf62b6`.
@@ -924,6 +942,8 @@ The route is `POST /api/bots/:id/messages`
    1. It checks three typed refusals (`directSendRefusal`,
       `server/index.ts:7111-7121`): the bot moved (409 `moved`), the budget
       is spent (409 `spend_cap`), or the task does not exist (409).
+      (Changed in v0.1.198) A restart hold is now the first refusal, with
+      409 `restarting`. See "Changes up to `3597bf62b6`", item 5.
    2. It joins two sends with the same `sendId`. A second caller with the
       same text shares the first promise. A different text gives 409
       "sendId already belongs to another message"

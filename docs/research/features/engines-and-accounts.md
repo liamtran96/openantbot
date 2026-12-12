@@ -2802,10 +2802,15 @@ In short:
 | Qoder (`qodercli --acp`) is a built-in engine. Section 5: "Sign-in to an engine, and engine CLIs that change", and "A secret or an access right in the wrong place" (the token passes only to Qoder) | `c241ac559c` | v0.1.200 | `server/drivers/acp/qoder.ts:1-107`; `server/instance-fleets.ts:45`, `:84`; `server/engine-versions.ts:33`; `server/bot-box/env.ts:52`, `:65-67`, `:104-108` | 3.4, 3.10 |
 | Hermes offers the effort levels `none` to `xhigh` and sends the level as `reasoning_effort`. Section 5: "Sign-in to an engine, and engine CLIs that change" | `0b5415795b` | v0.1.201 | `server/drivers/acp/hermes.ts:424`, `:485-493`; `server/turn-route.ts:137-145` | none (see [`acp-engine-details.md`](acp-engine-details.md)) |
 | The pi model catalog moves from `pi.ts` to `pi-models.ts`. Section 5: none | `ccc00ac386` | v0.1.201 | `server/drivers/pi-models.ts:1-197`; `server/drivers/pi.ts:168-182`, `:634-663` | none |
+| A status check that cannot finish on a pressed machine sets the calm count to 0. Low memory makes the machine pressed. Section 5: "One slow or stuck part blocks all the others". Catch-up, item 9.1 | `57feef2329` | v0.1.201 | `server/harness/registry.ts:610`, `:619`, `:628-629`; `server/machine-pressure.ts:65-67` | 3.3 |
+| A paired phone can add, rename, hide and remove engines. The routes refuse what only the computer sets. Section 5: "A secret or an access right in the wrong place". Catch-up, item 9.2 | `372ee8c9fb` | v0.1.201 | `server/routes/instances.ts:104-116`, `:596-598` | 3.6, 3.14 |
+| A paired phone may also save DeepSeek, OpenCode and OpenAI-compatible keys, the last with an https address. Section 5: "A secret or an access right in the wrong place". Follow-up, item 9.3 | `372ee8c9fb` | v0.1.201 | `server/provider-key-check.ts:13-42`; `server/routes/config.ts:167-168`; `server/routes/status.ts:156`, `:176-177` | 3.14 |
 
 Each of the four commits changes this file. No other commit of the range
 changes a fact of this feature that this reader owns. The other commits
-of the range that move cited lines are in item 6.
+of the range that move cited lines are in item 6. The rows of items 9.1
+and 9.2 came later, from the notes of other readers. The row of item 9.3
+came from a follow-up read of the whole file.
 
 ### 1. A local model server is an address, not a name (`c449571814`)
 
@@ -3040,7 +3045,8 @@ Commit `372ee8c9fb` (v0.1.201) lets a phone that is paired to the owner's
 computer add, rename, hide and remove accounts and endpoints, by its
 commit message. A `PATCH` from such a phone takes only `displayName` and
 `hidden`. This reader did not read its code. The security and the
-paired-device readers own it.
+paired-device readers own it. (Catch-up: the code is read now. See item
+9.2.)
 
 ### 7. Not verified in this update
 
@@ -3061,7 +3067,8 @@ paired-device readers own it.
   pass a limit are not read.
 - The window parts of Qoder (`EngineLibrary.tsx`, the analytics list, the
   built-in instance list) and the locales.
-- The code of `372ee8c9fb`. The cites of `server/drivers/claude.ts` in the
+- The code of `372ee8c9fb` (the engine routes are read now, item 9.2).
+  The cites of `server/drivers/claude.ts` in the
   older sections are not mapped. Four commits change that file
   (`3ae5232968`, `c699f80144`, `03a0dc19fc`, `55e166825a`).
 
@@ -3111,6 +3118,132 @@ lines and the functions around them. No Claude process ran.
    12 skills to `"name-only"` and `workflow-authoring` to `"off"`
    (`server/drivers/claude-bundled-skills.ts:9-23`). A turn that inherits
    the person's setup does not get this setting.
+
+### 9. Catch-up notes of batch 26, checked at `3597bf62b6`
+
+The worktrees of batch 26 ran at the same time. These notes came from the
+reports of other worktrees after this section was written. Each fact was
+read again in the code at `3597bf62b6`. No server ran.
+
+#### 9.1 A failed status check on a pressed machine resets the calm count (`57feef2329`, v0.1.201)
+
+Section 5 of `changelog.md`: "One slow or stuck part blocks all the
+others". This changes the steps of "The calm count of 3" in section 3.3.
+
+1. `read(instance)` reads the machine pressure before the status check
+   and again after it. The check counts as pressed when one of the two
+   reads is pressed (`server/harness/registry.ts:610`, `:619`). Before
+   this commit, the registry read the pressure only after the check.
+2. The calm count is the number of checks in a row that could not finish
+   on a calm machine (`:628`):
+   - A check that could not finish on a calm machine adds 1.
+   - A check that could not finish on a pressed machine sets the count
+     to 0. Before this commit, it kept the count as it was.
+   - A check that answers, or a held sign-out, sets the count to 0.
+3. The failure is believed at `CALM_FAILURES_BELIEVED` (3,
+   `server/harness/probe-hold.ts:16`), or at once when the engine is in
+   `calmBroken` (`registry.ts:629`). Else the engine keeps its last
+   status (`heldSnapshot`, `:637-640`).
+4. Low memory now makes the machine pressed. `why()` gives "low memory
+   N MB available" when the available memory is under `memoryFloor`
+   (`server/machine-pressure.ts:65-67`). The floor is the larger of
+   320 MB and 10% of the total memory (`server/engine-memory.ts:31`).
+   The gauge works only where turns wait for room, on Linux
+   (`server/machine-pressure.ts:53`). On the desktop app it is never
+   pressed.
+5. The result: under low memory that does not end, a hung engine is
+   never taken as down by the status check. It keeps its last status,
+   for example "available". The older test says that a check on a
+   pressed machine is never believed
+   (`server/harness/registry-probe-hold.test.ts:143`). The new part is
+   that low memory counts as pressed, and that one pressed failure
+   starts the count again. This is read from the code, not run.
+
+The tests: "treats a probe that began while pressed as pressed even if
+pressure clears before it settles"
+(`server/harness/registry-probe-hold.test.ts:161-181`), "resets the
+consecutive calm-failure streak after a pressed timeout" (`:183-213`),
+and the low-memory reason (`server/machine-pressure.test.ts:33`).
+
+#### 9.2 The engine routes of a paired phone (`372ee8c9fb`, v0.1.201)
+
+This corrects the paragraph about `372ee8c9fb` in item 6 above: the
+code is read now. A "paired device" is a request that the companion
+forwards from a phone. `fromPairedDevice` is true for a loopback request
+with a companion device id, or with the header
+`x-<product>-companion: 1` (`server/request-auth.ts:222-224`).
+
+1. The companion forwards these engine routes from the phone
+   (`companion/src/routes.ts:93-110`, read in part):
+   - the list, the install, the Claude update and the sign-in routes;
+   - the list of hidden engines and the Ollama search;
+   - the add routes of accounts and servers;
+   - the patch of an endpoint or of a Bedrock account;
+   - `PATCH` and `DELETE` of `/api/instances/:id`.
+2. `server/routes/instances.ts` refuses with 403 what only the computer
+   sets. The texts are in `PAIRED_DEVICE_REFUSAL` (`:104-112`). No text
+   starts with "forbidden: a paired device may" or "no route:", because
+   a phone reads those as "update your computer" (`:104-105`).
+
+| Route | What a phone may not send | Text key | Line |
+|---|---|---|---|
+| `GET /api/instances/ollama` | an address that is not this computer | `ollama` | `:191` |
+| `POST /api/instances/openai-compat` | `customHeaders`, or an address that `phoneMayName` refuses | `headers`, `address` | `:256-259` |
+| `POST /api/instances/claude-endpoint`, `codex-endpoint` | an address that `phoneMayName` refuses | `address` | `:287` |
+| `PATCH /api/instances/:id/(claude\|codex)-endpoint` | a new address that `phoneMayName` refuses | `address` | `:321-323` |
+| `POST /api/instances/claude-accounts` | `configDir` | `configDir` | `:387` |
+| `PATCH /api/instances/:id` | each field other than `displayName` and `hidden` | `settings` | `:596-598` |
+
+3. `phoneMayName(url)` accepts an `https` address on any host, or a
+   plain `http` address on loopback only (`:116`, through `keySafeUrl`,
+   `server/provider-key-check.ts:67-77`). An address with a user name or
+   a password is refused. The comment says that the phone sends its own
+   key with the address that it names (`:114-115`).
+4. So a phone can add, rename, hide, show and remove an account or a
+   server. It cannot set a CLI path, a folder, headers, tools, models or
+   the reply wait (the text of `settings`, `:107`).
+5. The Bedrock routes (`POST /api/instances/claude-bedrock`, `:336`, and
+   its `PATCH`, `:355`) have no check of a paired device. The companion
+   forwards both, and the commit message names them. So a phone can
+   choose the AWS profile name, the region and the models of a Bedrock
+   account (`server/claude-bedrock.ts:19-38`). The body has no address
+   and no key. The profile is one of the computer's own profiles. This is
+   read from the code, not run.
+6. The commit message says two more things. A body with a token must
+   come in an encrypted session on the plain LAN listener. And
+   `auth/complete` gets 105 s at the companion. These are not verified.
+
+#### 9.3 The provider keys of a paired phone (`372ee8c9fb`, v0.1.201)
+
+The same commit also widens what a phone may write with `PUT /api/config`
+and test with `POST /api/keys/test`. Item 9.2 does not cover it. This
+was found in the follow-up read and checked in the code at `3597bf62b6`.
+
+1. `isPhoneKeyPatch` decides if a config write from a phone holds only
+   keys (`server/provider-key-check.ts:31-42`). The allowed fields are in
+   `PHONE_KEY_FIELDS` (`:13-20`):
+   - each key kind of the key check except `openaiCompat`: `key` only
+     (`anthropic` also `everyClaudeBot`);
+   - new: `deepseek` with `key`, and `opencodeGo` with `apiKey`. The
+     comment says these keys are saved with no check, as the desktop saves
+     them (`:13`);
+   - new: `openaiCompat` with `key`, `url` and `model`.
+2. A body with a `url` passes only when its key is not empty and the
+   address passes `isPhoneProviderUrl` (`:40`). That function accepts
+   `https` only, with no user name, query or fragment, and at most 2048
+   characters (`:24-26`). The comment says that a saved key never follows
+   an address that a phone chose (`:28-30`).
+3. A write from a phone that is not a key patch (and not a profile photo)
+   gets 403 "From a phone, only API keys and your profile photo can be
+   changed. Change other settings on your computer."
+   (`server/routes/config.ts:167-168`).
+4. `POST /api/keys/test` from a phone still needs a pasted key
+   (`server/routes/status.ts:156`). It now takes the phone's address for
+   `openaiCompat` only, and only when `isPhoneProviderUrl` accepts it.
+   Else it uses the saved address (`:176-177`).
+5. The commit message says that the desktop app's own credential save
+   (`electron/credential-patch.mjs`) takes the same set. That file is not
+   read (desktop, not backend).
 
 ## 2. Files read completely
 
@@ -3777,7 +3910,7 @@ The registry builds all rows in parallel (`server/harness/registry.ts:682`).
 
 #### The routes (`server/routes/instances.ts`)
 
-`createInstanceRoutes(deps)` builds the routes (`server/routes/instances.ts:73`). The auth gate before the routes is in another file. This file adds only the checks below.
+`createInstanceRoutes(deps)` builds the routes (`server/routes/instances.ts:73`). The auth gate before the routes is in another file. This file adds only the checks below. (Changed in v0.1.201: a paired phone can no longer set the address, key, headers, tools or folder of an engine on these routes. See the section "Changes up to `3597bf62b6`", item 9.2.)
 
 Guards that many routes share:
 
@@ -4004,6 +4137,7 @@ After an inconclusive read, `retryLater` schedules one more read (`server/harnes
 2. At `CALM_FAILURES_BELIEVED` (3) the failure is "believed": `busy` is removed and the state is `unavailable` (`server/harness/probe-hold.ts:16`, `server/harness/registry.ts:615-622`).
 3. The engine goes into `calmBroken`. The next inconclusive read on a calm machine is then believed at once, until a read answers (`server/harness/registry.ts:615-619`).
 4. On a pressed machine, the failure is never believed (`server/harness/registry-probe-hold.test.ts:143-159`).
+5. Update (`57feef2329`, v0.1.201): a failure on a pressed machine now sets the count to 0, and low memory counts as pressed. See the section "Changes up to `3597bf62b6`", item 9.1.
 
 #### The sign-out hold on a pressed machine
 
@@ -4337,7 +4471,7 @@ There are three kinds of named account in this theme:
 2. The route accepts JSON only. Another content type gives 415. Malformed JSON gives 400 (`server/claude-account-api.test.ts:428-457`).
 3. The route checks the body with `createClaudeAccountSchema`. The schema is strict. `displayName` is trimmed, 1 to 80 characters, with no control characters. `configDir` is trimmed, at most 4096 characters, with no control characters (`server/claude-accounts.ts:13-15`). An extra key, for example `environment`, gives 400 (`server/claude-accounts.test.ts:14-27`).
 4. Only one settings change runs at a time. A second change gets 409 "provider settings are already being updated" at once. It does not wait (`server/routes/instances.ts:171-188`, `server/routes/instances.ts:565-571`).
-5. A paired client token gets 403. Only the owner (the "admin" scope) can create, change or delete an account (`server/request-auth.ts:535-542`, `server/claude-account-api.test.ts:449-455`). (At `3597bf62b6`, commit `372ee8c9fb` lets a phone that is paired to the owner's computer add, rename, hide and remove accounts, by its commit message. Not read here. See the section "Changes up to `3597bf62b6`", item 6.)
+5. A paired client token gets 403. Only the owner (the "admin" scope) can create, change or delete an account (`server/request-auth.ts:535-542`, `server/claude-account-api.test.ts:449-455`). (At `3597bf62b6`, commit `372ee8c9fb` lets a phone that is paired to the owner's computer add, rename, hide and remove accounts, by its commit message. Not read here. See the section "Changes up to `3597bf62b6`", item 6. Item 9.2 of that section reads the code: a phone cannot send `configDir`, `server/routes/instances.ts:387`.)
 6. `newClaudeAccount(cfg, body)` builds the new map from `persistableInstanceConfigs(cfg)`. It does not write (`server/claude-accounts.ts:71-89`).
    - The id is `claude-<uuid>` (`server/claude-accounts.ts:73`).
    - The entry copies the `cli` of the first `claudeAgent` entry. It does not copy that entry's environment or sign-in (`server/claude-accounts.ts:74-76`). So the token of the default entry never reaches the new account (`server/claude-accounts.test.ts:14-27`).
@@ -5630,7 +5764,7 @@ The default fleet has these API instances: `openai`, `claudeApi`, `xaiApi` and `
 1. The person pastes a key into a key row in Settings. The UI cleans it: it removes zero-width characters, trims it and removes one pair of quotes (`src/components/keys/key-save.ts:39-43`). A value with whitespace inside is refused in the UI (`src/components/keys/KeyRow.tsx:202-207`). At `e1cc6a290` (commit `88a285945`, v0.1.186) the server also trims each saved provider key (`secretText = z.string().trim().optional()`, `server/config.ts:40`).
 2. On the desktop, the UI writes the key to the OS-encrypted store through `window.ogb.setCredential(slot, value, options)`. This happens when the row has a slot and the desktop is not a remote client of another computer (`src/components/keys/key-save.ts:9-17`).
 3. In all other cases, the UI sends `PUT /api/config` with the row's patch. An empty string removes the key (`src/components/keys/key-save.ts:19-27`).
-4. The route accepts only an admin caller. A member token gets 403 (`server/request-auth.test.ts:735-760`). A paired phone may send only a key-only patch, else it gets 403 "From a phone, only API keys can be changed. Change other settings on your computer." (`server/routes/config.ts:146-149`, `server/provider-key-check.ts:13-28`). On hosted models, a patch with a provider kind gets 403 `HOSTED_PROVIDER_SETTINGS_ERROR` (`server/routes/config.ts:150`). A second save while one runs gets 409 "provider settings are already being updated" (`server/routes/config.ts:216`).
+4. The route accepts only an admin caller. A member token gets 403 (`server/request-auth.test.ts:735-760`). A paired phone may send only a key-only patch, else it gets 403 "From a phone, only API keys can be changed. Change other settings on your computer." (`server/routes/config.ts:146-149`, `server/provider-key-check.ts:13-28`). (Changed in v0.1.201: a phone may also save DeepSeek and OpenCode keys, and an OpenAI-compatible key with an https address. The refusal text also names the profile photo. See the section "Changes up to `3597bf62b6`", item 9.3.) On hosted models, a patch with a provider kind gets 403 `HOSTED_PROVIDER_SETTINGS_ERROR` (`server/routes/config.ts:150`). A second save while one runs gets 409 "provider settings are already being updated" (`server/routes/config.ts:216`).
 5. The route does not check provider keys against the provider. It calls `checkProviderKey` nowhere (`server/routes/config.ts:496-517` checks only TTS and decider keys).
 6. With `?secretStorage=external` (desktop only, never from a phone), the keys are already in the OS store. The server writes `""` into every key field of `config.json`, so no older plain-text copy stays (`server/routes/config.ts:578-615`).
 7. `saveConfig` writes the file. Then `syncCredentialEnv` sets the same env vars in the server process, because "loadConfig prefers env over the file for credentials, so the env must follow the save" (`server/routes/config.ts:615-626`, `server/config.ts:771-815`). So each saved key also lives in the server's own process environment.
@@ -5642,7 +5776,7 @@ The default fleet has these API instances: `openai`, `claudeApi`, `xaiApi` and `
 After a save, the UI checks the saved key at once if the row is testable (`src/components/keys/KeyRow.tsx:231`). The UI posts `{provider}` only, with no key, so the server tests the SAVED key (`src/components/keys/key-save.ts:54-55`).
 
 1. `POST /api/keys/test` takes `{provider, key?, url?}`. The body limit is 8192 bytes (`server/routes/status.ts:146-148`). The provider must be one of the 11 kinds, else 400 (`server/routes/status.ts:161-163`).
-2. The key is the pasted key or the saved key. No key gives 400 "No key to test. Paste one or save one first." A key longer than 512 characters gives 400 "That does not look like an API key." (`server/routes/status.ts:165-171`). A paired phone must paste a key and may not send its own URL (`server/routes/status.ts:150-152`, `server/routes/status.ts:172`).
+2. The key is the pasted key or the saved key. No key gives 400 "No key to test. Paste one or save one first." A key longer than 512 characters gives 400 "That does not look like an API key." (`server/routes/status.ts:165-171`). A paired phone must paste a key and may not send its own URL (`server/routes/status.ts:150-152`, `server/routes/status.ts:172`). (Changed in v0.1.201: for `openaiCompat` a phone may send an https address. See the section "Changes up to `3597bf62b6`", item 9.3.)
 3. `checkProviderKey` runs (`server/provider-key-check.ts:89-135`):
    1. An empty key gives `rejected` with no request (`server/provider-key-check.ts:94`).
    2. A bad URL gives `unexpected`. Plain `http` is allowed only to a loopback host. Any other host gives `unexpected` with no request (`server/provider-key-check.ts:96-103`, `server/provider-key-check.ts:47-50`).
