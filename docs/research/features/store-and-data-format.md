@@ -6,6 +6,13 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated on 2026-12-12 to commit `3597bf62b6` (upstream main after the
+tag v0.1.201) by batch 26. It reads stage (c2) of Threads in SQLite
+(`fc7eb31a5b`, `eaf93fb281`) and the release commits of v0.1.200 and
+v0.1.201, and it checks the notes of batches 25 and 26 again. The section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has them, and a mark
+"(changed in v0.1.200)" points to it.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the
 tag v0.1.199) by batch 25. It reads stage (c1) of Threads in SQLite
 (`aa5a77820f`, `13808e49bb`), the release commit `e096d48b4c` and the
@@ -90,7 +97,9 @@ These are the main facts:
 1. At start, before any store opens, the server reads `data-format.json`.
    Maybe a newer version wrote the data in a format that this version cannot
    read. Then the server writes one line and stops with exit code 1. It
-   changes nothing.
+   changes nothing. (changed in v0.1.200: a flipped folder that cannot
+   load also stops the start, with exit 74 or 78; point 6 of the section
+   "Changes up to `3597bf62b6`".)
 2. A format change takes two releases: first a release that can read the new
    format, then a release that writes it. A test fails the build on any other
    step.
@@ -101,7 +110,10 @@ These are the main facts:
    at the data: a missing column, a legacy file, or a marker file.
 5. The repairs are not all safe. A corrupt `bots.json` loads as "no bots",
    and the start then writes a new default bot over the corrupt file
-   (section 3.6).
+   (section 3.6). (changed in v0.1.200: not in a flipped folder, where a
+   file that does not read as a list stops the start as
+   `records_unreadable`; point 6 of the section "Changes up to
+   `3597bf62b6`".)
 6. `runtime.db` writes each state change with its event in one transaction.
    At a restart, one function decides from the stored rows what happens to
    each turn that was running.
@@ -1483,7 +1495,7 @@ are at `551b3a887f`, unless a line says another commit.
      `published` field (point 2 of the section "Changes up to
      `741b0e8684`" said that no record had it).
    - `DATA_FORMAT` is still `{ writes: 2, reads: 2 }`
-     (`server/data-format.ts:13`). The type of the field is at `:112-113`.
+     (`server/data-format.ts:13`) (changed in v0.1.200: see point 1 of the section "Changes up to `3597bf62b6`"). The type of the field is at `:112-113`.
      `server/data-format.test.ts:36-39` checks the record against
      `published`. The test also looks for the strings
      `--select-published` and `--published` in the release workflow.
@@ -1516,7 +1528,8 @@ are at `551b3a887f`, unless a line says another commit.
      The last one is not UNIQUE, so two threads of one owner can have the
      same creation key in the rows.
    - Nothing reads the new columns yet. The reader is stage (c2), at
-     `reads` 3.
+     `reads` 3. (changed in v0.1.200: the reader reads `deleted_at`, see
+     point 5 of the section "Changes up to `3597bf62b6`".)
    - **The upgrade from version 1 drops all the rows.** A version-1 file
      is upgraded in one transaction: `DROP TABLE threads`, then the keys
      `backfill`, `identity.bots` and `identity.groups` are deleted from
@@ -1539,7 +1552,8 @@ are at `551b3a887f`, unless a line says another commit.
      SQLite codes 11 and 26 (`:154-158`).
    - Nothing prunes the `registry.db.damaged-*` copies. Each damage leaves
      one more full copy of the threads in the data folder. The workspace
-     backup sets them aside (`server/workspace-backup-policy.ts:61`).
+     backup sets them aside (`server/workspace-backup-policy.ts:61`; `:62`
+     at `3597bf62b6`, which also sets aside `*.aside-*` and `*.placing-*`).
    - The doctor check: when the file is damaged and `mayDiscardRows` is
      false, the finding is a problem with `fixable: false`, and the fix
      refuses with "Left registry.db alone..."
@@ -1555,7 +1569,7 @@ are at `551b3a887f`, unless a line says another commit.
      with `threadsIn` (`server/registry-state.ts:66-99`). A DM room does
      not count.
    - `folderState` says that the folder is flipped when `user_version` is
-     3 or more, when `layout` is not `"json"`, or when a record has
+     3 or more (changed in v0.1.200: see point 4 of the section "Changes up to `3597bf62b6`"), when `layout` is not `"json"`, or when a record has
      `threadsIn` (`server/registry-state.ts:103-115`). `mayDiscardRows`
      is false for a flipped folder and for files that cannot be read
      (`:121-133`).
@@ -1628,7 +1642,8 @@ are at `551b3a887f`, unless a line says another commit.
      marks a clean stop (`:228-233`, called at close from
      `server/registry-dual.ts:168`). `summarizeRegistryHistory` gives the
      counts to the health report (`:244-277`).
-   - **A backup marks a clean stop while the server runs.** The
+   - **A backup marks a clean stop while the server runs** (on a folder
+     that is not flipped only, see "Changes up to `3597bf62b6`"). The
      maintenance flush of a workspace backup calls `closeThreadRows()`
      (`server/index.ts:11873`). That calls `close()` of the registry, and
      `close()` calls `markRegistryCleanStop` when `started` is true
@@ -1670,7 +1685,7 @@ are at `551b3a887f`, unless a line says another commit.
      only when a record has `threadsIn` or the database is flipped, and it
      removes `threadsIn` from the result. `loadRowsByOwner` opens the
      database read-only with a timeout of 5,000 ms and reads
-     `ORDER BY owner_id, seq`. `dbIsFlipped` gives false when it cannot
+     `ORDER BY owner_id, seq` (changed in v0.1.200: see point 5 of the section "Changes up to `3597bf62b6`"). `dbIsFlipped` gives false when it cannot
      read the file.
    - The fast path of `text()` opens `registry.db` again for each part
      that is not cached.
@@ -1733,6 +1748,339 @@ are at `551b3a887f`, unless a line says another commit.
     - "State lost at a restart or a crash": point 2. The first start of
       0.1.199 writes all rows again. The JSON is still the truth, so no
       thread is lost.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads the commits of `551b3a887f..3597bf62b6` (upstream main,
+2026-12-10) that change this file: `fc7eb31a5b` (stage (c2) of Threads in
+SQLite: the reader of a flipped folder, the stop of a start and its
+recovery choices, and `reads` 3), `eaf93fb281` (the server part of the
+recovery page of the desktop), and the two release commits `8d0fccd921`
+(v0.1.200) and `cc4c43608d` (v0.1.201). The tag v0.1.200 is `a475ee0999`.
+It holds `fc7eb31a5b` and `eaf93fb281` (`git merge-base --is-ancestor`).
+All lines in this section are at `3597bf62b6`, unless a line names another
+commit. A mark "(changed in v0.1.200)" in the older text points here. The
+command-line program of the reference is written `<cli>`, and its product
+name in a message is written `<product>`.
+
+1. **The data format is now `writes` 2 and `reads` 3** (`fc7eb31a5b`).
+   - `DATA_FORMAT = { writes: 2, reads: 3 }`
+     (`server/data-format.ts:15`). This is the first step of the
+     two-release rule for format 3 (section 3.4): the release that can
+     read the new format.
+   - **The record of v0.1.200 is behind its code.** The release commit
+     `8d0fccd921` came before `fc7eb31a5b`. So the tag v0.1.200 reads 3,
+     but its `server/data-format-released.json` says `{"version":
+     "0.1.200", "writes": 2, "reads": 2, "published": {"version":
+     "0.1.199", "writes": 2, "reads": 2}}` (at `a475ee0999`). The record
+     of v0.1.201 (`cc4c43608d`) is correct: `{"version": "0.1.201",
+     "writes": 2, "reads": 3, "published": {"version": "0.1.200",
+     "writes": 2, "reads": 3}}` (`server/data-format-released.json:1-10`).
+     The step rule accepts both records: `reads` goes up by one
+     (`server/data-format.ts:129`).
+   - So v0.1.200 is the first release that can read format 3. No release
+     writes format 3 yet.
+   - **But the marker can already say 3.** At the stamp, a folder that is
+     flipped and has a marker below 3 gets the marker 3 again
+     (`server/data-format.ts:146-153`). Only a flipped folder gets it
+     (point 3).
+   - Going back: v0.1.199 (`reads` 2) refuses a folder with marker 3, with
+     the line of section 3.2 point 5. A folder that is not flipped keeps
+     marker 2, so a person can still go back from 0.1.201 to 0.1.199.
+2. **No release flips a folder yet, so the flipped code is not live.**
+   - "This release flips nothing and finishes no flip"
+     (`server/registry-flipping.ts:2`). The flipped registry never makes
+     `registry.db` (`server/registry-flipped-open.ts:1-2`, `:62-64`).
+     Nothing makes the saved copies in `registry-backups/` before the flip
+     release (`server/registry-recovery.ts:51-53`).
+   - A flipped folder comes only from a later release (the flip, stage d)
+     after a person goes back to 0.1.200 or 0.1.201, or by hand, as the
+     tests do (`server/testing/flipped-folder.ts`).
+   - So points 3 to 9 describe code that waits for the flip. The problems
+     in them do not yet occur on a real install.
+3. **The stamp settles a flip that did not finish**
+   (`server/data-format.ts:138-161`, new file
+   `server/registry-flipping.ts`, 87 lines).
+   - After `stampDataFormat`, `dataFormatAtStart` reads the marker again.
+     When it is below 3, `settleFlippingAtStart` can give the folder back
+     to the JSON (`server/data-format.ts:146-148`).
+   - All these conditions must be true for that hand-back
+     (`server/registry-flipping.ts:25-48`): the marker file is below 3;
+     `layout` is `"flipping"`; both files parse, every record has its
+     threads inline and none has `threadsIn`; the `flip` row has hashes
+     and no `marker`; and the hash of one file is not the hash in the
+     `flip` row (an older release saved the file).
+   - Then one transaction deletes the meta keys `flip`, `undo`,
+     `history.*`, `identity.*` and `backfill`, sets `layout` to `json` and
+     `user_version` to 2 (`server/registry-flipping.ts:49-58`). The marker
+     stays 2. Any doubt or error leaves the folder flipped (`:61-63`).
+   - Else, when `folderState` says that the folder is flipped, the marker
+     is stamped 3 when it is below 3 (`server/data-format.ts:149-152`),
+     and `commitFlipMarker` writes `marker: true` into the `flip` row
+     (`server/registry-flipping.ts:71-87`). This corrects the note of
+     batch 25 that no code writes the flip marker.
+   - **One more full parse at each start.** `folderState` now also runs
+     in the stamp (`server/data-format.ts:148`), for each folder that is
+     not given back, flipped or not. It parses `bots.json` and
+     `groups.json` in full (point 4 of the section "Changes up to
+     `551b3a887f`"). The call in `createRegistry` was there before; it is
+     now at `server/registry-dual.ts:292` (was `:287`). The other calls
+     are at `:322` (the flag refresh) and `:350` (the health report).
+4. **`folderState` changed** (`server/registry-state.ts:92-95`,
+   `:107-120`). This corrects point 4 of the section "Changes up to
+   `551b3a887f`".
+   - A record counts as flipped only when `threadsIn` is an object with a
+     number `generation` (`:94-95`). `null` or `{}` do not count.
+     `server/cloud-backup-stage.ts:141-143` reads the field in the same
+     way now.
+   - The test of `user_version` is now `=== 3`, and it comes last
+     (`:116-118`). It was `>= 3`, first. A database of version 4 is not
+     flipped by its version alone. The flipped open refuses it as
+     `db_newer_version` (`server/registry-flipped-open.ts:77-79`).
+5. **The registry of a flipped folder** (new class `FlippedRegistry`,
+   `server/registry-flipped.ts`, 604 lines, with
+   `server/registry-flipped-io.ts`, `-load.ts`, `-open.ts` and `-plan.ts`).
+   - **The choice.** `createRegistry` gives a flipped folder a
+     `FlippedRegistry`. It does not read `OMB_THREAD_ROWS` or the remote
+     flag for it (`server/registry-dual.ts:286-299`). The health report
+     gives `mode: "flipped"` with the counts of
+     `server/registry-flipped-io.ts:66-79` (`server/registry-dual.ts:352-353`).
+   - **The open.** It never makes the file: a missing file stops the start
+     as `db_missing` (`server/registry-flipped-open.ts:62-64`). Each open
+     runs `PRAGMA quick_check(1)` (`:47-58`, `server/registry-db.ts:126-129`).
+     A lock is tried 12 times, with a pause of 250 ms by `Atomics.wait`
+     between the tries (`server/registry-flipped-open.ts:27-29`, `:66-74`).
+     A version above 3 stops as `db_newer_version`, and a layout that is
+     not `rows` or `flipping` stops as `db_not_flipped` (`:76-83`).
+   - **The pragmas** (`server/registry-flipped-io.ts:15-25`):
+     `busy_timeout` 250 ms, WAL, `synchronous = FULL`, `fullfsync`,
+     `checkpoint_fullfsync`, `journal_size_limit` 16 MiB and
+     `wal_autocheckpoint = 0`. A PASSIVE checkpoint runs each 30 s when
+     the log is above 1 MB and no commit came in the last second. It runs
+     at once when the log reaches 16 MB, checked each 64 commits
+     (`server/registry-flipped.ts:30-32`, `:361`, `:556-561`).
+   - **The load.** Before either load writes, both files are checked
+     (`server/registry-flipped-load.ts:109-133`,
+     `server/registry-flipped.ts:139`). The records come from the file, and
+     the threads from the rows that are not deleted
+     (`server/registry-flipped-load.ts:156-198`). Threads that an older
+     release wrote inline and that have no row are added in one
+     transaction (`:72-101`). A file whose hash is not in the history is
+     copied to `<file>.unaccepted-<ms>`, one copy for each content
+     (`server/registry-aside.ts:59-77`,
+     `server/registry-flipped-load.ts:200-209`).
+   - **The save** (`server/registry-flipped.ts:310-362`): `BEGIN
+     IMMEDIATE`; the generation goes up by one inside the transaction
+     (`server/registry-flipped-open.ts:98-103`); the rows, the pending hash
+     of each changed file and the `undo` record; `COMMIT`. Then
+     `registry.generation` is written. Then each changed file is renamed
+     into place and its folder is synced
+     (`server/registry-flipped-io.ts:196-203`). Then a second commit
+     accepts the hashes (`server/registry-flipped.ts:479-494`). A failed
+     rename is put back by a compensating commit (`:427-460`,
+     `server/registry-flipped-open.ts:107-134`). An `undo` that a crash
+     left is settled at the next open (`:146-169`).
+   - **A thread change writes rows only.** A bot record leaves out
+     `resumeCursors`, `rewound`, `pinnedMessageId` and `unread`, so a turn
+     does not write `bots.json` again
+     (`server/registry-flipped-io.ts:32`, `:182-186`).
+   - **Delete.** A deleted thread keeps its row with `deletedAt`
+     (`server/registry-flipped.ts:371`, `:391`). Only an owner that a
+     person deleted loses its rows, under a tombstone (`:396-406`). An
+     owner that leaves the list in another way keeps its rows, and they
+     are counted as `orphanOwners` (`:397-400`,
+     `server/registry-flipped-load.ts:214-218`).
+   - **`registry.generation`**: one line of 192 bytes, written in place,
+     mode 0600, with a SHA-256 sum (`server/registry-generation.ts:11-12`,
+     `:27-33`, `:49-67`). It is synced only when a permission field
+     changed (`server/registry-flipped.ts:350`). A file with a higher
+     generation than the database stops the start as `newer_generation`
+     (`:103-109`).
+   - `loadRowsByOwner` of the materialized reader now skips rows with
+     `deletedAt` (`server/registry-folder.ts:55`). This corrects point 9 of
+     the section "Changes up to `551b3a887f`". A thread page reads a kept,
+     deleted row as deleted after a restart
+     (`server/host/thread-pages-host.ts:31-32`,
+     `server/registry-flipped.ts:565-572`).
+   - A batched save that fails keeps the change in memory only. The next
+     save of the file writes it (`server/registry-flipped.ts:241-247`). A
+     crash before that save loses it, as in the JSON layout.
+6. **A start that cannot load a flipped folder stops** (new files
+   `server/registry-stop.ts`, 196 lines, `server/registry-start.ts`, 64
+   lines, `server/registry-recovery.ts`, 313 lines,
+   `server/registry-aside.ts`, 89 lines).
+   - The main store opens through `openStoreOrStop`
+     (`server/index.ts:2739`, `server/registry-start.ts:43-64`). The Store
+     lets a `RegistryLoadError` through, and any other load error still
+     gives an empty list (`server/registry-stop.ts:62-70`,
+     `server/store.ts:291-294`).
+   - Two kinds of stop (`server/registry-stop.ts:19-41`): exit 74, "try
+     again" (busy, read only, no space, unexpected), and exit 78, "a
+     person must choose" (`records_unreadable`, `db_missing`,
+     `db_damaged`, `db_newer_version`, `db_not_flipped`,
+     `missing_active_thread`, `newer_record`, `newer_generation`). An
+     unexpected error on three starts in a row exits 78.
+   - Each stop writes `registry-stop.json`, atomic, mode 0600
+     (`server/registry-stop.ts:120-122`). The same stop keeps its record
+     and id, so a loop of restarts writes nothing new (`:127-151`).
+   - The five choices are `put-back`, `restore-copy`, `before-rows`,
+     `take-inline` and `keep-rows` (`server/registry-stop.ts:23`). A
+     choice is applied only against the stop id that offers it, is marked
+     as started first, and is cleared last
+     (`server/registry-recovery.ts:250-278`). A choice moves files aside
+     as `<name>.aside-<ms>` and never deletes them
+     (`server/registry-aside.ts:17-50`). Nothing prunes these copies.
+   - **A stop record that cannot be read is written over.**
+     `readRegistryStop` gives `null` for a file that does not parse or has
+     an unknown reason (`server/registry-stop.ts:94-117`). The next stop
+     then writes a new record over it (`:127-151`). If the damaged record
+     held a started choice, the next start does not finish it
+     (`server/registry-recovery.ts:292-294`).
+7. **The desktop sends one choice in the environment** (`eaf93fb281`, new
+   file `server/registry-recovery-env.ts`, 53 lines).
+   - `OMB_REGISTRY_RECOVERY=<choice>:<stop id>` is read and removed from
+     `process.env` when the module loads (`:13-19`), so no child process
+     gets it. It is applied once, before the store opens
+     (`:49-53`, `server/registry-start.ts:46`), and only when the id is the
+     id of the stop on disk and the stop offers the choice (`:29-32`).
+   - A choice that fails is written into the record as `failed`, for the
+     page (`server/registry-recovery-env.ts:40-43`,
+     `server/registry-stop.ts:88-89`).
+8. **The doctor has a choice of a person** (`fc7eb31a5b`).
+   - `<cli> doctor --data --recover registry-<choice>` applies only that
+     choice, under the lease of the folder (`server/doctor/command.ts`,
+     `server/doctor/checks/registry-stop.ts:57-65`). With `--recover`, no
+     safe fix runs.
+   - The doctor has 11 checks now: `registryStopCheck` comes after
+     `registryDbCheck` (`server/doctor/run.ts:27`). Section 3.5 lists
+     the older checks.
+9. **Service units do not restart a stop that needs a person.**
+   - The systemd units have `RestartPreventExitStatus=78`
+     (`server/service-unit.ts:55`, `server/fleet.ts:166`,
+     `deploy/podman/install.sh:506`,
+     `electron/server-install-plan.mjs:447`).
+   - **The macOS unit has no such rule.** On `darwin`, the service is a
+     launchd plist (`server/service-cli.ts:90`) with `KeepAlive` true
+     (`server/service-unit.ts:100-101`). So launchd starts a stopped
+     server again and again. Each start finds the same record and writes
+     nothing new, but the loop continues.
+   - The workspace backup leaves out `registry-stop.json`
+     (`server/workspace-backup-policy.ts:56`) and the files `*.aside-*`
+     and `*.placing-*` (`:62`).
+10. **The lines of `server/index.ts` moved.** The anchors of point 11 of
+    the section "Changes up to `551b3a887f`", at `3597bf62b6`:
+
+    | Text | At `551b3a887f` | At `3597bf62b6` |
+    |---|---|---|
+    | `dataFormatAtStart("check", ...)` | `:658` | `:663` |
+    | the data-folder lease | `:660` | `:665` |
+    | `dataFormatAtStart("stamp", ...)`, `doctorAtStart` | `:670` | `:675` |
+    | `const cfg = loadConfig()` | `:776` | `:780` |
+    | `await registry.load(providerConfigs(), ...)` | `:1395` | `:1399` |
+    | `function threadBusy` | `:2177` | `:2184` |
+    | `function botAtThreadCapacity` | `:2186` | `:2193` |
+    | `function canAdmitDirectTurn` | `:2196` | `:2203` |
+    | the data tools of a turn (`dataEngine.installed()`) | `:2369` | `:2377` |
+    | `async function refreshUnsetModelSelections` | `:2481` | `:2489` |
+    | `const testedAi = createTestedAi` | `:2726` | `:2734` |
+    | `const store = new Store(` | `:2731` | `:2739`, now `openStoreOrStop(DATA_DIR, () => new Store(` |
+    | `testedAi.seed(` (the line with `store.needsSeed()`) | `:2810` | `:2821` |
+    | `const handedLines` | `:3843` | `:3854` |
+    | `function startTurn` (`batchSaves`) | `:7386` | `:7376` |
+    | `... is unavailable — pick another model` | `:7488` | `:7478` |
+    | "The backup AI is unavailable." | `:8423` | `:8412` |
+    | `` `${bot.name}'s model is unavailable` `` | `:9499` | `:9495` |
+    | `persistProviderInstance` | `:11737-11749` | `:11717-11729` (`replaceInstances: true` at `:11719`) |
+    | `changedInstanceIds` in the reload of instances | `:11771` | `:11751` |
+    | the maintenance flush: `closeMessageDb(); closeThreadRows()` | `:11873` | `:11853` |
+    | the attachment-name wait (`attachmentNamesReady()`) | `:12560` | `:12546` |
+    | the data tools list (`isDataToolsList`) | `:12967` | `:12924` |
+    | `GET /api/internal/session-search` | `:13337` | `:13294` |
+    | `startThreadRows()` at the listen line | `:14782` | `:14755` |
+    | the stop: `flushLaterSaves(); closeMessageDb(); closeThreadRows()` | `:14898` | `:14871` |
+
+    The file-size ratchet of the two releases: `server/index.ts` goes from
+    14,915 to 14,888 lines, and `server/store.ts` from 2,246 to 2,240
+    (`scripts/testing/file-size-ratchet.test.ts:19`, `:22`).
+11. **Files of other commits in the data folder** (notes of batch 26,
+    checked at `3597bf62b6`).
+    - `cloud-limits.json`: `{ v: 1, turnCap? }`, atomic, mode 0600
+      (`server/host/cloud-turn-cap.ts:288`). It is read only when `v` is
+      1, else the default applies (`:235-242`). The workspace backup leaves
+      it out (`server/workspace-backup.ts:43`).
+    - `prepared-threads.json`: the blank conversations made ahead
+      (`server/index.ts:1659`). Mode 0600, not durable, and a failed write
+      is ignored (`server/prepared-threads.ts:28-31`). A thread that is
+      being removed counts as "unlisted" (`:32`, `:41-44`, `:59-62`).
+    - The runtime store keeps one prepared statement for each shape of the
+      `all` query (`server/runtime/store.ts:249-252`, used at `:346`).
+12. Section 5 of `changelog.md`:
+    - "State lost at a restart or a crash": a batched save that fails
+      (point 5). The rows commit with `synchronous = FULL`, so a commit
+      that returned is kept.
+    - "A file written over after a failed read": `registry-stop.json`
+      (point 6).
+    - "One slow or stuck part blocks all the others": the one more full
+      parse at each start (point 3). The open of a flipped database waits
+      on the event loop: up to 12 tries of 250 ms each with a pause of
+      250 ms between them (point 5). This is not only at the first start.
+      The maintenance flush closes the database (`server/index.ts:11853`,
+      `server/registry-dual.ts:331-334`), and `close()` first runs the
+      whole pass in the same call (`server/registry-flipped.ts:593`). The
+      next save opens the database again through the same path, with the
+      `quick_check` and the waits (`server/registry-flipped.ts:91-94`).
+      The first open also counts the transcripts with no row by `SELECT
+      DISTINCT thread_id FROM messages` (`server/registry-flipped-io.ts:238-255`,
+      called at `server/registry-flipped.ts:113`).
+    - "Process control on Windows": the folder sync after a rename is not
+      done on Windows (`server/registry-flipped-io.ts:196-203`,
+      `server/registry-generation.ts:64-67`). The hash history covers a
+      rename that a power cut undid. The launchd loop of point 9 is on
+      macOS.
+    - "A secret or an access right in the wrong place": no secret is in
+      the new files. The stop record holds no data of a person
+      (`server/registry-stop.ts:8-10`). Only three fields of a permission
+      (`approvalMode`, `autoApprove`, `alwaysAllow`) make the write of
+      `registry.generation` synced (`server/registry-flipped-io.ts:29`,
+      `:206-219`). The other safety fields of a bot or a thread
+      (`server/bot-safety-digest.ts:7-15`), for example the `private` or
+      `shared` field of a thread, get a write that is not synced. The
+      deletion of an owner also makes it synced
+      (`server/registry-flipped.ts:405`). The rows themselves are synced. A
+      record change also renames `bots.json` with a folder sync, and the
+      record carries its generation. Evidence 3 still stops a restored
+      copy whose generation is below the last write of
+      `registry.generation` that reached the disk. So the gap is small: a
+      thread-only change, a power cut that loses the unsynced writes, and
+      then a restored copy of `registry.db` from inside that window of
+      lost writes. A new fact for P1534 of the plan.
+
+### From other readers of this group (batch 26)
+
+The lead checked each of these facts at `3597bf62b6`.
+
+- **The table `thread_purges` is in `messages.db`** (`2a11ff3dfe`). It
+  has the columns `thread_id`, `requested_at` and `attempts`
+  (`server/thread-purges.ts:14-21`). The message database makes it at
+  each open (`server/message-db.ts:104`) and does not change
+  `user_version`. Nothing writes or reads a row yet, and a delete still
+  removes the whole transcript in one transaction
+  (`server/thread-purges.ts:4-7`). An older release that opens the file
+  ignores the table. `threads.md` gives the list rule of that commit.
+- **The schema of the notification log moved** to
+  `server/message-db-notification-schema.ts:5` (`ensureNotificationLog`).
+  `server/message-db.ts:103` calls it. The table is the same.
+- **The change `thread.deleted` can name its bot** with the optional
+  field `botId` (`server/store.ts:132`). The field is absent for a room
+  thread and when the whole bot went.
+- **A flipped registry marks no clean stop at its close.**
+  `FlippedRegistry.close()` runs the owed whole pass, makes a passive
+  checkpoint and closes the database (`server/registry-flipped.ts:590-603`).
+  It does not call `markRegistryCleanStop`. The dual registry does
+  (`server/registry-dual.ts:162-169`). So the clean-stop count of
+  `registry-history.json` grows only on a folder that is not flipped.
+  The point "A backup marks a clean stop while the server runs" (section
+  "Changes up to `551b3a887f`") is true only for the dual registry.
 
 ## 2. Files read completely
 
@@ -1797,6 +2145,20 @@ lead checked the key claims against the code (section 2.3).
   795-870; `server/doctor/run.ts` 20-65, 150-160; `server/index.ts` 2371,
   12500-12510, 12914; `server/bot-visibility.ts` 355-395. The diffs of
   `c84d30bc90` and `8520873f20` were read for these files.
+
+Batch 26 (at `3597bf62b6`) read these files completely:
+`server/registry-flipped.ts` (604), `server/registry-flipped-io.ts` (255),
+`server/registry-flipped-load.ts` (218), `server/registry-flipped-open.ts`
+(169), `server/registry-flipped-plan.ts` (207),
+`server/registry-flipping.ts` (87), `server/registry-generation.ts` (68),
+`server/registry-recovery.ts` (313), `server/registry-aside.ts` (89),
+`server/registry-start.ts` (64), `server/registry-stop.ts` (196),
+`server/registry-recovery-env.ts` (53), `server/registry-state.ts` (136),
+`server/data-format.ts` (161), `server/bot-safety-digest.ts` (97) and
+`server/doctor/checks/registry-stop.ts` (67). It read only the diff of the
+other files of `fc7eb31a5b` and `eaf93fb281`, and of
+`docs/design/threads-in-sqlite.md`. It read only the names of the tests
+`server/registry-c2-*.test.ts`.
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -1863,7 +2225,10 @@ Earlier research files read `3aec210` and `d6660e2d7`. The subagents ran
    (`server/index.ts:666`).
 5. Workspace upkeep and the environment identifier (`server/index.ts:667-669`).
 6. `const cfg = loadConfig()` (`server/index.ts:771`).
-7. The main store: `new Store(...)` (`server/index.ts:2731-2737`).
+7. The main store: `new Store(...)` (`server/index.ts:2731-2737`). (changed
+   in v0.1.200: `openStoreOrStop(DATA_DIR, () => new Store(...))` at
+   `server/index.ts:2739`, which can stop the start; point 6 of the
+   section "Changes up to `3597bf62b6`".)
 8. The runtime: `createCoordinator({ dataDir: DATA_DIR, ... })`
    (`server/index.ts:3844`). This opens `runtime.db`.
 9. The seed: if the store has no bots, `testedAi.seed` makes a default bot
@@ -1918,7 +2283,9 @@ says this.
 ### 3.3 The stamp
 
 `stampDataFormat` (`server/data-format.ts:80-100`) runs after the lease and
-after a restore:
+after a restore. (changed in v0.1.200: after the stamp, a flipped folder can be
+given back to the JSON, or stamped with format 3; point 3 of the section
+"Changes up to `3597bf62b6`".)
 
 1. It reads the marker again, with the same rule for an unreadable marker
    (`:86`).
@@ -1976,7 +2343,9 @@ touched (`CONTRIBUTING.md:114-120`).
    `2bd09a761d`). See point 6 of the section "Changes up to `2bd09a761d`"
    (changed in v0.1.196).
 
-The first and only format change so far: Vault values up to 64 KiB. The
+The first format change: Vault values up to 64 KiB. (changed in v0.1.200:
+the second change began, `reads` 3 for a flipped folder; point 1 of the
+section "Changes up to `3597bf62b6`".) The
 limit depends on `DATA_FORMAT.writes >= 2`
 (`server/vault/value-limits.ts:4-8`). Commit `e3ea7e666` raised `reads` to
 2, and the release bot raised `writes` to 2 in 0.1.178.
@@ -2012,7 +2381,10 @@ by itself. None of the four is in the code:
 4. It writes `doctor-state.json` with mode 0600. If the write fails, it
    writes a log line, and the doctor runs again at the next start (`:68-72`).
 5. It never throws. An outer `catch` writes `[doctor] did not run: ...`
-   (`:74-77`). The doctor never stops the server. Only `data-format.ts` does
+   (`:74-77`). The doctor never stops the server. (changed in v0.1.200:
+   `openStoreOrStop` also ends a start, with exit 74 or 78, when a flipped
+   folder cannot load; point 6 of the section "Changes up to
+   `3597bf62b6`".) Only `data-format.ts` does
    (`server/doctor/start.ts:1-5`).
 6. (changed in v0.1.198) At `68e42e6e61` the function is at `start.ts:93-127`.
    When the server gives a `listening` hook, the `messages.db` check is
@@ -2022,7 +2394,9 @@ by itself. None of the four is in the code:
 
 `runDoctor` (`server/doctor/run.ts:78-163`):
 
-1. The checks, in order: data format, lease, folders, registry, temporary
+1. (changed in v0.1.200: an 11th check, `registry-stop`, comes after the
+   check of `registry.db`; point 8 of the section "Changes up to
+   `3597bf62b6`".) The checks, in order: data format, lease, folders, registry, temporary
    files, engine runs, `messages.db`, private file modes, settings file
    (`:23-25`). The registry check comes before the temporary files on
    purpose: a temporary file can be the only whole copy.
@@ -2063,6 +2437,10 @@ The `Store` constructor (`server/store.ts:280-550`):
 2. It reads `bots.json` with `JSON.parse` (`server/registry-store.ts:107-114`).
    A missing, empty or corrupt file throws. The store catches it, sets
    `bots = []` and keeps `botsLoaded = false` (`server/store.ts:296-301`).
+   (changed in v0.1.200: the two catches are now `rosterOrEmpty` at
+   `server/store.ts:291-294`, and in a flipped folder the load error is
+   thrown and stops the start; point 6 of the section "Changes up to
+   `3597bf62b6`".)
    Valid JSON that is not an array also gives `botsLoaded = false` (`:299`).
 3. It reads `groups.json` the same way, but with no "loaded" flag
    (`:303-307`).
@@ -2242,6 +2620,10 @@ acknowledgement" (`:97`).
 
 ### 3.9 The runtime store (`runtime.db`)
 
+(changed in v0.1.200: the store keeps one prepared statement for each
+shape of the `all` query, `server/runtime/store.ts:249-252`; point 11 of
+the section "Changes up to `3597bf62b6`".)
+
 `openRuntimeStore` (`server/runtime/store.ts:224-243`) opens
 `<data folder>/runtime.db` (`server/runtime-coordinator.ts:174`) (lines at
 `54a74441f`):
@@ -2409,7 +2791,7 @@ so they can race a running server.
 | File | Shape | Written by |
 |---|---|---|
 | `data-format.json` | `{ "format": 2, "writtenBy": "0.1.178", "writtenAt": "<ISO time>" }`, with two spaces of indent and a new line (`server/data-format.ts:17-23`, `:92`) | `stampDataFormat`, atomic, **with no mode**, so the umask applies (`:84`, `:92`) |
-| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.197", "writes": 2, "reads": 2 }` at `2bd09a761d` (changed in v0.1.197). It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version | `scripts/record-data-format.mjs` |
+| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.197", "writes": 2, "reads": 2 }` at `2bd09a761d` (changed in v0.1.197). It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version. (changed in v0.1.200: v0.1.201 records `reads` 3, and v0.1.200 has `reads` 3 in its code but 2 in its record; point 1 of the section "Changes up to `3597bf62b6`") | `scripts/record-data-format.mjs` |
 | `doctor-state.json` | `{ version, summary: { at, version, checked, fixed[], problems[] } }` (`server/doctor/start.ts:13-27`) | the doctor, mode 0600 |
 | `doctor-backups/<time>[-n]/manifest.json` | a list of `{ check, action, path, savedAs?, mode? }` (`server/doctor/backup.ts:18`, `:109-113`) | the doctor, folders 0700, files 0600 |
 | `thread-model-copies-cleared`, `asked-at-filled` | presence only (`server/store.ts:178-179`) | the main store, 0600 |
@@ -2425,8 +2807,10 @@ so they can race a running server.
 | `bots.json`, `groups.json` | JSON arrays | none | many field repairs, section 3.6 |
 | `messages.db` | SQLite, WAL | none (no `user_version`) | `ADD COLUMN`, `IF NOT EXISTS`, full-text rebuild, legacy JSON import |
 | `runtime.db` | SQLite, WAL | `version: 1` inside each row (`server/runtime/store.ts:86`) | `IF NOT EXISTS`, legacy JSON import |
-| `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`). Since 0.1.199: `user_version = 2`, a v1 file is upgraded by a drop of all rows, and a damaged file is moved aside to `registry.db.damaged-<ms>` (changed in v0.1.199, points 2 and 3 of the section "Changes up to `551b3a887f`") |
+| `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`). Since 0.1.199: `user_version = 2`, a v1 file is upgraded by a drop of all rows, and a damaged file is moved aside to `registry.db.damaged-<ms>` (changed in v0.1.199, points 2 and 3 of the section "Changes up to `551b3a887f`"). In a flipped folder (none yet): `user_version = 3`, the rows are the truth, nothing makes or removes the file, and a start that cannot load it stops (changed in v0.1.200, points 2, 5 and 6 of the section "Changes up to `3597bf62b6`") |
 | `events/<threadId>.ndjson` | one JSON event on each line | none | see `event-bus-fold.md` |
+| `registry-stop.json`, `registry.generation`, `*.aside-<ms>`, `*.unaccepted-<ms>` (new in v0.1.200, flipped folders only) | JSON, mode 0600; one padded line with a sum, mode 0600; renamed or copied files | none (`registry-stop.json` keeps only known reasons, `server/registry-stop.ts:99`) | none; nothing prunes the copies (points 5 and 6 of the section "Changes up to `3597bf62b6`") |
+| `cloud-limits.json`, `prepared-threads.json` (batch 26) | JSON, mode 0600 | `v: 1` for `cloud-limits.json` (`server/host/cloud-turn-cap.ts:235-242`) | an unreadable `cloud-limits.json` reads as none; a failed write of `prepared-threads.json` is ignored (point 11 of the section "Changes up to `3597bf62b6`") |
 | Other JSON stores | `server/command-allowlist.ts`, `server/fleet.ts` and others | `"version": 1`, and a higher one throws or loads empty (`CONTRIBUTING.md:183-188`) | not read |
 | `bot-link-commands.json`, `skills-library/usage.json`, `routines.json` (batch 23, lines at `68e42e6e61`) | JSON, mode 0600 | `v: 1` or `version: 1` (`server/bot-link/link-grants.ts:16`, `server/skill-usage.ts:17-20`) | a damaged `bot-link-commands.json` reads as no grants, and the next change writes over it. `usage.json` and `routines.json` refuse to write while they cannot be read (`server/skill-usage.ts:51`, `server/routines.ts:1493-1495`) |
 
@@ -2760,6 +3144,11 @@ Each point has a reason of one of these kinds:
 
 ## 9. Not verified
 
+- (batch 26) The bodies of the tests `server/registry-c2-*.test.ts` were
+  not read, only their names. The design document was read only in the
+  diff of `fc7eb31a5b` and `eaf93fb281`. Nobody ran a flipped folder, the
+  launchd loop of point 9 or the wait of the open of point 12 of the
+  section "Changes up to `3597bf62b6`".
 - The default `busy_timeout` of `node:sqlite`, and the SQLite version in the
   Node of the reference. Since v0.1.190 each of the three databases sets its
   own `busy_timeout`, so the default no longer applies to them.

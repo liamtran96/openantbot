@@ -15,7 +15,11 @@ commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22
 to `741b0e8684` (after v0.1.198)" (P1676 and a new fact for P87). Updated on
 2026-12-08 to commit `551b3a887f` (after the tag v0.1.199), batch 25: see
 "New proposals from the update to `551b3a887f` (v0.1.199 and after)" (P1744
-and new facts for P26, P87 and P89). The steps, the pull requests
+and new facts for P26, P87 and P89). Updated on 2026-12-12 to commit
+`3597bf62b6` (the release v0.1.201; v0.1.200 is in the range), batch 26:
+see "New proposals and facts from the update to `3597bf62b6` (v0.1.200
+and v0.1.201)" (P1857, P1858 and new facts for P26, P87, P89 and P1744).
+The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -381,8 +385,8 @@ Each line of the reference here is at `741b0e8684`.
 The source is the section "Changes up to `551b3a887f` (v0.1.199 and
 after)" of
 [`../research/features/composition-root.md`](../research/features/composition-root.md).
-Each line of the reference here is at `551b3a887f`. The agent numbered
-the new proposal P1744. The main session gives the P-number.
+Each line of the reference here is at `551b3a887f`. The new
+proposal: P1744.
 
 - **P1744 (step 7, with P87). A pause of a store for maintenance is a
   different call from its final close. Only the stop of the root marks
@@ -457,3 +461,101 @@ the new proposal P1744. The main session gives the P-number.
   (`server/index.ts:14782`). The rows start 5 s later on a timer
   (`server/registry-dual.ts:303`, `:307`). Both are work that waits for
   the listener, as the doctor does at `:670`.
+
+## New proposals and facts from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The source is the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md)
+and of
+[`../research/features/headless-server.md`](../research/features/headless-server.md)
+(item 1). Each line of the reference here is at `3597bf62b6`. The agent
+new proposals are P1857 and P1858.
+
+- **P1857 (step 4, with P88 and P505). A busy machine can make the wait
+  for "down" longer, but it does not set the count back to 0.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a status check of an engine that does
+    not finish is taken as "down" only after 3 such checks in a row on a
+    calm machine (`server/harness/probe-hold.ts:16`,
+    `server/harness/registry.ts:629`). Until then the engine keeps its
+    last status (`:637-640`). `57feef2329` sets the count to 0 after each
+    check that ran while the machine was pressed (`:610`, `:619`, `:628`),
+    and adds low memory to "pressed": free memory under 320 MB or 10 % of
+    the total (`server/machine-pressure.ts:65-66`,
+    `server/engine-memory.ts:31`). This applies on Linux when the memory
+    gate is on (`server/machine-pressure.ts:53`). So while the free memory
+    stays low, an engine that never answers is never taken as down by
+    the status check, and
+    the window shows it as available. This is the status check only;
+    whether a failed turn marks the engine down by another path was not
+    read. This is from reading the code, not run. The test of the commit
+    covers one pressed check between calm ones
+    (`server/harness/registry-probe-hold.test.ts:183`), not a
+    long time of pressure. An older test states "on a pressed machine it
+    is never taken as broken" as the rule (`:143`); the new part is that
+    low memory, which can last, now counts as pressed. The release problem: "One slow or stuck part
+    blocks all the others" (v0.1.114, v0.1.177).
+  - What:
+    1. A check that does not finish on a busy machine does not count, but
+       it does not set the count to 0 either.
+    2. A limit of time stops the hold: after a fixed time with no answer
+       (for example 5 minutes), the engine shows "not answering", even on
+       a busy machine. The window says that the machine is busy.
+    3. A test with a fake clock and a fake pressure that stays on checks
+       that the engine leaves "available" at the limit.
+  - Why: pressure is a reason to wait longer, not a reason to wait for
+    ever.
+- **P1858 (step 7, with P26). A test changes a time of the root through
+  the typed config of the root, not by a rewrite of `index.ts`.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a loader hook replaces exact texts of
+    `server/index.ts` for a test: `const SCREEN_POLL_MS = 6000;`
+    (`server/index.ts:7272`) and a 6 s timer that must be there exactly
+    two times (`:4990`, `:10245`). It throws when a count changes
+    (`server/testing/group-local-vm-hooks.mjs:120-128`). The file is at
+    its line cap (14,888 lines,
+    `scripts/testing/file-size-ratchet.test.ts:19`), so commits fold
+    lines, and a fold that touches one of these texts breaks the hook.
+    The release problem: "Tests that fail by chance, and a red main
+    branch" (v0.1.77, v0.1.99).
+  - What: each time that the root uses is a field of one `RootTimings`
+    struct with the product values as its default. `bot-cli` builds it
+    and gives it to the parts. An end-to-end test gives short values
+    through the test config of P1745 (in
+    [`environments-and-flags.md`](environments-and-flags.md)). No test
+    reads or changes the source of the root.
+  - Why: a type cannot go out of step with the code, and the test checks
+    the same root that a person runs.
+
+### New facts for proposals that exist
+
+- **P26 (the root):** `server/index.ts` is 14,888 lines, 27 fewer than
+  at `551b3a887f`, and the cap of the ratchet is the same number
+  (`scripts/testing/file-size-ratchet.test.ts:19`). The route ratchet
+  still allows 73 and 8 (`scripts/testing/index-route-ratchet.test.ts:11-12`).
+  The root gives one new late-bound value to a route module:
+  `streamCursor` (`server/index.ts:11906`, `server/routes/threads.ts:83`).
+- **P26:** two limits of background jobs are module values that read the
+  environment when the module loads (`server/job-slots.ts:94-98`), and
+  four modules import them. Our root gives the job queue its limits as
+  constructor arguments.
+- **P87 (one shutdown):** the order did not change. The anchors are now
+  `createGracefulShutdown({` at `server/index.ts:14812`,
+  `closeThreadRows()` at `:14871`, `markEngineRunClean()` at `:14873`,
+  `bus.flushWithin(1_000)` at `:14877`, the signal handlers at `:14887`
+  and the crash guard at `:14888`. The SIGHUP install is at `:12162`.
+  The last catch that P1676 cites is at `:14665-14671`.
+- **P89 (build all parts before the first command):** the listen line
+  is at `server/index.ts:14755` and the doctor at `:675`.
+- **P1744 (a pause of a store is not its close):** the backup flush
+  calls `closeThreadRows()` at `server/index.ts:11853`, and the stop at
+  `:14871`. The problem holds for the shadow registry: its `close()`
+  still marks a clean stop (`server/registry-dual.ts:162-169`), and the
+  backup path calls the same close. `fc7eb31a5b` adds a second registry
+  for a flipped folder, and `closeThreadRows()` closes it too
+  (`server/registry-dual.ts:330-334`). Its `close()` lets go of the
+  database and writes no clean-stop mark
+  (`server/registry-flipped.ts:590-603`). So the two registries of one
+  store have two meanings of "close". This supports P1744: a pause and a
+  final close are two calls.

@@ -8,6 +8,13 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201;
+  v0.1.200 is in the range), for batch 26. The section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" has the machine pressure of the
+  engine checks, the stream cursor of the first list of bots, the job
+  slots, the MCP frame read, the exit codes 74 and 78 of the service
+  unit, the notes of batches 25 and 26 and the lines that moved, with
+  lines at `3597bf62b6`.
 - Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after
   the tag v0.1.199), for batch 25. The section "Changes up to
   `551b3a887f` (v0.1.199 and after)" has the port record for the MCP
@@ -2052,6 +2059,217 @@ The older cites of section 3 (at `238f2c67e`) are not mapped here. Section
 | State lost at a restart or a crash | A stale record after a kill. The reader checks the pid and the health first | `server/listen-url.ts:32`, `:43-46` |
 | One slow or stuck part blocks all the others | Each Cloud health report reads the thread-rows layout with `folderState`, which parses all of `bots.json` and `groups.json` synchronously, and it reads `registry-history.json` (`13808e49bb`). [`store-and-data-format.md`](store-and-data-format.md) has the layout and the history | `server/registry-dual.ts:338-342`, `server/registry-state.ts:104-106` (it calls `inspectRegistryFiles`, `:66-100`), `server/cloud-health.ts:372` |
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the backend commits of the range
+`551b3a887f..3597bf62b6` that this worktree owns. `3597bf62b6` is the
+release v0.1.201 (2026-12-10). The release v0.1.200 (`a475ee0999`) is in
+the range. Each line number in this section is at `3597bf62b6`.
+`server/index.ts` is read only in ranges. The commits read are
+`57feef2329`, `048a7c9ca9`, the backend part of `a884cb77c3`, and the
+files that are not tests of `181d94661c` and `01a2d76d22`. Two commits of
+other worktrees change lines that this file cites: `fc7eb31a5b` (the
+service unit, item 5) and `3e5879251c` (the stream cursor, item 2).
+
+The CLI client, `serve`, the container launcher, the reload and the relay
+do not change: `git diff --stat 551b3a887f 3597bf62b6` is empty for
+`server/cli.ts`, `server/server-launcher.ts`, `server/service-cli.ts`,
+`server/config-reload.ts`, `server/listen-url.ts`,
+`server/restart-hold.ts`, `server/restart.ts`,
+`server/graceful-shutdown.ts`, `server/crash-guard.ts`,
+`server/sse-fanout.ts`, `server/routes/event-feed.ts`,
+`server/routes/jobs.ts`, `server/job-view.ts`, `scripts/mcp-base-url.ts`
+and `relay/`. In `server/headless/` only `args.ts` and `main.ts` change
+(item 5.4).
+
+### 1. A busy machine keeps the last status of an engine (`57feef2329`)
+
+1. **Low memory now counts as "pressed".** `why()` of the machine
+   pressure gives "low memory N MB available" when the free memory is
+   less than `memoryFloor` of the total (`server/machine-pressure.ts:65-66`).
+   The floor is 320 MB or 10 % of the total, the larger of the two
+   (`server/engine-memory.ts:31`). This check comes after the memory
+   stall and before the CPU checks. Before, only a memory stall of 5 % or
+   more counted for memory.
+2. **Where it applies.** The pressure is on only on Linux, and only when
+   the memory gate of the engines is on (`server/machine-pressure.ts:53`,
+   `server/engine-memory.ts:888`). That is a Cloud home or a self-hosted
+   Linux server. The desktop app, macOS and Windows never read as
+   pressed (`server/machine-pressure.ts:1-4`).
+3. **A read is "pressed" when the machine was pressed at its start or at
+   its end.** The registry reads the pressure before the status check
+   and again after it (`server/harness/registry.ts:610`, `:619`).
+4. **A pressed read sets the count of calm failures to 0.** A status
+   check that does not finish counts as an answer ("down") only after 3
+   such checks in a row on a calm machine (`CALM_FAILURES_BELIEVED` is 3,
+   `server/harness/probe-hold.ts:16`; used at
+   `server/harness/registry.ts:628-629`). Before this commit, a pressed
+   read kept the count. Now it sets the count to 0
+   (`:628`). An inconclusive read that is not believed keeps the last
+   status of the engine and tries again later (`:637-640`, `:648-649`).
+   Tests: `server/harness/registry-probe-hold.test.ts:161`, `:183`. An
+   older test states the rule on purpose: "on a pressed machine it is
+   never taken as broken" (`:143`, from `e446cca7de`, before the range).
+5. **Effect (from reading the code, not run).** While the free memory
+   stays under the floor, each read is pressed, so the count stays at 0.
+   Then an engine whose check never finishes is never taken as down by
+   the status check. It
+   keeps its last status ("available") for as long as the low memory
+   lasts. A new turn on that engine then goes to an engine that does not
+   answer. What is new is that low memory, which can last a long time,
+   now counts as pressed. This is the theme "One slow or stuck part
+   blocks all the others" of section 5 of `changelog.md`.
+
+### 2. The first list of bots gives the cursor of the event stream (`a884cb77c3`)
+
+1. `GET /api/bots` now gives `cursor`: the cursor of the live event
+   stream at the time of the snapshot (`server/routes/threads.ts:83`,
+   `:132-134`; wire type
+   `packages/phone-protocol/src/responses.ts:107-109`). The root gives it
+   as `streamCursor: () => \`${STREAM_ID}:${lastSeq}\``
+   (`server/index.ts:11906`). The read of the cursor and the snapshot are
+   in one synchronous pass, so no frame can come between them.
+2. A page opens `/api/events` with that cursor as `since`. The server
+   replays the frames after it, or answers `resumed: false`
+   (`server/index.ts:14353-14356`). Then the page reads a new snapshot.
+   `STREAM_ID` is random for each process (`server/index.ts:4650`), so
+   after a restart the cursor gives `resumed: false`.
+3. The parse of a cursor and of the heartbeat moved out of
+   `server/index.ts` into `server/host/event-stream-cursor.ts`
+   (`3e5879251c`, another worktree). `streamCursorSeq` gives null for a
+   cursor of another run (`:3-12`). `streamHeartbeatMs` gives the value of
+   `OMB_SSE_HEARTBEAT_MS` when it is a positive number, else 15 s
+   (`:14-18`; called at `server/index.ts:4651`).
+4. **For the CLI.** `events` does not use the new field. Section 3.17
+   holds: after a restart the old cursor gives `resumed: false`, and the
+   CLI prints it and does not warn.
+5. Test: `server/first-snapshot-cursor.e2e.test.ts`. The window part of
+   the commit (`src/`) was not read.
+
+### 3. A cancelled job does not start after it gets a slot (`048a7c9ca9`)
+
+`createJobSlots` runs background engine jobs (titles, memory upkeep,
+skill review, warm summaries) and the git work of checkpoints, with a
+limit for each kind (`server/job-slots.ts:94-98`). A job that waited and
+then got a slot started even when its signal was aborted in that time.
+Now `run` checks the signal after the slot and before the job
+(`server/job-slots.ts:75`). The `finally` still frees the slot. Tests:
+`server/job-slots.test.ts:74-105`. This closes one case of "The same work
+done two times, or lost": work that runs after a stop.
+
+### 4. A large MCP frame no longer holds the event loop (`181d94661c`)
+
+The MCP stdio client of the chat drivers now counts only the bytes of a
+chunk that has no line end, and checks the frame limit
+(`server/drivers/chat-mcp-tools.ts`, `onData`, `bufferBytes`). Before, it
+measured the whole buffer again for each chunk. The commit says that this
+took "seconds of this thread for one big screenshot". This is the theme
+"One slow or stuck part blocks all the others". The rest of the two test
+commits (`181d94661c`, `01a2d76d22`) changes tests and fixtures only. The
+test switches are in
+[`environments-and-flags.md`](environments-and-flags.md).
+
+### 5. Facts of other commits on lines that this file cites
+
+1. **The systemd unit does not restart exit 78** (`fc7eb31a5b`). The unit
+   now has `RestartPreventExitStatus=78` after `Restart=always`
+   (`server/service-unit.ts:53-56`). Exit 78 (`REGISTRY_STOP_EXIT_CODE`)
+   means that the thread rows cannot load and a person must choose a
+   recovery (`server/registry-stop.ts:18-19`). Exit 74
+   (`REGISTRY_RETRY_EXIT_CODE`) means "start again" (`:20-21`). An
+   unexpected error on 3 starts in a row gives 78 (`:36-41`). This
+   corrects section 3.10, item 2.
+2. **The other launchers do not know 74 and 78.** The launchd plist still
+   has `KeepAlive` true with no exit rule (`server/service-unit.ts:100`).
+   So launchd starts a server that stopped with 78 again (from reading
+   the code). `server/restart.ts` has no diff in the range. It starts
+   again only on 75 and the crash codes, so `serve` and
+   `server/server-launcher.ts` end on 74 and on 78
+   (`server/restart.ts:20-23`). Both give the exit code of the server to
+   their caller: `serve` returns it (`server/cli.ts:779`, `:901`) and
+   `server/openmausbot.ts:7` exits with it; the launcher sets
+   `process.exitCode` (`server/server-launcher.ts:74`). So the systemd
+   unit sees 78, and under that unit `serve` ends with 74 and the unit
+   starts it again after 3 s. Which launcher the container image runs
+   was not read.
+3. **The owner default of loopback trust** is now
+   `server/request-auth.ts:135` (`:126` at `68e42e6e61`). The rule did
+   not change: a self-hosted server with no `OMB_LOOPBACK_TRUST` trusts a
+   loopback caller as the owner.
+4. **`doctor --data --recover CHOICE`** is a new option. It applies one
+   recovery choice for a start that stopped on its thread rows
+   (`server/headless/args.ts:101`, `server/headless/main.ts:31-39`). The
+   help says that the choice moves the old data aside and never deletes
+   it. The item "the thread rows at start and stop", item 4, cites
+   `main.ts:31-34`. [`store-and-data-format.md`](store-and-data-format.md)
+   owns the recovery.
+
+### 6. Notes of batches 25 and 26
+
+1. **The container install with `--local-vm`** (note of batch 25). The
+   install script for Podman checks three things before it changes
+   anything: an x86-64 machine, no SELinux, and an image that knows
+   `OMB_LOCAL_VM_PATH_MAP` (`deploy/podman/install.sh:336-341`). A run
+   that put a new Podman client in place and stopped before the restart
+   leaves a marker file, so the next run restarts the server
+   (`:348-350`, `:382`). With no flag, a new run keeps what the unit
+   does now (`:141-143`). `--no-local-vm` leaves the desktops that the
+   server started, and says so (`:409-415`).
+2. **Two rules for an IPv6 /64** (note of batch 25). The TypeScript relay
+   cuts the zone suffix and reads an embedded IPv4 form before it takes
+   the /64 (`relay/src/limits.ts:20-35`). The broker of the connected
+   apps does not: an address with a zone or an embedded IPv4 tail is
+   used as it is (`cloudflare/composio-broker/src/common.ts:82-92`). The
+   Rust relay is item 9 of the section "Changes up to `26a102f16`: the
+   Rust relay binary". The broker is not in this file.
+3. **The Cloud health report has `turnCap`** (note of batch 26), next to
+   `threadRows` (`server/cloud-health.ts:279`, `:370`, `:375`). A failure
+   gives null.
+4. Refused: the access of members to the Local VM routes of each bot
+   (note of batch 26). [`security-model.md`](security-model.md) owns the
+   access rows. Refused: the owner of the announcements feed. No section
+   of this file reads it.
+5. Already present: `listen-url.json` (section "Changes up to
+   `551b3a887f`", item 1), the thread-rows layout in the health report
+   (same section, part 7) and the SIGHUP reload (section "Changes up to
+   `741b0e8684`", item 1).
+
+### 7. Lines that moved
+
+`server/index.ts` has 14,888 lines (14,915 at `551b3a887f`). The cap of
+the ratchet is the same number (`scripts/testing/file-size-ratchet.test.ts:19`).
+Each line below was found again by its text.
+
+| Cite | At `3597bf62b6` |
+|---|---|
+| `server/index.ts:14782` (the listen line, at `551b3a887f`) | `:14755` |
+| `server/index.ts:14914` (SIGINT and SIGTERM) | `:14887` |
+| `server/index.ts:14692-14698` (the last catch) | `:14665-14671` |
+| `server/index.ts:12181` (SIGHUP install) | `:12162` |
+| `server/index.ts:12578` (`dispatchRoutes`) | `:12564` |
+| `server/index.ts:12342-12396` (the three route modules) | `:12325-12361` |
+| `server/index.ts:671` (the count of work of the restart hold) | `:676` |
+| `server/index.ts:14775-14776` (the power check) | `:14748-14749` |
+| `server/index.ts:7433` (`restartHold.assertTurns()` in `beginTurn`) | `:7423` |
+| `server/index.ts:4646-4650` (the heartbeat, at `b73c43d5e`) | `:4651`, with the parse in `server/host/event-stream-cursor.ts:14-18` |
+| `server/index.ts:4660-4680` (the stream id, at `238f2c67e`) | `:4650-4658` |
+| `server/service-unit.ts:53`, `:54` (`Restart=always`, `RestartSec=3`) | `:53`, `:56` |
+| `server/request-auth.ts:126` (the owner default, at `68e42e6e61`) | `:135` |
+| `server/headless/main.ts:37-42` (the help of `login`, 30 days) | `:40-45` |
+| `server/index.ts:7075`, `:7092-7093` (the send refusal) | `:7065`, `:7082-7083` |
+| `server/index.ts:7059`, `:7121`, `:7145` (`at: queued.queuedAt`) | `:7049`, `:7111`, `:7135` |
+
+### 8. Problems of section 5 of `changelog.md`
+
+| Problem | In this range | Where |
+|---|---|---|
+| One slow or stuck part blocks all the others | Better: a large MCP frame no longer rescans the buffer. Worse: on a pressed machine an engine that never answers keeps "available" | `server/drivers/chat-mcp-tools.ts` (`onData`), `server/harness/registry.ts:628` |
+| The same work done two times, or lost | Better: an aborted job does not start after its slot | `server/job-slots.ts:75` |
+| State lost at a restart or a crash | A cursor of another run gives `resumed: false` and a new snapshot | `server/host/event-stream-cursor.ts:3-12` |
+| Process control on Windows | Not seen. The machine pressure is never on for Windows | `server/machine-pressure.ts:53` |
+| A file written over after a failed read | Not seen in these commits | none |
+| A secret or an access right in the wrong place | No change of the loopback trust | `server/request-auth.ts:135` |
+
 ## 2. Files read completely
 
 Eight subagents read these files. Each one wrote its report to
@@ -2736,7 +2954,9 @@ This defect is new in this file. The lead checked each line.
      exit 2 (a bad option).
    - a clean exit 0.
 2. The unit sets no `StartLimitBurst`, no `RestartPreventExitStatus` and no
-   `SuccessExitStatus`. The plist has no `ThrottleInterval` and no
+   `SuccessExitStatus`. (Corrected at `3597bf62b6`: the unit now has
+   `RestartPreventExitStatus=78`, see "Changes up to `3597bf62b6`", item
+   5.1.) The plist has no `ThrottleInterval` and no
    `KeepAlive` dictionary. So the unit adds no limit of its own to a crash
    loop or to a bad option. If the default start limit of systemd, or the
    throttle of launchd, ends the loop is not verified (section 9, item 2).
@@ -3066,7 +3286,9 @@ section adds the client side and the limits.
 1. It reads the event stream of the server, `GET
    /api/events?screens=off|on&since=CURSOR` (`server/headless/events.ts:89-122`).
    A cursor is `STREAMID:SEQ`. The stream id changes at each restart of the
-   server (`server/index.ts:4660-4680`). event-bus-fold.md has the server
+   server (`server/index.ts:4660-4680`; `:4650-4658` at `3597bf62b6`,
+   where the first list of bots also gives a cursor: see "Changes up to
+   `3597bf62b6`", item 2). event-bus-fold.md has the server
    side. The CLI sends no upgrade, so it stays on SSE. A direct browser now
    uses a WebSocket on the same path (section "Changes up to `54a74441f`",
    item 4; changed in v0.1.190).
@@ -3279,6 +3501,7 @@ The server and the classic commands (`server/cli.ts`, `server/restart.ts`):
 | 70 | a crash (`CRASH_EXIT_CODE`) | `server/restart.ts:5` |
 | 75 | the server asks for a new start (`RESTART_EXIT_CODE`) | `server/restart.ts:2` |
 | 130 | the start or the setup was cancelled | `server/cli.ts:768`, `:940`, `:970` |
+| 74, 78 | since `fc7eb31a5b`: the thread rows cannot load. 74: start again; 78: a person must choose (see "Changes up to `3597bf62b6`", item 5.1) | `server/registry-stop.ts:18-21` at `3597bf62b6` |
 
 The headless verbs (`server/headless/args.ts:6-23`). **Four numbers have
 two meanings each:**

@@ -274,3 +274,41 @@ proposal.
   creation key to `registry.db` (`server/registry-db.ts:54-57`), but
   nothing reads them before stage (c2), so no lookup of a thread uses them
   yet.
+
+## New proposals and facts from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". No code of the message search
+changed. Each line of the reference here is at `3597bf62b6`.
+
+- **P1869 (step 11, with P1874 of `threads.md`). The title search of a thread
+  list is apart from the message search.** Follow the reference of
+  v0.1.200: `GET /api/bots/:id/threads?q=<text>` finds the threads of one
+  bot whose title, as the viewer sees it, holds the text, with no case
+  difference. `%` and `_` are plain characters. With no `state`, the
+  search looks in the open, settled and archived lists at once. Run
+  threads are in no list, so it never finds them. It never reads the
+  message text and does not use the full-text index.
+  - Kind: follows the reference.
+  - Source: `server/thread-paging.ts:119`, `:123`, `:125`;
+    `server/routes/thread-pages.ts:45`, `:72-79`; tests
+    `server/thread-paging.test.ts:151`, `:156`.
+  - What: in `bot-core`, the list query of the threads takes an optional
+    title filter. In SQL, use `instr(lower(title), lower(?))`, or `LIKE`
+    with an `ESCAPE` character, so that `%` and `_` stay plain. A test
+    searches for `%` and `_`.
+  - Why: the two searches answer two questions. The title search finds a
+    thread in a long list. The message search (`messages_fts`) finds past
+    words.
+- **P532 (one rule for the words of the person and of the bot).** The
+  route `GET /api/internal/session-search` is now at
+  `server/index.ts:13294`, and its call of `recallMessages` at `:13324`.
+  `recallTerms` is now built on `recallWords`, with the same limits of 16
+  words and 24 bigrams (`server/message-db.ts:745`, `:762`; changed by
+  `40a8fdb3ae`, memory recall). `recallMessages` is at `:810`. The facts
+  do not change.
+- **P1475 (a thread by its key).** `threadBusy` is at
+  `server/index.ts:2184`, `botAtThreadCapacity` at `:2193` and
+  `unattendedDispatchState` at `:2211`. `server/thread-lookup.ts` and
+  `server/thread-bot-index.ts` have no commit in the range. The facts do
+  not change.

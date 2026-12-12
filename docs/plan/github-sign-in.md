@@ -10,7 +10,9 @@ tag v0.1.198, only for the notes of the batches 20 to 22 (section "Update
 to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-08 to commit `551b3a887f`
 (upstream main, after the release v0.1.199): the section "Update to
 `551b3a887f` (v0.1.199 and after)" adds P1746, new facts for P479 and
-P471, and the moved lines. The steps, the pull requests and the
+P471, and the moved lines. Updated on 2026-12-12 to commit `3597bf62b6`
+(the release v0.1.201): the section "Update to `3597bf62b6` (v0.1.200 and
+v0.1.201)" adds no proposal, two new facts and the moved lines. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -342,3 +344,36 @@ P-number.
   `server/index.ts:1896-1897`, the connector branch of
   `reconcileParkedNode` at `:1931-1937`, and `maybeResumeConnectors` at
   `:11304-11313`.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" of
+[`../research/features/github-sign-in.md`](../research/features/github-sign-in.md).
+No commit of the range from `551b3a887f` to `3597bf62b6` changes the
+sign-in, the git of a bot or the push guard. The check: `git log
+--no-merges --full-history 551b3a887f..3597bf62b6` on `server/github/`,
+`server/routes/github-sign-in.ts`, `server/vault-store.ts` and
+`server/host/connect-card-settle.ts` gives no commit. Each line number
+below is at `3597bf62b6`. This update adds no proposal.
+
+### New facts for proposals that exist
+
+- **The engine sandbox** (the token rule for a spawn): `c241ac559c` adds a
+  key that passes only into the spawn of its own engine
+  (`BOX_ENV_OWN_ENGINE_ONLY`, `server/bot-box/env.ts`). `GH_TOKEN` and
+  `GITHUB_TOKEN` of the server are still not on the allow-list. Our rule
+  that a spawn gets only the keys that its driver names is the same idea.
+- **The skill import:** it now takes a pasted `skills add` command line
+  (`server/skill-fetch.ts:194`, `6edbee7519`). The token of the import is
+  still `skillImportToken` (`:31`), with no change.
+
+### Lines that moved
+
+- P471: the composition `server/index.ts:12001` is `:11982`.
+- P479 and P1746: the curated apps of the settle, `server/index.ts:11435`,
+  are at `:11415`. `server/host/connect-card-settle.ts` has no change.
+- The parked work that the card answers: `connectionUpdateText` is at
+  `server/index.ts:1900-1901`, the connector branch of
+  `reconcileParkedNode` at `:1936-1942`, and `maybeResumeConnectors` at
+  `:11284-11293`.
+- The client routes of the sign-in: `server/request-auth.ts:607-609`.

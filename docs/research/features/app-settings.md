@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201): the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". No commit of the range changes the tool. It applies an old note of batch 25 (the custom image address), the paired phone of `372ee8c9fb` and the moved lines.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and after)". It reads `d7ece5d3b3`, `a0a5de52d4`, `74723688cc` and `e096d48b4c`, applies the notes of batch 24, and maps the cited lines of `server/index.ts`. Its line numbers are at `551b3a887f`.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)". It reads the commits `c678d30066`, `73f80c29d0` and `adbf675dcf`. Its line numbers are at `741b0e8684`.
@@ -128,6 +130,93 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6`. The releases
+v0.1.200 (bump `8d0fccd921`, 2026-12-09) and v0.1.201 (bump
+`cc4c43608d`, 2026-12-10) are in the range. Each line number in this
+section is at `3597bf62b6`. No commit of the range changes a file of
+`server/app-settings/`, `server/drivers/agents-app-settings-tool.ts`,
+`server/self-help.ts`, `server/self-doctor.ts`, `server/stored-config.ts`,
+`server/config-reload.ts`, `server/config.ts`, `server/config-backup.ts`,
+`server/decider/`, `shared/decider-timeouts.ts`, `server/routes/config.ts`,
+`server/routes/app-settings.ts`, `server/routes/undo.ts` or
+`server/busy-providers.ts` (`git log --no-merges --full-history
+551b3a887f..3597bf62b6` for each cited path). So the tool, its tiers,
+its entries and its Undo do not change.
+
+| Change | Commit | Where |
+|---|---|---|
+| A paired phone of the owner may add and change engines, with limits | `372ee8c9fb` (#9126) | `server/routes/instances.ts:104-116`, `:191`, `:256-259`, `:596-598` |
+| A skill that an MCP server serves always waits for the person | `abb4627265` | `server/direct-apply.ts:30-34`, `server/index.ts:13391` |
+| The place of the MCP link moves to "Import & export" | `959987995d` | `shared/settings-places.ts:78` |
+
+1. **A bot can still send the custom image key to an address that it
+   sets** (an old note of batch 25, checked again here).
+   1. The entry `ai.images` accepts `customUrl` in its schema
+      (`server/app-settings/registry-config.ts:77`). The entry has no own
+      tier, so `writable` gives it the tier "safe"
+      (`server/app-settings/registry.ts:153`). So a bot sets it in the
+      owner's turn with no card, as for each safe entry.
+   2. The custom image provider sends its request to
+      `${customImageUrl(cfg)}/images/generations` with the saved key
+      `imageGen.customApiKey` (`server/image-generation.ts:218-219`). The
+      key goes in `authorization: Bearer` (`:439`).
+   3. So a bot can move the custom image key to an address that it gives.
+      This is the case of a provider address of P290 and P899, for images.
+      The entry `ai.routing` keeps its custom address out of reach of a
+      bot (comment at `registry-config.ts:62`, the `omit` at `:63`), but
+      `ai.images` does not. The schema field came on 2026-11-13
+      (`2d5a53925f`). Derived from the code, not tested.
+2. **A paired phone may set engines** (`372ee8c9fb`, v0.1.200). This is
+   not the bot tool, but the same settings.
+   1. A paired device may add an engine with its key only at an `https`
+      address, or at a plain `http` address of this computer
+      (`phoneMayName`, `server/routes/instances.ts:116`, from
+      `keySafeUrl` of `server/provider-key-check.ts`). Custom headers, a
+      Claude configuration folder and an Ollama search on another host are
+      refused with fixed English text (`:106-112`, `:191`, `:256-259`,
+      `:387`).
+   2. On an engine that exists, a paired device may change only
+      `displayName` and `hidden` (`:596-598`).
+   3. The refusals are English only, with no `serverError.*` key.
+3. **The refusal that an account is in use.** The lines move again
+   (`372ee8c9fb`): `providerInUse` is at `server/routes/instances.ts:128-130`,
+   `inUseRefusal` at `:133-145`, the busy list at `:146`, the hide route
+   at `:618` and the remove route at `:712`. `inUseRefusal` still does
+   not read the busy turns (`:136-141`). So P1678 of the plan stays open.
+4. **An own learned skill.** `ownSkillWriteApplies` is no longer called at
+   the skill route. The route calls `skillImportApplies`
+   (`server/index.ts:13391`). That function returns "wait" for a skill
+   that an MCP server serves, at every level, Full access included, and
+   else gives the result of `ownSkillWriteApplies`
+   (`server/direct-apply.ts:30-34`). The rule of P1560 for a turn that the
+   owner did not drive does not change: an own learned skill still
+   applies in such a turn (`:24-28`).
+5. **Old notes checked again.** The note "the decider time limits are
+   auto-approved" (batch 25) is already in item 1 of the section "Changes
+   up to `551b3a887f`" (the tier safe). The time limit defaults (1,500 ms,
+   and 5,000 ms for Workers AI) belong to the decision model file. The
+   entry `bots.teammateSkills` is at `registry-config.ts:117-124`, with no
+   change.
+6. **Lines that moved in `server/index.ts`** (14,888 lines at
+   `3597bf62b6`). The table of item 7 of the section "Changes up to
+   `551b3a887f`" maps to these lines now:
+
+   | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|
+   | `:9287` (the Undo call), `:9249` (`undoAppliedChange`) | `:9282`, `:9244` |
+   | `:12188` (`createAppSettings`), `:12169` (opened) | `:12169`, `:12150` |
+   | `:11583` (`allPlaces`, `moveBetweenPlaces`) | `:11563` |
+   | `:13435` (`ownSkillWriteApplies`) | `:13391` (`skillImportApplies`) |
+   | `:1401` (`placesWorkTogether`) | `:1405` |
+   | `:12138` (card refusal of the Undo route), `:1049` (`cardAnswerRefusal`) | `:12119`, `:1053` |
+   | internal gate `:12740`, `:12744`, `:12775`, `:12786`, `:12794`, `:14114` | `:12697`, `:12701`, `:12732`, `:12743`, `:12751`, `:14080` |
+
+7. **Problems of section 5 of `changelog.md`.** Item 1 is a case of "A
+   secret or an access right in the wrong place": a bot moves a saved key
+   to an address that it gives. It is not new in the range.
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -281,7 +370,8 @@ are the same at `551b3a887f`.
    `providerInUse` is at `:113-115`, `inUseRefusal` at `:118-130`, and the
    busy list at `:131`. The hide route is at `:589`, and the remove route
    at `:683`. The gap of item 3.4 of the next section stays:
-   `inUseRefusal` does not read the busy turns.
+   `inUseRefusal` does not read the busy turns. (These lines move at
+   `3597bf62b6`: see item 3 of the section "Changes up to `3597bf62b6`".)
 7. **Lines that moved.** The live cites of this file are corrected to
    these lines where the text says "now". The dated sections keep their
    lines, and this table maps them.
@@ -296,7 +386,7 @@ are the same at `551b3a887f`.
    | `server/index.ts:12189` (theme person, `createAppSettings`) | `:12188` |
    | `server/index.ts:12170` (opened) | `:12169` |
    | `server/index.ts:11584` (`allPlaces`, `moveBetweenPlaces`) | `:11583` |
-   | `server/index.ts:13383` (`ownSkillWriteApplies`) | `:13435` |
+   | `server/index.ts:13383` (`ownSkillWriteApplies`) | `:13435` (at `3597bf62b6` the route calls `skillImportApplies` at `:13391`: see item 4 of the section "Changes up to `3597bf62b6`") |
    | `server/index.ts:1403` (`placesWorkTogether`) | `:1401` |
    | `server/index.ts:12181`, `:12147` (`cardAnswerRefusal`, section 9) | the card refusal of the Undo route is at `:12138`. `cardAnswerRefusal` is defined at `:1049` |
    | `server/index.ts` internal gate | 401 at `:12740`, `:12744`; "different bot" at `:12775`; `TURN_ENDED` at `:12786`, `:12794`; dispatch at `:14114` |

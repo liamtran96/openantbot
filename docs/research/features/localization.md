@@ -1,6 +1,6 @@
 # Localization
 
-Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and after)", with the hashes that the release recorded, a count of each pack, the notes of batch 24 and a map of the cited lines of `server/index.ts`. Its lines are at `551b3a887f`. Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)", with the Italian guide `docs/localization-it.md`. Its lines are at `741b0e8684`. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201): the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", with the hashes of the two releases, a count of each pack, three new user-error keys and a map of the cited lines of `server/index.ts`. Its lines are at `3597bf62b6`. Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199 and after)", with the hashes that the release recorded, a count of each pack, the notes of batch 24 and a map of the cited lines of `server/index.ts`. Its lines are at `551b3a887f`. Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)", with the Italian guide `docs/localization-it.md`. Its lines are at `741b0e8684`. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
 
 The reference project at commit `e1cc6a290` (2026-11-28). v0.1.186 is its
 latest release. This record covers one row of
@@ -549,6 +549,124 @@ is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
 4. **Problems of section 5:** "A feature added, then removed or
    reversed" for the shared sign-in text (changed on the day it came).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6`. The releases
+v0.1.200 (bump `8d0fccd921`, 2026-12-09) and v0.1.201 (bump
+`cc4c43608d`, 2026-12-10) are in the range. Each line number in this
+section is at `3597bf62b6`. The packs and `source-hashes.json` were
+compared by a script, key by key, at `551b3a887f`, at each bump and at
+`3597bf62b6`. `scripts/generate-locale.mjs`,
+`.github/workflows/prepare-release.yml`, `server/server-lines.ts`,
+`server/server-line-packs.ts`, `server/language.ts`,
+`server/host/person-languages.ts`, `server/chat-notices.ts`,
+`server/host/first-hour-words.ts`, `server/thread-title.ts` and
+`docs/localization*.md` have no commit in the range (`git log --no-merges
+--full-history 551b3a887f..3597bf62b6` for each path). So the rules of
+sections 3.4 to 3.9 do not change.
+
+| Change | Commit | Where |
+|---|---|---|
+| Each release records the hashes of the translations | `8d0fccd921`, `cc4c43608d` | `src/locales/source-hashes.json` |
+| `en.json` grows from 13,613 to 13,917 keys | 28 commits of the range | `src/locales/en.json` (13,919 lines) |
+| Three new user-error keys, in English and `pt-br` only | `15d2d6af85`, `2f85adffac`, `cb448ef3c0`, `8f23bf6eab` | `server/user-errors.ts:11-12`, `:85` |
+
+1. **The two releases recorded the hashes** (script).
+   1. The bump of v0.1.200 (`8d0fccd921`) added 1,710 hashes and dropped
+      229 hashes of keys that are gone (for example the
+      `botPanel.conversations.*` keys). The bump of v0.1.201
+      (`cc4c43608d`) added 891 hashes and dropped none.
+   2. At each bump, no hash is stale, and each translated key has a hash.
+      So the release step worked two more times, as section 3.5 item 6
+      and item 1 of the section "Changes up to `551b3a887f`" describe.
+   3. The gap opens again after the release, as before. At `3597bf62b6`
+      each pack has 6 translated keys with no hash: the `app.liveHeld.*`
+      keys, which came after the bump of v0.1.201. No hash is stale.
+2. **The keys at `3597bf62b6`.** From `551b3a887f`, 327 English keys came
+   in, 23 left and 4 changed their English. `en.json` has 13,917 keys:
+   543 `server.*` keys, 487 `native.*` keys and 286 `serverError.*` keys.
+   The hash file has 18 languages. No pack has a key that English does
+   not have.
+
+   | Pack | Keys | Of English | Missing | Hashes | No hash |
+   |---|---|---|---|---|---|
+   | de | 5,400 | 38.8% | 8,517 | 5,394 | 6 |
+   | es | 7,522 | 54.0% | 6,395 | 7,516 | 6 |
+   | fa | 2,677 | 19.2% | 11,240 | 2,671 | 6 |
+   | fr | 4,943 | 35.5% | 8,974 | 4,937 | 6 |
+   | hi | 4,801 | 34.5% | 9,116 | 4,795 | 6 |
+   | id | 13,655 | 98.1% | 262 | 13,649 | 6 |
+   | it | 13,672 | 98.2% | 245 | 13,666 | 6 |
+   | ja | 13,494 | 97.0% | 423 | 13,488 | 6 |
+   | ko | 8,731 | 62.7% | 5,186 | 8,725 | 6 |
+   | pl | 8,211 | 59.0% | 5,706 | 8,205 | 6 |
+   | pt-br | 13,917 | 100% | 0 | 13,911 | 6 |
+   | ru | 8,263 | 59.4% | 5,654 | 8,257 | 6 |
+   | th | 13,030 | 93.6% | 887 | 13,024 | 6 |
+   | tr | 7,013 | 50.4% | 6,904 | 7,007 | 6 |
+   | uk | 5,215 | 37.5% | 8,702 | 5,209 | 6 |
+   | vi | 7,193 | 51.7% | 6,724 | 7,187 | 6 |
+   | zh | 13,011 | 93.5% | 906 | 13,005 | 6 |
+   | zh-tw | 13,733 | 98.7% | 184 | 13,727 | 6 |
+
+   `pt-br` is still complete: the two tests of section 1, fact 1, keep it
+   so. Italian falls from 99.4% to 98.2%, and Japanese, Thai and Chinese
+   also fall, because the new English keys came faster than their
+   translations.
+3. **New user-error keys** (`server/user-errors.ts`).
+   1. `serverError.auth.roleChanged` (`:11`) and
+      `serverError.auth.installationRemoved` (`:12`): a device whose role in
+      the team changed, and a copy of the app that was removed from a place
+      (`15d2d6af85`, the sign-in of the browser extension). The English
+      text of `:12` names the product.
+   2. `serverError.routine.script` (`:85`): a script runs only in a bot
+      routine for one bot. The text of `serverError.routine.severalBots`
+      changes (`:84`). The limit in `serverError.backup.tooLargeData`
+      changes from 10 GB to 50 GB (`:160`).
+   3. The three new keys are only in `en.json` and `pt-br.json` (script).
+      The window shows the English copy in each other language, by the
+      rule of `tFromServer` (section 3.2 item 8).
+4. **The refusals of a paired phone are English only** (`372ee8c9fb`).
+   The engine routes refuse a change from a paired device with fixed
+   English text and no key (`PAIRED_DEVICE_REFUSAL`,
+   `server/routes/instances.ts:106-112`). This is one more case of the
+   English-only refusals of item 7 of the section "Changes up to
+   `741b0e8684`". The facts are in [`app-settings.md`](app-settings.md),
+   item 2 of its section "Changes up to `3597bf62b6`".
+5. **Notes checked again.**
+   1. `server.compaction.thrashing` (`src/locales/en.json:260`) is now in
+      five packs: en, de, id, pt-br and zh-tw. Indonesian is new. This
+      corrects the count of item 5.1 of the section "Changes up to
+      `551b3a887f`".
+   2. The Italian role name still has three forms: "Assistente
+      principale" in the pack (`src/locales/it.json:2452`, `:2954`), "capo
+      di gabinetto" in the first-hour table
+      (`server/host/first-hour-words.ts:152`, `:156`, no commit in the
+      range) and "Chief of Staff" in the guide
+      (`docs/localization-it.md:254`).
+   3. The batch 25 and batch 26 reports have no other note for this file.
+6. **Lines that moved in `server/index.ts`** (14,888 lines at
+   `3597bf62b6`). The table of item 6 of the section "Changes up to
+   `551b3a887f`" maps so (by a diff of the file, and the content checked):
+
+   | At `551b3a887f` | Content | At `3597bf62b6` |
+   |---|---|---|
+   | `:50` | the import of `server-line-packs.ts` | `:50` |
+   | `:693` | `appLanguage` | `:698` |
+   | `:1344` | the cap gate with a server line | `:1348` |
+   | `:2763` | the no-AI notice | `:2772` |
+   | `:5062` | the setup suggestions | `:5053` |
+   | `:7075` | the 409 of a one-to-one send while the server restarts | `:7065` |
+   | `:7549` | the image route that falls back to the main model | `:7539` |
+   | `:9457-9458` | the restart refusal of a room | `:9453-9454` |
+   | `:11552` | `language: appLanguage() ?? ""` | `:11532` |
+   | `:11999` | the presence routes with `THIS_COMPUTER` | `:11980` |
+   | `:12560` | the caller of `sessionExpired` | `:12546` |
+
+7. **Problems of section 5 of `changelog.md`.** None is new. The hash gap
+   between two releases (item 1.3) is the case that section 8 already
+   names.
+
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
 This section reads the range `741b0e8684..551b3a887f` (upstream main on
@@ -638,7 +756,9 @@ sections 3.5 to 3.8 do not change.
       once: `server.compaction.thrashing` (`src/locales/en.json:260`). The
       compaction host sends it in the language of the conversation
       (`server/host/conversation-compaction.ts:119`). Only four packs have
-      it: en, de (`de.json:5187`), pt-br (`pt-br.json:286`) and zh-tw.
+      it: en, de (`de.json:5187`), pt-br (`pt-br.json:286`) and zh-tw. (At
+      `3597bf62b6` `id` has it too: see item 5.1 of the section "Changes up
+      to `3597bf62b6`".)
       Each other language gets the English line.
    2. An English text with no key: the card refusal "Only a workspace
       admin can enter this secret." (`server/routes/secret-cards.ts:32`).
@@ -652,7 +772,8 @@ sections 3.5 to 3.8 do not change.
    `551b3a887f`: about 300 lines went to `server/routes/` (`2501e7f04d`),
    and `897e11112c` also changes it. The cites of sections 3.6 to 3.8 are
    at older commits. The text gives the line at `551b3a887f` beside each
-   live cite. This table maps all of them (by content).
+   live cite. This table maps all of them (by content). Item 6 of the section
+   "Changes up to `3597bf62b6`" maps them again at `3597bf62b6`.
 
    | Cite | Content | At `551b3a887f` |
    |---|---|---|

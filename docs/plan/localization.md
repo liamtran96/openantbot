@@ -1,6 +1,6 @@
 # Plan: Localization
 
-Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Update to `551b3a887f` (v0.1.199 and after)" adds new facts for P741, P986, P988, P738 and P736, with lines at `551b3a887f`. It adds no proposal. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of the batches 20 to 22 only (section "Update to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201): the section "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" adds new facts for P741, P986, P738, P988 and P736, with lines at `3597bf62b6`. It adds no proposal. Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Update to `551b3a887f` (v0.1.199 and after)" adds new facts for P741, P986, P988, P738 and P736, with lines at `551b3a887f`. It adds no proposal. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of the batches 20 to 22 only (section "Update to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
 
 The proposals from the research file
 [`../research/features/localization.md`](../research/features/localization.md)
@@ -994,3 +994,46 @@ This update adds no proposal. The facts go to proposals that exist.
   `server/index.ts` moved. The restart refusal of a one-to-one send is at
   `:7075`, and the room refusal at `:9457-9458`. The caller of
   `sessionExpired` is at `:12560`.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line number here is at
+`3597bf62b6` (the release v0.1.201, 2026-12-10). This update adds no
+proposal. The facts go to proposals that exist. No commit of the range
+changes `scripts/generate-locale.mjs`,
+`.github/workflows/prepare-release.yml`, `server/server-lines.ts` or
+`server/host/first-hour-words.ts`.
+
+- **P741** (the hash goes in with the pull request, not at the release):
+  two more releases recorded the hashes in one step. v0.1.200
+  (`8d0fccd921`) added 1,710 hashes and dropped 229 hashes of keys that
+  were gone. v0.1.201 (`cc4c43608d`) added 891 hashes. After each bump no
+  hash was stale. Between two releases, the translations of each release
+  have no guard: up to 1,710 translations for one release.
+- **P986** (a translated key with no hash fails the check): the gap opens
+  again after v0.1.201. At `3597bf62b6` each of the 18 packs has 6
+  translated keys with no hash (the `app.liveHeld.*` keys). Option (b) of
+  P986 closes this gap.
+- **P738** (one catalog):
+  - Three new user-error keys are only in `en.json` and `pt-br.json`:
+    `serverError.auth.roleChanged`, `serverError.auth.installationRemoved`
+    (`server/user-errors.ts:11-12`) and `serverError.routine.script`
+    (`:85`). The other 16 packs show the English. Our catalog check lists
+    the languages that lack a key of a user error, as for the window keys.
+  - `server.compaction.thrashing` (`src/locales/en.json:260`) is now in
+    five packs: en, de, id, pt-br and zh-tw.
+  - The refusals of a paired phone are fixed English text with no key
+    (`server/routes/instances.ts:106-112`). One more case of English-only
+    server text.
+- **P988** (a glossary of role names, with a test): no change. The
+  Italian pack lines are now `src/locales/it.json:2452`, `:2954`.
+  `server/host/first-hour-words.ts:152`, `:156` and
+  `docs/localization-it.md:254` have no change.
+- **P736** (the form of server text on the wire): the cited lines of
+  `server/index.ts` moved. The restart refusal of a one-to-one send is at
+  `:7065`, and the room refusal at `:9453-9454`. The caller of
+  `sessionExpired` is at `:12546`.
+- **The counts:** `en.json` has 13,917 keys. `pt-br` is complete. `it`
+  is at 98.2%, `zh-tw` at 98.7%, `fa` at 19.2%. The table of each pack is
+  in the research file, item 2 of its new section.

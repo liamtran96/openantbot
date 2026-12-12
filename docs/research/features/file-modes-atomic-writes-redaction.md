@@ -51,6 +51,12 @@ read at two commits:
   after)" reads `a0a5de52d4`, `13808e49bb`, `c4ec7ec5c6`, `bfefcb28e6`
   and `d29f7bbd14`, applies the notes of batch 24, and maps the cited
   lines of `server/index.ts`. Its lines are at `551b3a887f`.
+- Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201): the
+  section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" reads the
+  write parts of `fc7eb31a5b` and `eaf93fb281`, the masks of `2493e50be8`
+  and `3ae5232968`, and `b590827622`, applies the notes of batches 25 and
+  26, and maps the cited lines of `server/index.ts`. Its lines are at
+  `3597bf62b6`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -829,6 +835,134 @@ worktrees own them, and this file does not record them: `b2881446e3`
     - Whether a card value that goes into a shared MCP server can come
       back in the tool output of another bot, where it is now not masked.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6`. The releases
+v0.1.200 (bump `8d0fccd921`) and v0.1.201 (bump `cc4c43608d`) are in the
+range. Each line number in this section is at `3597bf62b6`. No commit of
+the range changes `server/atomic.ts`, `shared/redact.ts`,
+`server/redact.ts`, `server/config.ts`, `server/config-backup.ts`,
+`server/doctor/checks/secret-modes.ts`, `server/vault-store.ts`,
+`server/email/store.ts`, `server/webhooks.ts`, `server/registry-history.ts`,
+`server/harness/bus.ts`, `server/drivers/native.ts` or
+`server/thread-log-rotation.ts` (`git log --no-merges --full-history
+551b3a887f..3597bf62b6` for each cited path). So the helper, the shapes of
+the mask and the doctor list do not change. The commits that touch this
+feature add new writers and change two masks.
+
+| Change | Commit | Where | Section |
+|---|---|---|---|
+| A writer syncs the parent folder after the atomic write | `fc7eb31a5b` (#9178) | `server/registry-flipped-io.ts:194-203` | 3.1, 8.3 |
+| New registry files and set-aside copies, all at 0600 | `fc7eb31a5b`, `eaf93fb281` (#9218) | `server/registry-stop.ts:121`; `server/registry-aside.ts:71-72`; `server/registry-recovery.ts:152-159`, `:239-240` | 3.2, 3.5 |
+| The card values are masked in one pass, longest first | `2493e50be8` | `server/secret-vault.ts:277-291` | 3.7 |
+| Sub-agent events and rows are masked | `3ae5232968` | `server/harness/public-reply.ts:14`; `server/message-redaction.ts:20` | 3.8 |
+| The retention sweep checks a thread id before it joins it into a path | `b590827622` (#9038) | `server/thread-retention.ts:17`, `:32` | 3.2 |
+
+1. **The first sync of a parent folder in the reference.**
+   1. `writeRecordsFile` calls `writeFileAtomic` at `0o600`, then opens
+      the parent folder and calls `fsyncSync` on it
+      (`server/registry-flipped-io.ts:196-203`). Its comment: the rename
+      then "survives a power cut where the system has a folder sync
+      (Windows has none; the hash history covers it)" (`:194-195`). On
+      Windows it returns before the sync (`:198`). An error of the sync is
+      ignored (`:202`).
+   2. The callers write `bots.json` and `groups.json` after the switch to
+      the SQLite rows (`server/registry-flipped.ts:434`,
+      `server/registry-flipped-open.ts:166`).
+   3. The helper itself still does not sync the folder
+      (`server/atomic.ts`, no change). So only these two files get the
+      sync. This corrects 3.1 ("It does not fsync the parent folder") and
+      point 3 of section 8 ("The reference does not") for these two
+      files.
+2. **New files of the registry recovery** (stage c2 of the switch to
+   SQLite rows).
+   1. `registry-stop.json` records why a start stopped. It is written
+      with the helper at `0o600` (`server/registry-stop.ts:121`) and
+      deleted when the stop is cleared (`:155`).
+   2. A copy of a registry file that the start did not accept is made
+      with `copyFileSync` and the flag `COPYFILE_EXCL`, and then
+      `chmodSync(dest, 0o600)` (`server/registry-aside.ts:71-72`). An
+      error of the `chmod` is ignored.
+   3. A recovery choice puts a file in place with these steps: a copy
+      beside the target, `chmod 0o600`, `fsync` of the copy, and
+      `renameWithRetry` (`server/registry-recovery.ts:152-159`). The
+      folder is not synced.
+   4. The choice "take the conversations inside the files" copies each
+      live file aside with `copyFileSync`, with no `chmod` and no `fsync`,
+      and then writes the live file with the helper
+      (`server/registry-recovery.ts:239-240`). The helper syncs the new
+      file, but the aside copy is not synced. After a power loss, the
+      live file can hold the new text while the aside copy is empty or
+      short. Derived from the code, not tested. The theme is "State lost
+      at a restart or a crash".
+   5. Set-aside copies (`.aside-`, `.unaccepted-`, `.damaged-`,
+      `.placing-`) are never deleted. The doctor now counts them and their
+      size (`server/doctor/checks/registry-stop.ts:29-30`). The backup
+      treats them as thread-row files
+      (`server/workspace-backup-policy.ts:62`). A damaged `registry.db` is
+      still moved aside and never pruned (`server/registry-db.ts:136-150`,
+      an old note of batch 25).
+   6. The doctor check "Private files" does not name these new files
+      (`server/doctor/checks/secret-modes.ts`, no change). They hold the
+      same bot and room records as `bots.json` and `registry.db`, which the
+      list names.
+3. **The card values are masked in one pass** (`2493e50be8`, v0.1.200).
+   1. Before, `SecretVault.scrub` masked one held value after the other,
+      each time on the text that the last mask had changed. When a short
+      value was the start of a longer one, the short mask ate the front of
+      the long value, and its tail stayed readable.
+   2. Now `scrub` collects each live form that the original text holds,
+      sorts the forms longest first, and replaces them with one regular
+      expression of escaped forms (`server/secret-vault.ts:277-291`,
+      `escaped` at `:30`).
+   3. The fix is inside one scrubber only. `scrubHeldSecrets` still runs
+      each scrubber for each viewer, one after the other, on the changed
+      text (`shared/redact.ts:151-157`, no change). So a short value of
+      one scrubber can still eat the front of a long value of another
+      scrubber (an old note of batch 26, copied logic, not a test of the
+      reference).
+   4. Lines that move: the limit `HELD_LIMIT = 200` is at `:27`, and a
+      full list drops only the expired values at `:299-302` (cited at
+      `:285-290` at `eb9059671` in 3.7).
+4. **Sub-agent events are masked** (`3ae5232968`). A live event whose type
+   starts with `subagent.` goes to the window through `redactSecrets`
+   (`server/harness/public-reply.ts:14`). A stored sub-agent row is masked
+   too (`server/message-redaction.ts:20`, `out.subagent`). The skill batch
+   card is scrubbed like the skill request card (`:103`). Item 3 of the
+   list "Text from an agent that reaches disk, a log or a client with no
+   redaction" (3.8) still holds for `runtime.error`, `runtime.notice` and
+   `request.opened`: they go out unchanged (`public-reply.ts:17`).
+5. **A thread id in a log path** (`b590827622`, v0.1.200).
+   1. The daily sweep of old event logs now skips a thread id that is not
+      1 to 128 letters, digits, `_` or `-`
+      (`server/thread-retention.ts:17`, `:32`). Before, it joined each id
+      into `<folder>/<id>.ndjson` and deleted that path.
+   2. The writers of the same files still join the id with no check: the
+      event log (`server/harness/bus.ts:307`), the engine protocol log
+      (`server/drivers/native.ts:92`) and the delete of a thread
+      (`server/store.ts:855-856`). The server makes the thread ids. Whether
+      each source of an id is checked before these calls was not traced.
+6. **Old notes checked again.**
+   1. `registry-history.json` is written at `0o600` with `durable: false`,
+      and an error of the write is ignored
+      (`server/registry-history.ts:135-141`). The section "Changes up to
+      `551b3a887f`" has the read side.
+   2. A team backup redacts memory files (`server/team-backup.ts:18-25`),
+      but it writes the code and the arguments of a script routine as they
+      are (`:140`). The automations file owns the script routines.
+7. **Lines that moved.**
+   - `server/workspace.ts` (`40a8fdb3ae`): the memory writes that redact
+     are at `:211`, `:368`, `:443`, `:573`, `:592` and `:655`.
+   - `server/index.ts` (14,888 lines): the held scrubbers are registered at
+     `:737-739`. The tool output and input are masked at `:6379` and
+     `:6396`, the live reply at `:6284`, the "turn-failed" notification at
+     `:7897` and `:8453`, and the browser log lines at `:8156` and `:9784`.
+     The top-level handler still sends `e.message` (`:14670`).
+8. **Problems of section 5 of `changelog.md`.** Item 3 fixes a case of "A
+   secret or an access right in the wrong place" inside one scrubber. Item
+   2.4 is a possible case of "State lost at a restart or a crash". Item 5
+   closes a path case in one of three places.
+
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
 This section reads the range `741b0e8684..551b3a887f` (upstream main on
@@ -1276,7 +1410,9 @@ What the helper does not do:
 - It does not create the parent folder. Each caller calls `mkdirSync` first
   (for example `server/config.ts:989`, `server/bot-folder.ts:29`).
 - It does not fsync the parent folder after the rename. On Linux, the rename
-  itself can be lost after a power loss until the folder is synced.
+  itself can be lost after a power loss until the folder is synced. (At
+  `3597bf62b6` one caller, `writeRecordsFile`, syncs the folder after the
+  helper: see item 1 of the section "Changes up to `3597bf62b6`".)
 - It does not keep the mode of the file that was there. The new file gets
   `options.mode` (test `server/atomic.test.ts:66-74`).
 - It does not follow a symbolic link at the target. The rename replaces the
@@ -1626,7 +1762,10 @@ password has no shape: it is known by value." The server registers three
    most, and a new value pushed out the oldest one, live or not. At
    `eb9059671` a full list drops only the expired values, so a live value
    stays masked and the list has no fixed limit
-   (`server/secret-vault.ts:285-290`, changed in v0.1.193).
+   (`server/secret-vault.ts:285-290`, changed in v0.1.193). At
+   `3597bf62b6` the values are masked in one pass, longest first, and the
+   drop is at `:299-302`: see item 3 of the section "Changes up to
+   `3597bf62b6`".
 
 Each value is matched in its raw, JSON, HTML, URL and form encodings, 4 or
 more characters, longest first (`server/vault-store.ts:573-590`, `:628`). The
@@ -1980,7 +2119,8 @@ files). No code writes a file, sets a mode or redacts.
    write needs a deliberate bypass. Reason: a known problem that we do not
    copy.
 3. **Sync the parent folder after the rename on Unix.** The reference does
-   not. `atomic-write-file` and `tempfile` with a manual `File::sync_all` on
+   not (at `3597bf62b6` it does for `bots.json` and `groups.json` only, see
+   item 1 of the section "Changes up to `3597bf62b6`"). `atomic-write-file` and `tempfile` with a manual `File::sync_all` on
    the folder both can do it. Reason: a known problem that we do not copy.
    The cost is one more sync for each save, so settings saves only, not
    each message (messages go to SQLite).

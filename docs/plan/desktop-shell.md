@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/desktop-shell.md`](../research/features/desktop-shell.md)
-(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The section "Update to `741b0e8684` (after v0.1.198), batch 24" adds facts at `741b0e8684`. The section "Update to `551b3a887f` (v0.1.199 and after), batch 25" adds facts at `551b3a887f`. The steps, the pull requests and
+(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The section "Update to `741b0e8684` (after v0.1.198), batch 24" adds facts at `741b0e8684`. The section "Update to `551b3a887f` (v0.1.199 and after), batch 25" adds facts at `551b3a887f`. The section "Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26" adds facts at `3597bf62b6` and the proposals P1859 and P1860. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -536,3 +536,97 @@ update has no new proposal, and no proposal becomes wrong.
   (`docs/feature-flags.md:63`). If we add more than one place, a token
   that our desktop gets for another place also stays in memory only, and
   has the same four ends.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line number here is at `3597bf62b6`. This
+update adds P1859 and P1860. No older proposal becomes wrong.
+
+- **P661 (a bounded start):** since v0.1.200, a server that stops with
+  exit 78 (a person must choose) ends the start after one try. No other
+  port and no second pass is tried (`electron/main.mjs:1175`). The bound
+  of 7 or 25 minutes stays for the other failures, and for a stop of kind
+  74, which the desktop tries again as before. So the problem of P661
+  stays.
+- **P664 (no write over a file that cannot be read):** the desktop reads
+  `registry-stop.json` strictly and never writes it
+  (`electron/registry-recovery.mjs:28-56`). The server writes the field
+  `failed` only after a good read of the record
+  (`server/registry-recovery-env.ts:41-42`). The reference follows the
+  rule of P664 here.
+- **T9 (one restart policy):** the systemd unit of the reference now has
+  `RestartPreventExitStatus=78` after `Restart=always`
+  (`server/service-unit.ts:53-55`; `fc7eb31a5b`). If `bot-cli` gets a
+  service, the unit must not start again a core that stopped for a
+  choice of the person.
+- **Note of batch 25, `listen-url.json` (no proposal):** the server
+  writes its real loopback address and pid to a file of mode 0600 in its
+  data folder. A token-only MCP client uses only that file, never a probe
+  of ports (`server/listen-url.ts:17-39`, `scripts/mcp-base-url.ts:122-134`).
+  Under D10 our core has no separate port search, so we need this file
+  only if `bot-cli serve` can move its port.
+
+### New proposals
+
+- **P1859 (step 7, with PR 7.3; follow the reference). A start that stops to
+  keep the data safe is a state of the window, with choices bound to that
+  stop.**
+  - Kind: follow the reference, adapted to D10.
+  - The reference: when the store cannot load safely, the server writes a
+    stop record with an id, a reason and the offered choices, and exits
+    with 78 or 74 (`server/registry-start.ts:22-30`,
+    `server/registry-stop.ts:38-41`). The desktop shows a page with one
+    button for each choice. A press is accepted only with the random token
+    of that page, for the current stop, while no server runs
+    (`electron/registry-recovery.mjs:227-241`). The choice reaches one
+    start only, with the stop id, and the server applies it only when the
+    id and the choice match the record (`:247-255`,
+    `server/registry-recovery-env.ts:22-32`). After exit 78, the desktop
+    does not try other ports and does not move to the default folder
+    (`electron/main.mjs:1175`, `:2945`).
+  - What: our core runs in the process of the window (D10), so no exit
+    code and no environment variable is needed. The store open returns a
+    typed refusal `StoreStop { id, reason, choices }` (the rule of
+    `AGENTS.md`: "the runtime returns typed refusals"). The root does not
+    start the other parts, and the window shows the stop. A choice is a
+    Tauri command that carries the stop id. The core applies it only when
+    the id is the id of the current stop and the stop offers the choice.
+    It then opens the store again. The command is accepted only from our
+    own page (P665).
+  - Why: the same guards as the reference (one stop, one choice, one
+    try), with no file between two processes for the hand-off.
+  - Test: with the in-memory store and a fake damaged registry, check
+    that a choice with an old stop id changes nothing, and that a second
+    command with the same id after success changes nothing.
+  - Source: `electron/registry-recovery.mjs:173-283`,
+    `server/registry-recovery-env.ts:1-53`, `server/registry-start.ts:43-64`.
+- **P1860 (step 7, with P661). The window shows why the start stopped, also
+  when the data folder cannot be written, and a failed start never changes
+  the saved place.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** for a folder that is read-only or full,
+    the server exits with 74 (`server/registry-stop.ts:27`, `:38-41`). It
+    may fail to write the stop record there, and it then exits with no
+    record (`server/registry-start.ts:27`). The desktop then finds no stop
+    (`electron/registry-recovery.mjs:267`, `:270`). The person gets the
+    usual error page with no reason. If the folder is a non-default local
+    place, main also moves the app to the default folder and saves that
+    as the active place (`electron/main.mjs:2945-2947`). The same move
+    occurs after each other start failure, for example a slow start that
+    passes the probe time. So the person can find the app on another
+    folder, with other bots, and not know why. From a read of the code;
+    nobody ran it. No theme of section 5 of `changelog.md` names this
+    exactly. This is a judgment call; the author can keep the reference.
+  - What:
+    1. The core gives the reason of a stop to the window in memory, from
+       the typed refusal of P1859. A failed write of a record does not hide
+       the reason.
+    2. A failed start never writes the saved active place. If we add a
+       fallback to the default folder, it is for this run only, and the
+       window says which folder it shows and why.
+  - Test: a fake store open that fails with "read-only" and a data folder
+    that refuses writes. Check that the window state has the reason, and
+    that the saved active place did not change.
+  - Source: `server/registry-start.ts:22-30`,
+    `electron/registry-recovery.mjs:264-275`, `electron/main.mjs:2944-2965`.

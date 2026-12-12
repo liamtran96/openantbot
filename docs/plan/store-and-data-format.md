@@ -847,3 +847,106 @@ The research file has the facts in its section "Changes up to
   flush. The backoff of a stop starts at `:733`. The cites of P1628 map to
   `server/registry-rows.ts:708-724` (was `:643-653`) and `:750` (was
   `:677-682`).
+
+## New proposals from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line of the reference here is at
+`3597bf62b6`, upstream main on 2026-12-10. The tag v0.1.201 holds it. No
+release of the reference flips a folder yet
+(`server/registry-flipping.ts:2`), so the problems of P1870 and P1871 do not
+yet occur on a real install.
+
+- **P1870 (steps 6 and 8). A start that needs a person is never restarted
+  by a service manager, on each system.** The stop that needs a person has
+  one exit code, defined once in the binary. Each service file that the
+  program writes keeps that code from a restart: systemd with
+  `RestartPreventExitStatus`, launchd with `KeepAlive` set to restart only
+  after a crash, and the Windows service with its failure actions. The
+  desktop reads the code from the same definition.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the systemd units have
+    `RestartPreventExitStatus=78` (`server/service-unit.ts:55`,
+    `server/fleet.ts:166`, `deploy/podman/install.sh:506`), but the
+    launchd plist of macOS has `KeepAlive` true
+    (`server/service-unit.ts:100-101`, used at `server/service-cli.ts:90`).
+    So launchd restarts the stopped server in a loop. The desktop keeps
+    its own copy of the codes 78 and 74 and of the file name
+    (`electron/registry-recovery.mjs:16-19`), apart from
+    `server/registry-stop.ts:17-21`.
+  - Done when: a test renders each service file and checks that the
+    "needs a person" code is not restarted; one constant feeds the server
+    and the desktop.
+  - Source: `server/registry-stop.ts:17-41`, `docs/self-hosting.md`
+    ("which the service unit does not restart").
+
+- **P1871 (step 8). Opening the store again after a maintenance close does
+  not block the server.** The integrity check runs at the first open of a
+  run only. A wait for a lock runs off the async runtime, with one short
+  limit, and returns a typed "busy" refusal to the save that asked.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the maintenance flush of a backup closes
+    the flipped database (`server/index.ts:11853`,
+    `server/registry-dual.ts:331-334`), and `close()` first runs the whole
+    pass in the same call (`server/registry-flipped.ts:593`). The next save
+    opens it again (`:91-94`) with `PRAGMA quick_check(1)`
+    (`server/registry-flipped-open.ts:47-58`) and up to 12 tries of a lock,
+    with a pause of 250 ms by `Atomics.wait` between them (`:27-29`,
+    `:66-74`). All of it runs on the event loop, so the whole server waits
+    for some seconds while a reader holds the lock.
+  - Done when: a test holds the lock of the database during a reopen and
+    checks that other requests are answered and the save gets "busy".
+  - Source: `server/registry-flipped.ts:91-127`, `:592-603`.
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201) for proposals that exist, batch 26
+
+- **P74 and P1586 (the format marker, the two-release rule, the program
+  states its own format).** The reference started its second format
+  change: `reads` 3 in v0.1.200 (`server/data-format.ts:15`). The record
+  of v0.1.200 says `reads` 2, because its release commit came before the
+  change; the record of v0.1.201 says 3
+  (`server/data-format-released.json:1-10`). A rule that records the
+  numbers from the tagged code, not from a commit before it (P1586),
+  prevents this. The marker can say 3 already, on a flipped folder only
+  (`server/data-format.ts:146-153`).
+- **P76 (a failed load can never lead to a save).** A flipped folder that
+  cannot load now stops the start with a typed reason and writes nothing
+  (`server/registry-stop.ts:62-70`, `server/registry-start.ts:43-64`).
+  Both files are checked before either load writes
+  (`server/registry-flipped-load.ts:109-133`). Other load errors still give
+  an empty list (`server/store.ts:291-294`).
+- **P78 (the pragmas).** The flipped database uses `synchronous = FULL`,
+  `fullfsync`, `busy_timeout` 250 ms and no automatic checkpoint
+  (`server/registry-flipped-io.ts:15-25`).
+- **P1739 (one stored layout value).** `folderState` now runs one more
+  time at each start, with a full parse of both files, in the stamp of
+  the marker (`server/data-format.ts:148`). The call in `createRegistry`
+  was there before (`server/registry-dual.ts:292`, was `:287`).
+- **P1740 (a damaged database that is set aside).** Stage (c2) adds more
+  copies that nothing prunes: `<name>.aside-<ms>` of each recovery choice
+  and `<file>.unaccepted-<ms>` of a foreign registry file
+  (`server/registry-aside.ts:1-7`, `:59-77`). The doctor only counts them
+  and gives their size (`server/registry-aside.ts:80-89`,
+  `server/doctor/checks/registry-stop.ts:29-30`).
+- **P1534 (an access change is saved by the call that makes it).** In a
+  flipped folder the rows commit in the save with `synchronous = FULL`
+  (`server/registry-flipped-io.ts:15-25`, `server/registry-flipped.ts:324-338`),
+  but the evidence file `registry.generation`, which stops a start on an
+  older copy of `registry.db`, is synced only when `approvalMode`,
+  `autoApprove` or `alwaysAllow` changes or an owner is deleted
+  (`server/registry-flipped-io.ts:29`, `:206-219`,
+  `server/registry-flipped.ts:350`, `:405`). The safety digest has 25
+  fields of a bot and 7 of a thread (`server/bot-safety-digest.ts:7-15`).
+  So a change of only the `private`, `shared`, `sharedChat` or `cwd` field
+  of a thread gets evidence that is not synced. The gap is small: it needs
+  a power cut that loses those writes and then a restored copy of
+  `registry.db` from inside that window. P1534 must name the evidence of
+  a commit too, when our store has any outside the database: it follows
+  the same list of access fields as the save.
+- **P1738 (a record that blocks a risky step fails closed).** Stage (c2)
+  adds a second such record: `registry-stop.json`. `readRegistryStop`
+  gives `null` for a file that does not parse
+  (`server/registry-stop.ts:94-117`), and the next stop writes a new
+  record over it (`:127-151`). If the damaged record held a started
+  recovery choice, the next start does not finish it
+  (`server/registry-recovery.ts:292-294`). P1738 covers this record too.

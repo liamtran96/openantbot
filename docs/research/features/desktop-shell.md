@@ -6,8 +6,12 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project, at six commits. Each path below is
+- Reference: the reference project, at seven commits. Each path below is
   relative to its clone.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): only the section "Changes
+    up to `3597bf62b6` (v0.1.200 and v0.1.201)". Batch 26 reads the
+    recovery page of `eaf93fb281`, with its desktop side in `electron/`,
+    and the notes of batch 25.
   - `551b3a887f` (2026-12-08, upstream main, after the tag v0.1.199): only
     the section "Changes up to `551b3a887f` (v0.1.199 and after)". Batch 25
     reads the backend side of `741b0e8684..551b3a887f` and the notes of
@@ -483,6 +487,220 @@ only where an item above says so.
   - `src/styles.css`: the rule for software rendering `:1831-1837` is
     `:1839-1845` (one line of that move came before `fa1a92378`). The range `1828-1840` of section 2 is `1836-1848`.
   - `src/components/settings/pages/AppPages.tsx:72` does not move.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads the commits (not merges) from `551b3a887f` to `3597bf62b6`
+(the tag v0.1.201, 2026-12-10) that the store group gives to this file.
+The release v0.1.200 (`a475ee0999`, 2026-12-09) is in this range. Each line
+number in this section is at `3597bf62b6`.
+
+**An exception to the backend-only rule.** `MEMORY.md` (2026-12-02) says
+that a batch does not read `electron/`. The task of batch 26 gives this
+file the desktop side of `eaf93fb281`: how the desktop finds a stop at
+start and shows the recovery page. So this section reads
+`electron/registry-recovery.mjs` completely and the changed lines of
+`electron/main.mjs`. It does not read the 50 new locale strings. The other
+`electron/` lines of the older sections are still not mapped (section 9).
+
+1. **The desktop shows a recovery page when the server stops to keep the
+   conversations safe** (`eaf93fb281`, #9218, 2026-12-09, in v0.1.200).
+   The store side (the stop record, the choices and what each choice
+   does) is in [`store-and-data-format.md`](store-and-data-format.md).
+   This point gives the desktop side.
+   1. **Two exit codes.** When the store cannot load the conversations
+      safely, the server writes `registry-stop.json` and exits
+      (`server/registry-start.ts:22-30`). Exit 78 means that a person must
+      choose. Exit 74 means that a new start is the fix (for example a
+      busy, read-only or full folder) (`server/registry-stop.ts:27`,
+      `:38-41`; `electron/registry-recovery.mjs:17-18`).
+   2. **How the desktop finds the stop.** At each exit of the server
+      child, main calls `registryRecovery.exited(dataDir, code)`
+      (`electron/main.mjs:1147`). For 78 or 74, it reads the stop record of
+      that folder (`electron/registry-recovery.mjs:264-267`). The code and
+      the record must agree: a 74 with a record that needs a choice is not
+      a stop (`:268-270`). The read is strict: an id of 8 to 64 hex
+      characters, a known reason, known choices, each choice one time
+      (`:28-56`). Anything else gives "no stop". The desktop keeps the stop
+      in a map in memory, one entry for each folder (`:175`, `:272`).
+   3. **No more tries after exit 78.** Before, a failed start tried the
+      next port, in two passes over three ports (section 3.2). Now, after
+      an exit 78, `startServerOn` returns `abort` with the reason
+      `registry-stop`, so no other port and no second pass is tried
+      (`electron/main.mjs:1175`). After an exit 74, the usual tries go on
+      (`electron/registry-recovery.mjs:261-263`).
+   4. **No move to the default folder.** Before, when the start of a
+      non-default local place failed, main moved the app to the default
+      folder and saved that choice. Now main does not do this when the
+      folder of the failed start has a stop (`electron/main.mjs:2945`).
+      The move still occurs for other start failures (`:2946-2947`).
+   5. **The page.** When the server is not ready and its folder has a
+      stop, the window shows the recovery page instead of the error page
+      (`electron/main.mjs:2154-2155`). The page is a `data:` URL in the
+      language of the app. All its words come from the app's own strings.
+      The text of the server shows only under "Details for support", with
+      a link to `server.log` (`electron/registry-recovery.mjs:129-139`).
+      A stop of kind 74 shows "Try again" and "Quit". A stop of kind 78
+      shows one button for each offered choice, each with what it does and
+      what is lost, and "Quit" (`:145-163`). When the database is only a
+      few changes behind, the page marks `keep-rows` as the usual answer
+      (`:70`). Each new page clears the history of the window, so "Back"
+      never shows an older page of the flow (`:189-193`).
+   6. **What a press must pass.** A press is a navigation to
+      `omb-recovery://<token>/<action>[/<choice>]` (`:58-66`). Main always
+      cancels this navigation (`:229`). It accepts the press only when all
+      these are true (`:230-241`):
+      - the window shows the page that this process made, with its random
+        token of 16 bytes (`:173`, `:233`);
+      - no choice is in progress (`:234`);
+      - the page is for the stop that is current now (`:235`);
+      - no server child of that folder is alive, and no other start runs
+        (`:237`; `serverDown` is `!serverReady && !serverProc`,
+        `electron/main.mjs:1219`);
+      - the stop offers that choice (`:239`).
+   7. **The hand-off to the server is one start only.** After a press,
+      the page shows "working" and main starts the server again
+      (`electron/registry-recovery.mjs:197-206`; `restart` is
+      `startServerPackaged`, `electron/main.mjs:1219`). The next start of
+      that folder gets
+      `OMB_REGISTRY_RECOVERY=<choice>:<stop id>` in its environment
+      (`electron/registry-recovery.mjs:247-255`,
+      `electron/main.mjs:1107`). A value that the app got from the shell
+      is always removed (`electron/registry-recovery.mjs:248`). The
+      pending choice is cleared after that one start, also when the start
+      fails (`:209-213`).
+   8. **The server side of the hand-off.** The server takes the variable
+      out of its own environment when the module loads, so no child of
+      the server gets it (`server/registry-recovery-env.ts:13-19`). It
+      applies the choice one time, before the store opens
+      (`:49-53`; the default `beforeOpen`,
+      `server/registry-start.ts:46`). It applies the choice only when the
+      stop id is the id of the stop in this folder and the stop offers the
+      choice. Else it changes nothing and logs one line (`:22-32`). A
+      value left in a service file therefore does nothing: on a healthy
+      folder, with the id of another stop, with a choice that the stop does
+      not offer, and on a later start after a good recovery
+      (`server/registry-c2-env.e2e.test.ts:64-70`, `:76-77`, `:89-94`).
+   9. **A choice that fails.** The server writes
+      `failed: {choice, detail, at}` into the stop record, with at most
+      300 characters of detail (`server/registry-recovery-env.ts:37-44`;
+      the field, `server/registry-stop.ts:89`, `:113`). The page reads it
+      and shows "the choice did not work", with the choices again
+      (`electron/registry-recovery.mjs:215-221`). When the restart fails
+      with no stop that the desktop understands, the window gets the usual
+      error page (`:216-218`).
+   10. **The checks of `changelog.md` section 5:**
+       - "State lost at a restart or a crash": the map of stops and the
+         pending choice are in memory. After a restart of the app, the
+         next start of the server exits again with the same code, and the
+         desktop reads the record again. So the stop is not lost. The
+         pending choice is lost, and the person must press again. Nothing
+         changes on disk in that case (from a read of the code).
+       - "A file written over after a failed read": the server writes
+         `failed` only after a good read of the record
+         (`server/registry-recovery-env.ts:41-42`). The desktop never
+         writes the record.
+       - "The same work done two times or lost": a choice reaches at most
+         one start (point 7), and the server applies it only for the
+         current stop id (point 8). The test "a value left standing answers
+         one stop" covers it (`server/registry-c2-env.test.ts:92`).
+       - "One slow part blocks the others": the page shows "working" while
+         the restart runs. After a 74 stop, "Try again" runs the loop of
+         ports again (section 3.2). The probe ends as soon as the child
+         exits (`isExited`, `electron/main.mjs:1158`), and a child that
+         stops for a registry reason exits at once. So the loop costs six
+         short starts and the wait of 2.5 s between the two passes, not
+         the minutes of section 3.2 (inference from the code; nobody ran
+         it).
+       - "Process control on Windows": the codes 78 and 74 come from
+         `process.exit` of the child (`server/registry-start.ts:45`).
+         Nobody ran this on Windows.
+       - "A secret or an access right in the wrong place": the record is
+         mode 0600 (`server/registry-stop.ts:121`). Its `detail` is one
+         sentence and "never a file's contents" (`:47`). The press needs
+         the random token of the page, so a page of a remote site in the
+         same window cannot press (`electron/registry-recovery.mjs:233`).
+   11. **A gap: a folder that cannot be written.** For `read_only` and
+       `no_space` the exit code is 74 (`server/registry-stop.ts:27`,
+       `:38-41`). In such a folder the write of the record can fail. The
+       server catches that error and still exits
+       (`server/registry-start.ts:27`). Then the desktop finds no record,
+       so it finds no stop (`electron/registry-recovery.mjs:267`, `:270`).
+       The result: the usual error page with no reason, and, for a
+       non-default place, the move to the default folder (point 4). From
+       a read of the code; nobody ran it. The plan, P1860.
+2. **Note of batch 25: the server writes the address that it listens on**
+   (from the security group, reader mcp; checked at `3597bf62b6`).
+   1. After it listens, the server writes `listen-url.json` in its data
+      folder: `{url, pid}`, with the port that it really bound, mode 0600,
+      through a temporary file and a rename
+      (`server/listen-url.ts:17-33`; the call,
+      `server/index.ts:14755`). So a desktop that moved to a fallback port
+      (section 3.2) still has a correct record. A write error is logged,
+      and the server still serves (`:27-31`).
+   2. At exit, the server removes the file only when the file still has
+      its own pid, so a newer server keeps its record (`:32`, `:35-39`).
+   3. The MCP command of the CLI, with a token and no URL, uses only this
+      file to find the port. It never probes ports with the token
+      (`scripts/mcp-base-url.ts:122-134`). A reader treats the record as
+      absent when its pid is not alive or its URL is not a loopback origin
+      (`server/listen-url.ts:43-59`). When the recorded port does not
+      answer as the server of the reference, the command stops with an
+      error and sends no token (`scripts/mcp-base-url.ts:120`, `:131`).
+   4. "Process control on Windows": the desktop stops the server with
+      `kill()` only (section 3.5). A comment of the reference says that a
+      Windows kill skips the normal exit of Node
+      (`scripts/desktop-server-entry.mjs:25-26`). So the `exit` handler
+      does not run, and the
+      file can stay after the stop. The pid check of the reader and the
+      identity check of the MCP client cover this case (from a read of the
+      code; nobody ran it on Windows).
+3. **Lines of older sections that moved** (checked by content at both
+   commits):
+
+   | Cited as (at `551b3a887f`) | At `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:11997` (`managed`) | `:11978` |
+   | `server/index.ts:12209` (`prepared: preparedThreads.hidden`) | `:12190` |
+   | `server/index.ts:671` (the count of work that runs) | `:676` |
+
+   | `server/request-auth.ts:711-714` (`/api/mcp/servers`) | `:775-778` |
+   | `server/request-auth.ts:718`, `:720` (the update routes) | `:782`, `:784` |
+   | `server/listen-url.ts` call at `server/index.ts:14782` | `:14755` |
+
+   A `git log` of the range finds no commit for
+   `server/routes/update-check.ts`, `server/container-computer.ts`,
+   `server/desktop-updates.ts`, `server/restart-hold.ts` and
+   `server/cli-updates.ts`, so their lines do not move. The lines of
+   `server/request-auth.ts` move by 64 lines because of three commits that
+   other readers own (`15d2d6af85`, `372ee8c9fb`, `4af3a242ed`).
+4. **The systemd unit does not restart a stop that needs a person**
+   (`fc7eb31a5b`, #9178, the store side of the same work; the store
+   group owns it). After `Restart=always` (`server/service-unit.ts:53`,
+   no move) the unit now has `RestartPreventExitStatus=78` (`:54-55`).
+   So a server under systemd that stops with exit 78 is not started again
+   in a loop. Exit 74 still restarts. The older sections and T9 cite this
+   unit.
+5. **Notes of earlier batches for this file:**
+   - Batch 25, security group (reader mcp, collected in the security
+     lead report): `listen-url.json`. It was in the "Not done" list of
+     batch 25 ("the security notes for the store files"). Applied in
+     point 2, with the lines of `3597bf62b6` (the call moved from
+     `server/index.ts:14782` to `:14755`).
+   - Batch 25, security group (reader bot-box): "desktop-shell:
+     `affd470475` already covered". Already present (the batch 25
+     section, point 2).
+
+Read for this update: the diff of `eaf93fb281` without the locale files;
+`electron/registry-recovery.mjs` (284 lines),
+`server/registry-recovery-env.ts` (53), `server/registry-start.ts` (64),
+`server/registry-c2-env.e2e.test.ts` (95) and `server/listen-url.ts` (69)
+completely; `server/registry-stop.ts` lines 17-160 (partial);
+`electron/main.mjs` lines 1100-1222, 2150-2156 and 2935-2965 (partial);
+`scripts/mcp-base-url.ts` lines 95-140 (partial); the test names of
+`electron/registry-recovery.node-test.mjs` and
+`server/registry-c2-env.test.ts`; the cited lines of `server/index.ts` by
+content at both commits.
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -1046,7 +1264,11 @@ the edge cases, read at `42f86aefd`.
    (`:89-90`).
 5. If the probe fails, the child is stopped with the 9.5 s wait. If it does
    not stop, the result is `abort` with the reason "stuck-child", and no other
-   port is tried (`electron/main.mjs:1183-1188`, `:1201`).
+   port is tried (`electron/main.mjs:1183-1188`, `:1201`). (Changed in
+   v0.1.200: an exit 78, a stop that needs a person, also ends the start
+   with `abort` and no other port (`electron/main.mjs:1175` at
+   `3597bf62b6`). See the section "Changes up to `3597bf62b6`", point
+   1.3.)
 6. If each port answered as "foreign-owner", the error page says that the
    ports are taken (`electron/main.mjs:1208`, `electron/error-pages.mjs:23-34`).
 7. When the probe says `ready`, main posts the mutation token to the child
@@ -1065,7 +1287,9 @@ the start with `abort`, so 9.5 s is the upper bound of the stop.
   5 s = 1,502 s, about 25 minutes.
 
 In that time the splash is gone after 10 s, and the window shows the error page
-only at the end.
+only at the end. (Changed in v0.1.200: a server that stops with exit 78
+ends the start after one try, and the window shows the recovery page. See
+the section "Changes up to `3597bf62b6`", points 1.3 and 1.5.)
 
 ### 3.3 The loading screen and the hand-over
 
@@ -1545,6 +1769,10 @@ menu has Open (`native.tray.open`) and Quit (`native.tray.quit`)
 gives a reason (the ports are taken, or a slow start) and a `file://` link to
 `server.log`. In an always-on home it adds that the app "keeps trying ...
 every 5 minutes" (`electron/error-pages.mjs:23-34`, `src/locales/en.json:10046`).
+(Changed in v0.1.200: when the server stopped to keep the conversations
+safe, the window shows the recovery page instead
+(`electron/main.mjs:2154-2155` at `3597bf62b6`). See the section "Changes
+up to `3597bf62b6`", point 1.5.)
 
 **Native boxes.**
 
@@ -1552,7 +1780,10 @@ every 5 minutes" (`electron/error-pages.mjs:23-34`, `src/locales/en.json:10046`)
   supervisor gives up (`electron/main.mjs:327-333`).
 - The boot boxes: folder missing (`:2829`), lease not safe (`:2841`), boot
   failure (`:2985`). A boot box quits the app only when the default folder
-  also failed (`electron/error-pages.mjs:40-44`).
+  also failed (`electron/error-pages.mjs:40-44`). (Changed in v0.1.200:
+  main does not move to the default folder when the failed folder has a
+  stop record (`electron/main.mjs:2945` at `3597bf62b6`). See the section
+  "Changes up to `3597bf62b6`", point 1.4.)
 - "Connect to {host}?" before a save (`electron/main.mjs:1781-1799`).
 - Try again, Remove, Cancel for a saved server that is down
   (`electron/main.mjs:1662`).
@@ -1985,3 +2216,14 @@ service).**
   processes of an AI before it replaces the files, for Windows
   (`server/cli-updates.ts:5-6`). This batch read only the comment and
   `whenFree` (`:381-394`). Nobody ran it on Windows.
+- v0.1.200 and v0.1.201 (`3597bf62b6`): the recovery page was not run.
+  Its words (50 locale strings) were not read. The gap of a folder that
+  cannot be written (the section "Changes up to `3597bf62b6`", point
+  1.11) comes from a read of the code. The codes 78 and 74 were not
+  checked on Windows.
+- v0.1.200 and v0.1.201: the `electron/` lines of the older sections are
+  still not mapped. Only the lines of `eaf93fb281` are read at
+  `3597bf62b6`. The `server/request-auth.ts` lines of sections older than
+  batch 25 are not mapped to `3597bf62b6`.
+- v0.1.200 and v0.1.201: `listen-url.json` after a kill on Windows comes
+  from a code comment and a read of the code. Nobody ran it.

@@ -6,6 +6,13 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201;
+v0.1.200 is in the range), for batch 26. The section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" has the stream cursor as a new
+late-bound dep, the machine pressure in the registry, the job slots at
+module scope, the loader hooks that rewrite `server/index.ts`, the
+test set-up and a table of the anchors, with lines at `3597bf62b6`.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the
 tag v0.1.199), for batch 25. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)" has the three route modules that leave
@@ -733,6 +740,114 @@ and route parts of `897e11112c`, and the start and stop wiring of
    `PUT /api/push/presence` is refused here:
    [`security-model.md`](security-model.md) owns the access rows.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the backend commits of the range
+`551b3a887f..3597bf62b6` that this worktree owns: `57feef2329`,
+`048a7c9ca9`, the backend part of `a884cb77c3`, and the files that are not
+tests of `181d94661c` and `01a2d76d22`. `3597bf62b6` is the release
+v0.1.201 (2026-12-10), and the release v0.1.200 (`a475ee0999`) is in the
+range. Each line number in this section is at `3597bf62b6`.
+`server/index.ts` is read only in ranges. 22 commits of the range change
+`server/index.ts`. The anchors below were found again by their text.
+
+`server/routes/pass.ts`, `server/routes/table.ts`,
+`server/graceful-shutdown.ts`, `server/crash-guard.ts` and
+`server/parent-port.ts` have no diff in the range, so their cites hold.
+`server/harness/registry.ts` changes (item 3).
+
+1. **`server/index.ts` is 14,888 lines** (14,915 at `551b3a887f`). The
+   cap of the ratchet is the same number
+   (`scripts/testing/file-size-ratchet.test.ts:19`). The route ratchet
+   still allows 73 `path === "/` and 8 `path.match(`
+   (`scripts/testing/index-route-ratchet.test.ts:11-12`).
+2. **A new late-bound value in the deps of a route module**
+   (`a884cb77c3`). The root gives the threads routes
+   `streamCursor: () => \`${STREAM_ID}:${lastSeq}\``
+   (`server/index.ts:11906`). `STREAM_ID` and `lastSeq` are made at
+   `:4650` and `:4653`, before the route modules, so the getter reads
+   them only at a request. The routes answer `GET /api/bots` with the
+   cursor when the dep is there (`server/routes/threads.ts:83`,
+   `:132-134`). A module built with no such dep answers with no cursor.
+   [`headless-server.md`](headless-server.md) has the effect on the
+   event stream.
+3. **The registry reads the machine pressure two times for each status
+   check** (`57feef2329`). The registry takes `pressed` as a constructor
+   option, with `() => false` as the default
+   (`server/harness/registry.ts:193`). It reads it before and after each
+   check (`:610`, `:619`). A pressed read sets the count of calm failures
+   to 0 (`:628`). The default instance of the pressure is a module value
+   (`export const machinePressure`, `server/machine-pressure.ts:111`).
+   [`headless-server.md`](headless-server.md) has the effect.
+4. **Two module values read the environment when the module loads.**
+   `backgroundTextSlots` and `checkpointGitSlots` are made at the module
+   level of `server/job-slots.ts`, from `OMB_BACKGROUND_TEXT_MAX` and
+   `OMB_CHECKPOINT_GIT_MAX` (`:94-98`). Four modules import them
+   (`server/thread-title-generate.ts:2`, `server/side-jobs.ts:10`,
+   `server/checkpoints.ts:22`, `server/host/warm-summary-host.ts:16`). So
+   the limit is shared by the whole process, and not by the root. This
+   is one more case of "State at module scope" of section 3.3.
+   `048a7c9ca9` changes only `run`: a job whose signal was aborted while
+   it waited does not start (`:75`).
+5. **More loader hooks rewrite `server/index.ts` for tests**
+   (`01a2d76d22`). `server/testing/group-local-vm-hooks.mjs:120-128`
+   replaces two exact texts of `server/index.ts`: `const SCREEN_POLL_MS =
+   6000;` (`server/index.ts:7272`) and the 6 s timer of a stalled turn,
+   which must be there exactly two times (`:4990`, `:10245`). The hook
+   throws when the count of a text is not the expected one. The ratchet of item 1 makes commits fold lines of
+   `server/index.ts`, and a fold that changes one of these texts breaks
+   the hook. Other new hooks of the two test commits rewrite constants
+   of other modules, not of `server/index.ts`
+   ([`environments-and-flags.md`](environments-and-flags.md) has the
+   list). This adds to section 6, which names one hook
+   (`stall-clock-hooks.mjs`).
+6. **Two stores register their close for the tests in the module**
+   (`181d94661c`). `server/message-db.ts:986` puts `closeMessageDb` on
+   `globalThis` only when `VITEST` is set. `server/registry-dual.ts:362`
+   does the same for the thread rows. `server/testing/setup.ts:53-57`
+   calls them after each test. So the test set-up no longer imports
+   SQLite in each file.
+7. **The test set-up keeps the real home out.**
+   `server/testing/setup.ts:14-16` sets `HOME` and `USERPROFILE` to a new
+   temporary folder, and `:22` deletes `OMB_DATA_DIR`.
+   `server/data-dir.ts:12` makes a temporary home when a test runs with
+   the real home of the user. This answers the item of section 9 on
+   route tests that remove `DATA_DIR`: under this set-up they remove a
+   folder in the temporary home (from reading the set-up, not run).
+8. **The hidden globals of a route with no deps grew** (note of batch
+   26). `server/routes/announcements.ts` now calls `announcementStore()`,
+   `releaseNotesStore()`, `promptsFlagStore()` and
+   `threadRowsFlagStore()` (`:19-20`, `:23-24`). Section 3.3 cites
+   `:15-16` for the first two.
+9. **Lines that moved.** All anchors keep their order.
+
+   | Anchor | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|---|
+   | `doctorAtStart(` | `:670` | `:675` |
+   | `createLanShare`, and its import | `:775`, `:526` | `:779`, `:529` |
+   | `on: () => cfg.features?.placesWorkTogether === true` | `:1401` | `:1405` |
+   | `restartHold.assertTurns()` in `beginTurn` | `:7433` | `:7423` |
+   | `closeThreadRows()` in the backup flush | `:11873` | `:11853` |
+   | `createShareComputerRoutes` | `:11999` | `:11980` |
+   | `installConfigReloadSignal(` | `:12181` | `:12162` |
+   | The three route modules of `2501e7f04d` | `:12342-12396` | `:12325-12361` |
+   | The public app name of `/api/health` | `:12543` | `:12529` |
+   | `dispatchRoutes(ROUTES` | `:12578` | `:12564` |
+   | The last catch of `handleRequest` | `:14692-14698` | `:14665-14671` |
+   | The HTTP server object | `:14703` | `:14676` |
+   | `server.listen(PORT`; `seal()` and `lanShare.start()` | `:14780`, `:14781` | `:14753`, `:14754` |
+   | The listen line with `startThreadRows()` | `:14782` | `:14755` |
+   | `followupsReady = true`, `await enginesRead` | `:14785`, `:14791` | `:14758`, `:14764` |
+   | `createGracefulShutdown({` | `:14839` | `:14812` |
+   | `lanShare.close()` | `:14867` | `:14840` |
+   | `closeThreadRows()`, `markEngineRunClean()`, `bus.flushWithin(1_000)` | `:14898`, `:14900`, `:14904` | `:14871`, `:14873`, `:14877` |
+   | The SIGINT and SIGTERM handlers, the crash guard | `:14914`, `:14915` | `:14887`, `:14888` |
+
+10. **Notes of batches 25 and 26.** Item 8 applies the note on the
+    announcements route only for the cite of section 3.3. The owner of
+    the announcements feed is not this file. No other note names this
+    file.
+
 ## 2. Files read completely
 
 Five subagents read these groups. Each subagent read each file in its group
@@ -1000,7 +1115,9 @@ Where the code does not follow the rules:
   test of `cloud-computer-power.ts` must mock modules (`vi.mock`) because of
   this (`cloud-computer-power.test.ts:7-38`).
 - **"No deps" can mean hidden globals.** `routes/announcements.ts:15-16` calls
-  `announcementStore()` and `releaseNotesStore()`.
+  `announcementStore()` and `releaseNotesStore()`. (At `3597bf62b6` these
+  are `:19-20`, with two more stores at `:23-24`; see "Changes up to
+  `3597bf62b6`", item 8.)
 - **State at module scope.** `host/thread-posts.ts:77`, `:79` and
   `host/bitwarden-cli.ts:51` have maps outside any factory. 53 host files and
   10 route files export no factory.
@@ -1658,6 +1775,8 @@ What the ratchets do not catch (group 1):
   rule 6 (for example `managed-desktop-cleanup.test.ts:9-29`,
   `routes/sign-in.test.ts:85-116`). A loader hook rewrites a line of
   `index.ts` for a test (`server/testing/stall-clock-hooks.mjs:11-21`).
+  At `3597bf62b6` a second hook rewrites two more texts of `index.ts`
+  (see "Changes up to `3597bf62b6`", item 5).
 
 No test that we read covers the full order of start-up, or a stop signal
 during start-up.
@@ -1851,7 +1970,10 @@ or a known problem of the reference.
 - Whether route tests that run `rmSync(DATA_DIR)`
   (`routes/today.test.ts:14`, `routes/jobs.test.ts:19`) can reach a real
   data folder. `data-dir.test.ts` says a test run refuses the real home, but
-  the vitest set-up was not read.
+  the vitest set-up was not read. (At `3597bf62b6` the set-up was read:
+  it moves `HOME` to a temporary folder and deletes `OMB_DATA_DIR`. See
+  "Changes up to `3597bf62b6`", item 7. A run of these tests was not
+  done.)
 - Whether a bare type import really crashes on the Node version of the
   reference. The rule comes from the README and the Node documentation.
 - That each `ROUTES.push` runs at module load. No push line starts with an

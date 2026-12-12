@@ -1,5 +1,7 @@
 # Plan: App settings
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201): the section "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" adds P1856 (an address field that receives a saved key is owner-only by its type), new facts for P290, P899, P1678 and P1560, and the moved lines.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the release v0.1.199): the section "Update to `551b3a887f` (v0.1.199 and after)" adds new facts for P901, P291, P1180, P1678 and P1086, with lines at `551b3a887f`. It adds no proposal.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds new facts for P290, P901 and P1600, with lines at `68e42e6e61`. It adds no proposal.
@@ -556,7 +558,7 @@ The research file has the facts in its section "Changes up to
 
 The research file has the facts in its section "Changes up to
 `741b0e8684` (after v0.1.198)". Each line number here is at `741b0e8684`.
-The label P1678 is temporary. The main session gives the P-number.
+The proposal is P1678.
 
 - **P1678 (plan, step 12 and the accounts step). A refusal that an account
   is in use names each kind of user, and a busy turn is one of them.** The
@@ -663,3 +665,73 @@ This update adds no proposal. Each new case fits a proposal that exists.
   does not name them (`host.ts:288`). P292 (add `app_settings`) can take
   them later. The check list of `doctor` follows Hermes Agent (MIT,
   `server/self-doctor.ts:1-3`): `NOTICE` needs that credit if we port it.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line number here is at
+`3597bf62b6` (the release v0.1.201, 2026-12-10). No commit of the range
+changes the `app_settings` tool. This update adds one proposal, P1856.
+
+### New proposal
+
+- **P1856 (decision, step 12, with P290 and P899). The type of a setting
+  marks each field that names where a saved key goes, and that mark alone
+  makes the field owner-only.** A bot cannot set such a field in any tier.
+  The registry of settings test fails when a field of an address type has
+  no mark.
+  - Kind: better than the reference.
+  - **Problem in the reference:** each entry of the registry decides
+    alone which fields a bot may set. `ai.routing` leaves out its custom
+    address and key ("a custom endpoint's address is where its key goes",
+    `server/app-settings/registry-config.ts:62-63`). `ai.images` accepts
+    `customUrl` in its schema (`:77`) and has the tier "safe"
+    (`server/app-settings/registry.ts:153`). The custom image provider
+    sends the saved key `imageGen.customApiKey` to
+    `${customImageUrl(cfg)}/images/generations`
+    (`server/image-generation.ts:218-219`) as a bearer header (`:439`). So
+    a bot can move the saved image key to an address that it gives, with no
+    card. Derived from the code, not tested. The release theme is "A
+    secret or an access right in the wrong place" (`changelog.md` section
+    5).
+  - Why: P290 names the provider addresses in a list. A list misses the
+    next entry that adds an address, as `ai.images` shows. A mark on the
+    type is checked for each new entry.
+  - Changes: P290 becomes "each field with the address mark is
+    owner-only". P899 option a covers the image key too.
+
+### New facts for proposals that exist
+
+- **P290 and P899:** one more path of a saved key to an address that a bot
+  gives: the custom image provider (P1856). The field came on 2026-11-13
+  (`2d5a53925f`), before `3597bf62b6`. The earlier updates did not see it.
+- **P1678** (the in-use refusal names each kind of user): the lines moved
+  again (`372ee8c9fb`). `providerInUse` is at
+  `server/routes/instances.ts:128-130`, `inUseRefusal` at `:133-145`, and
+  the busy list at `:146`. The hide route is at `:618` and the remove
+  route at `:712`. The gap stays: `inUseRefusal` does not read the busy
+  turns (`:136-141`).
+- **P1560** (an own learned skill in a turn that the owner did not
+  drive): the skill route now calls `skillImportApplies`
+  (`server/index.ts:13391`). A skill that an MCP server serves always
+  waits for the person, Full access included
+  (`server/direct-apply.ts:30-34`). The rule for an own learned skill does
+  not change (`:24-28`).
+- **A paired phone of the owner may set engines** (`372ee8c9fb`). It may
+  name an address only at `https`, or at plain `http` on this computer
+  (`server/routes/instances.ts:114-116`). Custom headers, a Claude
+  configuration folder and an Ollama search on another host stay on the
+  computer (`:106-112`). On an engine that exists it may change only the
+  name and `hidden` (`:596-598`). This is not a bot path, so it does not
+  change P290. Our paired device, if we add one, follows the same split.
+
+### Lines that moved
+
+- P291 and the Undo: the Undo call `server/index.ts:9287` is `:9282`, and
+  `undoAppliedChange` starts at `:9244`.
+- P1560: `server/index.ts:13435` (`ownSkillWriteApplies`) is `:13391`
+  (`skillImportApplies`).
+- The places: `allPlaces` and `moveBetweenPlaces` are at
+  `server/index.ts:11563`. `placesWorkTogether` is at `:1405`. The place
+  of the MCP link moves to "Import & export" (`shared/settings-places.ts:78`,
+  `959987995d`).
