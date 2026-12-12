@@ -1071,6 +1071,19 @@ changes its problem, and this update adds no new proposal.
 
 - **P1338.** Still true. `server/app-settings/registry-config.ts` and
   `server/app-settings/registry.ts` have no diff in the range.
+- **P1338 (added in the batch 26 catch-up).** The cites at `3597bf62b6`:
+  the setting `ai.images` is `server/app-settings/registry-config.ts:75-81`
+  with `customUrl` at `:77`, the tier "safe" is
+  `server/app-settings/registry.ts:153`, and the person-only rule for a
+  provider address is `:257`. The key goes to
+  `server/image-generation.ts:218-219` as a bearer token (`:439`). The
+  lines `:127-128` and `:257` of the problem line are at `eb9059671`. A
+  new limit of the problem: the `app_settings` tool writes only in the
+  owner's own conversation, and at most 10 settings in one turn
+  (`server/app-settings/host.ts:19`, `:168-171`). The field came with
+  `2d5a53925f` (v0.1.158). The app settings plan has the same finding as
+  P1856 (`docs/plan/app-settings.md` on `main`). The author can decide the
+  two together. No new proposal.
 - **P1582.** Still true. A renamed engine still leaves the route on an id
   that does not exist (`renameInstances`, `server/store.ts:1647`). The
   retire clears it (`:1694`). A team import still drops it

@@ -428,3 +428,13 @@ feature. Three commits of other groups change a fact. No new proposal.
 - **Lines of older cites.** `server/team-backup.ts:131-138` is
   `:132-142`. `shared/team-backup.ts:165` does not move. The full list is
   item 5 of the research section.
+- **P828 and P1577 (added in the batch 26 catch-up).** The cite of P828
+  for the move, `server/cloud-send-kinds.ts:42-45`, does not move:
+  the file has no commit in the range. A new fact for P1577 (a cut part
+  is reported): the list of moved routine fields has no `script` either
+  (`:44-45`, used at `:226` and `:332`). So a script routine reaches the
+  Cloud with no script. When it is on, it starts the AI on each tick
+  (`server/team-backup.ts:139-140`). A second move removes the accounts that a
+  person chose on the Cloud (`:341-344`). Nothing tells the person.
+  Research section "Changes up to `3597bf62b6`", item 6. Derived from the
+  code, no test.

@@ -21,7 +21,9 @@ these parts:
   and, on the desktop and on a Cloud only its owner uses, can hand a
   level down, the connector row of
   Settings search is on every place, a paired phone may save more keys,
-  and a pairing code has the refusal `installation_removed`.
+  and a pairing code has the refusal `installation_removed`. The batch 26
+  catch-up added item 7: the forms of an address that the broker limit
+  does not cut to a /64.
 - Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, upstream
   `main` after the tag v0.1.199, backend only. The section "Changes up to
   `551b3a887f` (v0.1.199 and after)" reads `741b0e8684..551b3a887f`. Two
@@ -743,7 +745,9 @@ did not change.
    (`cloudflare/composio-broker/src/common.ts:76-80`). It hashes the
    header `cf-connecting-ip`. An IPv6 address is cut to its first four
    groups, the /64 that one subscriber usually holds, and an IPv4 address
-   in IPv6 form reads as the IPv4 address (`addressBucket`, `:82-92`). The
+   in IPv6 form reads as the IPv4 address (`addressBucket`, `:82-92`)
+   (corrected in the batch 26 catch-up: only the dotted form
+   `::ffff:a.b.c.d` does. See "Changes up to `3597bf62b6`", item 7). The
    doc comment says that the key is "never a header the caller chooses,
    such as its User-Agent" (`:77`). The new link of the move
    (`cloudflare/composio-broker/src/grok-link.ts:60-62`) and the
@@ -1001,6 +1005,39 @@ other features, or move lines only (items 5 and 6).
 
    The cites of `grok-handoff.ts` in the table are at `26a102f16`. The
    file did not change from `26a102f16` to `551b3a887f`.
+7. **The forms of an address that the broker does not cut to a /64**
+   (added in the batch 26 catch-up). This item makes item 1 of "Changes up
+   to `551b3a887f`" more exact. `cloudflare/composio-broker/src/common.ts`
+   has no diff in the range, so the rule is the rule of `016ad5873d`.
+   `addressBucket` reads the header `cf-connecting-ip` in this order
+   (`common.ts:82-92`):
+   1. A text with no `:` is an IPv4 address, and it is the key as it is
+      (`:83`).
+   2. Only the dotted form `::ffff:a.b.c.d` reads as its IPv4 address
+      (`:84-85`).
+   3. Else the text is split at `::` and filled to 8 groups. When the
+      result is 8 groups of 1 to 4 hex digits, the key is the first four
+      groups and `::/64` (`:86-91`).
+   4. Each other text is its own key, with no cut (`:90`).
+
+   From the code only, three forms do not get the /64 rule of step 3:
+   - A text with a zone, for example `fe80::1%eth0`, fails the hex check
+     and is its own key.
+   - A dotted IPv4 end in another form, for example `64:ff9b::192.0.2.1`,
+     also fails the hex check and is its own key.
+   - A mapped IPv4 address in hex form, for example `::ffff:cb00:7107`,
+     passes the check. Its first four groups are zero, so each such
+     address shares the one key `0:0:0:0::/64`.
+
+   The relay of the reference project does the same work in
+   `addressKey` (`relay/src/limits.ts:20-27`). It removes a zone (`:30`).
+   It writes a dotted IPv4 end as two hex groups before it cuts the /64
+   (`:31-35`). So for the first two forms the two services give different
+   keys. For the hex mapped form both give the zero /64
+   (`limits.ts:26`, `:42`). `relay/src/limits.ts` has no diff in the range.
+   The broker tests cover the dotted mapped form only
+   (`cloudflare/composio-broker/src/common.test.ts:21-24`).
+   [`headless-server.md`](headless-server.md) has the relay rule.
 
 Problems of `changelog.md` section 5:
 
@@ -1032,6 +1069,11 @@ Problems of `changelog.md` section 5:
   1.
 - Batch 25 (security `lead.md:47`, `:54`, `lead.md:60` and the others):
   already applied in "Changes up to `551b3a887f`", items 1 and 2.
+- Batch 26 catch-up (store `C-server.md:185`, context `:92`): the /64 rule
+  of the broker (`cloudflare/composio-broker/src/common.ts:82-92`). The
+  rule itself was already in item 1 of "Changes up to `551b3a887f`". The
+  forms that the rule does not cut, and the contrast with the relay, are
+  applied in item 7. One older line is marked as corrected.
 
 ## 2. Files read completely
 
@@ -2743,3 +2785,7 @@ The plan file has the proposals P1570 to P1574 for the facts of the section
   moved down. The function `chiefAbove` was read in part (`:40-46`).
 - At `3597bf62b6`: the window side of the moved connector row
   (`src/`, not read).
+- At `3597bf62b6` (batch 26 catch-up): whether Cloudflare ever puts a
+  zone, a dotted IPv4 end or a hex mapped address in `cf-connecting-ip`.
+  Item 7 of "Changes up to `3597bf62b6`" comes from the code only. No
+  broker test covers these forms, and no test was run.
