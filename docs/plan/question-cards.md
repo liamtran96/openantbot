@@ -37,6 +37,11 @@ this file.
   "Changes up to `551b3a887f` (v0.1.199 and after)". No new proposal.
   New facts for P1250, P1737, P1405 and P1246 are at the end. No proposal
   is overtaken.
+- **Update of 2026-12-12 (batch 26):** the research file has the section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". The new proposal
+  is P1894. New facts for P135, P1737, P1406,
+  P1247, P1246, P1250, P45 and P137 are at the end. No proposal is
+  overtaken.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -318,9 +323,9 @@ order of its table.
     says "Ask only when a missing decision of theirs would materially
     change the result, plainly, with the reason, and do the parts that do
     not depend on it now" (`server/reply-habits.ts:7`, commit
-    `6d3cc08439`, v0.1.195). The widget prompt still says "ask only what
-    you cannot find or sensibly default, one thing at a time"
-    (`server/system-prompt.ts:324`). A judgment call: no row of section 5
+    `6d3cc08439`, v0.1.195; `:8` at `3597bf62b6`). The widget prompt still
+    says "ask only what you cannot find or sensibly default, one thing at
+    a time" (`server/system-prompt.ts:324`; `:341` at `3597bf62b6`). A judgment call: no row of section 5
     names it.
   - Follows the reference in its new rule: ask only when the answer changes
     the result, and do the other parts now.
@@ -477,3 +482,83 @@ The research file has the facts in its section "Changes up to
   the thread tools).
 - **P1246.** The Today callers are `server/index.ts:5544` and `:11997`.
   The unfinished runs of a webhook are `server/routines.ts:831-835`.
+
+## New proposals from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The update read `551b3a887f..3597bf62b6` (batch 26), backend only. The
+research file has the facts in its section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line of the reference here is at
+`3597bf62b6`. The lead gives the P-number.
+
+- **P1894 (steps 9 and 10, `bot-engine`, with P135 and P1408). One question
+  switch for each turn, and every ask path reads it.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a bot whose tool scope excludes
+    `ask_user` still opens question cards. The scope removes the MCP tool
+    `ask_user` (`server/drivers/claude-asks.ts:149`, `:175`). But Claude
+    Code's own `AskUserQuestion` stays in the turn, because the driver
+    leaves it out only when `ask_user` is allowed
+    (`server/drivers/claude-unusable-tools.ts:86-90`;
+    `server/drivers/claude.ts:715`). `claudeCanUseTool` then sends each
+    `AskUserQuestion` call to a question card with no check of the scope
+    (`server/drivers/claude-asks.ts:119`). So the person gets a question
+    from a bot that the scope says cannot ask. This is read from the
+    code, and not run. A judgment call: no row of section 5 of
+    `changelog.md` names it.
+  - What:
+    1. The turn has one value `questions: Allowed | Refused`, made from
+       the tool scope.
+    2. Each driver reads it for each ask path: its MCP ask tool and the
+       engine's own ask tool.
+    3. With `Refused`, the driver answers the engine's own ask at once
+       with a refusal text and opens no card.
+  - Done when: a test runs a fake Claude turn with a scope that excludes
+    the ask tool. The fake engine calls its own ask tool. No card opens,
+    and the engine gets the refusal.
+  - Options:
+    - a. Follow the reference: the scope covers only the MCP ask tool.
+    - b. P1894.
+
+## New facts for proposals that exist (batch 26, at `3597bf62b6`)
+
+- **P135 (one `Request` enum).** The reference added one more card kind,
+  a batch of skill installs (`skillBatch`), and had to add it to two of
+  its predicates: `isPersistentQuestionCard`
+  (`packages/phone-protocol/src/ask-question.ts:61`) and `cardKind`
+  (`packages/phone-protocol/src/live-approval.ts:22`), and to
+  `closeOpenApprovals` (`server/index.ts:4863`). Each new kind of card
+  changes several lists. This supports P135: an enum makes the compiler
+  find each place.
+- **P1737 (one rule for a parked answer).** `72ec5f7865` (v0.1.201) adds
+  a second exception: a line that carries a browser page is never a
+  parked answer (`server/index.ts:7542`). The queue keeps no page flag
+  (`server/index.ts:7135`), and the drain still passes no `app`
+  (`:7005-7008`). So the gap of P1737 now covers a queued line with a
+  page too (inferred). Point 3 of P1737 ("chips, attachments of a page
+  or file comments") already names this case. The lines moved:
+  `server/index.ts:7552` → `:7542`, `:7061` → `:7051`, `:7015-7018` →
+  `:7005-7008`, `server/steer-queue.ts:248` → `:253`.
+  `server/runtime-coordinator.ts:658-662` did not change.
+- **P1406 (one ask rule).** The reply habit is now
+  `server/reply-habits.ts:8`, and the widget prompt
+  `server/system-prompt.ts:341`, both with the same words. A new habit
+  at `reply-habits.ts:6` ("Keep it short and easy to scan") is a third
+  text in the same prompt.
+- **P1247 (a routine question is a typed wait).** The reference fixed
+  the routine question a fourth time (`c8201856b2`, v0.1.200). "Done" in
+  the Inbox now removes `needsYou` (`server/host/place-inbox.ts:313-318`),
+  and the row keeps the question text in `automation.question`
+  (`server/automation-reports.ts:310`). A typed wait record gets a fourth
+  end event, "the person set it aside", and keeps the question text.
+  `settleAsks` is now `server/automation-reports.ts:251-263`, and
+  `person-waits` moved 3 lines down (`server/host/person-waits.ts:145`
+  for the refresh on a patched line).
+- **P1246.** The Today callers are `server/index.ts:5535` and `:11978`.
+  The unfinished runs of a webhook are `server/routines.ts:797-801`.
+- **P1250.** `ownedActivity` is now `server/host/person-waits.ts:61`,
+  `:88-94`, and `boot` `:171-186`. No change of the rule.
+- **P45.** The late answer of the respond route is
+  `server/routes/bot-messages.ts:895` (400) and `:899` (200 `late:
+  true`), with a second copy at `:767`, `:770`.
+- **P137.** "The SDK raises no approval requests" is now
+  `server/drivers/grok-build/driver.ts:75` (`4110a54ce2`).

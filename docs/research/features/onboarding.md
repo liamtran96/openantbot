@@ -14,6 +14,14 @@ these parts:
   includes the release v0.1.184. Each path below is relative to its clone.
   The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
   commits from `238f2c67e` to `fa1a92378`.
+- Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the tag
+  v0.1.201, backend only. The section "Changes up to `3597bf62b6` (v0.1.200
+  and v0.1.201)" reads `551b3a887f..3597bf62b6`. Four items change this
+  file: a hand-off of an outside agent no longer marks its conversation
+  and, on the desktop and on a Cloud only its owner uses, can hand a
+  level down, the connector row of
+  Settings search is on every place, a paired phone may save more keys,
+  and a pairing code has the refusal `installation_removed`.
 - Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, upstream
   `main` after the tag v0.1.199, backend only. The section "Changes up to
   `551b3a887f` (v0.1.199 and after)" reads `741b0e8684..551b3a887f`. Two
@@ -439,7 +447,11 @@ section 3.16 says. The range replaces the tunnel and adds four tools.
    - The turn is an outside event, never the person. The server marks the
      conversation as outside work before the turn starts. The turn starts
      as a webhook turn, unattended (`server/host/grok-handoff.ts:3-8`,
-     `:126-127`).
+     `:126-127`). (Changed in v0.1.201: the server no longer marks the
+     conversation. The turn has the origin `OUTSIDE_EVENT`. Off a Team
+     Cloud it is not confined, and on the desktop and on a Cloud
+     only its owner uses it can hand a level down. See item 1 of the section
+     "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
    - The task is at most 8,000 characters and its context 16,000. A link
      hands off at most 30 tasks an hour (`server/grok-move-mcp.ts:100-103`,
      `:360-365`).
@@ -515,7 +527,9 @@ section 3.16 says. The range replaces the tunnel and adds four tools.
      (`40d92c8e76`, v0.1.194, `server/cli.ts:747`,
      `server/tailscale.ts:60`, `:134`, `:208-217`).
    - Settings search has a row for the connector on the AI page, on the
-     desktop only (`shared/settings-places.ts:78`). The row of the move is
+     desktop only (`shared/settings-places.ts:78`). (Changed in v0.1.200:
+     the row is under Import & export, on every place, with a note. See
+     item 2 of the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".) The row of the move is
      the same (`:79`). The row of other computers names the switch "Let my
      other computers connect" (`:49`, `5b4ddefcad`, v0.1.195).
 10. **Commits that change no fact of this file.**
@@ -537,7 +551,13 @@ for a port.
 - Invariant: a caller can add exports, pages and files, and can never read
   them back (`server/grok-move-mcp.ts:3-6`).
 - Invariant: a hand-off is information only. It approves nothing and hands
-  no approval level down (`server/host/grok-handoff.ts:3-8`).
+  no approval level down (`server/host/grok-handoff.ts:3-8`). (Changed in
+  v0.1.201: the invariant no longer says "hands no level down". On the
+  desktop and on a Cloud only its owner uses, a hand-off turn runs at the
+  owner's level and can hand the Chief's level down,
+  `server/host/grok-handoff.ts:3-5`,
+  `server/host/outside-lineage.ts:136`. See item 1 of the section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
 - Open risk: the address has no lifetime. It lives until the person turns
   it off, or 30 days after the last attach. Before v0.1.194 a link lived
   one hour.
@@ -831,6 +851,187 @@ reversal.
   `551b3a887f` and applied in item 1.
 - Batch 25 (security `lead.md:60`, `skills-memory.md:106`): the skip
   reason `conflict-stale`. Checked at `551b3a887f` and applied in item 2.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26, 129
+commits without merges). The range has the tags v0.1.200 (`a475ee0999`)
+and v0.1.201. It is backend only. Each line number in this section is at
+`3597bf62b6`. No commit of the range was given to this file. The work was
+a check of each citation and of the notes of other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <the 115 cited paths>
+```
+
+It gives 32 commits. These files have no diff in the range:
+`server/setup-import.ts`, `shared/setup-import.ts`,
+`server/imported-skills.ts`, `server/setup-import.test.ts`,
+`server/routes/setup-import.ts`, `server/first-hour.ts`,
+`server/cli-phone-setup.ts`, `server/config.ts`, `server/routes/config.ts`,
+`server/config-backup.ts`, `server/grok-move-mcp.ts`, `server/grok-link.ts`,
+`server/grok-assets.ts`, `shared/grok-link.ts`,
+`cloudflare/composio-broker/src/grok-link.ts` and
+`cloudflare/composio-broker/src/common.ts`. So the welcome, the wizard, the
+import, the guided start, the first hour and the move did not change.
+Four commits change what this file says (items 1 to 4). The others change
+other features, or move lines only (items 5 and 6).
+
+1. **A hand-off from an outside agent no longer marks its conversation,
+   and on the desktop and on a solo Cloud it can hand a level down**
+   (`fc917b752e`, #9223, in
+   v0.1.201; the security worktree reads it). This corrects item 4 of
+   "Changes up to `26a102f16`" and the invariant of the hand-off in
+   "Security facts of the hosted link".
+   - The dependency `markOutside` is gone. The turn starts as before, as a
+     webhook turn and unattended, but with the origin `OUTSIDE_EVENT`
+     (`server/host/grok-handoff.ts:123`). Before, the origin was `OUTSIDE`
+     and the server marked the conversation as outside work before the
+     turn started.
+   - `OUTSIDE_EVENT` is `{ kind: "outside", event: true }`
+     (`server/peer-provenance.ts:22`). The doc comment says that an outside
+     event (a webhook, an app event, an outside agent, a meeting) started
+     the work, not a person (`:17`).
+   - The new invariant text: "a handoff is an outside event, never the
+     person. Its turn starts as a webhook's does, with an outside event's
+     origin, so the task is information only: it approves nothing, gets no
+     automation's address, and what needs the person is asked of the
+     person here" (`server/host/grok-handoff.ts:3-5`). The words "hands no
+     level down" are gone.
+   - The rule of confinement: "an outside event's work is confined on a
+     Team Cloud while it runs ... The conversation keeps no mark ... On a
+     Cloud only its owner has used, and off a Cloud, an outside event's
+     work runs at the owner's level" (`server/host/outside-lineage.ts:1-5`).
+     The confinement needs a Cloud home of the kind Team
+     (`eventsConfined`, `:78`).
+   - `handsNoLevel` is true only for work that a guest drives, or for an
+     event turn on a Cloud that more than its owner uses (`:135-136`). So
+     on the desktop and on a solo Cloud, a teammate that gets work from a
+     hand-off turn can get the level of the Chief above it
+     (`server/host/delegated-level.ts:49-57`).
+   - The test says it: the task has no `outside` mark
+     (`server/host/grok-handoff.test.ts:68`), and "off a Cloud its level is
+     the owner's, so it hands that down as their own work would"
+     (`:73-74`). A hand-off turn still gets no automation's address
+     (`:75-76`).
+   - From the code only: a holder of the link address (no lifetime, 30
+     hand-offs an hour) can now start work that runs at the owner's level
+     and moves down to the teammates. The turn still reads the task as
+     untrusted data from an outside agent (`server/host/grok-handoff.ts:24-25`).
+2. **The connector row of Settings search is on every place**
+   (`959987995d`, #8998, in v0.1.200). This corrects item 9 of "Changes up
+   to `26a102f16`". The row of the connector now has the path "Settings →
+   Import & export → MCP → <product> MCP" and a `note` in place of the
+   field `only`: "The link comes from the desktop app, on this computer's
+   own page. On any other page the row says to open This computer's
+   Settings there." (`shared/settings-places.ts:78`). The row of the move
+   (`:79`) and the row of other computers (`:49`) do not change.
+3. **A paired phone may save more keys** (`372ee8c9fb`, #9126, in
+   v0.1.201; the security worktree owns it). This changes item 1 of
+   section 3.4. The config route still lets a paired phone change only
+   keys and the profile photo (`server/routes/config.ts:166-167`), but the
+   list of keys is longer:
+   - `PHONE_KEY_FIELDS` adds `deepseek { key }`, `opencodeGo { apiKey }`
+     and `openaiCompat { key, url, model }` (`server/provider-key-check.ts:14-20`).
+   - A phone names the address of an OpenAI-compatible server only with a
+     key that is not empty, so "a saved key never follows an address a
+     phone chose" (`:28-30`, `:39-40`).
+   - The address must be `https`, with no user, query or fragment, and at
+     most 2,048 characters (`isPhoneProviderUrl`, `:22-26`).
+   - The key test lets a paired phone name such an address for
+     `openaiCompat` only (`server/routes/status.ts:177`).
+   - The owner's paired phone may also set a bot's `hidden`,
+     `approvalMode`, `acknowledgeLocalAuto`, `fallback` and `mcpServers`
+     (`server/request-auth.ts:678-687`, `server/routes/bot-patch.ts:135`).
+     Another field gives 403 "Set on the computer: a bot's "<field>"."
+     (`:140`). This is not a first-run fact. It is in
+     [`security-model.md`](security-model.md).
+4. **A pairing code can be refused for a removed copy of the browser
+   extension** (`15d2d6af85`, #9163, in v0.1.201; another group reads the
+   sign-in of the extension). The wire type `PairingErrorCode` adds
+   `installation_removed` (`packages/phone-protocol/src/pairing-code.ts:68-69`).
+   The phone pairing of the wizard does not change: the code still lasts
+   10 minutes (`PAIRING_CODE_TTL_MS`, `server/sessions.ts:29`, used at
+   `:450`), and the rule of a plain `http:` name is the same
+   (`packages/phone-protocol/src/pairing-code.ts:128`).
+5. **Changes to other features in files that this file cites.** None
+   changes a first run.
+   - `cloudflare/composio-broker/src/index.ts` (`3d05444ccd`, #9286):
+     a bot can no longer remove the connection of an app
+     (`enable_connection_removal: false`, `:195`). The registration limit
+     moves by +1 (`:443`).
+   - `server/workspace-backup-policy.ts` (`fc7eb31a5b`): the backup leaves
+     out `registry-stop.json` and the set-aside copies of the registry
+     (`:56`, `:59-62`). The key file of the move is still out of a backup
+     (`:74`).
+   - `server/credential-env.ts` (`c241ac559c`): one new variable,
+     `QODER_PERSONAL_ACCESS_TOKEN` (`:113`).
+   - `electron/clean-workspace.mjs` (`d2f18ade88`, in v0.1.201): a click on
+     This computer waits up to 15 s, and a busy swap is asked again
+     (`:39-43`, `:101-115`). The seed of a clean workspace does not change.
+     It still writes the finished record with `wx` (`:47`, `:98`).
+   - `server/request-auth.ts` (`15d2d6af85`, `372ee8c9fb`, `4af3a242ed`)
+     grows from 845 to 915 lines. The list of routes that a local program
+     cannot call as the loopback owner is now `:775-782`.
+   - `server/sessions.ts` (`15d2d6af85`) grows to 989 lines. It adds an
+     installation to codes and sessions. The cites of section "Changes up
+     to `54a74441f`" stay at their own commit.
+   - `server/index.ts` (21 commits): no route that this file cites moved
+     out. The display name of a pairing label is `:816`.
+6. **Line moves of the cites of "Changes up to `551b3a887f`" and of the
+   hand-off.** Each new line was checked by its text.
+
+   | Cite | At `3597bf62b6` |
+   |---|---|
+   | `server/request-auth.ts:711-718` (at `551b3a887f`) | `:775-782` |
+   | `cloudflare/composio-broker/src/index.ts:442-444` (at `551b3a887f`) | `:443-445` |
+   | `server/sessions.ts:26` (`PAIRING_CODE_TTL_MS`, at `551b3a887f`) | `:29` |
+   | `server/workspace-backup-policy.ts:73` (at `551b3a887f`) | `:74` |
+   | `server/index.ts:812` (at `551b3a887f`) | `:816` |
+   | `server/host/grok-handoff.ts:3-8` (at `26a102f16`) | `:3-5`, new text (item 1) |
+   | `server/host/grok-handoff.ts:59`, `:66` | `:57`, `:64` |
+   | `server/host/grok-handoff.ts:69-72` | `:67-70` |
+   | `server/host/grok-handoff.ts:92` | `:90` |
+   | `server/host/grok-handoff.ts:118-139`, `:126-127` | `:116-135`, `:123` |
+   | `server/host/grok-handoff.ts:136-137` | `:132-133` |
+   | `electron/clean-workspace.mjs:26-44`, `:82-88` (the seed) | `:47`, `:98` |
+
+   The cites of `grok-handoff.ts` in the table are at `26a102f16`. The
+   file did not change from `26a102f16` to `551b3a887f`.
+
+Problems of `changelog.md` section 5:
+
+- "The approval model changed": item 1. A hand-off of an outside agent
+  ran confined before. Now, off a Team Cloud, it is not confined. On the
+  desktop and on a Cloud only its owner uses, a teammate can
+  also get the Chief's level from it. The release reverses
+  the lasting mark of a conversation that came before it.
+- "A secret or an access right in the wrong place": item 3. A phone names
+  an address for a key only with that key and only by `https`. This is
+  careful.
+- No item is work done two times, a wait that does not end, or state lost
+  at a restart.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Batch 26 (security `secrets.md:92`): "A paired phone may test an
+  OpenAI-compatible key at an https address it typed",
+  `server/routes/status.ts:176-177`. Checked and applied in item 3. The
+  `url` line is `:177`.
+- Batch 26 (security `secrets.md:93`): `server/request-auth.ts` grows from
+  845 to 915 lines, and the loopback rule moves from `:711-714` to
+  `:775-778`. Checked and applied in item 5 and the table of item 6.
+- Batch 26 (security `mcp.md:48`, `:103`; `security.md:44`): off a Cloud
+  (and, from the code, on a solo Cloud)
+  a hand-off hands the Chief's level down (`server/host/outside-lineage.ts:136`,
+  `server/host/delegated-level.ts:49-57`, test
+  `server/host/grok-handoff.test.ts:73-74`). Checked and applied in item
+  1.
+- Batch 25 (security `lead.md:47`, `:54`, `lead.md:60` and the others):
+  already applied in "Changes up to `551b3a887f`", items 1 and 2.
 
 ## 2. Files read completely
 
@@ -1269,6 +1470,10 @@ Error paths of the end:
 
 1. `PUT|PATCH /api/config` (`server/routes/config.ts:147-...`):
    - A paired phone may change only API keys. Else 403 (`:149-152`).
+     (Changed in v0.1.201: the list of keys adds DeepSeek, OpenCode and an
+     OpenAI-compatible server with an `https` address, and the check is
+     `server/routes/config.ts:166-167` at `3597bf62b6`. See item 3 of the
+     section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
    - On a Team Cloud, personal hints are kept for each person, and the team
      record keeps its own (`:180-186`,
      `packages/phone-protocol/src/cloud-hints.ts:8-13`).
@@ -2531,3 +2736,10 @@ The plan file has the proposals P1570 to P1574 for the facts of the section
   commit dates from `git log`, not release notes. The changelog names only
   "Onboarding with live engine checks" in v0.1.1 to v0.1.3.
 - At `2bd09a761d`: no new item.
+- At `3597bf62b6`: whether the main bot of a hand-off is at the Chief
+  level, so that `chiefAbove` finds it (`server/host/delegated-level.ts:49-51`).
+  The test of the hand-off checks only `handsNoLevel`
+  (`server/host/grok-handoff.test.ts:73-74`). No run showed a level that
+  moved down. The function `chiefAbove` was read in part (`:40-46`).
+- At `3597bf62b6`: the window side of the moved connector row
+  (`src/`, not read).

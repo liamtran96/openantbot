@@ -45,6 +45,17 @@ changes the behaviour of memory. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)" says how we checked that, and gives the new lines of
 the cites of `server/index.ts` that move.
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201,
+2026-12-10). The range `551b3a887f..3597bf62b6` contains v0.1.200
+(`a475ee0999`). One commit of the range changes memory: `40a8fdb3ae`
+(#9012). Automatic recall now reads the archive, and `supersede` now
+reaches an entry in the archive. The section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" gives the facts and the cited lines that move.
+A follow-up check of the `server/index.ts` cites found one more change:
+`fc917b752e` (v0.1.201) changes the Cloud gate of capture and of the
+daily log line. Its part "Follow-up: the cites of `server/index.ts`"
+gives it and maps each older cite.
+
 In quoted text from the reference, `<product>` replaces the product name, and
 `<data folder>` replaces the data folder of the reference.
 
@@ -108,7 +119,10 @@ The special terms:
   prompt gets only a list of the topics, the **topic index**
   (`server/memory-topics.ts:82-107`).
 - **Archive:** `memory/archive.md`. Old entries move there when `MEMORY.md`
-  is over its load budget (`server/workspace.ts:416-446`).
+  is over its load budget (`server/workspace.ts:416-446`). Since
+  `40a8fdb3ae` (v0.1.200), recall reads live archived entries and
+  `supersede` strikes an archived entry (section "Changes up to
+  `3597bf62b6`").
 - **Daily log:** `memory/log/YYYY-MM-DD.md`, one line for each finished turn
   and each `memory_log` call. It is never loaded into the prompt
   (`server/workspace.ts:459-490`).
@@ -1147,7 +1161,10 @@ The tool `memory_update` and the capture both use this path
    - The other actions need `oldText` to match exactly one time. If not, the
      result has code `conflict` and the text "oldText must match exactly once
      in the latest memory. Re-read MEMORY.md and retry with a current, unique
-     passage." (`:365-368`).
+     passage." (`:365-368`). Since `40a8fdb3ae` (v0.1.200) the text is
+     `MEMORY_MATCH_CONFLICT` and names the archive
+     (`server/workspace.ts:340` at `3597bf62b6`; section "Changes up to
+     `3597bf62b6`", item 2).
    - `remove` removes the passage. When only the date and the source stay,
      the whole line goes (`:374-380`). When only a bullet (`-`, `*`, `•`,
      `1.`, `1)`) stays on an undated line, the whole line goes too. Before,
@@ -1155,7 +1172,11 @@ The tool `memory_update` and the capture both use this path
      `server/workspace.ts:294`, `:379-386` at `eb9059671`).
    - `supersede` works on one line only. It strikes the old line, adds
      ` · superseded <today>`, and appends the new entry (`:382-391`). A line
-     that is struck already gives a conflict.
+     that is struck already gives a conflict. Since `40a8fdb3ae`
+     (v0.1.200), when `oldText` is not in a live line of `MEMORY.md`,
+     `supersede` looks in the archive. It appends the new entry to
+     `MEMORY.md` and then strikes the archived entry (section "Changes up
+     to `3597bf62b6`", item 2).
    - `replace` on a dated entry keeps the date and the source, and adds
      ` · updated <today>` (`:394-399`).
 4. Make room (`makeRoom`, `:416`, `:423-446`). This happens only when the
@@ -1312,6 +1333,10 @@ Limits and edge cases:
      removed (`server/message-db.ts:741-747`).
    - `MEMORY.md`, the archive and the daily logs are never recalled
      (`server/recall.ts:33-34`). `MEMORY.md` is in the prompt already.
+     Changed in v0.1.200 (`40a8fdb3ae`): this search still leaves out the
+     archive (`server/recall.ts:36-37` at `3597bf62b6`), but a second
+     path, `archivePassages`, recalls archived entries one by one (section
+     "Changes up to `3597bf62b6`", item 1).
    - When the message has 5 or more content words, a passage must match 2
      different words (`server/recall.ts:64-75`).
 8. The topic passages (`server/recall.ts:127-154`): a word that matches the
@@ -1323,7 +1348,10 @@ Limits and edge cases:
    same memory layer. Before, a text hit of one layer could take the place
    of a named topic of another layer with the same file name, and a passage
    was lost (changed in v0.1.193, `fae1b3d895`,
-   `server/recall.ts:198-203` at `eb9059671`).
+   `server/recall.ts:198-203` at `eb9059671`). Since `40a8fdb3ae`
+   (v0.1.200) the archived passages come after the other hits, in the same
+   limit of 4 (`server/recall.ts:207`, `:211-216` at `3597bf62b6`;
+   section "Changes up to `3597bf62b6`", item 1).
 10. The conversation passages: at most 4, plain messages before digests,
     then by `bm25`, then newest first (`server/message-db.ts:821-859`,
     `server/recall.ts:168-185`). The labels are `room "<name>"`,
@@ -1456,7 +1484,10 @@ different bot" (`server/index.ts:12759-12765`).
    list of up to 5 undated lines and the advice to remove and append one
    again. A forget with no match names `propose_team_memory action=forget`
    (changed in v0.1.194, `server/drivers/memory-search-text.ts:53-71`,
-   `server/drivers/agents-call.ts:131`, `:723` at `26a102f16`).
+   `server/drivers/agents-call.ts:131`, `:723` at `26a102f16`). Since
+   `40a8fdb3ae` (v0.1.200) the text can also say that an archived entry
+   was not struck (`server/drivers/memory-search-text.ts:70-73` at
+   `3597bf62b6`; section "Changes up to `3597bf62b6`", item 2).
 
 **`memory_log`** (`server/drivers/agents-catalog.ts:558-570`):
 
@@ -1555,6 +1586,9 @@ The switch for each bot (`server/routes/bot-patch.ts`):
 2. Skip a one-to-one turn when upkeep is off, the turn is internal or
    unattended, the thread is a routine run, or the thread has its own notes.
    On a Cloud of one person, skip a thread that is not only the owner's.
+   Since v0.1.201 (`fc917b752e`) capture also skips "confined work" on a
+   Team Cloud (`server/index.ts:5065` at `3597bf62b6`; section "Changes
+   up to `3597bf62b6`", part "Follow-up", item 1).
 3. Skip a room turn when "Learn from group chats" is off (the default), for
    an internal turn, a routine run, a goal turn, an unattended turn, or a
    room that may not feed the bot (`server/index.ts:5215-5248`).
@@ -1980,7 +2014,11 @@ A failed read:
       failed: <reason>)" for a failed turn (`server/recent-work.ts:115-121`).
       It is written synchronously, and all errors are swallowed
       (`server/index.ts:5364`). It is written also when the upkeep switch is
-      off.
+      off. (Changed: on a Cloud home with lent memory the write is queued,
+      not synchronous, since `5f0a5df70d`, v0.1.196. Since `fc917b752e`,
+      v0.1.201, the line skips "confined work" on a Team Cloud.
+      `server/index.ts:5342`, `:5353` at `3597bf62b6`; section "Changes up
+      to `3597bf62b6`", part "Follow-up", items 1 and 3.)
    4. The digest with the memory changes (section 3.15).
 4. The brief of recent work (`server/recent-work.ts:4-8`, `:23-42`, `:97-113`):
    - The newest line of each other conversation in the last 48 hours, at most
@@ -2100,7 +2138,7 @@ After a crash, a temporary file can stay. No clean-up was found.
 
 | Constant | Value | Reference |
 |---|---|---|
-| Recall: minimum message, query, total, notes, conversations, topic passage | 8 characters, 500 characters, 6,000 characters, 4, 4, 600 characters | `server/recall.ts:27-34`, `:125` |
+| Recall: minimum message, query, total, notes, conversations, topic passage | 8 characters, 500 characters, 6,000 characters, 4, 4, 600 characters. Since v0.1.200 also 2 archived entries in the 4 notes (`server/recall.ts:33` at `3597bf62b6`; section "Changes up to `3597bf62b6`") | `server/recall.ts:27-34`, `:125` |
 | Capture: turns before a flush, turns and bytes for each call, gather time | 6, 12, 24,000, 15,000 ms | `server/memory-upkeep.ts:21-26` |
 | Capture: minimum confidence, items, text, line, notebook, trivial exchange | 0.6, 8 (16), 300, 1,500, 6,000, 24 bytes | `server/memory-capture.ts:30-35`, `:58-62`, `:144` |
 | Model limits: capture, organize, contradictions, topic checks, dream | 60 s, 60 s, 60 s, 60 s shared, 180 s | `server/memory-upkeep.ts:27-29` |
@@ -2242,7 +2280,7 @@ a save then gets 409 (`:149-160`).
 |---|---|
 | `server/memory-store.test.ts` | Four path shapes and 22 traps refused. Links refused. The capacity cut. Modes `0o700` and `0o600`. A key redacted before disk. 409 with the current text. EACCES leaves the file as it is. 413 over 256 KB |
 | `server/memory-entries.test.ts`, `memory-entry-continuations.test.ts` | The entry grammar with LF and CRLF. Continuations and an open fence. The until-day is live. A wrong date is refused. `-10` and `10` stay apart. A whole fenced entry expires and moves |
-| `server/recall.test.ts` | Topics beat decoys. The words and CJK pairs. Short messages give nothing. The 2-word rule. The block and the fence. Passages over the budget are dropped. `MEMORY.md`, the archive and logs are not recalled. Layers of a Team Cloud |
+| `server/recall.test.ts` | Topics beat decoys. The words and CJK pairs. Short messages give nothing. The 2-word rule. The block and the fence. Passages over the budget are dropped. `MEMORY.md`, the archive and logs are not recalled (since v0.1.200 true only of the memory search; the archive has its own recall path and tests, section "Changes up to `3597bf62b6`", item 3). Layers of a Team Cloud |
 | `server/recall-disclosure.test.ts` | One notice for each source, repeat counts, the texts in English and Portuguese |
 | `server/thread-notes.test.ts`, `server/thread-memory.e2e.test.ts` | The scope, the routing, the isolation, the cut at 100 lines, a token redacted, notes kept at compaction, upkeep skips scoped chats, notes go with the conversation |
 | `server/memory-layer.e2e.test.ts` | Routines capture nothing. The topic line in the prompt. A recall block. Recall across chats and in Chinese. Memory off. Expiry. About me learned and removed. The tidy-up and the archive |
@@ -2778,3 +2816,431 @@ table gives the place of the code they name.
 - The cites of `server/index.ts` that this table does not name (for
   example `:10000`, `:12009-12039`, `:12759-12765`, `:12866-12890`) were
   not mapped again.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6` (2026-12-10). The
+release v0.1.200 is `a475ee0999`, and the release v0.1.201 is
+`3597bf62b6`. Each line of the reference here is at `3597bf62b6`.
+
+One commit changes memory: `40a8fdb3ae` (#9012, in v0.1.200), "Memory:
+archived facts come back in recall, newest value only". Its backend part
+is the new file `server/recall-notes.ts` (195 lines) and changes in
+`server/recall.ts`, `server/workspace.ts`, `server/message-db.ts`,
+`server/memory-entries.ts`, `server/memory-store.ts`,
+`server/memory-move.ts`, `server/thread-notes.ts` and
+`server/drivers/memory-search-text.ts`. Before it, an entry that moved
+to `memory/archive.md` came back only when the bot called
+`session_search`, and `supersede` could not strike it, so the old value
+stayed live in the archive.
+
+A second commit changes a memory gate on a Cloud home only:
+`fc917b752e` (#9223, v0.1.201). The part "Follow-up: the cites of
+`server/index.ts`" below gives it.
+
+### 1. Recall reads the archive
+
+1. `buildRecall` adds `archivePassages(memoryIds, query)` after the
+   passages of the memory search (`server/recall.ts:207`). The search of
+   memory files still leaves out `MEMORY.md`, `memory/archive.md` and the
+   logs (`server/recall.ts:36-37`). So each archived line that reaches a
+   prompt goes through `archivePassages` (`:152-169`).
+2. The limit: at most 2 archived entries for one message, over all the
+   memory layers of the turn (`ARCHIVE_HITS`, `server/recall.ts:33`,
+   `:161`, `:165`). They share the limit of 4 notes. The topics that a
+   word names come first, then the search hits, then the archived
+   entries (`server/recall.ts:211-216`). When 4 named topics match, no
+   archived entry comes back. A test says so: "puts archived entries
+   after the topic notes the message names, so they never push one out"
+   (`server/recall.test.ts:413-419`).
+3. The index: `archiveIndex(botId)` reads the archive files of
+   `archiveFiles(botId)` and indexes each live dated entry, with the
+   lines indented under it (`server/recall-notes.ts:76-94`,
+   `:103-121`). A struck entry and a retired entry are not indexed
+   (`:82`). An entry is retired when tidy marked it `expired` after its
+   until mark, or when the mark is one of its trailing marks. A fact that
+   only quotes ` · expired <date>` is not retired
+   (`server/memory-entries.ts:80-83`; test
+   `server/memory-entries.test.ts:176-181`).
+4. The cache: one index for each bot, at most 64 bots
+   (`server/recall-notes.ts:40`, `:96`, `:117-119`). The key is a stamp
+   of the file: a count of the writes of this process, the inode, the
+   modification time and the change time in nanoseconds, and the size
+   (`server/workspace.ts:463`). A reading less than 2,000 ms after
+   the last change is used but not kept, because a second edit of the same
+   size in the same clock tick can leave the same stamp
+   (`server/workspace.ts:643`, `:464-465`;
+   `server/recall-notes.ts:117`). Every write of the server to a memory
+   folder increments the count (`noteTopicWrite`,
+   `server/workspace.ts:646-648`): a topic write (`:656`), a save or a
+   delete of the memory editor (`server/memory-store.ts:266`, `:278`)
+   and a move of a memory layer (`server/memory-move.ts:67-68`). The
+   cache is in memory only. After a restart the first turn reads the
+   archive again, so no state is lost.
+5. The words: `noteTerms` takes the recall words of the message and
+   folds a possessive, also with a curly apostrophe ("Avery’s" is
+   "Avery") (`server/recall-notes.ts:71-73`). A note is indexed with the
+   plain split and with the split of a message, so "c++" and "west-1"
+   match (`:45-49`). `recallTerms` is now a wrapper of the new
+   `recallWords`, with the same limits of 16 words and 24 CJK pairs
+   (`server/message-db.ts:745-759`, `:762`). A word of 4 letters or more matches
+   a longer word that starts with it, and a plural `s` is removed
+   (`sameWord`, moved from `server/recall.ts` to
+   `server/recall-notes.ts:6-12`).
+6. When an entry answers the message (`matchNotes`,
+   `server/recall-notes.ts:148-186`):
+   - It holds 2 words of the message, or the only one (`:161-162`).
+   - One of them is rare: at most a tenth of the live entries hold it,
+     and at least 2 (`RARE_SHARE`, `:39`, `:160`, `:163`).
+   - It holds at least half of the weight of the message words. A word
+     weighs `log(1 + entries / holders)`, so a word that no entry holds
+     weighs most (`COVERAGE`, `:38`, `:158-159`, `:164`).
+   - An entry whose until date is past does not count (`:154`, `:157`).
+7. The newest value only. An entry is left out when (`:171-182`):
+   - `MEMORY.md` holds a struck copy of it (`:174`, `:180`), or
+   - a newer archived entry replaces it (`:179`, `:181`), or
+   - a live entry of `MEMORY.md` replaces it with the same or a later
+     date (`:175-178`, `:182`). The rest are sorted by message weight,
+     then the newest (`:183`). The date of an entry is its last change:
+     the date, or a later `updated` or `confirmed` mark (`lastChanged`,
+     `server/memory-entries.ts:86-89`).
+   "Replaces" means: the newer entry holds every message word that the
+   older one matched, and both open with the same three words, where a
+   CJK character counts as half a word (`replaces`,
+   `server/recall-notes.ts:136-146`, `:60-68`). So "Avery lives in Ghent
+   now" replaces "Avery lives in Porto", but "Bruno lives in Porto" does
+   not (`server/recall.test.ts` "lets a newer value hide only what it
+   says of the same subject"). A correction with other words does not
+   replace the old entry. Then both come back, each with its date
+   (`docs/memory.md`, read as a hint and checked in this code).
+8. The layers of a Team Cloud: each archive is checked against the
+   `MEMORY.md` of every layer that the turn reads
+   (`server/recall.ts:158`). On the same date the first layer, the
+   turn's own, wins (`:162-163`). Of the rest, the 2 that hold the most
+   message weight come first, then the newest (`:164-165`).
+9. The passage: label `memory/archive.md`, the date of the entry, and a
+   snippet of at most 280 characters around the first matched word
+   (`server/recall.ts:166-168`; `server/recall-notes.ts:37`,
+   `:188-195`).
+10. A Cloud home: the archive is never read or written through a memory
+    folder that is a link (`ownMemoryFolder`,
+    `server/workspace.ts:133-140`, `:458`, `:661`, `:654`; test
+    `server/workspace-links.test.ts:73-87`). `writeMemoryTopic` checks
+    after `ensureWorkspace`, so the first topic write of a new bot is not
+    refused (`server/workspace.ts:652-654`; test
+    `server/workspace-links.test.ts:89-95`).
+
+### 2. `supersede` reaches the archive
+
+1. `updateMemory` (`server/workspace.ts:423-445`): for `supersede`,
+   when `oldText` is not in the live, unexpired text of `MEMORY.md`, it
+   looks for the one live archived entry whose text holds `oldText`
+   (`:431-433`). `archivedEntryNamed` skips struck, expired and retired
+   entries, matches across the lines under an entry and across CRLF line
+   ends, and gives null when two entries match (`:479-494`).
+2. When it finds one, the edit of `MEMORY.md` is an `append` of the new
+   text with its until date (`:434`). The order is: archive the moved
+   lines, write `MEMORY.md`, then strike the archived entry (`:438-442`).
+   The comment: "Struck only once the new value is saved: a failed write
+   leaves both values, never neither." (`:441`).
+3. The strike (`strikeArchived`, `:500-517`) reads the archive again,
+   finds the entry by its whole text (the lines under it too), wherever
+   it moved, and gives up when the text changed or the write fails
+   (`:503`, `:506-507`, `:514-516`). It reads the file one more time just
+   before the write (`:511`). The struck line is
+   `<prefix>~~<body>~~ · superseded <today>`: the `moved` and `until`
+   marks of the old line are dropped (`:510`; tests
+   `server/workspace.test.ts:274-288`, `:290-310`). A CRLF line end is
+   kept (`:510`; test `:312-318`).
+4. When the strike fails, the result has `unstruck` with the old line
+   (`server/workspace.ts:288-289`, `:442`, `:444`). The tool text says:
+   "The new value is saved, but the old entry in memory/archive.md
+   changed before it could be struck through, so it still reads as
+   current: … Supersede it again with its current text."
+   (`server/drivers/memory-search-text.ts:70-73`). Only the tool
+   `memory_update` shows that text (`server/drivers/agents-call.ts:722`).
+   The writes of outside work return only `null` or the error
+   (`server/index.ts:9037`), so there the old value stays live and
+   nobody is told.
+5. A restart or a crash between the write of `MEMORY.md` and the strike
+   leaves both values live in the files, and no result tells the bot.
+   Recall can then bring back the old archived value, unless the new
+   entry opens with the same three words (item 1.7). We found no repair
+   at start: `strikeArchived` has one caller (`server/workspace.ts:442`).
+6. The race tests: `server/workspace-archive-race.test.ts:53-90` edits
+   the archive from "another process" between the two writes (a mock of
+   `indexMemoryFile`, `:22-36`). An appended line stays and the entry is
+   still struck (`:53-58`). An entry that moved is found (`:60-65`). An
+   edit of the lines under the entry stops the strike (`:67-73`). A
+   write that fails with `EPERM` keeps the saved value (`:75-80`). An
+   edit of the entry saves the new value once and tells the bot
+   (`:82-90`).
+7. The error text of a miss is `MEMORY_MATCH_CONFLICT`: "oldText must
+   match exactly once in the latest memory (supersede also looks in
+   memory/archive.md; replace and remove change MEMORY.md only). …"
+   (`server/workspace.ts:340`, `:380`). A `supersede` with scope
+   `thread` that misses keeps the text about the conversation's notes
+   (`server/thread-notes.ts:90`; test `server/thread-notes.test.ts:93-99`).
+8. The tool description did not change. It still says only that the
+   archive is found by `session_search`
+   (`server/drivers/agents-catalog.ts:541`). The commit message says that
+   "The tool description says supersede reaches the archive only", but
+   `server/drivers/agents-catalog.ts` is not in the commit. The bot
+   learns the archive rule only from the conflict text of item 7.
+9. `replace` and `remove` still change `MEMORY.md` only. The dream
+   upkeep calls `supersede` with the body of a `MEMORY.md` entry
+   (`server/memory-upkeep.ts:822`), so it can now strike an archived
+   entry when the line left `MEMORY.md` before the call. The check of a
+   stale `MEMORY.md` (`:818`) makes this rare.
+
+10. The journal and Undo. The commit adds no journal call. In a bot turn
+    the turn-end diff of every memory file records the change: one row for
+    `MEMORY.md` and one row for `memory/archive.md`
+    (`server/memory-journal.ts:458-479`, `:495-508`; the archive is one of
+    the files, `server/workspace.ts:224-230`). Undo reverts the file of one
+    row (`revertMemoryChange`, `server/memory-journal.ts:395-414`). So an
+    Undo of the `MEMORY.md` row alone takes out the new value and leaves
+    the old one struck in the archive: then neither value is live. The
+    dream calls `supersede` outside a turn and records only `MEMORY.md`
+    (`server/memory-upkeep.ts:822-824`). A strike that it makes in the
+    archive is recorded at the start of the next turn as a change by the
+    person, `via: "disk"` (`server/memory-journal.ts:489`).
+
+### 3. The tests of the commit
+
+| File | What it checks |
+|---|---|
+| `server/recall.test.ts:198-411` | Archive recall: struck, expired and retired entries never come back; the newest value; a struck or newer `MEMORY.md` copy; possessives; common words stay quiet; at most 2; the same subject; CJK; Team Cloud layers; `eu-west-1`; the cache after an edit in the same tick or a save of the editor (`:358-388`); a removed archive (`:389-411`) |
+| `server/recall.test.ts:413-419` | Archived entries come after the named topics |
+| `server/workspace.test.ts:274-336` | `supersede` into the archive, struck repeats, CRLF, an expired `MEMORY.md` entry, entries that the same call moves |
+| `server/workspace-archive-race.test.ts:53-90` | Item 2.6 |
+| `server/workspace-links.test.ts:73-95` | A Cloud home with a linked memory folder; a new bot's first topic |
+| `server/memory-entries.test.ts:175-187` | `isRetired` and `lastChanged` |
+| `server/thread-notes.test.ts:93-99` | The thread-scoped miss |
+
+The test "finds a topic by one word or an alias, never MEMORY.md or the
+archive" (`server/recall.test.ts:107-116`) still holds for the memory
+search path. Section 6 calls it "`MEMORY.md`, the archive and logs are
+not recalled"; for the archive that is true only of that path now.
+
+### The problems of `changelog.md` section 5
+
+- **State lost at a restart or a crash:** item 2.5. The order of the
+  writes keeps the new value, but a crash before the strike leaves the
+  old value live with no record. The reference does not repair it at
+  start.
+- **The same work done two times, or lost:** item 2.4. An edit by
+  another program keeps the new value once (test `:82-90`), and the old
+  value stays live. The writes of outside work lose the `unstruck`
+  notice. Item 2.10: one Undo of the `MEMORY.md` row can leave neither
+  value live, and a strike by the dream is booked to the person.
+- **A feature added, then removed or reversed:** inside the pull
+  request, topic-file recall, `supersede` into topic files, the tidy of
+  the archive and the memory replay were added and then moved out to
+  other branches (the commit message). At `3597bf62b6` only the archive
+  is read; topic files keep their old recall path (item 1.2).
+- **A turn or a wait that does not end:** none. Each step is
+  synchronous, and nothing awaits between the reads and the writes
+  (`server/workspace.ts:496-499`).
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| Batch 25 and batch 26 reports (`.research/batch-25/*`, `.research/batch-26/*`) | No note names this feature. The hits for `memory.md` name `MEMORY.md` of our repository. `batch-26/engines/context.md:23` names `40a8fdb3ae` with "no fact of this feature" for context: no action |
+
+### Cited lines that move
+
+`40a8fdb3ae` adds 92 lines to `server/workspace.ts` and moves the lines
+of `server/recall.ts`. A line at `551b3a887f` maps as below (checked by
+content). Many older cites of `server/workspace.ts` in this file were
+already off at `551b3a887f`; the table gives the place of the code they
+name.
+
+| Code | At `3597bf62b6` |
+|---|---|
+| `ownMemoryFolder` (new) | `server/workspace.ts:133-140` |
+| `writeMemoryFile` | `server/workspace.ts:207-213` |
+| `syncMemoryIndex`, `searchMemoryFiles` | `:249`, `:269` |
+| `memoryEntry`, `editMemoryText` | `:324`, `:364` |
+| `updateMemory` (cited `:405-421`, `:416`) | `:423-445` |
+| The comment "Archive first, …" (cited `:417-418`) | `:438` |
+| `archiveFiles`, `archivedEntryNamed`, `strikeArchived` (new) | `:457`, `:479`, `:500` |
+| `makeRoom` (cited `:423-446`, `:430-452`) | `:519-542` |
+| `appendMemoryArchive` (cited `:448-455`) | `:545-553` |
+| `appendMemoryLog` (cited `:459-490`, `:470-490`, `:482-487`) | `:566-586` |
+| `isMemoryTopicName` (cited `:519`) | `:617-619` |
+| `writeMemoryTopic` (cited `:553-554`) | `:650-658` |
+| `readMemoryTopic` | `:660-667` |
+| `SESSION_SEARCH_SYSTEM_PROMPT` (cited `:566-568`) | `:669` |
+| `MEMORY_ROUTING_GUIDANCE` (cited `:565-572`, `:572-576`) | `:673` |
+| The forget rule (cited `:588`) | `:691` |
+| The volatile half (cited `:591`) | `:694` |
+| `recallQuery` (cited `server/recall.ts:56-60`) | `server/recall.ts:60-64` |
+| `matchedTerms`, `enoughMatches` (cited `:64-75`) | `:68-79` |
+| `renderRecall` (cited `:95-112`) | `:99-116` |
+| `topicPassages` (cited `:127-154`) | `:131-150` |
+| `memoryPassages` (cited `:156-166`) | `:171-181` |
+| `conversationPassages` (cited `:168-185`) | `:183-200` |
+| `buildRecall`, `selectMemoryPassages` (cited `:196-200`) | `:202-209`, `:211-216` |
+| The constants of recall (cited `:27-34`) | `:29-37` |
+| `recallTerms` (cited `server/message-db.ts:758-772`) | `server/message-db.ts:745-759` (`recallWords`), `:762` |
+| `memoryMovedText` (cited `server/drivers/memory-search-text.ts:61-71`) | `:61-74` |
+| `server/memory-store.ts` (one import line added at `:14`): `:47`, `:59-74`, `:145-150`, `:146-168`, `:235-266`, `:246`, `:255-263` (the hash check), `:268-277` (`deleteMemoryDoc`), `:297-343` | `:48`, `:60-75`, `:146-151`, `:147-169`, `:236-268`, `:247`, `:256-264`, `:270-280`, `:300-346`; `noteTopicWrite` at `:266`, `:278` |
+| `server/memory-entries.ts` (13 lines added after `:77`): `:1`, `:38-64`, `:66-76`, `:67-72` | no move |
+| The folded words of a forget (cited `server/memory-entries.ts:108-110`, already off at `551b3a887f`) | `foldForMatch` `:129`, `passageMatcher` `:134` |
+| `server/message-db.ts`: the prefix and plural rule (cited `:741-747`), the FTS split (cited `:726-738`) | `recallMatchTerm` `:727-733`, `:712-724` |
+| `server/message-db.ts`: the conversation ranking (cited `:821-859`), `:907`, `:910` | `:810-848`, `:896`, `:899` |
+| `moveMemoryLayer` (cited `server/memory-move.ts:26-67`) | `:26-72` |
+| `server/thread-notes.ts` (one line changed at `:90`, the import at `:15`) | no move |
+
+The cites of `server/index.ts` that were valid at `551b3a887f` (the
+table of the section before) move as below. Each line was checked by its
+content.
+
+| Code | At `551b3a887f` | At `3597bf62b6` |
+|---|---|---|
+| The admin rule of a team memory card | `:1055-1056` | `:1059-1060` |
+| No dream on a Team Cloud | `:5086` | `:5077` |
+| A room recalls memory files but no conversations | `:10119-10120` | `:10115-10116` |
+| The flush before a restart (`flushAllMemoryJournals`) | `:11870` | `:11850` |
+| The internal memory routes | `:12880`, `:12898` | `:12837`, `:12855` |
+| `ownersAsk` | `:12900` | `:12857` |
+| The team memory route | `:13211`, `:13227` | `:13168`, `:13184` |
+| `session_search`, scope `threads` | `:13326`, `:13345` | `:13283`, `:13302` |
+| `readCrossed` | `:13402` | `:13359` |
+| `flushAllMemoryJournals` at shutdown | `:14879` | `:14852` |
+| The crash guard | `:14915` | `:14888` |
+
+The recall code of section 3.5 (cited `server/index.ts:1151-1175`, at
+older commits) is now: `autoRecallPrompt` `:1156-1182`, the switch
+`:1157`, the threads `:1158-1161`, `buildRecall` `:1163`, the labels
+`:1165-1173`, the log line `:1176`, the warning `:1179`. The one-to-one
+call is `:8250` and the room call `:10116`.
+
+The other paths that this file cites and that changed in the range are
+not about memory: `server/index.ts` (22 commits), `server/message-db.ts`
+outside recall (`3ae5232968`, `2a11ff3dfe`, `181d94661c`),
+`server/engine-memory.ts`, `server/reply-habits.ts`,
+`server/system-prompt.ts`, `server/request-auth.ts`, `server/store.ts`,
+`companion/src/routes.ts` and the test helpers. Their memory cites were
+not mapped again; see "Not verified". (Follow-up: the cites of
+`server/index.ts` are now mapped in the part below. One of its 22
+commits, `fc917b752e`, is about memory.)
+
+### Follow-up: the cites of `server/index.ts`
+
+A second reader checked each cite of `server/index.ts` in this file that
+the tables above do not name. The older sections cite the file at
+`eee23ebbe`. The reader found each line by its content at `eee23ebbe`,
+`551b3a887f` and `3597bf62b6`. A cite that is pinned to a commit stays as
+written. The table gives the place of the code at `3597bf62b6`.
+
+1. **Capture and the daily log skip "confined work" on a Cloud home.**
+   Commit `fc917b752e` (#9223, v0.1.201) replaces `cloudGuestDriven` with
+   `outsideLineage.confinedWork` in two memory gates:
+   - capture, `mayCapture` (`server/index.ts:5065`).
+   - the daily log line (`server/index.ts:5342`).
+
+   `confinedWork` is true for guest-driven work. On a Team Cloud it is
+   also true for the work of an outside event after its turn ended, and
+   for a run of an outside event that ended before its turn started
+   (`server/host/outside-lineage.ts:124-133`). Its comment says that
+   "nothing of it reaches memory on its own". Off a Cloud home,
+   `cloudGuestDriven` is false (`:87`), and on a Cloud home off a Team
+   Cloud `confinedWork` gives the same result as `cloudGuestDriven`
+   (`:128`). So these gates change only on a Team Cloud.
+2. **The card gate of the memory tools has a new meaning.** The gate
+   "a thread that a guest drives becomes a card" did not change in the
+   code (`server/index.ts:12845-12848`). But `fc917b752e` changes
+   `cloudGuestDriven` (`server/host/outside-lineage.ts:86-98`). On a
+   Team Cloud a conversation no longer stays confined after an outside
+   event wrote into it. On a Cloud that only its owner used, only a
+   routine that a Bot API key's conversation wrote is confined. So fewer
+   memory writes become a card. [`automations.md`](automations.md) owns
+   the card of an outside write.
+3. **A write of the daily log can wait (a change before this range).**
+   Section 3.18 says that the line "is written synchronously". On a Cloud
+   home with lent memory the write is now queued:
+   `lendingMemory.trustedWriteLater(bot.id, writeLine).catch(() => {})`
+   (`server/index.ts:5353`, commit `5f0a5df70d`, v0.1.196). Off such a
+   Cloud the write is still synchronous. Errors are still swallowed.
+   The memory tools use the same queue (`ownersWrite`,
+   `server/index.ts:12854`).
+4. **A wrong row in the table of `551b3a887f`.** The row "`readCrossed`
+   (cited `:13349`)" maps the cite to `readCrossed`. But the cite
+   `:13349` names the memory hits of `session_search` that ignore
+   `since` and `until`. At `551b3a887f` that line is `:13363`, and at
+   `3597bf62b6` it is `:13320`. `readCrossed` is `:13359` at
+   `3597bf62b6`.
+5. The order of the memory parts of a one-to-one prompt (section 3.4,
+   item 2) and of a room prompt did not change. The changed lines in
+   those ranges add other parts (`tool-cues`, `composio`) or a page
+   switch.
+
+| Code | Cited at `eee23ebbe` | At `3597bf62b6` |
+|---|---|---|
+| `SESSION_READ_MAX_CHARS` | `:244` | `:246` |
+| The memory rules of the preview route | `:2937` | `:2947` |
+| The `bot.deleted` broadcast | `:4489` | `:4509` |
+| The turn-end journal rows (`memoryRowsByThread`) | `:5034-5045`, `:5035` | `:5026-5037`, `:5027` |
+| `createSideJobs` and its spend limit check | `:5047-5056` | `:5039-5048` |
+| `createAboutMe` and its `config` broadcast | `:5058`, `:5059` | `:5050`, `:5051` |
+| The memory engine of upkeep | `:5067` | `:5059` |
+| `captureTurnFor` | `:5108-5120` | `:5100-5112` |
+| `roomCaptureAllowed` and the room capture lines | `:5215-5248` | `:5205-5238` |
+| The capture of a finished turn | `:5250-5274` | `:5240-5264` |
+| The daily log line, its `catch` | `:5336-5365`, `:5364` | `:5326-5355`, `:5354` |
+| The digest message | `:5467` | `:5458` |
+| `ensureWorkspace` and `beginMemoryTurn` | `:7796-7799` | `:7758-7761` |
+| The prompt of a one-to-one turn | `:8235-8313` | `:8195-8274` |
+| Its parts, `user-profile` to `mentions` | `:8237-8285` | `:8197-8246` |
+| The `recent` part | `:8277` | `:8237` |
+| The filter of the parts | `:8286` | `:8247` |
+| "Recall rides in front of this turn's message" | `:8288` | `:8249` |
+| The `autoRecallPrompt` call | `:8289-8293` | `:8250-8254` |
+| `withRecalled` in the dispatch | `:8312-8313` | `:8273-8274` |
+| `memoryUpkeep.forgetBot` | `:9022` | `:8994` |
+| `roomMemoryOpts` | `:10000` | `:9957` |
+| The disclosure of the room brief | `:10007-10017` | `:9964-9974` |
+| The parts of a room prompt | `:10021-10046` | `:9978-10004` |
+| The pause and flush of a backup | `:11910-11916` | `:11847-11853` |
+| `createBotMemoryRoutes` | `:12009-12039` | `:11947-11977` |
+| "the internal capability belongs to a different bot" | `:12759-12765` | `:12728-12734` |
+| The gates of the memory tools | `:12866-12883` | `:12836-12853` |
+| The guest card and `OUTSIDE_STAYS_HERE` | `:12876-12878` | `:12846-12848` |
+| The write to the conversation's notes | `:12889` | `:12859` |
+| The status 200, 409 or 400 | `:12890` | `:12860` |
+| `discloseRecall` | `:13313-13322` | `:13284-13293` |
+| The `session-search` route | `:13323-13370` | `:13294-13341` |
+| The limit 12 and 25 | `:13344` | `:13315` |
+| The disclosure of private hits | `:13363-13368` | `:13334-13339` |
+| The `session-read` route | `:13371-13396` | `:13342-13367` |
+| The memory hits (item 4) | `:13349` | `:13320` |
+| The start of upkeep after `enginesRead` | `:15134-15141` | `:14763-14770` |
+| `memoryUpkeep.stop()` at shutdown | `:15206` | `:14836` |
+
+The cites that the tables of `551b3a887f` and `3597bf62b6` already map
+(`:1151-1175`, `:5085`, `:10157-10158`, `:12887`, `:13331`, `:15222`,
+`:15258`) were checked again and agree. The cites pinned to an older
+commit (`:5076`, `:5090`, `:1163`, `:1164` and the lists of the sections
+of `68e42e6e61` and `741b0e8684`) stay as written. Section 2.2 gives
+read ranges, not cites.
+
+### Not verified (v0.1.200 and v0.1.201)
+
+- The suites of the reference were not run.
+- The cites of `server/index.ts` that the tables above do not name (for
+  example `:12009-12039`, `:12759-12765`, `:12866-12890`) were not mapped
+  again. `server/index.ts:9037` (outside writes) was read at
+  `3597bf62b6`. (Follow-up: the part "Follow-up: the cites of
+  `server/index.ts`" maps them now.)
+- Follow-up: how often a Team Cloud runs the work of an outside event
+  after its turn ended, so that capture and the daily log skip it, was
+  not checked. No test of the reference was run for `fc917b752e`.
+- Whether an approved outside write (`server/index.ts:9037`) runs inside
+  a turn, and so gets journal rows for both files, was not checked.
+- `docs/memory.md` of the reference was read only as a hint. Each fact
+  above is checked in the code.
+- The memory replay (`evals/memory-replay`) left the pull request. Its
+  numbers in the commit message (120/120 answers) were not checked.

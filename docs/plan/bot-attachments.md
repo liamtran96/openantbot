@@ -46,6 +46,11 @@ the reference project.
   outside the bot's folders at Full access on a self-hosted install that is
   not boxed. P303, P305 and P768 get new facts. New proposal: P1789, at the
   end of this file. The main session gives its P-number.
+- Updated on 2026-12-12 (batch 26) to commit `3597bf62b6` (v0.1.201).
+  Only the range `551b3a887f..3597bf62b6` was read. `fb29060054`
+  (v0.1.200) makes `GET /api/attachments/<name>` stream, so P306 is
+  repaired in part again. New proposals: P1878 and P1879, at the end of this
+  file.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -152,7 +157,9 @@ the reference project.
     of processes" (v0.1.118).
   - Why: better than the reference. It serves an upload that no conversation
     and no avatar uses to anyone who knows its name, and
-    `GET /api/attachments` reads the whole file into memory.
+    `GET /api/attachments` reads the whole file into memory (changed in
+    v0.1.200: the route streams; see the section "Changes up to
+    `3597bf62b6`" at the end of this file).
   - Source: `server/routes/threads.ts:200-364`, `:476-513`;
     `server/message-media-links.ts:8-24`; `server/bot-visibility.ts:322-337`;
     `server/attachments.ts:741-748`.
@@ -886,3 +893,79 @@ is not boxed. The author decides if we do the same.
   tests `server/bot-attachment.test.ts:392-519`,
   `server/index.test.ts:13772-13802`.
 
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research of this update is the section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" of
+[`bot-attachments.md`](../research/features/bot-attachments.md). Line
+numbers are at `3597bf62b6`.
+
+- **P306 (one read path for files):** repaired in part again. Since
+  `fb29060054` (v0.1.200), `GET /api/attachments/<name>` streams the file,
+  and an audio range reads only its slice from disk
+  (`server/attachments.ts:800-813`; `server/routes/threads.ts:527-558`).
+  So the "Memory and the number of processes" part of P306 is repaired
+  for this route. Four other readers of the store still read the whole
+  file (`server/attachments.ts:779-798`; callers
+  `server/host/share.ts:47`, `server/routes/cloud-send.ts:73`,
+  `server/routes/workspace-banner.ts:39`,
+  `server/host/team-owners.ts:111`). The visibility rule of an unused
+  upload did not change. P306 stays as it is: one read path, streamed in
+  ranges. Its source lines moved: the route is
+  `server/routes/threads.ts:527-558`.
+
+### P1878 (step 12, with P306). The read path opens the file before it answers
+
+- **Problem in the reference:** the download route takes the size from
+  `statSync` (`server/attachments.ts:805`) and sends it as
+  `content-length` (`server/routes/threads.ts:555`). The file opens only
+  later, when `pipeline` starts. Clear or `DELETE` can remove the file in
+  this gap. Then the open fails after `writeHead`, `pipeline` destroys the
+  response, and the client sees a closed connection instead of a 404. The
+  route drops the error with no log line (`pipeline(...).catch(() => {})`,
+  `:551`, `:556`). So the window cannot tell "the file is gone" from "the
+  network failed", and the log has no trace. The release problem: "The
+  same work done two times, or lost" of section 5 of
+  [`changelog.md`](../research/changelog.md): a file is lost with no
+  clear error. This is derived from the code and from the behaviour of
+  Node's `stream.pipeline`. Nobody ran it.
+- Proposal: the read path of P306 opens the file first and takes the size
+  from the open handle. A failed open is a typed refusal (`NotFound`)
+  before any byte goes out. A read error after the start closes the
+  response as failed, and the error
+  goes to the log with the attachment id (no path, no content).
+- Why: better than the reference. On Unix an open handle keeps the bytes
+  after a delete, and on Windows the delete waits or fails while the
+  handle is open. So the size and the bytes come from one file.
+- Crates: `bot-store` (open, then size from the handle), the desktop
+  shell protocol handler (fail the response on a read error).
+- Source: `server/attachments.ts:800-813`;
+  `server/routes/threads.ts:527-558`; test
+  `server/attachments.test.ts:512-530`.
+
+### P1879 (step 12, with P306). A pick's picture is a checked reference to an attachment of its message
+
+- **Problem in the reference:** a browser pick names its picture by a
+  free string of up to 200 characters (`server/pointed-browser.ts:29`;
+  `shared/browser-pick.ts:42-43`). The server does not check that the name
+  is an attachment of the same message, or that the file exists. The name
+  goes into the prompt (`server/pointed-browser.ts:41`) and onto the chip
+  of the stored row (`:66`; `packages/phone-protocol/src/app.ts:178-179`).
+  A chip can then name a picture that the message does not carry, and the
+  model is told "Each picture named is attached" (`:33`). The release
+  problem: "The same work done two times, or lost" (a picture lost from
+  its pick); the commit message of `e6447a8aed` lists five client fixes
+  for a pick that lost its picture.
+- Proposal: a pick carries the id of an attachment of the same send, not
+  a file name. The core checks at accept time that the id is in the
+  send's attachment list, and refuses the send with a typed refusal
+  (`PickPictureMissing`) if it is not. The prompt names the attachment by
+  its id.
+- Why: better than the reference. The link between a pick and its
+  picture is data that the core checks once, not a name that the client
+  must keep in step.
+- Crates: `bot-protocol` (the pick type with an attachment id),
+  `bot-core` (the check when a send is accepted).
+- Source: `server/pointed-browser.ts:14-31`, `:33`, `:37-47`, `:60-67`;
+  `shared/browser-pick.ts:29-45`; `server/pointed.ts:47`, `:131-133`.

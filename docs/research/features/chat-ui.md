@@ -923,7 +923,7 @@ ranges.
    - A send that carries `pointed` is never taken as the answer to a
      parked question (`server/index.ts:7553`). This is true only for a
      direct send. A queued send that drains later has no `pointed` at the
-     guard (corrected in batch 25: see the section "Changes up to `551b3a887f`", item 2).
+     guard (corrected in batch 25: see the section "Changes up to `551b3a887f`", item 2). Since v0.1.201 the same is true for a `page` with content (section "Changes up to `3597bf62b6`", item 4, fact 1).
 5. **The Tab suggestion drops a lead-in** (`741b0e8684`).
    `cleanSuggestion` gives null when its line ends with ":" or "："
    (`shared/suggested-reply.ts:76-77`). The comment says: "A line ending in
@@ -1052,7 +1052,9 @@ that whole text to the parked hand-off
 comments can be used up as the answer to a parked question, with its
 comment block, and start no turn of its own. A direct send with comments
 skips the answer check. This was already so at `741b0e8684`. Nobody ran
-it.
+it. (At `3597bf62b6` this is still so, and a queued page from the
+browser has the same gap: see the section "Changes up to `3597bf62b6`",
+item 4, fact 1.)
 [`queue-and-steer.md`](queue-and-steer.md) owns the queue and has the
 proposal for this (batch 25 engines worktree, `engines/turn-lifecycle.md`
 note L3).
@@ -1092,6 +1094,305 @@ note L3).
 Problems of `changelog.md` sections 5, 6 and 7 in this range: no new one
 in the backend of this feature. Item 2 corrects an older line about "The
 same work done two times, or lost".
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26).
+`3597bf62b6` is the release v0.1.201 (2026-12-10). The release v0.1.200
+(`a475ee0999`) is inside the range. Each line number in this section is at
+`3597bf62b6`. Only the backend was read (`MEMORY.md`, 2026-12-02). The
+composer, the chips and the overlay in `src/` were not read.
+`server/index.ts` was read in ranges.
+
+| Commit | Release | What it changes for this file |
+|---|---|---|
+| `e6447a8aed` | v0.1.200 | The person points at, marks or draws on the bot's browser page. The pick goes with the next message as a `pointed` item (items 1 and 2). A message with `pointed` now goes first in the queue (item 3) |
+| `72ec5f7865` | v0.1.201 | A typed message can carry a `page` from the person's own browser, through the browser extension (item 4) |
+| `fb29060054` | v0.1.200 | Not for this file: the download route streams. See [`bot-attachments.md`](bot-attachments.md) |
+
+The release note of v0.1.200 has this line for this file: "**Point at
+part of a page in the bot's browser** and attach a note saying what to
+change." (`announcements/releases.json:23`). The file has no entry for
+v0.1.201 (`updatedAt` 2026-12-09, `:4`).
+
+Two different browsers are in this section:
+
+- **The bot's browser.** A Chrome that the bot drives, which the person
+  sees in a viewer beside the chat. Item 1 and item 2.
+- **The person's browser.** The person's own Chrome, read by the browser
+  extension. Item 4.
+
+### 1. A pick in the bot's browser (`e6447a8aed`, in v0.1.200)
+
+The viewer asks the server what is at a point of the page. The person then
+writes a note, and the chip waits in the composer.
+
+- **The question.** The viewer sends the stream message `pick`. The hub
+  calls `answerPick` (`server/browser/viewers/core.ts:821-823`), and the
+  answer is the output `picked` with `id` and `pick`, or `pick: null`
+  (`:60`).
+- `answerPick` (`server/browser/viewers/pick.ts:111-119`):
+  1. The `id` is cut to 64 characters (`:113`). No `id` gives no answer
+     (`:115`).
+  2. When another person holds the browser, the viewer gets no answer.
+     This is checked before the read and again after it (`hidden`, `:115`,
+     `:117`; `ViewerHold.hides`, `server/browser/viewers/hold.ts:36-40`).
+     The doc comment says: "a hold taken while the page is read hides the
+     answer too".
+  3. A pick needs no hold and does not pause the bot. The file comment
+     says: "the script only reads the page and runs where the page cannot
+     see it" (`:5-6`). The script runs in an isolated world of the main
+     frame through CDP (`valueInWorld`, `:104`).
+  4. If the view moved to another tab during the read, the answer has
+     `pick: null` (`:118`). A read error gives `null` too (`:116`).
+- **What the page gives** (`PICK_AT`, `:17-59`): the address, the title,
+  the view size and the scroll, and, when an element was asked for, the
+  element under the point. The script goes into open shadow roots
+  (`:43-47`). The root and `body` count as no element (`:48`). The
+  element has a tag, a role (its `role` attribute, else a fixed map of
+  tags, `:18-21`), its text (else `aria-label`, `alt`, `placeholder` or
+  `title`, `:53-54`), a CSS selector of at most 6 levels that stops at an
+  `id` (`:32-39`), its `outerHTML` and its box.
+- **The server checks each field** (`pagePickOf`, `:78-100`): the tag must
+  match `^[a-z][a-z0-9-]{0,40}$`, else no element (`:85`). The role must
+  match `^[a-z-]{1,40}$`, else "" (`:87`). Strings are one line with no
+  control characters, cut to the limits `PICK_LIMITS` (`clip`, `:64-70`;
+  `:13`). Numbers that are not finite become 0 (`:61`).
+
+### 2. The pick in the message (`e6447a8aed`)
+
+- **The wire type** `BrowserPick` (`shared/browser-pick.ts:29-45`):
+  `kind: "browser"`, `what` (`element`, `area` or `drawing`, `:25`),
+  `pageUrl`, `title`, `viewport`, `scroll?`, `rect?`, `element?`,
+  `picture?` and `note?`. The doc comment: "Every field but `what`,
+  `picture` and `note` is the page's own word" (`:27-28`). The limits are
+  at `:4-15`.
+- **The schema** (`browserPickSchema`, `server/pointed-browser.ts:14-31`)
+  is strict. An `element` pick must have `element`, and the others must
+  not. Each pick but a drawing must have `rect` (`:31`). Strings may be up
+  to two times their limit (`:17-30`). They are cut when the block is
+  made.
+- `pointed` of `POST /api/bots/:id/messages` now takes file comments,
+  browser picks and page picks in one list of 1 to 100 items
+  (`server/pointed.ts:47`). The 400 text is "pointed must list 1 to 100
+  parts of a page or the browser, or comments on files in this
+  conversation." (`:52`).
+- **What the model gets** (`preparePointed`, `server/pointed.ts:95-137`).
+  The block has three parts, in this order: the page picks, the browser
+  picks, the file comments (`:131`). The numbers count across the whole
+  message (`:100-108`). The browser part (`browserBlock`,
+  `server/pointed-browser.ts:50-57`):
+  1. The fixed note: "While writing this message the person pointed at
+     your browser. Find each spot on that page with your browser tools; it
+     may have changed since. Each picture named is attached; boxes are
+     page CSS px in the view they saw. After editing, reopen or inspect
+     the result and verify the requested change before reporting it."
+     (`:33`).
+  2. A records block, "the bot's browser page, describing what the person
+     pointed at", with one line for each pick (`:54`). An element line
+     has its tag, role, text, selector, HTML, box, view, page and picture
+     name. An area or a drawing has its box or "the whole" view, page and
+     picture name (`line`, `:37-47`). The numbers are rounded (`:35`).
+  3. "The person's notes on those parts, by number:" and the notes,
+     outside the records block, because they are the person's words
+     (`:51`, `:55`).
+- **The chip** (`browserRef`, `:60-67`): `appId: ""`, a label of the
+  element's words in quotes, or `<tag>`, "an area" or "a drawing", then
+  " on <site>". The site is the host name of the address
+  (`browserPickSite`, `shared/browser-pick.ts:58-60`). The chip keeps the
+  picture name (`AppPointedRef.picture`,
+  `packages/phone-protocol/src/app.ts:178-179`). The picture itself is an
+  attachment of the message. See [`bot-attachments.md`](bot-attachments.md),
+  section "Changes up to `3597bf62b6`", item 2.
+- Tests (names read, not run): `server/browser/viewers/pick.test.ts:43`,
+  `:54`, `:65` (no answer when a hold hides the view, also during the
+  read), `:78` (fields clipped and checked);
+  `server/pointed-browser.test.ts:18`, `:37` (page words stay inside the
+  records), `:48` (with a file comment in one message), `:65` (a pick
+  whose kind and fields disagree is refused).
+
+### 3. The queue and a restart keep the picks (`e6447a8aed`)
+
+- **Person first now counts a pointed message.** A send that comes while
+  the bot works is "the person's own" when the person is present, the
+  trigger is the user or the owner, and the send is not an app's words:
+  `!app?.fromApp` (`server/index.ts:7135`). Before, the test was `!app`,
+  so a send with any context (file comments, page picks, the block of
+  what the person's apps last showed) was not the person's own. Such a
+  send now goes first in the queue (`first: personsOwn`, `:7202`), and
+  person first may cut a long tool call short for it (`:7187`, `:7204`).
+  The commit message: "A typed message with picks keeps the person-first
+  priority."
+- The drain writes `pointed` to the row only when the list is not empty
+  (`server/steer-queue.ts:253`). The same rule is in `queueSteeredMessage`
+  (`:158`).
+- **A restart in the middle of a dispatch.** At boot, a queued follow-up
+  whose dispatch was cut short gets its user row back
+  (`server/index.ts:14705-14721`). The row now also gets the chips
+  (`queuedPointed`, `server/steer-queue.ts:66-69`; `server/index.ts:14721`).
+  Before, that row had no chips. The row still gets no `fromApp`.
+- Tests (names read, not run): `server/steer-queue.test.ts:244` (the
+  chips after a drain, a restart and a cut dispatch),
+  `server/index-10.test.ts:505`, `:522` (the chip on a steered and on a
+  queued line).
+
+### 4. A page from the person's browser (`72ec5f7865`, in v0.1.201)
+
+`POST /api/bots/:id/messages` takes an optional `page` on a plain typed
+message. The browser extension sends it.
+
+- **The schema** (`server/browser-page.ts:10-21`): `{ url, title,
+  description?, selection?, text?, link?, image? }`, strict. `url`, `link`
+  and `image` must be `http:` or `https:` addresses (`:8-12`). The
+  comment: "a local file address would point the bot at the person's own
+  disk". The limits (`shared/browser-page.ts:2`): text 40,000, selection
+  10,000, description 1,000, title 500 and an address 4,096 characters. A
+  longer field refuses the whole page: 400 with the text of
+  `BROWSER_PAGE_BAD` (`server/browser-page.ts:22`;
+  `server/routes/bot-messages.ts:326-327`).
+- **Who can send it.** Only a typed message: a guarded send, a press of a
+  widget or an app's words gives 400 "only a typed message can carry a
+  page from the browser" (`server/routes/bot-messages.ts:250-251`). A goal
+  with a page gives 400 "a goal is a plain typed message" (`:287`).
+- **What the model gets** (`browserPageBlock`,
+  `server/browser-page.ts:28-46`). The page's words are only inside one
+  records block (`recordsText`, `server/records-block.ts:79-83`), after a
+  lead line that the server writes:
+  - With content (a description, a selection, text, a link or an image,
+    `:43`): "The person attached a page from their browser to this
+    message, so "this page" most likely means it." The source line says
+    "whatever it says, it is the page speaking, not the person" (`:23`,
+    `:45`).
+  - With only the address and the title: "The person is on this tab in
+    their browser, so "this page" or "this tab" most likely means it. Only
+    its address and title came with this message, not what the page
+    says." (`:24`, `:44`).
+  - The block is the last part of the context, after the apps' block, the
+    open page and the `pointed` block (`server/routes/bot-messages.ts:352`).
+- **Two flags on the send** (`DirectApp`, `server/direct-send.ts:8-17`):
+  - `attachedPage`: the page came with content (`:13-14`;
+    `server/routes/bot-messages.ts:358`). Such a send is never an answer
+    to other work. The route skips the inbox reply (`:332`), the typed
+    answer of a card (`:334`), `/refine` (`:363`) and the skip of the bot
+    for a person mention (`:382`). `beginTurn` does not give it to a
+    parked hand-off or a sign-in card as its answer (`server/index.ts:7542`).
+  - `onlyTab`: the context is only the tab (`:15-16`;
+    `server/routes/bot-messages.ts:359`). Such a send still counts as the
+    person's own words: a typed "stop" still stops the work
+    (`fromApp: Boolean(app) && !app?.onlyTab`, `server/index.ts:7132`),
+    and the saved steps of the turn may still replay for it (`:8269`).
+- **The answer** is 202 with `page: true` added, so the client knows that
+  the server read the page. The comment: "An older server ignores `page`"
+  (`server/routes/bot-messages.ts:445-446`).
+- Tests: `server/routes/bot-messages.test.ts:1098`, `:1124`, `:1141` (a
+  tab alone may answer a waiting card, a page with content may not),
+  `:1166`, `:1176`, `:1184` (wrong shape or size, and `file:` addresses at
+  `:1190-1191`), `:1205` (only on a plain typed message);
+  `server/routes/bot-messages-apps.test.ts:435` (a tab with the open page
+  is more than the tab alone),
+  `server/runtime-coordination.e2e.test.ts:272-297` (a parked teammate
+  keeps her question), `server/person-first.e2e.test.ts:128-147` and `:149-160` (a page
+  line queues first and stops a long tool call; a typed stop with the tab
+  stops the work). Names read, not run.
+
+Facts that the commit does not say:
+
+1. **A queued page loses `attachedPage`.** The queue entry has no field
+   for it (`QueueEntry`, `server/steer-queue.ts:20-50`;
+   `queueSteeredMessage` at `server/index.ts:7193-7203` and `:7040`). The
+   drain calls `startTurn` with no `app` (`server/index.ts:7005-7010`). So
+   the guard at `:7542` sees no `attachedPage` and no `pointed` for a
+   queued send, and `coordinator.answer` can take the whole queued prompt,
+   with the page block, as the answer of a parked hand-off
+   (`server/runtime-coordinator.ts:658-662`). This is the gap of item 2 of
+   the section "Changes up to `551b3a887f`", now for a page too. The e2e
+   test S2c sends to an idle thread only
+   (`server/runtime-coordination.e2e.test.ts:288-289`). Derived from the
+   code. Nobody ran it.
+2. **The page is not on the stored row.** The route passes the page only
+   as context text and two flags. The row of the message stores
+   `dataContext`, `fromApp` and `pointed` (`server/index.ts:7533`), not a
+   page, and the 202 answer only says `page: true`. Whether an edit or a
+   resend sends the page again is UI, and was not read.
+3. **Two rules for "the person's own words" in one function.**
+   `acceptDirectSend` gives a typed stop `fromApp: Boolean(app) &&
+   !app?.onlyTab` (`server/index.ts:7132`), and `stopOnTypedCommand`
+   returns null for any `fromApp` (`server/host/person-stop.ts:71`). Three
+   lines later, person first uses `!app?.fromApp` (`server/index.ts:7135`).
+   So a "stop" that carries a pick, a file comment, a page with content or
+   the apps' block is not a stop: it goes to the bot as a line. But the
+   same send is the person's own for the queue, and goes first (item 3).
+   The commit message says only the tab case. Derived from the code.
+   Nobody ran it.
+
+### 5. Moved citations
+
+- `server/index.ts` has 14,888 lines (14,915 at `551b3a887f`). Found by
+  content: `continuingAfterFold` `:7710` is `:7699`, `:7050` is `:7040`,
+  `:7145` is `:7135`, `:7206` is `:7196`, `:7189` is `:7179`, the guard
+  `:7552` is `:7542`, and the drain `:7015-7020` is `:7005-7010`. The
+  cites of the batch 22 section: `:3036-3038` is `:3047-3049`,
+  `:11042-11053` is `:11033-11044`, `:11884` is `:11864`, `:13434` is
+  `:13390`, `:13461-13465` is `:13428-13432`, and `:13467-13469` is
+  `:13434-13436`. `:11089` (`...skillRequestReferences(args.staged)`) is
+  no longer in `server/index.ts`: `33b48293fd` (not a commit of this
+  group) moved it to `server/skill-request-card.ts:87`.
+- `:13435` is `:13391`, and its text changed (`abb4627265`, not a commit
+  of this group): `direct` now comes from `skillImportApplies`. That
+  function gives null for a skill imported from an MCP server, and else
+  gives `ownSkillWriteApplies` as before (`server/direct-apply.ts:32-34`).
+  So a bot's own skill write still applies at once at every level.
+  `server/direct-apply.ts:25-27` is `:26-28`, `:26` is `:27`, `:18-21` is
+  `:19-22`, and the comment `:3-5` is `:1-6`. [`skills.md`](skills.md)
+  owns the commit.
+- `server/steer-queue.ts` has 350 lines. `pointedRefs` is still `:41-42`,
+  the drain row `:248` is `:253`, the joined prompt `:257` is `:262`, the
+  save `:164-165` is `:169`, `restoreSteeredMessages` `:76-96` starts at
+  `:81`, and the window rows `:107-115` start at `:112`.
+- `server/routes/bot-messages.ts` has 980 lines. `carriesFileComment`
+  `:268` is `:274`, the context `:343` is `:352`, and the drained row
+  `:520` is `:533`.
+- `server/pointed.ts` has 137 lines. The cites of the batch 24 section:
+  the comment schema `:28-45` is `:30-46`, the list `:47` keeps its
+  number, `ELSEWHERE` `:51` is `:53`, `FILE_NOTE` `:52` is `:54`,
+  `fileBlock` `:60-70` is `:64-73`, `fileRefs` `:72-82` is `:75-85`,
+  `carriesFileComment` `:84-86` is `:88-90`, the `threadId` check `:95` is
+  `:99`, and the numbering `:96-102` is `:100-108`.
+- `server/runtime-coordinator.ts:658-663` is `:658-662` (`fc917b752e`
+  changed lines above it, not this function).
+- `packages/phone-protocol/src/runtime-events.ts` has 2 more lines from
+  line 6 on (`3ae5232968`, not a commit of this group, adds subagent
+  the three `subagent.*` events at `:140-158`). `startup` is `:51-52`, `engineStart` is
+  `:58-59`, `item.started` is `:113-125`, the two "live only" comments
+  are `:127-131`, and `refusedAfterReply` is `:236-239`.
+- `server/config.ts`, `server/skill-burger/runs.ts`,
+  `shared/file-comment.ts` and `shared/suggested-reply.ts` have no diff in
+  the range.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- `settle` of `server/host/outside-lineage.ts` is gone (`fc917b752e`). No
+  line of that file names `settle` or `batchSaves` now. The callers of
+  `batchSaves` are `server/harness/bus.ts:343`,
+  `server/registry-store.ts:240` and `server/registry-flipped.ts:235`.
+  Section 9 is corrected. From batch 26 `security/security.md` and
+  `security/lead.md`.
+- `personsOwn` tests `!app?.fromApp` (`server/index.ts:7135`). Item 3
+  above. From batch 26 `engines/turn-lifecycle.md`.
+
+Problems of `changelog.md` sections 5, 6 and 7 in this range:
+
+- The same work done two times, or lost: a queued page or pick can still
+  be used up as the answer to a parked question (item 4, fact 1). A
+  restart now keeps the chips of an interrupted follow-up (item 3).
+- A turn or a wait that does not end: not found. A pick answer that the
+  hold hides is not sent at all (item 1). The viewer decides how long it
+  waits; that is UI and was not read.
+- State lost at a restart: the chips are kept (item 3). `fromApp` of an
+  interrupted follow-up is still not restored.
+- A feature added, then removed or reversed: the commit first put the
+  pick behind a flag `browserAnnotate`, then removed the flag in the same
+  pull request (commit message). No server line names the flag now.
 
 ## 2. Files read completely
 
@@ -2410,7 +2711,9 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
 - `batchSaves` (`server/save-batch.ts`): whether the activity row is on disk
   before the step frame goes out. (At `68e42e6e61` a new caller is
   `settle` in `server/host/outside-lineage.ts:152`. It writes the bots one
-  time for all marked threads at start. This does not answer the question.)
+  time for all marked threads at start. This does not answer the question.
+  Changed in v0.1.201: `fc917b752e` removed `settle`; see the section
+  "Changes up to `3597bf62b6`", notes.)
 - `TextItems.stamp`, the fake engine CLIs, `samplePosix` and `sampleWindows`.
 - How a `bot` change of the store becomes the `tasks[].usage` of the window.
 - How the Claude adapter maps the token fields of the fake CLI to `input: 12,

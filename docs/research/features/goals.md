@@ -53,6 +53,13 @@ and the decision types) and `bot-desktop` (the card and the composer).
   changed in `741b0e8684..551b3a887f`. The section "Changes up to
   `551b3a887f` (v0.1.199 and after)" has the border facts, the line moves
   and three corrected older cites.
+- **Update of 2026-12-12 (batch 26):** checked against `3597bf62b6` (the
+  release v0.1.201, 2026-12-10). The range `551b3a887f..3597bf62b6`
+  contains v0.1.200 (`a475ee0999`). No goal file changed. The section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has three border
+  facts, the line moves and the test files that moved. Its part "Cited
+  lines that move (follow-up)" maps the older cites of the paths that
+  changed, and names three code changes behind old cites.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -803,6 +810,230 @@ keeps its own end rule.
   holds: `shared/suggested-reply.ts` has no commit in this range.
 - No report of batch 25 has a note for this file.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers `551b3a887f` to `3597bf62b6` (the release v0.1.201,
+2026-12-10). The release v0.1.200 (`a475ee0999`) is inside this range.
+Each line in this section is at `3597bf62b6`, unless it names another
+commit.
+
+1. **No goal behaviour changed.** These checks show it:
+   - `git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6
+     -- 'server/*goal*' 'server/**/*goal*' 'shared/*goal*'
+     'packages/phone-protocol/src/*goal*' server/turn-context.ts
+     server/team-mentions.ts server/host/team-messages.ts
+     server/message-db-goals.ts server/routes/threads.ts
+     server/routes/channels.ts server/store.ts server/message-db.ts`
+     gives 8 commits. None changes goal code: `181d94661c` (test speed),
+     `3ae5232968` (subagents), `fc7eb31a5b`, `3e5879251c`, `2a11ff3dfe`
+     (the SQLite stages), `40a8fdb3ae` (memory recall), `a884cb77c3`
+     (cold load) and `fb29060054` (downloads). The goal files that match
+     the patterns change only in their test set-up (item 5).
+   - `git diff 551b3a887f 3597bf62b6 -- server shared packages` has no
+     added or removed line of production code that contains "goal",
+     except the new message kind `subagent` beside `goal.run`
+     (`packages/phone-protocol/src/wire.ts`).
+   - `server/places/place-proxy.ts`, `server/routine-recovery.ts`,
+     `server/send-idempotency.ts` and the goal host modules have no
+     commit in the range. The goals route is still forwarded
+     (`server/places/place-proxy.ts:78`).
+   - In `server/routines.ts` a goal routine is still never paused. Commit
+     `cb448ef3c0` replaces the pause test with `lanesPaused`, and the
+     `room-goal` target still skips it (`server/routines.ts:397`, `:409`,
+     `:1029`, `:1108`).
+2. **A page from the browser is not a goal.** Commit `72ec5f7865`
+   (v0.1.201) lets a typed message carry a page from the browser
+   (`server/routes/bot-messages.ts:250-251`). The goal branch refuses it
+   with the 400 "a goal is a plain typed message"
+   (`server/routes/bot-messages.ts:286-287`).
+3. **An app tag is dropped from a goal with no error.** Commit
+   `d60a95ba58` (v0.1.200) lets a message tag connected apps with `@`.
+   The route checks the list before the goal branch
+   (`server/routes/bot-messages.ts:256-257`). The goal branch does not
+   refuse it and does not pass it on: `goals.start` gets only the text,
+   the `sendId` and the sender (`:286-298`). Only a chat message keeps
+   `apps` (`:439`). So a goal ignores the tagged apps, and the person is
+   not told.
+4. **A goal lead turn drops the events of subagents.** Commit
+   `3ae5232968` (v0.1.201) shows the subagents that a bot starts, as
+   `subagent.*` events. During the private turn of a goal lead, or a turn
+   whose text may be a goal envelope, those events are dropped like the
+   text and the images of that turn (`server/index.ts:6264`, beside
+   `:6254-6263`). The lead's subagents do not show in the room.
+5. **Test files moved.** Commit `181d94661c` splits
+   `server/index.test.ts` and moves the fixtures to
+   `server/testing/index-fixture.ts`. It also adds one line
+   (`NODE_COMPILE_CACHE`) to the set-up of the goal end-to-end tests:
+   - `server/group-goal-run.e2e.test.ts`: after line 203, each cite moves
+     by +1 (for example `:1093` is `:1094`). `:173` does not move.
+   - `server/group-goal-run-one-on-one.e2e.test.ts`: after line 111,
+     each cite moves by +1 (`:140-172` is `:141-173`).
+   - `server/group-goal-wait-cap.e2e.test.ts`: after line 74, each cite
+     moves by +1 (`:136-175` is `:137-176`).
+   - `server/room-roots.e2e.test.ts`: after line 346, each cite moves by
+     +1 (`:498-524` is `:499-525`, `:526-548` is `:527-549`).
+   - The restart test is `server/index.test.ts:247-275`; its durable cards
+     are in `server/testing/index-fixture.ts:767` ("Goal orchestration is
+     process-local"). The test of the lead protection is
+     `server/index.test.ts:578-627`. The test of the computer wait ceiling
+     is `server/index-4.test.ts:18-198`. These cites were at `fcce0b6de`
+     and were already off at `551b3a887f`; the text has a note at each.
+6. **Line moves.** For a line at `551b3a887f` (each found by its
+   content):
+
+   | Cite at `551b3a887f` | Line at `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:7710` (`continuingAfterFold`), `:7709` | `:7699`, `:7698` |
+   | `server/index.ts:10650-10652` (the goal lead) | `:10646-10648` |
+   | `server/index.ts:10492` (the in-step retry) | `:10488` |
+   | `server/index.ts:8756` (the repair rule) | `:8749` |
+   | `server/index.ts:2760` (`oneOnOneGoals.stop`), `:8570` | `:2769`, `:8559` |
+   | `server/index.ts:3764`, `:3778` (refusal after a restart) | `:3775`, `:3789` |
+   | `server/index.ts:4103` ("... before the lead reported an outcome.") | `:4114` |
+   | `server/index.ts:3614` (the 409 for a lead of a team-goal routine) | `:3625` |
+   | `server/index.ts:6253`, `:6282` (the lead-turn buffer, `-goal-text`) | `:6244`, `:6274` |
+   | `server/index.ts:14733-14749` (section 3.11, item 7) | `:14706-14722` |
+   | `server/routines.ts:1335-1366` (`finishGoalRun`), `:1336-1341` | `:1332-1363`, `:1333-1338` |
+   | `server/routines.ts:1148-1154` (the task of a goal routine) | `:1114-1120` |
+   | `server/routines.ts:1257-1269`, `:1262-1269` | `:1254-1266`, `:1259-1266` |
+   | `server/routines.ts:1274-1280` (`request.resolved`) | `:1271-1277` |
+   | `server/routines.ts:1292-1293` (`refusedAfterReply`) | `:1289-1290` |
+   | `server/routines.ts:1060`, `:1063`, `:1142` | `:1026`, `:1029`, `:1108` |
+   | `server/routines.ts:60` (`botIds`) | `:63` |
+   | `server/routine-input.ts:113`, `:116`, `:121-122` | `:122`, `:125`, `:132-133` |
+   | `server/team-backup.ts:131`, `:134`, `:171`, `:260-261` | `:132`, `:135`, `:174`, `:265-266` |
+   | `server/host/person-waits.ts:30` (`CARD_ROWS`), `:85-91`, `:168-182` | `:30`, `:88-94`, `:171-185` |
+   | `packages/phone-protocol/src/routines.ts:129` (720 minutes) | `:155` |
+   | `server/routes/bot-messages.ts:281` (a goal refuses a pointed pick) | `:287` |
+   | `server/routes/bot-messages.ts:352` (`/refine`) | `:363` |
+   | `server/routes/bot-messages.ts:279-290` (the goal branch) | `:285-298` |
+   | `server/places/place-proxy.ts:78` | no move |
+
+   `server/automation-reports.ts` (`c8201856b2`, `df758d5ba6`) and
+   `server/host/person-waits.ts` (`c8201856b2`) change for the questions
+   of routine reports and a push switch. The goal card is still not one of
+   `CARD_ROWS` (`server/host/person-waits.ts:30`), so P1255 holds. Their
+   older cites in this file were not mapped one by one. (Follow-up: they
+   are mapped now in "Cited lines that move (follow-up)" below.)
+
+Problems of `changelog.md` section 5: no goal fact of this range is a turn
+or a wait that does not end, work done two times, state lost at a
+restart, or a reversal. Item 3 is a small loss: an input of the person
+(the app tags) is dropped with no word.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- `batch-26/engines/lead.md:100` ("a goal coordinator turn drops subagent
+  events", `server/index.ts:6264`): applied as item 4, checked at
+  `3597bf62b6`.
+- No report of batch 25 has a note for this file.
+
+### Cited lines that move (follow-up)
+
+A second reader checked the older cites that the table of item 6 does
+not name. The body of this file cites most paths at `fcce0b6de` (see the
+header). The reader found each line by its content at the commit of the
+cite and at `3597bf62b6`. A cite pinned to an older commit stays as
+written, and the table gives the place of its code now. These paths have
+no commit in `551b3a887f..3597bf62b6`, so their cites do not move in
+this range: the goal files (`server/group-goal-run.ts`,
+`server/host/goal-*.ts`, `server/host/one-on-one-goals.ts`,
+`packages/phone-protocol/src/group-goal-run.ts`,
+`server/message-db-goals.ts`), `server/routes/channels.ts`,
+`server/turn-context.ts`, `server/resume-plan.ts`, `server/coordinator.ts`,
+`server/runtime/runtime.ts`, `server/runtime/types.ts`,
+`server/runtime/envelope.ts`, `server/routine-recovery.ts`,
+`server/routine-bounds.ts`, `server/spend.ts`, `server/usage-caps.ts`,
+`server/send-idempotency.ts`, `server/places/place-proxy.ts`,
+`server/host/cloud-lending-turns.ts`, `server/host/peer-limit-resend.ts`,
+`shared/department-mention.ts` and `shared/suggested-reply.ts`.
+
+Code that changed behind a cite:
+
+1. `directSendRefusal` first refuses with 409 `code: "restarting"` while
+   the server waits to restart (`server/index.ts:7065`, commit
+   `5cb1bf1b0d`, v0.1.198, before this range). A goal sent then gets
+   that 409. Section 3.2, item 4, has a note.
+2. `server/message-db.ts:472-480` (`workingGoalRunMessages`) moved to
+   `server/message-db-goals.ts:29-34` before `551b3a887f`.
+   `server/message-db.ts:22` exports it again. Section 3.11, item 2, has
+   a note.
+3. `server/harness/public-reply.ts:9-14` is `:9-15`. `savedReplyText`
+   takes the bot id, and `publicReplyEvent` masks secrets in a
+   `subagent.*` event (`:14`, `3ae5232968`, in this range). Section 3.6,
+   item 3, has a note.
+4. The kind list of a message has `subagent` beside `goal.run`
+   (`packages/phone-protocol/src/wire.ts:445`, item 1 above).
+5. `server/store.ts:900` names the fallback text "<product> restarted
+   before this goal finished.", but at `fcce0b6de` that text is on
+   `:901`. At `3597bf62b6` it is `:887`.
+
+`server/index.ts`, cited at `fcce0b6de`:
+
+| Code | Cited | At `3597bf62b6` |
+|---|---|---|
+| `directSendRefusal` (item 1) | `:7085-7092` | `:7065-7072` |
+| `StartGroupTurnOptions` and `startGroupTurn` | `:10566-10584` | `:10532-10550` |
+| A requested lead must be an active member | `:10599-10604` | `:10565-10570` |
+| The lead | `:10681-10684` | `:10646-10649` |
+| No page picks and no automatic routing in goal mode | `:10606-10607`, `:10674`, `:10693` | `:10572-10573`, `:10639`, `:10661` |
+| The card, then the queue of the thread | `:10744-10746`, `:10747-10748` | `:10707-10709`, `:10710-10711` |
+| An earlier speaker is still stopping | `:10750-10758` | `:10713-10721` |
+| "The team run ended before the lead reported an outcome." | `:4100-4101` | `:4113-4114` |
+| A queued goal keeps `mode` | `:10847` | `:10810` |
+| `goalTurns.begin` for a lead step | `:10488` | `:10454` |
+| The lead-turn buffer and its comment | `:6260-6279`, `:6260` | `:6244-6263`, `:6244` (the `subagent.*` drop is `:6264`) |
+| The `-goal-text` item | `:6280-6295` | `:6265-6280` |
+| The envelope out of a stored bot line | `:6369` | `:6353` |
+| A lead turn adds nothing to room memory | `:5257` | `:5247` |
+| Files that a lead turn parks are discarded | `:6342` | `:6326` |
+| `canStart` of the one-on-one goals | `:3506-3508` | `:3504-3506` |
+| A goal step begins its own root | `:7635-7640` | `:7603-7608` |
+| A room step carries `goalRunId` | `:9785` | `:9748` |
+| The runtime never parks a goal step | `:1957-1966` | `:1960-1969` |
+| No computer selection for a goal step | `:7645` | `:7613` |
+| The engine fallback begins a new root | `:8456-8461` | `:8425-8430` |
+| `oneOnOneGoals.stop` | `:2760` | `:2769` |
+| `cancelGroupTurnOperations` (the room Stop) | `:4370-4391` | `:4388-4409` |
+| `assertWithinBudget`, direct and room | `:7472`, `:9591` | `:7455`, `:9559` |
+| A room step at the spend limit | `:10411-10432` | `:10377-10398` |
+| The room operation with `goalRun` | `:3467-3471` | `:3477-3481` |
+| The refusal after a restart | `:3776-3778`, `:3790-3792` | `:3774-3776`, `:3788-3790` |
+| The 409 for the lead of a team-goal routine | `:3613-3628` | `:3611-3626` |
+| The room step (section 7) | `:10454-10563` | `:10420-10529` |
+
+The other paths:
+
+| Path | Cited (commit) | At `3597bf62b6` |
+|---|---|---|
+| `server/store.ts` | `:892-911`, `:892-916`, `:892-933`, `:912-916`, `:920` (`fcce0b6de`) | `:878-897`, `:878-902`, `:878-919`, `:898-902`, `:906` |
+| `server/store.ts` | `:1216-1224` (`setActiveLeaf`), `:224`, `:225-227` (`54a74441f`) | `:1205-1213`, `:225`, `:226-228` |
+| `server/store.ts` | `roomResponders`: `:217-239` (`eb9059671`, `68e42e6e61`), `:224-233` (`238f2c67e`), `:217` (`fa1a92378`) | `:218-240` |
+| `server/message-db.ts` | `:52-61` (the `messages` table), `:71-72` (`messages_goal_run`), `:209` (`mode`) (`fcce0b6de`) | `:57-66`, `server/message-db-goals.ts:10`, `:205` |
+| `server/message-db.ts` | `:27-28`, `:77`, `:558-566`, `:217` (`eb9059671`) | `:29-30`, `:79`, `:545-553`, `:205` |
+| `server/message-db.ts` | `:12`, `:20`, `:217` (`741b0e8684`) | `:12`, `:22`, `:205` |
+| `packages/phone-protocol/src/wire.ts` | `:443`, `:488-489`, `:552-553` (`fcce0b6de`) | `:445`, `:491-492`, `:557-558` |
+| `server/routes/threads.ts` | `:154-167`, `:157`, `:158-160`, `:162-163`, `:164-165` (`54a74441f`) | `:170-183`, `:173`, `:174-176`, `:178-179`, `:180-181` |
+| `server/automation-reports.ts` | `:135`, `:370`, `:392` (`eb9059671`) | `:143`, `:423`, `:448` |
+| `server/automation-reports.ts` | `:247-267`, `:139`, `:419`, `:444` (`741b0e8684`) | `:251-271`, `:143`, `:423`, `:448` |
+| `server/routes/bot-messages.ts` | `:245-258`, `:246`, `:248`, `:249`, `:250-251`, `:252-255`, `:256-257` (`fcce0b6de`) | `:284-298`, `:285`, `:287`, `:288`, `:289-290`, `:291-294`, `:296-297` |
+| `server/routes/bot-messages.ts` | `:172-186`, `:228-230`, `:228-234`, `:280` (`e1cc6a290`) | `:180-194`, `:239-241`, `:239-245`, `:295` |
+| `server/routes/bot-messages.ts` | `:621-623` (`54a74441f`), `:684`, `:191` (`741b0e8684`) | `:695-697`, `:697`, `:193` |
+| `server/team-backup.ts` | `:36-52`, `:105-110`, `:220-221`, `:252-255` (`fcce0b6de`) | `:37-53`, `:107-112`, `:226-227`, `:258-261` |
+| `server/routines.ts` | `:52-53`, `:108-111`, `:376-386`, `:1172-1191`, `:1350-1362`, `:1374-1379`, `:1382-1385` (`fcce0b6de`) | `:55-56`, `:114-117`, `:326-336`, `:1138-1157`, `:1347-1359`, `:1371-1376`, `:1379-1382` |
+| `server/routines.ts` | `:1349-1354`, `:1363-1367`, `:1161-1167` (`eb9059671`) | `:1333-1338`, `:1347-1351`, `:1114-1120` |
+| `server/host/person-waits.ts` | `:28`, `:31-33`, `:38-49`, `:39`, `:45`, `:62-70` (`eb9059671`) | `:30`, `:33-35`, `:43-54`, `:44`, `:50`, `:68-76` |
+| `server/harness/public-reply.ts` | `:9-14`, `:9-11` (`fcce0b6de`) | `:9-15`, `:9-11` |
+| `announcements/releases.json` | `:87` (`e1cc6a290`), `:232` (`551b3a887f`) | `:286` |
+| `server/runtime/store.ts`, `server/cloud-lending.ts`, `docs/runtime-contract.md` | `:52`, `:58`; `:18-23`; `:144` | no move |
+
+The cites of `server/routines.ts` at `:1148-1155`, `:1262-1269`,
+`:1289` and `:1335-1366` have the same code as the rows of item 6
+(`:1114-1121`, `:1259-1266`, `:1286`, `:1332-1363`). The test files and
+`packages/phone-protocol/src/routines.ts` are in items 5 and 6. The cites
+of `server/index.ts` pinned to `238f2c67e`, `54a74441f`, `eb9059671` or
+`26a102f16` stay as written.
+
 ## 2. Files read completely
 
 ### 2.1 The loop and the wire types (reader goal-run-core)
@@ -988,11 +1219,16 @@ at `eb9059671`.
    (`server/routes/bot-messages.ts:246`).
 2. A goal must be plain typed text. A guarded send, a widget press, an app
    message or a pointed pick gives 400 "a goal is a plain typed message"
-   (`:248`).
+   (`:248`). Since v0.1.201 a page from the browser gives the same 400
+   (`server/routes/bot-messages.ts:287` at `3597bf62b6`; section "Changes
+   up to `3597bf62b6`", item 2).
 3. The thread must be a task of this bot, else 404 (`:249`).
 4. `directSendRefusal` runs (`:250-251`). It gives 409 `code: "spend_cap"`
    when the monthly spend limit or a usage cap stops the turn, and 409 for a
-   moved bot (`server/index.ts:7085-7092`).
+   moved bot (`server/index.ts:7085-7092`). (Changed in v0.1.198, commit
+   `5cb1bf1b0d`: it first gives 409 `code: "restarting"` while the server
+   waits to restart, `server/index.ts:7065` at `3597bf62b6`. See "Changes
+   up to `3597bf62b6`", "Cited lines that move (follow-up)".)
 5. Idempotency: a `sendId` that matches a stored line with the same text and
    mode returns 202 with that line, and no second goal starts. A `sendId`
    that belongs to another line, or to the same line in another mode, gives
@@ -1189,7 +1425,11 @@ The envelope must never reach the person. Three guards do this.
    it removes each envelope (`server/index.ts:6369`).
 3. **The public reply.** `savedReplyText` removes the envelope from each
    finished `assistant_text` item that goes to clients
-   (`server/harness/public-reply.ts:9-14`).
+   (`server/harness/public-reply.ts:9-14`). (At `3597bf62b6` this is
+   `:9-15`. `savedReplyText` also takes the bot id for the mask of the
+   Vault, and a `subagent.*` event gets only the secret mask (`:14`,
+   commit `3ae5232968`, v0.1.201). See "Changes up to `3597bf62b6`",
+   item 4.)
 
 `visibleCoordinatorText` removes each envelope, plain or with an escaped
 close tag. It cuts an open tag with no close tag to the end of the text:
@@ -1392,10 +1632,16 @@ escaped tag ended the run `blocked`.
    (`server/host/one-on-one-goals.ts:54`), the room operation
    (`server/index.ts:3467-3471`) and the lead-turn guards
    (`server/host/goal-turns.ts:16`). A test comment says: "Goal orchestration
-   is process-local" (`server/index.test.ts:765`).
+   is process-local" (`server/index.test.ts:765`). At `3597bf62b6` that
+   comment is in `server/testing/index-fixture.ts:767` (section "Changes
+   up to `3597bf62b6`", item 5).
 2. At start, `reconcileInterruptedGroupGoals` finds each `goal.run` message
    with `status = 'working'` in a thread that a bot or a room owns
-   (`server/store.ts:892-911`, `server/message-db.ts:472-480`).
+   (`server/store.ts:892-911`, `server/message-db.ts:472-480`). (At
+   `3597bf62b6` the query `workingGoalRunMessages` is in
+   `server/message-db-goals.ts:29-34`, and `server/message-db.ts:22`
+   exports it again. It moved before `551b3a887f`. See "Changes up to
+   `3597bf62b6`", "Cited lines that move (follow-up)".)
 3. For a card of a routine run, the run's status wins. The comment says:
    "Separate durable stores: after a crash between the two writes, the
    correlated RoutineRun's terminal state wins." (`server/index.ts:8787-8810` at `238f2c67e`) (changed in v0.1.187)
@@ -1679,13 +1925,13 @@ conversation." (`src/locales/en.json:2965-2979` at `54a74441f`).
 | Spend cap, room | `server/spend-cap-goal.e2e.test.ts:37-87` | `blocked`, one paid turn, no retry |
 | Spend cap, one-on-one | `:117-148` | The same rule for a room of one |
 | Spend cap, n turns | `server/spend-cap-api.test.ts:191-230` | Exactly n paid turns. The refused turn does not count |
-| Restart | `server/index.test.ts:1609-1637` | A `working` card becomes `failed`, or takes the routine run result. Nothing runs |
+| Restart | `server/index.test.ts:1609-1637` (`:247-275` at `3597bf62b6`) | A `working` card becomes `failed`, or takes the routine run result. Nothing runs |
 | Restart, store | `server/group-tasks.test.ts:113-162` | The same at the store, for each room task |
 | Restart, goal step | `server/room-roots.e2e.test.ts:498-524`, `:649-664` | The cut step is not run again, and no notice shows |
 | Stalled step with a card | `:526-546` | The step fails `stalled`, and the credential card stops. Since v0.1.186 (`:526-548` at `e1cc6a290`): the retry and the two re-asks each reply with no envelope, so the third miss ends the run |
 | One-on-one step gives work | `:627-647` | The step is a root. The child result comes later as a normal turn |
-| Computer wait ceiling | `server/index.test.ts:3990-4155` | The parked worker step fails and never runs again |
-| Lead protection | `server/index.test.ts:1939-1988` | 409 when a person removes the lead of a team-goal routine |
+| Computer wait ceiling | `server/index.test.ts:3990-4155` (`server/index-4.test.ts:18-198` at `3597bf62b6`) | The parked worker step fails and never runs again |
+| Lead protection | `server/index.test.ts:1939-1988` (`:578-627` at `3597bf62b6`) | 409 when a person removes the lead of a team-goal routine |
 | Paused lead | `server/room-quoted-replies.e2e.test.ts:260-300` | `blocked` with 0 turns. A held member is not the lead |
 | Routine mapping | `server/routines.test.ts:3083-3277` | Each goal status gives its routine run status. A late finish after a cancel does nothing |
 | Backup | `server/team-backup.test.ts:63-81` | A card comes back as text only |
@@ -1879,6 +2125,13 @@ No theme of section 5 names this problem. It is the same problem as issue
 envelope (P536).
 
 ## 9. Not verified
+
+- The update of 2026-12-12 (follow-up of the line map): no test of the
+  reference was run. The lines were mapped by a line diff and then
+  checked by their content. The cites of `src/` and of the test files
+  were not mapped again. The cites of `server/index.ts` pinned to
+  `238f2c67e`, `54a74441f`, `eb9059671` and `26a102f16` were not mapped
+  again.
 
 - The update of 2026-12-09: no test of the reference was run. The range
   diffs of `server shared packages` were searched for "goal", not read

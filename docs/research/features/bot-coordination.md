@@ -58,6 +58,12 @@ v0.1.199; the tag v0.1.199 is `e096d48b4c`). The section "Changes up to
 `551b3a887f` (v0.1.199 and after)" has its lines at that commit. It
 corrects three older statements, each with a pointer note.
 
+Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the release
+v0.1.201 (the tag v0.1.200 is `a475ee0999`). The section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" has its lines at that commit. It
+corrects the room hand-off gate and the outside mark, each with a pointer
+note in place.
+
 ## 1. In short
 
 The special terms, one time each:
@@ -134,6 +140,10 @@ What the reference does, in short:
    v0.1.190 one bot can run in several room threads at once, up to the
    thread limit of the bot, and a busy chat of its own still holds it
    (`server/index.ts:4151-4153` at `54a74441f`) (changed in v0.1.190).
+   (Changed in v0.1.200: a queued room hand-off in the room thread uses
+   the same gate, so it starts while its member works in another room,
+   within the limit. A lane job and a direct hand-off still wait for any
+   room turn of the member. See "Changes up to `3597bf62b6`", item 1.)
 5. **A room turn stops on no progress.** The default is 5 minutes, 1 to
    1,440. A running tool extends it to 60 minutes. A wait on the person
    holds it. A sleep of the computer does not count
@@ -279,7 +289,7 @@ is in a release yet, so the tag column says "after v0.1.186".
 | A room member whose engine takes native images gets the pictures of a hand-off as images, up to 5 pictures and 20 MB, as a direct turn does. An engine without native image input keeps the inbox paths | `ef128bc16` | after v0.1.186 | `server/host/handoff-files.ts:305`, `:327`; `server/turn-images.ts:184-186`; `server/index.ts:9639`, `:9977`; `docs/verification/room-coordination.md:174-176` | 3.21 |
 | The descriptions of `message`, `reason` and `done_when` state their limits in words: 12,000, 200 and 1,000 characters | `49bf2560c` | after v0.1.186 | `server/drivers/agents-catalog.ts:115-117`, `:186-187`, `:193`; `server/drivers/agents-schema.ts:31-41`; test `server/drivers/agents-schema.test.ts:96` | 3.9, 8 (point 12) |
 | A Chief of Staff can change the profile, the default model and the skills of a bot in one of its departments when that bot has a different audience. Reach between the two bots does not change | `4a6da7d49` | after v0.1.186 | `server/peer-roster.ts:85-89`; `server/routes/internal-chief-team.ts:50`; `server/index.ts:9063-9070` | 3.19 |
-| On a Cloud home, the follow-up of a wait that a person's own turn set is not an outside event. Its conversation is not marked `outside` | `41d5e8626` | after v0.1.186 | `server/host/outside-lineage.ts:23-24`, `:75`, `:150` | 3.20 |
+| On a Cloud home, the follow-up of a wait that a person's own turn set is not an outside event. Its conversation is not marked `outside` (since v0.1.201 no conversation gets the mark: see "Changes up to `3597bf62b6`", item 2) | `41d5e8626` | after v0.1.186 | `server/host/outside-lineage.ts:23-24`, `:75`, `:150` | 3.20 |
 | After a compaction, a card continuation or a turn with no text ends with "[Continue the pending work in this conversation …]" in a fresh engine session | `1eeba78a5` | after v0.1.186 | `server/turn-context.ts:39-42`, `:74-80`; `server/index.ts:7737` | none (see below) |
 | In the room feed, a short feed starts at the top, not at the foot | `89e5a1426` | after v0.1.186 | `src/components/room-feed/RoomFeedView.tsx:173`, `:180`, `:186` | none (section 5 does not describe the room feed) |
 
@@ -1088,7 +1098,9 @@ commit. The runtime and the coordinator did not change in
    `batchSaves` (`server/host/outside-lineage.ts:149-153`), and the old
    body is `settleRuns` (`:155-166`). A failed save leaves the marks in
    memory and does not stop the start. The next save of the bots writes
-   them (`server/save-batch.ts:40-51`). The file has 173 lines.
+   them (`server/save-batch.ts:40-51`). The file has 173 lines. (Gone in
+   v0.1.201: `fc917b752e` removes `settle()` and the mark. The file has 161
+   lines. See "Changes up to `3597bf62b6`", item 2.)
 6. **The folder of a bridged hand-off.** `inMyFolderCwd` is at
    `server/bot-cwd.ts:56-64` (the doc comment and the body). The file did
    not change. The cite `:57-62` above is the body only.
@@ -1425,6 +1437,228 @@ moves the routines, connectors and bot soul and history routes out of
   `B-threads.md`, N3): the reopen is `server/index.ts:13588` and the close
   is cleared at `:7628`. They agree with the table above.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6`. The tag v0.1.200 is
+`a475ee0999`, inside the range, and `3597bf62b6` is the release v0.1.201
+(2026-12-10). Each line in this section is at `3597bf62b6`. This file owns
+one commit of the range, `116c494a4b`. The other items correct cites that
+commits of other worktrees moved or made false.
+
+1. **A room hand-off starts while its member works in another room,
+   within the thread limit of the member** (`116c494a4b`, #9036, first in
+   v0.1.200). The release note names it only in its list of pull requests.
+   The commit text: "A room hand-off waited for the member's whole bot to
+   be idle, so a turn in any other room held it even with several parallel
+   threads allowed. It now uses the same gate as room turns".
+   1. The runtime asks the host `busy(node)` before it starts a queued
+      node (`canStart`, `server/runtime-coordinator.ts:674-677`). For a
+      node with a `groupId`, `busy` was
+      `store.bot(n.botId)?.busy || groupThreadIsWorking(...)`. Since v0.1.190
+      `bot.busy` is true while any room thread or any own thread of the bot
+      is busy (section "Changes up to `54a74441f`", item 1). Now `busy` is
+      `roomTurnBlocked(n.botId, n.threadId) || groupThreadIsWorking(...)`
+      (`server/index.ts:3866-3872`, the room line `:3868`).
+   2. `roomTurnBlocked` (`server/index.ts:4154-4157`) is the gate of a room
+      member turn since v0.1.190. The member is blocked for room thread T
+      when one of these is true:
+      - `store.busyForRoomThread(bot, T)`: the bot is busy in T, or any own
+        thread of the bot (a chat or a task) is busy
+        (`server/store.ts:1618-1621`).
+      - The other room threads of the bot reach its thread limit. "Other"
+        is the claims of the member lock and the busy room activities,
+        minus T (`:4156`).
+   3. The limit is `maxConcurrentBotThreads`
+      (`server/bot-thread-limits.ts:21-24`): 1 on the Starter plan, else
+      `threads.maxConcurrentPerBot` of `config.json` (1 to 16,
+      `server/config.ts:256`), else 16 where the memory gate runs, else
+      the memory divided by 2 GiB, at least 3 and at most 16 (`:15-18`).
+      This is the limit of "separate work a person or a routine starts"
+      (`:20`). A direct hand-off uses the other limit,
+      `maxConcurrentChildThreads`, which is 16 on Starter, because "That
+      turn may be waiting on it" (`:26-30`; the direct gate
+      `canAdmitDirectTurn` passes `startedByABot = true`,
+      `server/index.ts:2203-2209`, `:2193-2195`). So on Starter a room
+      hand-off waits for each other room turn of its member, and a direct
+      hand-off does not wait for the plan limit.
+   4. When the gate refuses, the node stays `queued`. The runtime writes
+      one `held` event for each new reason (`server/runtime/runtime.ts:430-433`,
+      `:648-653`). The reason is `queuedStatus(node)` (`holdReason`,
+      `server/index.ts:3862`), for a room node "waiting for <bot> to finish
+      its turn in another room" or "in this room"
+      (`server/host/room-queued-reason.ts:29-44`). The pace stays "busy",
+      so the tick asks again each 250 ms (`server/runtime/runtime.ts:284-291`;
+      `server/handoff-ticks.ts`, `HANDOFF_TICK_MS`).
+   5. **The wait ends.** A `held` event does not change `lastActivityAt`
+      (`server/runtime/runtime.ts:648-653`). So the queue clock fails the
+      node with `expired` and "never started" after 24 h
+      (`server/runtime/runtime.ts:335-336`; `queueMs`,
+      `server/runtime/types.ts:398`). The clock starts at the later of
+      `lastActivityAt` and the boot, so a restart opens the window again.
+      This was true before the commit too. The commit makes the wait
+      shorter, not bounded.
+   6. **After the start.** `runRoomNode` chains the node on the queue of
+      its room thread, then calls `waitForChatRoomMember`
+      (`server/index.ts:3739-3770`, `:3757`). That wait claims the member
+      lock in the same synchronous step as the check
+      (`claimGroupMemberBot`, `:4159-4164`). When the member is still
+      blocked, the room shows "{bot} is finishing another conversation"
+      and waits for a change of the bot or a release of the lock, up to
+      `GROUP_GOAL_WAIT_MAX_MS`, 30 minutes (`:4166-4210`;
+      `server/group-goal-run.ts:8`). At the cap the room shows "stayed
+      busy", and the node ends with the outcome `cancelled`, so it fails
+      (`server/index.ts:4350-4360`, `:3758`).
+   7. **A race that the commit keeps.** `canStart` only reads. The claim
+      comes later, in `waitForChatRoomMember`. So in one tick two queued
+      room hand-offs to one member in two rooms can both pass the gate
+      while one place is left. The second then waits in
+      `waitForGroupMemberBot` for up to 30 minutes, with the "finishing
+      another conversation" line. This is derived from the code. No test
+      covers it. Before the commit the same race existed with `bot.busy`.
+   8. **Only one placement changes.** A lane job (section 3.11, item 5) has
+      no `groupId`: its node runs in a work thread of the member
+      (`laneRoomThread`, `server/host/room-access.ts:90-94`). So `busy`
+      takes the direct path (`server/index.ts:3869`). `canAdmitDirectTurn`
+      passes `groupTurn: Boolean(activeGroupTurnForBot(botId))`, with no
+      thread, and the `peer` rule refuses on `groupTurn`
+      (`server/index.ts:2203-2209`; `server/admission.ts:145-147`). So a
+      lane job, and a direct hand-off, still wait while the member has a
+      room turn in any room. A room hand-off runs in the room thread only
+      for one job in an idle room thread, or with `parallelRoomJobs` off
+      (`server/host/room-jobs.ts:70-73`; the test of item 10 sends one
+      job). Lanes are the default (`:21-23`).
+   9. **The queue line did not change.** Only the doc comment of
+      `busyElsewhere` changed (`server/host/room-jobs.ts:28-29`). The
+      function still returns a room or a thread whenever `bot.busy` is
+      true (`:30-41`). So a queued entry that waits for its own room thread
+      can show "busy in" another room where the member is under its limit.
+      An entry held only by lock claims that are not yet a busy activity
+      shows no room, because `bot.busy` is false then. This is derived from
+      the code.
+   10. Tests (`server/room-queue.e2e.test.ts`): `setThreadsPerBot` sets
+       `threads.maxConcurrentPerBot` through `PATCH /api/config`
+       (`:168-172`). "runs a job for a member busy in another room at once,
+       within its thread limit" sets 4 and checks that the Studio job ends
+       while the member still waits on a gate file in Lab (`:174-205`). The
+       old test is renamed "names the other room a queued member is busy in
+       when its thread limit is reached" and now sets the limit 1
+       (`:207`, `:214`).
+   11. The last guard of a member turn uses the same `roomTurnBlocked`
+       (`server/index.ts:9505-9520`, `:9718`). Its comment names "a 1:1
+       that re-claimed the bot, or a room thread that filled its thread
+       limit". It did not change.
+2. **The outside mark is gone** (`fc917b752e`, #9223, first in v0.1.201,
+   a commit of another worktree). This corrects the row of `41d5e8626` in
+   "Changes up to `238f2c67e`", section 3.19 (the level, item 2), section
+   3.20 (item 7) and item 5 of "Changes up to `68e42e6e61`".
+   1. The header now says: "The conversation keeps no mark: a person's own
+      line there runs at their own level, whatever the event left in it.
+      On a Cloud only its owner has used, and off a Cloud, an outside
+      event's work runs at the owner's level."
+      (`server/host/outside-lineage.ts:1-6`). The file has no `mark`,
+      `carry` or `settle` now. So the start of the server has no `settle()`
+      and no batched save of marks.
+   2. `outsideEvent(run)` keeps its rule (a webhook run, except the
+      follow-up of a wait that a person's turn set) at
+      `server/host/outside-lineage.ts:26-27`.
+   3. `handsNoLevel` is now `cloudGuestDriven(threadId) || (home && !solo
+      && eventTurn(threadId))` (`:136`). The Chief walk asks it for the
+      sender and for the Chief (`server/host/delegated-level.ts:51`). So
+      off a Cloud and on a Cloud that only its owner used, the work of an
+      outside event can pass a Chief's level down a hand-off. The contract
+      says the same now (`docs/runtime-contract.md:55`).
+   4. The work origin carries the event: `{kind: "outside", event: true}`
+      (`OUTSIDE_EVENT`, `server/peer-provenance.ts:17-18`, `:22-23`, `:49`).
+      The coordinator maps an outside origin with `source: "webhook"` to it
+      (`server/runtime-coordinator.ts:69`, `:78`). A Chief's retry also
+      passes the origin of its turn (`server/host/chief-notices.ts:148-149`,
+      `:173`, `:176`).
+   5. The release problem is "The approval model changed" (section 6 of
+      `changelog.md`). The research of security and automations owns this
+      commit. This file gives only what changes the level of a hand-off.
+3. **The tool list.** The description of `coordinate_bots` still starts
+   with "Use for work a teammate owns." (`server/drivers/agents-catalog.ts:188`).
+   The 41 changed lines of the file are other tools (`trigger_info`,
+   skills). `TOOL_CUES_MAX_BYTES` is still 640
+   (`server/drivers/agents-tool-cues.ts:1`).
+4. **The Pi steer.** `ccc00ac386` rewrites `server/drivers/pi.ts` (a warm
+   process for each conversation). The rule of v0.1.190 stays: a steer
+   before the prompt of the turn is accepted is `refused`
+   (`server/drivers/pi.ts:293-311`, the check `:296`; `promptAccepted` is
+   set at `:552`). A refusal of Pi is `refused`, another error
+   `indeterminate` (`:307-308`).
+
+Problems of section 5 of `changelog.md`:
+
+- **"Busy" and races between bots.** Item 1 is one more step away from a
+  busy flag of the bot (section 6, row "'Busy' as a flag of the bot"). It
+  also leaves three gates for a hand-off to a room member: the room thread
+  (`roomTurnBlocked`), the lane and the direct thread (`canAdmitDirectTurn`
+  with any room turn). Item 1.7 keeps the check-then-claim race.
+- **One slow or stuck part blocks all the others.** Before item 1, a long
+  room turn in one room held each room hand-off to that member in each
+  other room. Now it holds only a lane job and a direct hand-off.
+- **A turn or a wait that does not end.** Item 1.5: the held node still
+  waits up to 24 h of the queue clock, and a restart opens the window
+  again.
+- **The approval model changed.** Item 2 (`fc917b752e`).
+
+Lines of this file that moved (from `551b3a887f`). Each row is checked by
+its content.
+
+| Cite at `551b3a887f` | Line at `3597bf62b6` |
+|---|---|
+| `server/index.ts:1401` (`heldToOwner`, the owner lineage) | `:1405` |
+| `server/index.ts:3843` (`storeFile` of a hand-off) | `:3854` |
+| `server/index.ts:3920` (the result row of a child) | `:3931` |
+| `server/index.ts:6235`, `:6285`, `:6389`, `:6406` (`eventBotId` and the masks) | `:6226`, `:6277`, `:6379`, `:6396` |
+| `server/index.ts:7498`, `:9577` (`nativeImageInput`) | `:7488`, `:9573` |
+| `server/index.ts:7628` (a turn start clears the close) | `:7617` |
+| `server/index.ts:8234`, `:9998` (the tool cues part) | `:8223`, `:9994` |
+| `server/index.ts:10576` (Auto: the bot last named) | `:10572` |
+| `server/index.ts:10705-10707` (the room routing call) | `:10701-10703` |
+| `server/index.ts:10923` (`saveTurnFile`) | `:10919` |
+| `server/index.ts:13054`, `:13058`, `:13054-13060` (`attach_file` outside reach) | `:13011`, `:13015`, `:13011-13017` |
+| `server/index.ts:13560` (`lends`; the line was `:13558` at `551b3a887f`) | `:13525` |
+| `server/index.ts:13588` (`reopenHandedThread`) | `:13554` |
+| `server/index.ts:13637` (`notOwners` of a turn) | `:13603` |
+| `server/index.ts:13703` (`files` of `coordinate_bots`) | `:13669` |
+| `server/index.ts:13783` (the reach check of the outside lineage) | `:13749` |
+| `server/index.ts:13839`, `:13849` (`roomPostThread`, the unread mark) | `:13805`, `:13815` |
+| `server/drivers/agents-catalog.ts:185` | `:188` |
+| `server/bot-link/link.ts:229` (`crossing`), `:735` (`dials()`) | `:234`, `:737` |
+| `server/routes/bot-link.ts:246` (the mark `dialed`) | `:272` |
+| `server/drivers/antigravity.ts:231` (the steer of the driver) | `:234` (`ANTIGRAVITY_STEER`, `:93`) |
+| `server/drivers/claude.ts:1191` (at `741b0e8684`: "went silent") | `:1204` |
+| `server/drivers/pi.ts:442`, `:536-543`, `:872` | rewritten, see item 4 |
+
+`server/bot-link/owner-lineage.ts`, `server/bot-link/link-state.ts`,
+`server/bot-attachment.ts`, `server/decider/`, `shared/decider-timeouts.ts`,
+`server/drivers/acp/steer.ts`, `server/drivers/acp/capabilities.ts`,
+`server/drivers/openai-chat.ts`, `server/host/finished-work.ts`,
+`server/host/room-post-thread.ts`, `server/room-turn-timeout.ts`,
+`server/bot-cwd.ts`, `server/host/handoff-files.ts`,
+`server/host/handoff-inbox.ts`, `server/host/personal-reach.ts`,
+`server/host/room-access.ts`, `server/peer-roster.ts`,
+`server/host/question-routing.ts`, `server/host/delegated-level.ts`,
+`server/room-member-lock.ts`, `server/room-activities.ts`,
+`server/bot-thread-limits.ts` and `server/group-goal-run.ts` have no diff
+in the range. `server/store.ts` changes in the range, so its cites at older
+commits keep their labels: `Store.workThread` is now
+`server/store.ts:1969-1971`, and `busyForRoomThread` is `:1618-1621`.
+`server/routes/bot-patch.ts:255-257` holds (the refusal text is `:257`).
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- The outside mark claims of this file are false after `fc917b752e`
+  (batch 26, security, `security.md` and `lead.md`). Applied as item 2,
+  with notes in place.
+- `batch-26/engines/limits.md` names `116c494a4b` only in its list of
+  owners. Nothing to apply.
+- The batch 25 notes for this file (`heldToOwner`, `attach_file`, the
+  routing time, the Antigravity steer) are already in "Changes up to
+  `551b3a887f`".
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -1688,6 +1922,10 @@ is the bearer, not a field of the body. The answer is the JSON of
    the bot, or its other room threads at the thread limit of the bot
    (`roomTurnBlocked`, `server/index.ts:4151-4153`;
    `server/store.ts:1628-1632` at `54a74441f`) (changed in v0.1.190).
+   (Changed in v0.1.200: the runtime now holds a queued room hand-off with
+   the same `roomTurnBlocked` before it starts. Before, it held the node
+   while the bot was busy anywhere. See "Changes up to `3597bf62b6`",
+   item 1.)
 2. **Take the member lock** in the same synchronous step as the check
    (`server/room-member-lock.ts:1`, `server/index.ts:4141-4146`). The lock is
    an in-memory map from bot to room thread. A bot is in at most one room
@@ -2071,7 +2309,10 @@ The level of the child comes from `host.levelOf(target, parent)` (section
 2. **Check before each start.** `host.validate` checks the addresses and
    the route again "immediately before every dispatch"
    (`server/coordinator.ts:149`). `canStart` waits while the bot is busy or
-   has a hold reason (`server/runtime-coordinator.ts:630-655`).
+   has a hold reason (`server/runtime-coordinator.ts:630-655`). (At
+   `3597bf62b6` `canStart` is `server/runtime-coordinator.ts:674-677`, and
+   "busy" for a node in a room thread is `roomTurnBlocked`, not the busy
+   flag of the bot. See "Changes up to `3597bf62b6`", item 1.)
 3. **Issue 1641.** A queued hand-off waits behind a person's open card only
    while that card's thread holds the bot's last free slot
    (`queuedBehindPerson`, `server/index.ts:3713-3721`).
@@ -2429,7 +2670,12 @@ the choice between `notAsked` and "the requester decides".
 2. Stop with no level when there is no Chief, the sender or the Chief is the
    target, or the work started outside (`handsNoLevel`,
    `server/host/outside-lineage.ts:118` at `238f2c67e`, changed in v0.1.187;
-   `:119` at `68e42e6e61`).
+   `:119` at `68e42e6e61`). (Changed in v0.1.201: "started outside" now
+   holds only for a guest's work and, on a Cloud that someone besides its
+   owner used, for an outside event's work. Off a Cloud such work passes
+   the level: `server/host/outside-lineage.ts:136`,
+   `server/host/delegated-level.ts:51` at `3597bf62b6`. See "Changes up to
+   `3597bf62b6`", item 2.)
 3. Take the level of the Chief's conversation. Custom counts as Auto. Try
    Full, Auto, Edits, from the highest that is not above the Chief's. Skip
    each that is not above the recipient's own. Take the first that the
@@ -2480,7 +2726,10 @@ the choice between `notAsked` and "the requester decides".
    system text only.
 6. **The origin of work** is `{kind: "user", request, person?, lends?}` or
    `{kind: "outside"}`. It comes only from stored records, never from model
-   text (`server/peer-provenance.ts:12-58`, `server/index.ts:874-884`). The
+   text (`server/peer-provenance.ts:12-58`, `server/index.ts:874-884`).
+   (Changed in v0.1.201: the outside origin can carry `event: true`, the
+   work of an outside event (`server/peer-provenance.ts:17-18`, `:22-23`
+   at `3597bf62b6`). See "Changes up to `3597bf62b6`", item 2.) The
    person behind a hand-off is written one time in `handed-people.json`
    (mode 0600, 30 days, 20,000 entries) (`server/host/acting-person.ts:18-81`).
 7. **Outside lineage** (`server/host/outside-lineage.ts:19-154`; `:20-166`
@@ -2496,7 +2745,12 @@ the choice between `notAsked` and "the requester decides".
    changed in v0.1.187; `:24-25`, `:76`, `:157` at `68e42e6e61`). A wait
    with no record stays an outside event. Since v0.1.197 `settle()` writes
    all its marks in one batched save (see "Changes up to `68e42e6e61`",
-   item 5).
+   item 5). (Changed in v0.1.201: the mark `outside`, `carry` and
+   `settle()` are gone. Only the running work and the origin that its
+   hand-offs carry are confined, and only on a Team Cloud
+   (`server/host/outside-lineage.ts:1-6`, `:78`;
+   `server/peer-provenance.ts:22-23` at `3597bf62b6`). See "Changes up to
+   `3597bf62b6`", item 2.)
 8. **Reach checks.** `roomHandoffProblem` runs 9 checks in order: the bot or
    room is gone, a private parent, setup, membership, a lane member left,
    the source membership, the same room in another thread ("Same-room work
@@ -2786,7 +3040,7 @@ The limits that section 3 does not already give with their lines.
 | `GROUP_CONTEXT_MESSAGES` | 30 | `server/host/room-transcript.ts:11` | room lines a member reads |
 | `DRAIN_COALESCE_MAX_ITEMS`, `_WINDOW_MS` | 30, 120 s | `server/admission.ts:20-23` | queued lines in one turn |
 | `PEER_ROSTER_MAX`, Chief roster | 12, 40 | `server/peer-roster.ts:335`, `server/chief-of-staff.ts:18` | roster size |
-| `MAX_HOPS` (Chief walk, outside lineage) | 32 | `server/host/delegated-level.ts:27`, `server/host/outside-lineage.ts:19` | the walk up |
+| `MAX_HOPS` (Chief walk, outside lineage) | 32 | `server/host/delegated-level.ts:27`, `server/host/outside-lineage.ts:19` (at `3597bf62b6`: `delegated-level.ts:29`, `outside-lineage.ts:22`) | the walk up |
 
 ## 5. The UI
 
@@ -2917,7 +3171,7 @@ downstream room requests have settled." (`:142`).
 | Flow | What the tests fix | Lines |
 |---|---|---|
 | Room post | 202 before routing. Mention, then quote, then the default responder. Each responder is a root in the room thread. Mention chains up to 3 hops. Working notes do not summon | `server/decider-rooms.e2e.test.ts:216-289`, `server/room-roots.e2e.test.ts:152-177`, `:548-586`, `server/room-holds.e2e.test.ts:223-243` |
-| Room queue and busy member | The queue line in `group.queue`. A busy member is waited for, never skipped. Lanes by default, one at a time with the flag off | `server/room-queue.e2e.test.ts:14-198`, `server/room-chat-wait.e2e.test.ts:182-245` |
+| Room queue and busy member | The queue line in `group.queue`. A busy member is waited for, never skipped. Lanes by default, one at a time with the flag off. Since v0.1.200 a job for a member busy in another room runs at once within the thread limit, and the queue line names the other room at the limit (`server/room-queue.e2e.test.ts:174-205`, `:207-251` at `3597bf62b6`) | `server/room-queue.e2e.test.ts:14-198`, `server/room-chat-wait.e2e.test.ts:182-245` |
 | Hand-off life | Rows and events. Root `source`. Standing work thread. One-shot thread closes | `server/runtime-coordination.e2e.test.ts:164-173`, `server/direct-coordination.e2e.test.ts:166-167`, `:376-411`, `:649-801` |
 | Status row | claimed, working, waiting, working, done | `server/handoff-status.e2e.test.ts:30-59` |
 | Exactly once | One resume, one result row each, each result once in the review prompt. An identical call returns the same request id, "already sent". A finished job needs `rework` | `server/direct-coordination.e2e.test.ts:803-845`, `:1103-1123` |
@@ -3029,7 +3283,11 @@ or a known problem of the reference.
    anywhere (`server/host/room-speaker.ts:30`; `server/index.ts:3482` at
    `54a74441f`). So a stale entry in one room thread can stay while the
    same bot works in another room thread. This is an inference, with no
-   test (changed in v0.1.190).
+   test (changed in v0.1.190). Since v0.1.200 the hand-off side has three
+   gates: a hand-off in the room thread reads `roomTurnBlocked`, and a lane
+   job or a direct hand-off reads any room turn of the bot
+   (`server/index.ts:3868-3869`, `:2203-2209` at `3597bf62b6`; see
+   "Changes up to `3597bf62b6`", item 1).
 8. **Never drop a message.** A round that finds a speaker still stopping
    posts a notice and drops the message (`server/index.ts:10751-10762` at `238f2c67e`, changed in v0.1.187).
    Queue it instead. Reason: work lost.
@@ -3077,13 +3335,13 @@ or a known problem of the reference.
 |---|---|---|
 | A feature added, then removed or reversed | Yes. Three designs, 17 leftovers (section 3.25). Also the aside queue (`6f38b547e`) and the bot-to-bot dm channels | `server/index.ts:15080`, `server/host/leftover-peer-cards.ts:6` |
 | The same work delivered two times, or lost | Mostly fixed: dedup of identical calls, one report for each child, the result row check, one rerun. Still open: a peer steer has no key, an openai-chat aside is lost on failure, a round is dropped while a speaker stops, a crash after a steer leaves no row, queued room lines are at most once. **Repaired in v0.1.186:** "A Chief that retries its own failed request is woken with the result." Before, the retry was a turn in the teammate's thread, and the result never came back to the Chief. Now it is a new request from the Chief's turn | `server/runtime-coordinator.ts:280-283`, `server/index.ts:3907`, `:10758-10769`, `server/drivers/openai-chat.ts:903`; at `e1cc6a290`: `server/host/chief-notices.ts:147-161` |
-| "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue. **Changed in v0.1.190:** one bot runs room turns in several room threads at once, up to its thread limit, with an activity for each room thread. A busy chat of the bot still holds every room turn, a chat turn is still refused while a room turn runs, and the team board still reads the bot-level `busy` (`server/index.ts:4151-4153`, `:7485-7486`, `:11353` at `54a74441f`) | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
+| "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue. **Changed in v0.1.190:** one bot runs room turns in several room threads at once, up to its thread limit, with an activity for each room thread. A busy chat of the bot still holds every room turn, a chat turn is still refused while a room turn runs, and the team board still reads the bot-level `busy` (`server/index.ts:4151-4153`, `:7485-7486`, `:11353` at `54a74441f`). **Changed in v0.1.200:** a queued room hand-off in the room thread uses `roomTurnBlocked` too. A lane job and a direct hand-off still wait for any room turn. The gate only reads, so two rooms can pass it in one tick (`server/index.ts:3868-3869`, `:4154-4157` at `3597bf62b6`; "Changes up to `3597bf62b6`", item 1) | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
 | A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178), and a fourth after v0.1.198 (`7be20aa86f`, see "Changes up to `741b0e8684`"). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
 | A secret or an access right in the wrong place | **Changed in v0.1.194:** work across the bridge now carries nothing of the sender's people: no opener on a Team Cloud, no acting person, no lent computer, no level, no folder, and no send from a private chat (`server/host/personal-reach.ts:8-10`, `:49`, at `26a102f16`). The result still comes back to the sender's thread, and the files of the call still cross. The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name. **New in v0.1.193:** the inter-department bridge lets work and its result cross two audiences, and only a prompt line limits what crosses. A mixed room keeps its mark after the policy is off (section "Changes up to `eb9059671`") | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
 | State lost at a restart or a crash | The stop memory, refused routine hand-offs, room levels, the post budget and the question chips are in memory | section 4.5 |
 | Tests that fail by chance | Comments admit races. Some tests sleep 2 to 11 s to prove nothing happens | `server/long-running-chief.e2e.test.ts:275` |
 | The approval model changed | The Chief's level first reached one hop, now each hop | [`approval-levels.md`](approval-levels.md) 8 |
-| One slow part blocks the others | A room runs one round at a time in each thread, and a member waits up to 30 minutes for a bot that is busy elsewhere | `server/index.ts:10752`, `server/group-goal-run.ts:8` |
+| One slow part blocks the others | A room runs one round at a time in each thread, and a member waits up to 30 minutes for a bot that is busy elsewhere. Since v0.1.200 a queued room hand-off in the room thread does not wait for a member that works in another room under its limit. A lane job still does ("Changes up to `3597bf62b6`", item 1) | `server/index.ts:10752`, `server/group-goal-run.ts:8` |
 
 The release note of v0.1.186 also has "**Typing stop:** "stop @Todo" in a
 room no longer stops the bot you're talking to." The code of that fix is in
@@ -3220,3 +3478,13 @@ the typed stop of a bot's own chat, and no caller in a room was found
 - `551b3a887f`: the Antigravity steer was not run. Whether a CLI before
   1.5.0 refuses the steer comes from `antigravitySteersWithPrompt`
   (`server/drivers/antigravity.ts:30`), which was not read.
+- `3597bf62b6`: the race of "Changes up to `3597bf62b6`", item 1.7 (two
+  rooms pass the gate in one tick) and the queue line of item 1.9 are
+  derived from the code. No test covers them, and they were not run.
+- `3597bf62b6`: the e2e tests of `116c494a4b` were read, not run. The UI
+  of the queue line (`src/`) was not read.
+- `3597bf62b6`: the webhook side of `fc917b752e` (who is a Team Cloud,
+  `cloudGuestDriven`, the guest rules) belongs to the research of security
+  and automations. This file read only `handsNoLevel` and the header.
+- `3597bf62b6`: the rest of the `pi.ts` rewrite (`ccc00ac386`, the warm
+  process) was not read beyond the steer.

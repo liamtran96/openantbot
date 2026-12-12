@@ -17,6 +17,10 @@ Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198, batch 24).
 The section "Changes up to `741b0e8684` (after v0.1.198)" at the end has
 the new proposal P1733 and the new facts.
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26).
+The section "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end has
+the new proposal P1881 and the new facts.
+
 - **Steps:** P680, P681 and P686 go to step 11. P682 and P683 go to step 6.
   P684 goes to step 16. P685 goes to the accounts step of P501. P687 adds
   new facts to P411, and P688 (the Bot API key) has no step.
@@ -753,3 +757,74 @@ the reference here is at `551b3a887f`.
 | P1575 | `healThreadModel` moved (`server/index.ts:2678-2686` at `26a102f16`) | `server/index.ts:2676` |
 | P1318 | The cited lines moved: the task `cwd`, the Library route and the published-apps route | `server/index.ts:4033`, `:11913`, `:12120` |
 | P445 (`tool-selection.md`) | No move: `memberBotCreateViolation` and the client fields | `server/request-auth.ts:606-609`, `:662-666` |
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research of this update is the section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" of the research file. It reads only the range
+`551b3a887f..3597bf62b6` (batch 26). Each line of the reference here is at
+`3597bf62b6` (2026-12-10, the tag v0.1.201). The VT numbers are for this
+file. The main session gives the P-numbers.
+
+### P1881. A change of trust from a paired device leaves a record, and one table gives the fields of each caller
+
+- Target: `docs/plan/README.md` step 6 (settings), with the paired device
+  of D10 and step 10 for the levels. New facts for P421
+  ([`bot-profile.md`](bot-profile.md)).
+- Kind: better than the reference.
+- **Problem in the reference:** `372ee8c9fb` lets the owner's paired phone
+  raise a bot to Full access, change its backup AIs and give it MCP
+  servers (`server/request-auth.ts:678-687`; test
+  `server/routes/bot-patch.test.ts:930-935`). Such a change leaves no
+  record.
+  - The history row of the save holds only the profile fields
+    (`server/routes/bot-patch.ts:872`; `server/profile-revision.ts:5-17`).
+  - A raise of the level is not in the loosened list
+    (`server/routes/bot-patch.ts:712-741`). The console line of that list
+    is only for an originless loopback caller (`:742-750`). The route says
+    that a raise is allowed by design: "Full access applies from any
+    client that can reach this API" (`:614`).
+  - The server tells the phone from the desktop only by a header that
+    the companion proxy on the host adds (`server/routes/bot-patch.ts:131`;
+    `companion/src/proxy.ts:315-319`, "Carries no authority; it only
+    narrows behavior at the harness.").
+  - Four field sets decide the same save: the client list, the phone
+    list, the member list and the create list
+    (`server/request-auth.ts:659-662`, `:681-683`, `:716`, `:726`). A new
+    bot field must go in each set that should take it.
+  - The release problems: "The approval model changed" (section 6 of
+    `changelog.md`, one more change in v0.1.201) and "A secret or an
+    access right in the wrong place".
+- Our version:
+  - The session record of `bot-core` has the kind of the device (the
+    desktop, a paired device, a member), set at pairing.
+  - One function in `bot-core` maps each kind to its set of fields, with
+    a `match` on the kind. The compiler finds each place when a kind or a
+    field is added.
+  - A change of the level, a backup engine or an MCP server from a device
+    that is not the desktop writes an event with the device, in the same
+    transaction. The desktop shows it with Undo.
+- Options:
+  - a. One field table by the kind of the session, and the event for a
+    change of trust (recommended).
+  - b. The event only, and keep separate lists.
+  - c. Follow the reference: a header, four lists and no record.
+- Why: the person must see a change of trust that another device made,
+  also after the fact.
+- Crate: `bot-core` (the session kind, the table and the event),
+  `bot-cli` (the route).
+
+### New facts at `3597bf62b6` for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P681 | Stays right. Only lines moved: `checkedTaskModelSwitch`, the desktop channel and its error text. `server/routes/tasks.ts` has no diff, so the switch with no `try` stays at `:460-463` | `server/index.ts:2620`, `:3393-3394`, `:3399` |
+| P683 | The phone of the owner now saves five more fields through the same route with no revision, so "last write wins" now holds between the phone and the desktop for the level, the backup AIs and the MCP servers. See P1881 | `server/request-auth.ts:681-683`; `server/routes/bot-patch.ts:135-136` |
+| P1665 | Lines moved by one. The loosened list still holds `fallback`, and still not the image route | `server/routes/bot-patch.ts:249-271` (image route), `:712-741` (list, `fallback` at `:724-725`), `:742-750` (guard) |
+| P1575 | `healThreadModel` moved | `server/index.ts:2684` |
+| P1318 | The cited lines moved: the task `cwd`, the Library route and `:12120` of `551b3a887f` | `server/index.ts:4044`, `:11893`, `:12101` |
+| P686 | The "File locations" text moved by ten lines. It does not change | `server/workspace.ts:146-159`; `server/index.ts:8203`, `:9980` |
+| P76 (`store-and-data-format.md`) | The store now loads `bots.json` through `rosterOrEmpty`: an empty list after a failed read, except a flipped SQLite folder, which ends the start. The seed still runs on an empty list | `server/store.ts:290-294`, `:2233-2238`; `server/registry-stop.ts:60-70` |
+| P445 (`tool-selection.md`) | `memberBotCreateViolation` and the client fields moved. Their bodies did not change | `server/request-auth.ts:659-662`, `:726-730` |
+
+No proposal of this file is overtaken in this range.

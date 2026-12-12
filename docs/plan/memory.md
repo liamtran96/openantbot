@@ -639,3 +639,104 @@ behaviour of memory, so this update has no new proposal.
   lines in its table "Cited lines that move" of the section for
   `551b3a887f`. For example, `ownersAsk` is at `:12900` and `readCrossed`
   at `:13402`. No proposal changes.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". One commit of the range changes memory: `40a8fdb3ae`
+(#9012). Recall now reads the archive, and `supersede` now strikes an
+entry in the archive.
+
+### New proposals
+
+- **P1888 (plan, step 15, with P206, `bot-core`). A supersede into the
+  archive is one recorded change.** When `supersede` finds the old entry
+  in the archive, the store row of P206 names both files: the new entry
+  for `MEMORY.md` and the strike in the archive. The row is "pending"
+  before the first write and "done" after the strike. At start, a
+  "pending" row of this kind is finished: the strike is made when the
+  archived entry still reads as the row says, else the row is marked
+  "old value still live" and the next turn of the bot is told. One Undo
+  of this row reverts both files together, so an Undo never leaves
+  neither value live.
+  - Problem in the reference: `updateMemory` writes `MEMORY.md` and then
+    strikes the archived entry, with nothing recorded between the two
+    writes (`server/workspace.ts:438-442`). A crash or a restart there
+    leaves the new and the old value live. No result reaches the bot, and
+    recall can bring the old value back
+    (`server/recall-notes.ts:171-182` hides it only when the new entry
+    opens with the same three words). The release problem: "State lost at
+    a restart or a crash" (`docs/research/changelog.md` section 5, 6 of 6
+    releases). The journal of the reference also splits the change: a bot
+    turn gets one row for each file (`server/memory-journal.ts:458-479`),
+    and Undo reverts one row (`:395-414`), so an Undo of the `MEMORY.md`
+    row alone leaves the old value struck and the new one gone. A strike
+    by the dream is not recorded and is booked to the person at the next
+    turn (`server/memory-upkeep.ts:822-824`, `server/memory-journal.ts:489`).
+    That is "The same work done or delivered two times, or lost".
+  - Follows the reference for the order: the new value first, then the
+    strike, so a failed write never loses both
+    (`server/workspace.ts:441`).
+  - Test, with the fake driver and the in-memory store: stop the process
+    model after the `MEMORY.md` write; at start the strike is made once,
+    and a second start changes nothing. An Undo of the change restores the
+    archived entry and removes the new one.
+- **P1889 (plan, step 15, `bot-core`). Every caller of a memory write gets
+  the same typed result, and an old value that stays live is never
+  dropped.** The result of a write is an enum. One variant is "saved, but
+  the old value is still live", with the old line. The tool turn, the
+  outside-write card and upkeep each must handle it (`#[must_use]`). The
+  card of an outside write shows it to the person who approved it.
+  - Problem in the reference: only the tool `memory_update` shows
+    `unstruck` (`server/drivers/agents-call.ts:722`,
+    `server/drivers/memory-search-text.ts:70-73`). The writes of outside
+    work keep only `null` or the error (`server/index.ts:9037`), so an
+    approved correction can leave the old archived value live and no one
+    is told. The release problem: "The same work done or delivered two
+    times, or lost" (section 5). No release text names this case, so it
+    is a judgment call.
+  - Test: a fake archive changes between the two writes of an outside
+    write; the card result names the old line.
+- **P1890 (choice, step 15, with P214). A strike keeps the marks of the old
+  line.** The reference writes a struck archived line as
+  `<prefix>~~<body>~~ · superseded <date>` and drops its `moved` and
+  `until` marks (`server/workspace.ts:510`; test
+  `server/workspace.test.ts:274-288`). Choice for the author: keep the
+  marks before ` · superseded <date>` (the history of the line stays), or
+  follow the reference (a shorter line).
+  - Problem in the reference: after the strike, the archive no longer says
+    when the entry left `MEMORY.md` or until when it held. A judgment
+    call; no release problem of section 5 names it.
+- **P1891 (choice, step 15, with P1310). Archived entries in recall.** The
+  reference recalls at most 2 archived entries for each message, after
+  the named topics and the search hits, in the same limit of 4 notes
+  (`server/recall.ts:33`, `:207`, `:211-216`). An entry answers only when
+  it holds a rare message word and half the word weight
+  (`server/recall-notes.ts:153-186`). Choice for the author: port this
+  rule as it is (follows the reference), or give archived entries their
+  own small limit outside the 4 notes.
+  - Problem in the reference: when 4 named topics match, an archived
+    fact never comes back, even the only current value of that fact
+    (test `server/recall.test.ts:413-419`). The reference chose this on
+    purpose ("so they never push one out"). A judgment call; no release
+    problem names it.
+
+### New facts for the proposals that exist
+
+- **P206.** The journal rows of the reference did not change in this
+  range (`server/memory-journal.ts` has no commit). P1888 adds one kind of
+  row.
+- **P1310.** Archive recall uses the memory id for each passage
+  (`memoryId: id`, `server/recall.ts:167`). Each archive is checked
+  against the `MEMORY.md` of every layer of the turn, and the turn's own
+  layer wins a tie on the same date (`server/recall.ts:158`, `:162-163`).
+  The label is still `memory/archive.md` for each layer (`:167`), so the
+  point "the bot cannot tell whose note a passage is" holds for archived
+  passages too.
+- **P214.** Two new small rules of the entry type: `isRetired`
+  (`server/memory-entries.ts:80-83`) and `lastChanged` (`:86-89`). An
+  entry's date for "newest" is its last `updated` or `confirmed` mark.
+- **P210.** A room turn reads the archive like the other memory files:
+  `archivePassages` has no rule of its own for rooms. The rule of P210
+  (the room recalls only notes that every reader may see) must cover the
+  archive too.

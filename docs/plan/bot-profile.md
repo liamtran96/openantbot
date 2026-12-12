@@ -8,6 +8,9 @@ Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195:
 the update read only the backend changes from `eb9059671` to `26a102f16`
 (the section "Proposals from the changes up to `26a102f16` (v0.1.195)").
+Updated on 2026-12-12 to commit `3597bf62b6`, the tag v0.1.201 (the
+section "Update to `3597bf62b6` (v0.1.200 and v0.1.201)": new facts, no
+new proposal).
 A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
@@ -541,6 +544,43 @@ above moved:
   (`:41-43`). The rule of P1458 stays.
 - For P1735: `server/index.ts:8009-8016` is now `:8008-8015`, and `:9831`
   is now `:9830`.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The update read the backend of the reference from `551b3a887f` to
+`3597bf62b6` (the tag v0.1.201, 2026-12-10; the range has v0.1.200,
+batch 26). The profile files do not change, so no proposal is overtaken
+and no proposal is new. The research file has the facts in its section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Three proposals get
+new facts:
+
+- **P409, new fact:** `server/direct-apply.ts` now has a third rule. A
+  skill imported from an MCP server waits for the person at every level,
+  Full access too (`skillImportApplies`, `server/direct-apply.ts:30-34`,
+  `abb4627265`). The skill route calls it (`server/index.ts:13391`; it
+  was `ownSkillWriteApplies` at `:13435`). So three functions now decide
+  if a change waits, and the file header names two exceptions in text
+  (`server/direct-apply.ts:1-6`). This makes P409 stronger: one function
+  must give the decision and the text about it. `appliesDirectly` is now
+  `server/index.ts:3047-3049`.
+- **P421, new fact:** the owner's paired phone can now change the level,
+  the backup AIs, the MCP servers and the hidden state of a bot
+  (`server/request-auth.ts:678-687`; `server/routes/bot-patch.ts:131`,
+  `:135-136`, `372ee8c9fb`). The history row of the route holds only the
+  profile fields (`server/routes/bot-patch.ts:872`;
+  `server/profile-revision.ts:5-17`), so a raise of the level from the
+  phone writes no row at all. The console line of a loosening is only for
+  an originless loopback caller (`server/routes/bot-patch.ts:742-750`).
+  So P421 must also cover the fields that are not the profile: the log of
+  a change of trust names the device that made it. P1881 of
+  [`bot-settings-ui.md`](bot-settings-ui.md) has the event.
+- **P1735, lines that moved:** the place checks of the route are now
+  `server/routes/bot-patch.ts:656-670` and `:671-676`. The skip at the
+  turn is `server/index.ts:8001-8004` and `:9826`. The rule does not
+  change. A new fact: the owner's phone can now change the level
+  (`server/routes/bot-patch.test.ts:930-931`), so a phone save can also
+  clear This computer through the same check. Derived from the code, not
+  run.
 
 ## The problems of the reference
 

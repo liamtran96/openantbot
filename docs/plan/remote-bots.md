@@ -4,6 +4,10 @@ Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
 "New proposals from the update to `2bd09a761d` (v0.1.197)" has P1587 to P1591,
 with lines at `2bd09a761d`.
 
+Batch 26 (2026-12-12): the range `551b3a887f..3597bf62b6` (v0.1.200 and
+v0.1.201) was read for this file. The section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" is at the end. It has P1895 and P1896.
+
 Batch 25 (2026-12-09): the range `741b0e8684..551b3a887f` (v0.1.199 and
 after) was read for this file. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)" is at the end. It narrows P1636 and P1591. No new
@@ -994,3 +998,101 @@ teammate. It changes the bot link in three commits (`34057b388f`,
   `server/index.ts` move by -1 up to line 12342: `:752` → `:751`, `:1402`
   → `:1401`, `:2743` → `:2742`, `:3844` → `:3843`. The full move list is
   in part 6 of the research section.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section of the same name in the research file
+[`remote-bots.md`](../research/features/remote-bots.md). Line numbers are
+at `3597bf62b6`. The range changes no file of the remote teammate. It adds
+one route of the bot link: the owner of a server or a Cloud reads and sets
+which of their other places may run commands there (`0065274935`,
+`GET`/`PUT /api/bot-link/commands`).
+
+- **P1587 (limit far work by its link).** The reference now has the
+  shape that P1587 asks for on each place: a grant for one place, kept on
+  the place that it lets in, off until the person turns it on, and
+  forgotten when that link ends or is made again
+  (`server/bot-link/link-grants.ts:5-7`, `:34-42`;
+  `server/routes/bot-link.ts:219-232`; `server/host/bot-link-host.ts:110`,
+  `:155`). No change to P1587.
+- **P1636 (the recorded kind).** No change. The grant route lists only
+  places of the kind `server` or `cloud` (`server/routes/bot-link.ts:214`).
+  The app pairs with each own server as `computer`
+  (`electron/own-server-links.mjs:133`), so the work of this computer runs
+  there at the bot's own level with no grant, and Settings has no switch
+  for it. Option (a) of P1636 would add that switch.
+- **P1640 (one fact for "someone else can sign in here").** No change of
+  the problem. `fc917b752e` (a commit of another group) rewrites
+  `server/host/outside-lineage.ts`, but `cloudGuestDriven` still returns
+  false on each place that is not a Cloud (`:87`, cited `:83`). So the
+  `guest` test of the lineage still does not count a chat-only device of
+  another person on a self-hosted server. The same commit ends the
+  `outside` mark of a conversation: off a Team Cloud, work that a webhook
+  started is no longer confined (`outside-lineage.ts:1-6`, `:91`).
+- **P99 (in [`security-model.md`](security-model.md)).** No change. The
+  new route takes only the owner's own sign-in, never a loopback caller
+  (`server/routes/bot-link.ts:187-188`, `:222`). That is the shape that
+  P99 asks for the switch too.
+
+### P1895 (with P1587). A grant is a recorded act of the person, with its event
+
+- **Problem in the reference:** the "ask first" step of a grant is only in
+  the desktop app: one sentence in the Settings row, and a click that the
+  preload checks before "turn on" (`electron/preload.cjs:769`;
+  `electron/place-commands.mjs:13`; `docs/multi-device.md:24`). The server
+  turns a grant on for any `PUT {peer, on: true}` that comes with the
+  owner's own sign-in (`server/routes/bot-link.ts:226-231`). So any page
+  that runs with that sign-in can turn it on with no question. The grant
+  file keeps only the time (`{at}`, `server/bot-link/link-grants.ts:38`),
+  not the session or the device that set it, and no event or log line is
+  written when a grant changes. After the fact, the person cannot see who
+  let a place run commands, or when it was turned off. The release
+  problem: "A secret or an access right in the wrong place" (section 5 of
+  [`changelog.md`](../research/changelog.md)). A grant lets the work of
+  another place run with the shell and the bot's level
+  (`server/bot-link-mesh.e2e.test.ts:205-222`).
+- **Ours:** a grant change is a state change of the runtime. It writes the
+  grant row and its event in one transaction (AGENTS.md), with the place,
+  the value, the session id and the device label. The request to turn one
+  on must also carry the id of the sentence that the person saw. The
+  server refuses a request with an unknown sentence id, as a typed
+  refusal. Turning one off needs no sentence. The event list shows each
+  change to the person.
+- **Options:**
+  - (a) Row and event in one transaction, with the sentence id.
+    Recommended.
+  - (b) Row and event, with no sentence id: the record is kept, but the
+    server still trusts each page of the owner.
+  - (c) Follow the reference: the time only, and the question in the app
+    only.
+- **Why better:** the server checks what the app asked, and a change
+  leaves a record that the person can read.
+- **Crates:** `bot-core` (the grant row, the event and the refusal),
+  `bot-server` (the route).
+- **Source:** `server/routes/bot-link.ts:219-232`;
+  `server/bot-link/link-grants.ts:14-44`; `electron/preload.cjs:769`;
+  `electron/place-commands.mjs:1-13`; commit `0065274935`.
+
+### P1896 (later, with the desktop step of the bot link). Read the grants of all places at the same time, with one limit
+
+- **Problem in the reference:** Settings reads the grants of My Cloud,
+  then of each server, one after another
+  (`electron/place-commands.mjs:93-101`). A server that does not answer
+  costs the identity check, with a 10 s limit (`:55`, `:63-64`). A server
+  that answers it and then stalls costs 20 s more (`:46`). With three
+  servers that do not answer, the switches show after about 30 s, plus
+  the awake check and the request of My Cloud, and the page waits for all
+  of them before it shows any switch. The wait ends, but it is long. The release problem: "A turn or
+  a wait that does not end" (section 5 of
+  [`changelog.md`](../research/changelog.md)), in its mild form: a screen
+  that waits much longer than one request.
+- **Ours:** the desktop asks each place at the same time, with one limit
+  for the whole read (for example 10 s). A place that has not answered
+  when the limit ends shows "unreached" in its row, and the other rows
+  show at once.
+- **Options:**
+  - (a) All at the same time, one limit. Recommended.
+  - (b) Follow the reference: one after another.
+- **Crates:** the desktop shell (the main process).
+- **Source:** `electron/place-commands.mjs:41-55`, `:90-115`; commit
+  `0065274935`.

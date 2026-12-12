@@ -32,6 +32,10 @@ the reference project.
   `main` of 2026-12-08, after the tag v0.1.199), backend only. No new
   proposal. A note for P334 and the lines that moved are at the end of
   this file.
+- **Update of 2026-12-12 (batch 26):** at commit `3597bf62b6` (the tag
+  v0.1.201; v0.1.200 is `a475ee0999`), backend only. One new proposal,
+  P1892. New facts for P1282, P326, P329, P330, P1137, P1663 and P336, and
+  the lines that moved, are at the end of this file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -782,3 +786,74 @@ The research file has the facts in its section "Changes up to
   to `:91`. The constant is still `:23`.
 - **P1282:** the people-only check of a shared chat is still
   `server/routes/bot-messages.ts:371-383`. The file did not change.
+
+## New proposals from the update to `3597bf62b6`
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The main session gives the P-numbers.
+
+- **P1892 (plan, step 14, with P326 and P329). A tag of a connected app is
+  a checked, stored part of the line.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.200: in a bot's own chat, the person can tag a
+    connected app with @, at most 5 for each line. For that line the bot
+    gets a fixed note: use the tools of the tagged app first.
+  - **Problem in the reference:** the server checks only the shape of a
+    slug (`shared/app-mentions.ts:5-10`). It does not check that the bot
+    may use the app, and builds the note for any slug
+    (`server/system-prompt.ts:284-296`). Only the window filters the
+    list. So a send from another client can tell the bot to use an app
+    that it does not have. Each call of an app tool is still checked, so
+    no access changes (security worktree, batch 26). Also, the slugs are
+    not stored on the row or on the queue item: a queued line keeps the
+    tag only inside its prompt text (`server/index.ts:7042`, `:7135`;
+    `server/steer-queue.ts:136`). This is the same fault as P326: the
+    tag is text, and the chip is drawn from the text again. The release
+    problem: none. This is a judgment call.
+  - What:
+    1. The send type of `bot-protocol` has `apps: Vec<AppSlug>`, at most
+       5, no repeats.
+    2. `bot-core` refuses, with a typed refusal, a slug that the bot may
+       not use or that is not connected. One check, at the place of the
+       check of P329.
+    3. The store keeps the slugs on the person's row and on the queue
+       item, in the transaction that writes the row.
+    4. The note of the turn is built from the stored slugs and a fixed
+       table, never from the person's words.
+  - Done when: a test sends a slug that the bot may not use and gets the
+    typed refusal; a test queues a tagged line, restarts, and the drained
+    turn has the note.
+  - Source: `shared/app-mentions.ts:1-10`;
+    `server/routes/bot-messages.ts:256-257`, `:439`;
+    `server/system-prompt.ts:282-296`; `server/index.ts:7042`, `:7081`,
+    `:7684`.
+
+## Notes from batch 26 (at `3597bf62b6`, v0.1.200 and v0.1.201)
+
+- **P1282 (a line that tags only people wakes no bot).** The check of a
+  shared chat is now `server/routes/bot-messages.ts:382-394`. It has one
+  more exception: a line that attaches a page from the browser always
+  starts a turn (`!pageAttached`, `:382`; `72ec5f7865`, v0.1.201). The
+  other rules did not change. No test covers that case.
+- **P326 and P330 (stored tags, picks in the queue).** The queue item
+  still has no picks on the row. The drain writes `pointed` only when the
+  list is not empty, joins the picks of the group and gives them to the
+  turn (`server/steer-queue.ts:253`, `:263`, `:274`). A pointed line now
+  goes first in the queue as the person's own line (`personsOwn` reads
+  `!app?.fromApp`, `server/index.ts:7135`; `e6447a8aed`). The new app tag
+  is also kept only as text (P1892).
+- **P329 (a pick that the sender cannot reach is refused).** The access
+  gate still does not read `mentions`, and it does not read the new
+  `apps` (`server/host/bot-access-gate.ts:65-87`). `33b48293fd` added only
+  the skill batch card to it.
+- **P1137, P1663 and P336: the lines moved.** `server/index.ts:3903-3923`
+  → `:3914-3934`, `:3909-3912` → `:3920-3923`, `:3910` → `:3921`,
+  `:3920` → `:3931`, `:3843` → `:3854`, `:9476` → `:9472`,
+  `:10332-10351` → `:10328-10347`, `:4219` → `:4230` (`noteHeldSkip`).
+  `server/bot-link/owner-lineage.ts` did not change.
+- **P334 (who answers a room line).** No rule changed. The decision model
+  waits at `server/index.ts:10729`, and `server/decider/` did not change.
+  A room hand-off now waits for a busy member only when `roomTurnBlocked`
+  says so (`server/index.ts:3868`; `116c494a4b`), the same gate as a room
+  turn (P1138).

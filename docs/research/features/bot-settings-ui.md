@@ -35,6 +35,10 @@ Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
 Updated on 2026-12-09 to commit `551b3a887f` (after the tag v0.1.199):
 no fact of the dialog changes, and cited lines move. See the section
 "Changes up to `551b3a887f` (v0.1.199 and after)".
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201; the range
+has v0.1.200): the owner's paired phone may now save five more bot
+fields, the level among them, and cited lines move. See the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
 
 - **Reference commit:** four commits.
   - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
@@ -803,6 +807,117 @@ Problems of `changelog.md` sections 5 to 7 in this range: none fixed or
 added for the dialog. Item 2 is near "The same work done two times, or
 lost": the send reuses the thread made ahead through its creation key, so
 it does not make a second thread.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). The
+range has the releases v0.1.200 (`a475ee0999`, 2026-12-09) and v0.1.201
+(`3597bf62b6`, 2026-12-10). It is backend only. Each line number in this
+section is at `3597bf62b6`.
+
+These cited files have no change: `server/routes/bots-create.ts`,
+`server/new-bot-defaults.ts`, `server/routes/bot-library.ts`,
+`server/bot-folder-files.ts`, `shared/bot-library.ts`,
+`server/routes/thread-models.ts`, `server/routes/tasks.ts`,
+`server/host/own-threads.ts`, `server/registry-save.ts`,
+`server/bot-api.ts`, `server/app-settings/host.ts`,
+`server/app-settings/registry-bots.ts` and
+`packages/phone-protocol/src/approval-mode.ts`. The command
+`git log --oneline --no-merges 551b3a887f..3597bf62b6 -- <each path that
+this file cites>` gives six commits on the files of this feature:
+`372ee8c9fb` (`server/routes/bot-patch.ts`, `server/request-auth.ts`),
+`15d2d6af85` and `4af3a242ed` (`server/request-auth.ts`), `fc7eb31a5b`
+and `3e5879251c` (`server/store.ts`, `server/prepared-threads.ts`), and
+`40a8fdb3ae` (`server/workspace.ts`). Only `372ee8c9fb` changes a fact of
+the dialog. `server/index.ts` moves lines only.
+
+1. **The save route takes more fields from the owner's paired phone**
+   (`372ee8c9fb`, #9126, "Let a phone paired to the owner's Mac set up AI
+   and bot settings"). This changes the server side of the save of 3.1
+   for one caller.
+   - The route reads the header `x-<product>-companion: 1` as a paired
+     device (`server/routes/bot-patch.ts:131`). For the owner or an admin
+     (`server/request-auth.ts:92-94`) it checks the body with
+     `pairedDeviceBotPatchViolation` (`server/routes/bot-patch.ts:135-136`;
+     `server/request-auth.ts:684-687`). Each other paired device, and a
+     member session, still goes through `memberBotPatchViolation`
+     (`server/request-auth.ts:716`).
+   - The phone may now send `hidden`, `approvalMode`,
+     `acknowledgeLocalAuto`, `fallback` and `mcpServers` with the client
+     fields (`server/request-auth.ts:681-683`, `:659-662`).
+   - Any other field gives 403 `Set on the computer: a bot's "<field>".`
+     (`server/routes/bot-patch.ts:138-140`). The tests refuse `computer`,
+     `cwd`, `toolsOff`, `toolScope`, `reportsTo`, `chiefOfStaff` and
+     `alwaysAllow` (`server/routes/bot-patch.test.ts:950-965`).
+   - A raise to Full access from the phone answers 200
+     (`server/routes/bot-patch.test.ts:930-931`). A move to or from Custom
+     still gives 403 (`server/routes/bot-patch.ts:616-623`, test `:947`).
+     Auto on This computer still needs `acknowledgeLocalAuto`
+     (`server/routes/bot-patch.ts:652-656`, test `:944-945`).
+   - The loosened list (`server/routes/bot-patch.ts:712-741`) has no
+     `approvalMode`. Its guard runs only for an originless loopback
+     caller (`:742-750`). So the route writes no log line for a raise from
+     the phone. The commit adds no revision to the save, so the "last
+     write wins" of 3.1 now also holds between the phone and the desktop
+     for these five fields.
+   - The header is not the phone's own. The companion proxy on the host
+     adds it to each request that it relays, with the comment "Carries no
+     authority; it only narrows behavior at the harness."
+     (`companion/src/proxy.ts:315-319`). The proxy sends its own
+     credential, not the phone's (`:328-330`). In the tests the phone is a
+     loopback caller with the `admin` scope plus the header
+     (`server/routes/bot-patch.test.ts:78`, `:923`). So the server tells
+     the phone from the desktop only by this header.
+   - A raise of the level from the phone writes no history row (the row
+     holds only the profile fields, `server/profile-revision.ts:5-17`) and
+     no console line (the line at `server/routes/bot-patch.ts:749` is for
+     an originless loopback caller only). P1881 of the plan answers it.
+   - This is derived from the code and the tests of the reference. The
+     phone app was not read (it is UI).
+2. **A failed read of `bots.json` at the start** (`fc7eb31a5b`). The
+   store now loads the list through `rosterOrEmpty`
+   (`server/store.ts:290-294`). The function gives an empty list and
+   `loaded: false` for each error, except a `RegistryLoadError` (a flipped
+   SQLite folder), which ends the start (`server/registry-stop.ts:60-70`).
+   So the facts of 3.5 and section 8 stay true for `bots.json`: an empty
+   list after a failed read, and the seed at start when the list is empty
+   (`server/store.ts:2233-2238`).
+3. **Lines that moved.**
+
+   | Cite at `551b3a887f` | At `3597bf62b6` | Why |
+   |---|---|---|
+   | `server/index.ts:2598-2601` (the effort refusal; text `:2600`) | `:2606-2609` (text `:2608`) | other commits of the range |
+   | `server/index.ts:2612` (`checkedTaskModelSwitch`) | `:2620` | the same |
+   | `server/index.ts:2656` (`modelGivesWay`) | `:2664` | the same |
+   | `server/index.ts:2676` (`healThreadModel`) | `:2684` | the same |
+   | `server/index.ts:3382-3383`, `:3388` (the desktop channel and its error text) | `:3393-3394`, `:3399` | the same |
+   | `server/index.ts:4033` (the task `cwd`) | `:4044` | the same |
+   | `server/index.ts:8214`, `:9984` ("File locations") | `:8203`, `:9980` | the same |
+   | `server/index.ts:11913` (the Library route, on the `publishedPages` line), `:11906` (`liveRoots`), `:12120` | `:11893`, `:11886`, `:12101` | the same |
+   | `server/workspace.ts:136-149` (`workspaceLocationsPrompt`; the older cite `:138-151` is at `26a102f16`) | `:146-159` (`configuredProjectFolder` `:151`, "These paths do not grant additional access." `:154`, chat links `:155`) | `40a8fdb3ae` adds `ownMemoryFolder` above it. The text does not change |
+   | `server/request-auth.ts:606-609` (`CLIENT_BOT_PATCH_FIELDS`) | `:659-662` | `372ee8c9fb`, `15d2d6af85`, `4af3a242ed` |
+   | `server/request-auth.ts:662-666` (`memberBotCreateViolation`) | `:726-730` | the same |
+   | `server/request-auth.ts:389` (the Library row of `CLIENT_ALLOW`) | `:405` | the same |
+   | `server/store.ts:2052-2053` (`newThreadModel` in the switch) | `:2046-2047` | `fc7eb31a5b`, `3e5879251c` |
+   | `server/store.ts:297-303` (the failed read) | `:290-294` | item 2 |
+   | `server/routes/bot-patch.ts:655-669`, `:670-675` (the place checks) | `:656-670`, `:671-676` | `372ee8c9fb` |
+   | `server/routes/bot-patch.ts:248-270` (the image route), `:711-740` (the loosened list), `:741-749` (its guard) | `:249-271`, `:712-741`, `:742-750` | the same |
+
+   `server/routes/tasks.ts` has no diff, so its cites at `551b3a887f`
+   hold. `server/prepared-threads.ts` changes, but `PREPARED_TTL_MS` is
+   still 15 minutes at `:9`.
+
+### Notes from other groups and worktrees
+
+- Applied: the paired device patch of `372ee8c9fb`
+  (`server/routes/bot-patch.ts:132-140`, `pairedDeviceBotPatchViolation`)
+  and `memberBotCreateViolation` at `server/request-auth.ts:726` (batch
+  26, engines worktree, `lead.md:80`). Checked at `3597bf62b6`. It is
+  item 1 and the table of item 3.
+
+Problems of `changelog.md` sections 5 to 7 in this range: "The approval
+model changed" gets one more change. The owner's phone can now raise a
+bot to Full access (item 1).
 
 ## 2. Files read completely
 

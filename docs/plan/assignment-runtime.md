@@ -44,6 +44,12 @@ this file. All paths below are in the reference project.
 - **Update of 2026-12-09 (batch 25):** checked against `551b3a887f`,
   after v0.1.199. The runtime does not change. Moved lines are at the end
   of this file. No new proposal.
+- **Update of 2026-12-12 (batch 26):** checked against `3597bf62b6`, the
+  release v0.1.201. The host gate of a queued room node, the webhook origin
+  and a cache of prepared lists change. The section "New facts at
+  `3597bf62b6` (v0.1.200 and v0.1.201)" at the end of this file adds facts
+  to P169, P164, P168 and P167. No new proposal: P1880 of
+  [`bot-coordination.md`](bot-coordination.md) has the gate.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -766,3 +772,54 @@ coordinator do not change, so no proposal is new or overtaken.
   in v0.1.199). This is product state of threads, not runtime state. It
   changes when a standing work thread can go to the archive
   (`server/host/finished-work.ts:32-36`).
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read `551b3a887f..3597bf62b6`. The research file has the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the
+reference here is at `3597bf62b6`. `server/runtime/runtime.ts`,
+`server/runtime/types.ts`, `server/coordinator.ts` and
+`server/handoff-ticks.ts` do not change. No proposal is new or overtaken.
+
+- **P169 (the pace counts only rows that can start).** The first case of
+  P169, a queued row that `canStart` refuses, now has one more source and
+  one less. Since `116c494a4b` (#9036, in v0.1.200) the host refuses a
+  room node while the room gate of its member is shut, not while the bot
+  is busy anywhere (`server/index.ts:3866-3872`, `:3868`;
+  `server/runtime-coordinator.ts:674-677`). Each refusal keeps the pace
+  "busy" (`server/runtime/runtime.ts:284-291`), a tick each 250 ms
+  (`server/handoff-ticks.ts:5`), until the gate opens or the queue clock
+  ends the row after 24 h (`server/runtime/runtime.ts:335-336`). The
+  `held` event is written once for each reason (`:648-653`). So the case
+  stands, and it is shorter in practice.
+- **P164 (the limits as named settings).** The two thread limits of the
+  host are verified: `maxConcurrentBotThreads` (1 on Starter, else
+  `threads.maxConcurrentPerBot`, else a default of 3 to 16 from the memory)
+  and `maxConcurrentChildThreads` (16 on Starter, else the same)
+  (`server/bot-thread-limits.ts:5`, `:15-30`; bounds 1 to 16 at
+  `server/config.ts:256`). A room hand-off counts against the first, a
+  direct hand-off against the second (`server/index.ts:3868`,
+  `:2193-2195`). If our limits become named settings, name which one each
+  kind of work uses. See P1880 of
+  [`bot-coordination.md`](bot-coordination.md).
+- **P168 (an index for each read).** `706bcccac4` (#9186, in v0.1.200)
+  keeps one prepared statement for each shape of filter of `all`
+  (`server/runtime/store.ts:247-254`, `:346`). The comment says that some
+  lists are asked "for every running turn". The new turn limit of a Cloud
+  asks `outstandingFor(thread)` for each other running turn
+  (`server/engine-memory.ts:355-365`; `server/index.ts:2795`;
+  `server/runtime-coordinator.ts:387-393`). This is one more full read of
+  open rows on a hot path. The cache saves the parse of the SQL, not the
+  read.
+- **P167 (the restart policy).** One more ACP engine row can resume a cut
+  turn: `qoderAgent` (`server/runtime/capabilities.ts:38`). The table is
+  `:17-51` and has 24 rows that can resume. `subagents` is now true for `claudeAgent` (`:66`).
+- **The level rule.** `docs/runtime-contract.md:55` now says that the work
+  of an outside event passes a level on a Cloud that only its owner uses
+  and on a desktop (`fc917b752e`, in v0.1.201;
+  `server/host/outside-lineage.ts:136`). The coordinator maps a webhook
+  origin to `OUTSIDE_EVENT` (`server/runtime-coordinator.ts:69`, `:78`).
+- **Moved lines.** `server/runtime/store.ts:250-253` is `:258-261`, and
+  `:340-345` is `:348-353`. `server/index.ts:3920` is `:3931`, `:13647` is
+  `:13613`, and `:4899` is `:4890`. `server/host/person-waits.ts:58`,
+  `:85-91` are `:61`, `:88-94`.

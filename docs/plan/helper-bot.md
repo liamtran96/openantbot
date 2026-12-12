@@ -25,6 +25,11 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   at commit `68e42e6e61`, the tag v0.1.198. There is no new proposal. The
   lines that moved are in the section "Lines at `68e42e6e61` (batch 23)"
   at the end of this file.
+- **Update of 2026-12-12 (batch 26):** the research file has the section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". No core file of
+  the helper bot changed. One new proposal, P1885 (a one-shot call sends
+  only our own short system prompt). The new facts are in the section
+  "Update to `3597bf62b6` (v0.1.200 and v0.1.201)" at the end.
 - **Update of 2026-12-09 (batch 25):** the research file has the section
   "Changes up to `551b3a887f` (v0.1.199 and after)". No core file of the
   feature changed. There is no new proposal. The new facts are in the
@@ -748,3 +753,69 @@ No new proposal.
   `server/drivers/openai-chat.ts` (`:971-987`, `:223-238`, `:284-299`,
   `:980`) and of `server/drivers/claude.ts` (`:1644-1683`, `:1762-1763`)
   did not move.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line here is at `3597bf62b6`.
+`server/side-jobs.ts`, `server/default-bot.ts`, `server/skill-review.ts`,
+`server/thread-title-generate.ts` and `server/drivers/claude-sdk.ts` have
+no diff in the range. So P636, P638 to P641, P643, P902, P1178, P1291 and
+P1292 do not change.
+
+- **P251 (each model call books its own usage).** The open question of
+  batch 25 has an answer. Claude Code 2.1.337 named every SDK session,
+  one-shot calls included, with a model call of its own. Since v0.1.200
+  the reference turns it off with `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
+  for each Claude process (`server/drivers/claude-session-naming.ts:1-5`,
+  `server/drivers/claude.ts:126`; commit `03a0dc19fc`). So up to v0.1.199
+  each Claude side job made a second call that nobody read. The note of
+  batch 25 stays: the one-shot call of a driver states each model call
+  that it makes, and a test with a fake CLI counts them.
+- **P637 (a background call is a typed request with a deadline).** The
+  queue now checks the signal of a job after the job gets its slot and
+  before it starts (`server/job-slots.ts:75`; tests
+  `server/job-slots.test.ts:74-105`; commit `048a7c9ca9`). Ours: the
+  semaphore of `bot-core` checks the cancel token after it gives the
+  permit and before it calls the engine, and gives the permit back at
+  once. This follows the reference. A test cancels a job in the hand-over
+  between two jobs.
+- **P642 (decide and extract book usage).** No change. The fold summary
+  is still not booked (`server/side-jobs.ts:337`).
+- **Lines that moved** since "Update to `551b3a887f`": the representative
+  `server/index.ts:2761` → `:2770`, the skill review `:5279` → `:5270`,
+  the skill burger `:11892` → `:11872`, `generateReview`
+  `server/drivers/claude.ts:1644-1683` → `:1643-1682`, `generateText`
+  `:1762-1763` → `:1761-1762`, `backgroundCallOptions`
+  `server/drivers/claude-background.ts:13-27` → `:17-31`, the `/refine`
+  check `server/routes/bot-messages.ts:352-353` → `:363-364` (a message
+  with a page from the browser is not a `/refine`, `72ec5f7865`). The idle timer
+  of the OpenAI-compatible driver (`server/drivers/openai-compat.ts:17-23`
+  in the research file, section 8) is now `:21-27`.
+
+### New proposal of batch 26
+
+- **P1885 (plan, the step of P209 with P637, `bot-engine`). A one-shot call
+  sends only our own short system prompt, and turns off each side call of
+  the engine CLI that we do not read.**
+  - Kind: follows the reference.
+  - What the reference does: since v0.1.200 a one-shot Claude call has
+    the system prompt "You complete one text task for an app. Follow the
+    request exactly and reply with only what it asks for."
+    (`server/drivers/claude-background.ts:11`, `:26`). Before, it sent the
+    default agent prompt of Claude Code, "about 2,500 tokens"
+    (`:9-10`), on each title, summary and side job. A test keeps the
+    prompt under 200 bytes (`server/drivers/claude-background.test.ts:8-9`).
+    The same commit turns off the naming call of the CLI
+    (`server/drivers/claude-session-naming.ts:3-5`).
+  - What: the one-shot request of the driver has its own system prompt,
+    a constant in `bot-engine`. Each caller's prompt carries its own
+    instructions. A capability flag of the driver says that it can replace
+    the system prompt. A test checks the size of the constant. The driver
+    sets each switch that stops a side call of the CLI, with the CLI
+    version in the comment.
+  - Why: the cost of a side job is the size of its prompt. A title that
+    pays 2,500 tokens for a prompt it never uses is the problem "Usage and
+    cost numbers corrected" of `changelog.md` section 5.
+  - Source: research file, section "Changes up to `3597bf62b6`", items 1
+    and 2.

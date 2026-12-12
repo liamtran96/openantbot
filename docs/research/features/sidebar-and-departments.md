@@ -7,7 +7,9 @@ to `54a74441f` (v0.1.190)". The commits from `95f3c9f16` to `fa1a92378`
 are not read yet. Updated on 2026-12-05 to commit `26a102f16`, the tag
 v0.1.195: see "Changes up to `26a102f16` (v0.1.195)". Updated on
 2026-12-09 to commit `551b3a887f` (upstream main, after v0.1.199): see
-"Changes up to `551b3a887f` (v0.1.199 and after)". This record covers two rows of
+"Changes up to `551b3a887f` (v0.1.199 and after)". Updated on 2026-12-12
+to commit `3597bf62b6` (v0.1.201): see "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". This record covers two rows of
 [`reference-features.md`](../reference-features.md):
 
 - "The sidebar: confirmations, mark all as read, notification sounds"
@@ -673,6 +675,75 @@ for this file, backend only. No commit of the range is owned by this file.
 Files read for this section: the diffs of `server/request-auth.ts` and
 `server/index.ts` from `741b0e8684` to `551b3a887f` (the hunks only), the
 moved lines by their text.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (2026-12-10). The
+range `551b3a887f..3597bf62b6` holds the releases v0.1.200 (`a475ee0999`)
+and v0.1.201. Batch 26 read the range for this file, backend only. No
+commit of the range is owned by this file.
+
+1. **No change of the departments, the orders or the reads.** The command
+   of item 1 of "Changes up to `551b3a887f`", run for the range
+   `551b3a887f..3597bf62b6`, gives only two files:
+   - `server/store.ts` (`fc7eb31a5b`, `3e5879251c`, v0.1.200). The load
+     reads the bots and the groups through `rosterOrEmpty` (`:291`,
+     `:294`). A `thread.deleted` event now names its bot (`:132`, `:862`).
+     The department and order methods did not change: `renameSection`
+     `:654`, `deleteSection` `:717`, `reorderBots` `:1927-1932`,
+     `reorderGroups` `:1934-1936`. `reorderBots` still changes the list in
+     memory before the save, and `reorderGroups` still saves first.
+   - `server/bot-visibility.ts` (`3e5879251c`): a member gets a
+     `thread.deleted` frame only for a bot that the member sees, and only
+     with the threads that are not hidden from the member (`:630-635`). The
+     lines before `:627` do not move, so `:289-290` holds.
+   So the facts of the earlier sections for these files hold at
+   `3597bf62b6`. The window cites (`src/`) were not checked, because a
+   batch reads the backend only.
+2. **Who may call a route** (`server/request-auth.ts`):
+   - `requiredScope` is now `:619-632`. It takes a fourth argument
+     `member` (a session with an email), and a rule of `CLIENT_ALLOW` with
+     `memberOnly` counts only for a member (`:628`, `4af3a242ed`,
+     v0.1.201). The memberOnly rules are the per-bot computer routes
+     (`:612-616`). No sidebar rule is memberOnly, so the sidebar routes
+     have the same scope as before.
+   - A session of the browser extension of the reference is never admin
+     (`15d2d6af85`, v0.1.201, the comment at `:634-637`). It reaches only
+     the client routes and its own routes (the reach check of that session, `:653-656`;
+     the check at `:837-839`). So such a session can read the department
+     meta, but it cannot reorder, rename or delete a department.
+   - The 403 for a missing scope is now at `:843`.
+   - A phone paired to the owner's computer may now set `hidden` of a bot,
+     which archives it (`372ee8c9fb`, v0.1.201, `:681-686`). The fields
+     `sidebarHidden`, `pinned` and `unread` were already allowed.
+3. **Three UI commits, one line each, not read** (backend only): a drag
+   of a bot onto the pinned tiles pins it (`d3a80901c0`, in the v0.1.200
+   note "Drag a bot onto the sidebar's tiles to pin it."), the bottom row
+   of the Simple sidebar comes back (`b1f2f838a2`, v0.1.200), and the
+   "+N" chip of a group stack is tighter (`3ea8a06f15`, v0.1.201).
+4. **Lines that moved** (each checked by its text):
+
+   | Cited in this file | At `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:11896` (at `551b3a887f`, the people-only skip) | `:11876` |
+   | `server/index.ts:12019` (at `551b3a887f`, the department group check) | `:12000` |
+   | `server/index.ts:4039-4042` (at `95f3c9f16`, `readCursor`) | `:4051-4054` |
+   | `server/index.ts:953` (at `95f3c9f16`, `createPersonBotOrder`) | `:957` |
+   | `server/request-auth.ts:541-545` (`:544`) (the sidebar rules of `CLIENT_ALLOW`) | `:557-561` (`:560`) |
+   | `server/request-auth.ts:596-603` (`requiredScope`) | `:619-632` |
+   | `server/request-auth.ts:735-737` (at `eb9059671`, the 403) | `:839`, `:843` |
+   | `server/store.ts:1936-1948` (at `54a74441f`, the bot and group order) | `:1927-1936` |
+   | `packages/phone-protocol/src/wire.ts:872` (`section` and `defaultKind` of a room) | `:854`. The `section` of a bot is `:352` |
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- No note of batch 25 or batch 26 changes a fact of this file.
+- The batch 24 note on `allPlaces` stays refused (UI only, see
+  "Changes up to `741b0e8684`").
+
+Files read for this section: the diffs of `server/store.ts`,
+`server/bot-visibility.ts` and `server/request-auth.ts` from `551b3a887f`
+to `3597bf62b6` (the hunks only), and the moved lines by their text.
 
 
 ## 2. Files read completely

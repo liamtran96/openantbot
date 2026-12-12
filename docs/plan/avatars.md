@@ -16,6 +16,10 @@ the reference project.
 - **State:** all open. Decide P710 first: it gives the step. Decide P720
   with P301, P302 and P304 of [`bot-attachments.md`](bot-attachments.md),
   because an avatar is a file of the same store.
+- **Updated on 2026-12-12 to commit `3597bf62b6` (v0.1.201).** No change
+  of the feature and no new proposal. New lines and one older fact for
+  P712 are in the section "Update to `3597bf62b6`", at the end of this
+  file.
 - **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** Only
   the range `eb9059671..26a102f16`. No new proposal for avatars: P1512 of
   [`image-generation.md`](image-generation.md) covers the new problem. New
@@ -791,3 +795,39 @@ New facts for open proposals:
   lists the `avatarUrl` of each bot and the person's picture at
   `server/index.ts:11915` (cited as `:11953` at `e1cc6a290`). The delete of
   one upload refuses a bot picture at `:11927` (`attachmentInUse`).
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research of this update is the section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" of [`avatars.md`](../research/features/avatars.md).
+Line numbers are at `3597bf62b6`. No commit of the range
+`551b3a887f..3597bf62b6` changes the avatar feature. No proposal of this
+file is overtaken, and there is no new proposal.
+
+New facts for open proposals:
+
+- **P712** (the AI-avatar route): the route did not change. Its fact "Only
+  the owner can call the route" is not complete. The allow list of the
+  paired-phone companion names `POST /api/bots/:id/avatar/generate`
+  (`companion/src/routes.ts:204`, from 2026-08, not a change of the
+  range). So a phone paired to the owner's computer can also start an AI
+  avatar. How the companion signs in to the server was not read. When we
+  build P712, the Tauri command is the only caller, so this path has no
+  copy in our plan.
+- **P711** (the address rule): `CLIENT_BOT_PATCH_FIELDS` is
+  `server/request-auth.ts:659-662` and `SHARED_LOOK_FIELDS` is `:664-666`.
+  A new set for a phone paired to the owner's computer adds five fields
+  that are not look fields (`:681-686`, `372ee8c9fb`, v0.1.201). The
+  avatar check of the bot route is `server/routes/bot-patch.ts:209-210`.
+- **P721** (the image keys): the client status is
+  `server/index.ts:11582-11593`, with `withoutKeyHints` at `:11588`. The
+  three image-only keys are still kept from an engine process
+  (`server/credential-env.ts:33-35`).
+- **P716** (the load deletes avatar fields): still needed. The load still
+  deletes a bad `avatarUrl` or `avatarCrop` (`server/store.ts:362-370`) and
+  saves `bots.json` (`:520`).
+- **P710** (the cleanup keeps avatar files): the kept set of "Clear" is at
+  `server/index.ts:11895`, and `attachmentInUse` is at `:11908`.
+- **P715** (reset and the notification): the notifications that carry the
+  picture are at `server/index.ts:3506`, `:3976`, `:5532`, `:6722`,
+  `:7897` and `:8453`. `server/notify.ts` did not change.

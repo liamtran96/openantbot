@@ -42,6 +42,14 @@ into another. It covers these parts:
   (a team backup leaves out the mail and calendar accounts of a routine).
   The facts and the moved lines are in the section "Changes up to
   `551b3a887f` (v0.1.199 and after)".
+- Batch 26 (2026-12-12) updated this file to `3597bf62b6` (the tag
+  v0.1.201). It read the range `551b3a887f..3597bf62b6` for the cited
+  files. Three commits of other groups change a fact here: a backup
+  carries the script of a routine (`01b5742ee3`), the `outside` mark is
+  read by nothing (`fc917b752e`), and a paired phone cannot add a skill
+  folder (`372ee8c9fb`). See the section "Changes up to `3597bf62b6`
+  (v0.1.200 and v0.1.201)". A line that it corrected in an older section
+  has the mark "(corrected in batch 26)".
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -558,6 +566,99 @@ It gives five commits. Only `379ab3015c` changes this feature.
   `server/team-backup.ts:119`, `:191`). The note of the batch 24 section
   says this already. No change.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). The tag
+v0.1.201 is `3597bf62b6` (2026-12-10). The tag v0.1.200 (`a475ee0999`) is
+in the range. Each line number in this section is at `3597bf62b6`. Only
+the backend was read. The commits of this group (`0065274935`,
+`9b24cd62c5`) change no file of this feature. This file has no commit of
+its own in this batch, so this section checks its citations again and
+applies the notes of other groups.
+
+The citation check is the command of the section "Changes up to
+`551b3a887f`" with the range `551b3a887f..3597bf62b6`. It gives eight
+commits: `6edbee7519`, `15d2d6af85`, `01b5742ee3`, `fc917b752e`,
+`372ee8c9fb`, `4af3a242ed`, `fc7eb31a5b` and `3e5879251c`. They belong to
+other groups of batch 26. Three of them change a fact of this file.
+
+1. **A team backup now carries the script of a routine** (`01b5742ee3`,
+   PR #9275, a commit of another group, read only in these lines). The
+   export writes `script: {code, args}` for a routine that has one: "Without
+   its script a script routine would start the AI on every tick"
+   (`server/team-backup.ts:139-140`). The code and the args go into the
+   file as they are. The export passes the memory files through
+   `redactSecretsInText` (`:18-25`), but not the script. The document
+   takes the code up to 32 KB and any args (`shared/team-backup.ts:172-173`).
+   On import, where scripts do not run (a Team Cloud), a routine with a
+   script is left out (`server/team-backup.ts:263-264`;
+   `server/routine-script-place.ts:6`). Else it is made off, as each
+   imported routine is (`server/team-backup.ts:265-266`). The comment of
+   the schema says that "the import reads the code again and approves it"
+   (`shared/team-backup.ts:172`). The test gives the restored script
+   `uses: []` and checks that a Team Cloud makes no routine from it
+   (`server/team-backup.test.ts:228-244`). The move to a Cloud is not
+   read here. Problems of section 5: a routine that is left out with no
+   word in the import result would be "work lost". The import result was
+   not read for this case (section 9). (A note of the batch 26 security
+   worktree, `security/automations.md`, checked here.)
+2. **The `outside` mark of a backed-up conversation is read by nothing**
+   (`fc917b752e`, PR #9223, a commit of another group). The field stays
+   in the schema "so a backup that has it still restores", but nothing
+   reads it (`shared/team-backup.ts:51-52`). Before, its comment said that
+   the conversation "stays confined after a restore". The row `tasks[]`
+   of section 4 still lists `outside?`, which is correct for the format.
+   The record of the change is in the webhook files of the other group.
+3. **A paired phone cannot add a skill folder** (`372ee8c9fb`, PR #9126,
+   a commit of another group). `POST /api/bots/<id>/skills?from=folder`
+   answers 403 "Add a skill folder on your computer." for a request from
+   a paired device (`server/routes/bot-skills.ts:89-91`;
+   `fromPairedDevice` at `server/request-auth.ts:222-224`). This is the
+   route of P1157 (section "Changes up to `54a74441f`").
+4. **Commits of the range that do not change this feature.**
+   `6edbee7519` adds a workspace skill toggle to the skills route
+   (`server/routes/bot-skills.ts:133-136`). `15d2d6af85` and `4af3a242ed`
+   change `server/request-auth.ts` for other routes. `fc7eb31a5b` and
+   `3e5879251c` change `server/store.ts` and
+   `server/workspace-backup-policy.ts` for the registry. The lines that
+   this file cites move (item 5); their meaning was not read again.
+5. **Lines that moved.**
+   - `server/team-backup.ts` has 279 lines. One import line came at `:8`,
+     two lines at `:139-140` and two at `:263-264`. At `551b3a887f`
+     numbers: lines 8 to 137 move by +1, 138 to 259 by +3, and from 260 by
+     +5. So the comment on `accounts` `:131` → `:132`; `:131-138` →
+     `:132-142`; the `botIds` line `:134` → `:135`; `:146` → `:149`;
+     `importTeamBackup` `:147` → `:150`; `:186-195` → `:189-198`; the
+     mascot line `:191` → `:194`; `:259-261` → `:264-266`; the routine
+     arrives off `:261` → `:266`. `:108-109` → `:109-110`. `:119` →
+     `:120`.
+   - `shared/team-backup.ts` has 240 lines. Two lines came at `:172-173`,
+     so lines from `:172` move by +2: `parseTeamBackup` `:180` → `:182`,
+     the check of `botIds` `:213` → `:215`, and the range `:177-237` of
+     section 3 → `:179-239`. Lines up to `:171` do not move (`:140`,
+     `:160`, `:165`).
+   - `server/workspace-backup-policy.ts`: `:56` does not move. The key of
+     the link `:73` → `:74`.
+   - `server/request-auth.ts`: at `551b3a887f` numbers, lines 40 to 343
+     move by +9, 345 to 359 by +14, and 360 to 593 by +16. So
+     `:320-556` → `:329-572` and `:546-556` → `:562-572`.
+   - `server/store.ts`: at `551b3a887f` numbers, lines from about 300 move
+     by -6. So `:1416-1460` → `:1410-1454` and `:1447-1455` →
+     `:1441-1449`. These cites are older than `551b3a887f` (section 9 of
+     batch 25); only this range's move was checked.
+   - `server/routes/bot-skills.ts`: lines after `:16` move by +1, after
+     `:37` by +2, after `:87` by +4, after `:128` by +8. The cites of
+     this file outside the dated sections are at `26a102f16`.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Batch 26 `security/automations.md`: "script code and args exported raw
+  (`server/team-backup.ts:140`); import skipped on Team Cloud (`:264`);
+  schema `shared/team-backup.ts:172-173`". Applied as item 1. The lines
+  are correct.
+- Batch 25 `security/lead.md` (routine `accounts`) and `store/B-threads.md`
+  (`botIds`): applied in batch 25. Still true; the lines moved (item 5).
+
 ## 2. Files read completely
 
 All paths are in the reference project. The number is the line count.
@@ -738,6 +839,13 @@ The commit diffs of `server/index.ts` for this feature:
   `server/package-import.ts` were read (g4).
 - The diffs of `src/state/store.tsx` in `6bf7cf053`, `385c476e3` and
   `607b7a5d5`: only the lines of Duplicate were read (g7).
+
+**Read for batch 26** (lines at `3597bf62b6`): the diffs from `551b3a887f`
+of `server/team-backup.ts`, `shared/team-backup.ts`,
+`server/team-backup.test.ts`, `server/routes/bot-skills.ts` and
+`server/workspace-backup-policy.ts`, read completely; and
+`server/team-backup.ts:1-25`, `:128-142`, `:258-266`,
+`server/request-auth.ts:222-224`, `server/routine-script-place.ts:6`.
 
 ## 3. How it works
 
@@ -1445,7 +1553,7 @@ now. The lead checked items 4 and 5 with `git grep`.
 | `tasks[]` | key, title, `createdAt`, `titleFromFirstMessage?`, `titleMode?` (since v0.1.190, `shared/team-backup.ts:50` at `54a74441f`), `outside?`, `openedBy?`, `closedBy?`, `pinned?`, `turnTimeoutMinutes?`, `activeLeafId`, `messages[]` |
 | `messages[]` | id, role (`bot` or `user`), text, `textCode?`, `textParams?`, `at`, `parentId`, `replyToId?`, `from?`, `peerPost?`, `serverCard?` |
 | `groups[]` | the task fields, `memberIds`, `dm`, `bulletin`, `defaultResponder` |
-| `routines[]` | name, prompt, target, `botId`, `groupId?`, `runOn`, schedule, `durationMinutes`, `timeoutMinutes?`, `checks?`, `access?`, `deliver?`. No on or off field |
+| `routines[]` | name, prompt, target, `botId`, `groupId?`, `runOn`, schedule, `durationMinutes`, `timeoutMinutes?`, `checks?`, `access?`, `deliver?`, and since `01b5742ee3` `script?` (`{code, args?}`, `shared/team-backup.ts:173` at `3597bf62b6`) (corrected in batch 26: see "Changes up to `3597bf62b6`", item 1). No on or off field |
 
 Memory names are checked so that "an import can never write outside the
 memory folder" (`:87-96`).
@@ -1795,3 +1903,14 @@ main session gives each one its P-number.
   other routes (`016ad5873d`, `74723688cc`). Whether a Cloud check picks
   the same account after a restore as before it (item 1 of "Changes up to
   `551b3a887f`") was not run.
+- Batch 26 (`3597bf62b6`): whether the import result tells the person that
+  a script routine was left out on a Team Cloud
+  (`server/team-backup.ts:264`). The import result was not read for this
+  case.
+- Batch 26: how the import "reads the code again and approves it"
+  (`shared/team-backup.ts:172`). Only the comment and the test
+  (`server/team-backup.test.ts:228-244`, `uses: []`) were read, not
+  `server/routines.ts`.
+- Batch 26: the meaning of the cited lines of `server/request-auth.ts`
+  and `server/store.ts` after the commits of other groups. Only their
+  moves were checked (section "Changes up to `3597bf62b6`", item 5).

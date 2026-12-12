@@ -9,6 +9,12 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the tag v0.1.201.
+The range `551b3a887f..3597bf62b6` does not change the code of the Bot
+API. The `outside` mark that the door writes is now read by nothing, and
+the fence still rests on `botApi`. See the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)".
+
 Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, upstream main
 after the tag v0.1.199. The range `741b0e8684..551b3a887f` does not change
 the Bot API files. See the section "Changes up to `551b3a887f` (v0.1.199
@@ -330,6 +336,105 @@ lines.
   1,295 lines. It is the MCP server for outside apps, not the Bot API. The
   cites of it in `docs/plan/bot-api.md` stay at `eb9059671`, as that file
   says.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). The
+range has the releases v0.1.200 (`a475ee0999`, 2026-12-09) and v0.1.201
+(`3597bf62b6`, 2026-12-10). Each line number in this section is at
+`3597bf62b6`.
+
+The range does not change the code of the Bot API. This command prints
+nothing:
+
+```
+git diff --stat 551b3a887f 3597bf62b6 -- server/bot-api.ts \
+  server/bot-api-host.ts server/bot-api-fence.ts shared/bot-api.ts \
+  server/webhook-ingress.ts server/provenance-label.ts \
+  server/records-block.ts server/registry-save.ts server/message-file.ts \
+  server/store-forks.ts server/legacy-work-threads.ts \
+  server/bot-attachment.ts
+```
+
+`docs/bot-api.md` changes one line. `server/attachments.ts`
+(`fb29060054`, downloads as a stream), `server/routes/bot-messages.ts`,
+`server/store.ts` and `server/system-prompt.ts` change, but not on a path
+of the Bot API. One commit changes what the mark of an API thread means:
+
+1. **The `outside` mark of an API thread is now read by nothing**
+   (`fc917b752e`, #9223, "Webhooks: no confinement on a solo Cloud or
+   desktop; on a Team Cloud only the turn a webhook starts").
+   - The doc comment of `outside` is now: "Read by nothing: a
+     conversation keeps no mark of the outside work it held, and a saved
+     one stays only so a record still loads."
+     (`packages/phone-protocol/src/wire.ts:133`). The comment of `botApi`
+     does not change: "such a thread is outside too" (`:134`).
+   - The door still writes the mark. A thread opened with a key that does
+     not act as the owner gets `{ botApi: true, outside: true }`
+     (`server/bot-api-host.ts:239`). A fork still copies it
+     (`server/store-forks.ts:60`).
+   - Before, the mark fed `outsideDrivenThread`
+     (`server/host/outside-lineage.ts:51-53`, `:74-79` at `551b3a887f`).
+     A wait, a hand-off and a routine of that thread read it
+     (`server/index.ts:10949`, `:13171` at `551b3a887f`). Now these
+     places read `eventTurn`, which asks only for the run or the request
+     of the turn (`server/host/outside-lineage.ts:75`;
+     `server/index.ts:10945`).
+   - The fence during an API turn does not change. It rests on `botApi`:
+     `botApiThread` (`server/index.ts:2756`) and `guestConfined`
+     (`:7484`). The turn can call only the tool `hooks`, and only the
+     internal routes `tool-result` and `hook`
+     (`server/bot-api-fence.ts:12`, `:14-18`). So no wait, hand-off or
+     routine of an API turn reaches the places that read the old mark.
+     This is derived from the code, and it was not run.
+   - One part is open. On a Team Cloud the old mark also made the thread
+     confined after its turn ended (`cloudGuestDriven` read
+     `outsideDrivenThread`, `server/host/outside-lineage.ts:88` at
+     `551b3a887f`). Now `cloudGuestDriven` reads `confinedNow`
+     (`server/host/outside-lineage.ts:86-90`), which is the set of turns
+     that run now (`server/index.ts:2752`). Whether the paths after a turn
+     (memory, review) still treat an API thread as confined through
+     `botApiThread` was not checked.
+   - `docs/bot-api.md:94` now says that the thread of an owner key "is
+     not outside work", not "is not marked as outside work".
+   - The hosted link of section 3.8 no longer marks its thread. Its turn
+     starts with the origin `OUTSIDE_EVENT` (`server/host/grok-handoff.ts:17`,
+     `:123`), and `markOutside` is gone from that file.
+   - This is a border fact. The full change of `fc917b752e` belongs to
+     the files of webhooks and of the security model.
+2. **Problems of `changelog.md` sections 5, 6 and 7:** none in this range
+   for the Bot API. The dead mark is near "A feature added, then removed
+   or reversed": the mark stays in each record, and only `botApi` has a
+   meaning.
+
+Lines that moved (from `551b3a887f`). Each row is checked by its text.
+
+| File | At `551b3a887f` | At `3597bf62b6` |
+|---|---|---|
+| `server/index.ts` | `:1003-1006`, `:1135-1137`, `:1146-1149` | `:1007-1010`, `:1139-1141`, `:1150-1153` |
+| `server/index.ts` | `:2747` (`botApiThread`), `:3014-3017`, `:3047`, `:3693`, `:5924` | `:2756`, `:3025-3028`, `:3058`, `:3704`, `:5915` |
+| `server/index.ts` | `:6419-6429`, `:6853-6854`, `:6939`, `:7377-7379` | `:6409-6419`, `:6843-6844`, `:6929`, `:7367-7369` |
+| `server/index.ts` | `:7494-7496`, `:7692`, `:7749`, `:7763`, `:7779-7782`, `:7787` | `:7484-7486`, `:7681`, `:7738`, `:7752`, `:7768-7771`, `:7776` |
+| `server/index.ts` | `:8204-8206`, `:8239`, `:8255`, `:8258`, `:8261-8264`, `:8276`, `:8286`, `:8290` | `:8193-8195`, `:8228`, `:8244`, `:8247`, `:8250-8253`, `:8265`, `:8275`, `:8279` |
+| `server/index.ts` | `:9316`, `:9323`, `:9337-9340`, `:9351`, `:10949` | `:9311`, `:9318`, `:9332-9335`, `:9346`, `:10945` |
+| `server/index.ts` | `:12406`, `:12749`, `:13042`, `:13054` (`attach_file`) | `:12388`, `:12706`, `:12999`, `:13011` |
+| `server/request-auth.ts` | `:805-807`, `:828-833`, `:419` (the `skill-review` row) | `:875-877`, `:898-903`, `:435` |
+| `server/system-prompt.ts` | `:188-191` (`computerPrompt`), `:347-348` (`BOT_API_PROMPT`) | `:189-192`, `:364-365` |
+| `server/store.ts` | `:2129` | `:2123` |
+| `server/routes/bot-messages.ts` | `:636-643`, `:660-662` | `:649-656`, `:673-675` |
+
+`server/bot-attachment.ts:33`, `:73-77` and `:232`, and
+`server/bot-api-fence.ts:13`, do not move.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Applied: the door still sets `outside: true` (`server/bot-api-host.ts:239`)
+  while `wire.ts:133` says the mark is read by nothing (batch 26,
+  security worktree, `automations-part1.md:28`, `:306` and
+  `automations-part2.md:135`). It is item 1.
+- Refused for this file: `POST /api/places/<key>/bots` takes only a name
+  (batch 25, team worktree, A-remote). Batch 25 refused it already: the
+  route is the places proxy, not the Bot API. `remote-bots.md` has it.
 
 ## 2. Files read completely
 
@@ -848,7 +953,7 @@ API. Both doors run a turn as outside work, but they differ:
 | Who calls | a program with the key of one bot | an MCP agent with the address of the link |
 | Where | the webhook receiver of the server, `/hooks/api/bots/<id>/messages` | the connected-apps service of the reference project, relayed to the desktop |
 | Which bot | the bot of the key | the main bot only (`server/host/grok-handoff.ts:69-72`) |
-| The turn | confined: Ask, no tools of the reference project (section 3.4) | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:126-127`) |
+| The turn | confined: Ask, no tools of the reference project (section 3.4) | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:126-127`) (changed at `3597bf62b6`: no mark; the turn starts with the origin `OUTSIDE_EVENT`, see "Changes up to `3597bf62b6`") |
 | The answer | the reply, or `working`, with a wait of up to 300 s | a task id at once, then `task_status` with a wait of up to 25 s |
 | Rate limit | 10 calls a minute for each bot | 60 calls a minute and 30 hand-offs an hour for each link |
 | State | `bot-api.json` on disk | memory only (`mcp-server.md` section 3.8.10) |

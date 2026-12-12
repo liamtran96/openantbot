@@ -26,6 +26,12 @@ approval rules did not change. A Disconnect now also leaves the key in one
 more dated copy of `config.json`. This was true before, but it was not
 read.
 
+Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the tag v0.1.201.
+This update read only `551b3a887f..3597bf62b6` (section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)"). The four contact cards and the
+approval rules did not change. The owner's paired phone can now give a bot
+MCP servers and raise its level.
+
 Read on 2026-11-26 at commit `96ff84455` of the reference project. The HEAD
 of the local clone was `96ff84455`, so the readers read the files directly.
 All paths are in the reference project unless a line says "ours". The
@@ -473,6 +479,105 @@ Problems of `changelog.md` sections 5 to 7 in this range:
 - "Sign-in to an outside service": better for the sign-in cards (the
   second row).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). The
+range has the releases v0.1.200 (`a475ee0999`, 2026-12-09) and v0.1.201
+(`3597bf62b6`, 2026-12-10). Only the backend was read. Each line number in
+this section is at `3597bf62b6`.
+
+**What did not change.** These files have no diff in the range:
+`server/auto-approve.ts`, `server/outbound-requests.ts`,
+`server/provider-tool-allow.ts`, `shared/outbound.ts`,
+`packages/phone-protocol/src/outbound.ts`, `server/drivers/turn-mcp.ts`,
+`server/drivers/acp/capabilities.ts`, `server/drivers/claude-asks.ts`,
+`server/contracts.ts`, `server/local-routing.ts`, `server/mcp-registry.ts`,
+`server/mcp-oauth.ts`, `server/mcp-probe.ts`, `server/host/mcp-chat.ts`,
+`server/host/mcp-config.ts`, `server/host/team-connections-host.ts`,
+`server/key-hint.ts`, `server/vault/mcp-keys.ts`,
+`server/routes/mcp-servers.ts`, `server/config.ts`,
+`server/config-backup.ts` and `shared/today-outcomes.ts`. So the four
+cards, the key in `config.json` and its dated copies, the gap of section
+3.6 and the path of P1454 are the same. The command
+`git log --oneline --no-merges 551b3a887f..3597bf62b6 -- <each path that
+this file cites>` gives 12 commits. Two of them change a fact near this
+feature (the table). `4110a54ce2`, `c241ac559c` and `b63feddff4` change
+`server/drivers/grok-build/driver.ts` and `server/drivers/acp/core.ts`,
+but not the approval path: the SDK coding engine still "raises no
+approval requests" (`server/drivers/grok-build/driver.ts:75`), and the
+ACP refusal of local control is still at `server/drivers/acp/core.ts:863`.
+The others change only `server/index.ts`, `server/drivers/claude.ts`,
+`server/request-auth.ts` or other code.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The owner's paired phone may now set the MCP servers of a bot. The phone list adds `mcpServers` (with `hidden`, `approvalMode`, `acknowledgeLocalAuto` and `fallback`) to the client fields. Before, a paired device could not send `mcpServers` | `372ee8c9fb` (#9126) | `server/request-auth.ts:678-687`; `server/routes/bot-patch.ts:131`, `:135-136`; test `server/routes/bot-patch.test.ts:927-938` | 3.7 (a new way to grant a card to a bot) |
+| The program's own hold refuses at once in the thread of a routine script: "A routine's script runs with nobody watching, so it cannot send this: sending needs the person's OK in a chat." No card shows. The rule lines move by one | `36f5e324bc` (#9256) | `server/outbound-hold.ts:11`, `:56-57`; `server/routine-script-thread.ts:10` | 3.6 (the comparison only) |
+
+**What this means for a contact card.**
+
+1. On the owner's phone, a bot can now get a Vapi or Telnyx server by its
+   name in `mcpServers`. The route counts a new name as "loosened"
+   (`server/routes/bot-patch.ts:737-740`), but the guard of that list
+   reads only an originless loopback caller (`:742-750`). So the phone
+   adds the card with no other step. A bot with no list still gets each
+   server that is on (3.7, point 2).
+2. The phone can also raise the bot to Full access
+   (`server/routes/bot-patch.test.ts:930-931`). At Full access the bot's
+   rule "Sending on your behalf" is still not read for a card tool (3.6).
+   So one phone session can give a bot a card and the level at which its
+   calls and purchases go out with no question. This is derived from the
+   code and the tests. The phone app was not read.
+3. The script refusal does not touch the card tools. They never reach
+   `outboundHold` (3.6).
+
+**Lines that moved.** Use the new line only where the citation was at
+`551b3a887f`.
+
+| File | At `551b3a887f` | At `3597bf62b6` |
+|---|---|---|
+| `server/outbound-hold.ts` (the readers of the rule) | `:54`, `:111` | `:55`, `:113` |
+| `server/outbound-hold.ts` (`OUTBOUND_HOLD_MS`, `sendsWithoutAsking`, the card, "waiting on you", the refusal texts, `beforeDispatch`) | `:13`, `:33-37`, `:58-72`, `:77-81`, `:100-104`, `:110-117` (at `96ff84455`) | `:14`, `:34-38`, `:61-75`, `:80-84`, `:103-107`, `:112-120` |
+| `server/outbound-hold.ts` (a room thread, `8c0b3a33d`) | `:78`, `:87` (at `54a74441f`) | `:81`, `:90` |
+| `server/index.ts` (the comment "User MCP servers' tools are never pre-allowed") | `:7762` | `:7751` |
+| `server/index.ts` (the mount of the person's servers with `customMcp`) | `:7763-7765` | `:7752-7754` |
+| `server/index.ts` (`localComputerAllowed` before a mount) | `:7790` | `:7779` |
+| `server/index.ts` (the same on a room turn) | `:9832` | `:9828` |
+| `server/index.ts` (the comment "An explicit place that cannot be attached fails the turn") | `:8008` | `:7997` |
+| `server/index.ts` (`wants = undefined`) | `:8015` | `:8004` |
+| `server/index.ts` (the Composio relay: `outboundHold.hold`, `beforeDispatch`) | `:14270`, `:14306` | `:14236`, `:14272` |
+| `server/meetings/routes.ts` (the hold of the meeting chat) | `:101` (at `96ff84455`) | `:98` (`beforeDispatch` `:101`) |
+| `server/request-auth.ts` (`GET /api/mcp/servers` in `mutatingPublicRoute`, the token check) | `:711-714`, `:805` | `:775-778`, `:875` |
+| `server/routes/bot-patch.ts` (the `mcpServers` field, the cap of 100) | `:425-427` | `:426-428` |
+| `server/drivers/grok-build/driver.ts` | `:72-76`, `:194-195`, `:225-226` (at `741b0e8684`) | `:74-78`, `:206-207`, `:237-238` |
+| `server/drivers/claude.ts` | `:676-680`, `:678`, `:789-797`, `:858-859`, `:971-990`, `:1014` | no move |
+
+**A correction of 3.6, not a change of the range.** The section says that
+only `server/outbound-hold.ts` reads the rule on the server. A second
+reader exists: the connector gate of bot pages refuses a send when
+`sendsWithoutAsking(bot.outbound, true, false)` is null
+(`server/connector-gate.ts:202`). It came with `3529752e96`
+(2026-11-27), before the earlier updates of this file. It is not on the
+contact-card path either, so the gap of 3.6 stays.
+
+### Notes from other groups and worktrees
+
+- Applied: the owner's phone may set `approvalMode` and `mcpServers`
+  (`server/request-auth.ts:678-687`) (batch 26, security worktree,
+  `lead.md:69`). Checked at `3597bf62b6`. It is the first row of the
+  table and points 1 and 2.
+- Refused for this file: `fc917b752e` (no confinement of a webhook turn
+  on a solo install). It changes the meeting chat only by one removed
+  line (`server/meetings/routes.ts`), not the hold. It belongs to the
+  files of webhooks and the security model.
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "A secret or an access right in the wrong place": wider for the key
+  cards. A second device can now grant a card and raise the level (points
+  1 and 2). P344 and P341 answer it.
+- "The approval model changed": one more change, on the owner's phone.
+
 ## 2. Files read completely
 
 Each subagent wrote its notes to `.research/<group>.md` (not in git). Line
@@ -890,7 +995,9 @@ The two results:
   `packages/`, `electron/` and `src/` finds only these readers of the rule:
   `server/outbound-hold.ts:54`, `:111` and
   `src/components/bot-settings/PermissionsSection.tsx:166`, `:187`.
-  `server/routes/bot-patch.ts:288-291`, `:623` write it.
+  `server/routes/bot-patch.ts:288-291`, `:623` write it. (Not complete:
+  `server/connector-gate.ts:202` reads it too, and the lines moved. See "Changes up to
+  `3597bf62b6`".)
 
 **The program's own hold, for comparison** (`server/outbound-hold.ts`). It
 is not on the contact-card path, but a port can use it:

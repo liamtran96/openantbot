@@ -21,6 +21,10 @@ section "Changes up to `26a102f16` (v0.1.195)" covers only the range
 `54a74441f..eb9059671` is still not read for this feature. It belongs to
 the catch-up batch.
 
+**Updated on 2026-12-12 to commit `3597bf62b6` (v0.1.201), batch 26.** The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" covers the
+range `551b3a887f..3597bf62b6` and gives its line numbers at `3597bf62b6`.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -512,6 +516,94 @@ picture `:3495`, `:3965`, `:5541`, `:6732`, `:7908`, `:8464`.
 
 Problems of `changelog.md` section 5 in this range: none for avatars.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6` (2026-12-10). The
+releases v0.1.200 (`a475ee0999`) and v0.1.201 are in the range. Each line
+number in this section is at `3597bf62b6`.
+
+**No commit of the range changes the avatar feature.** The address rule,
+the upload, the framing, the generate route, the provider client, the key
+status and the load of the store have the same behaviour. These files have
+no diff in the range: `packages/phone-protocol/src/bot-avatar.ts`,
+`server/avatar-image.ts`, `server/image-generation.ts`,
+`server/image-generation-config.ts`, `server/routes/bot-settings.ts`,
+`server/routes/image-settings.ts`, `server/routes/bots-create.ts`,
+`server/key-hint.ts`, `server/notify.ts`, `server/image-daily-cap.ts`,
+`server/package-import.ts`, `server/package-export.ts`,
+`server/places/place-proxy.ts` and `server/default-bot.ts`.
+
+What was checked:
+
+1. A log of each backend path that this file and its plan cite:
+   `git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <paths>`.
+   It shows 33 commits. Each one changes a cited file at a place that is
+   not an avatar fact, or it only moves a cited line:
+   - `server/index.ts`: line moves only (table below).
+   - `server/store.ts` (`fc7eb31a5b`, `3e5879251c`): the load reads the
+     roster through `rosterOrEmpty`, and a deleted thread names its bot.
+     The avatar load did not change. It still deletes a bad `avatarUrl` or
+     `avatarCrop` (`:362-370`) and then saves `bots.json` (`:520`).
+   - `server/attachments.ts` (`fb29060054`, v0.1.200): the download route
+     now streams the file (see [`bot-attachments.md`](bot-attachments.md),
+     "Changes up to `3597bf62b6`"). `attachmentExists` has the same rule
+     (`:752-759`).
+   - `server/credential-env.ts` (`c241ac559c`): a new engine token at
+     `:113`. The three image-only keys did not move (`:33-35`).
+   - `server/routes/bot-patch.ts` and `server/request-auth.ts`: item 2.
+2. **A phone paired to the owner's computer may now change more fields of
+   a bot** (`372ee8c9fb`, #9126, v0.1.201). A new set
+   `PAIRED_DEVICE_BOT_PATCH_FIELDS` holds the client fields (the five
+   avatar fields and the look fields among them) and also `hidden`,
+   `approvalMode`, `acknowledgeLocalAuto`, `fallback` and `mcpServers`
+   (`server/request-auth.ts:681-683`). The bot route uses it only when the
+   paired device acts for the owner or an admin
+   (`server/routes/bot-patch.ts:135`). The refusal text changed from
+   "forbidden: a paired device may change how a bot looks, not ..." to
+   "Set on the computer: a bot's "<field>"." (`:140`). The avatar fields
+   were already allowed, so the avatar rules did not change. The check that
+   the picture file exists is still `:209-210`.
+3. **An older fact, found in this batch (not a change of the range).** The
+   allow list of the paired-phone companion names
+   `POST /api/bots/:id/avatar/generate` (`companion/src/routes.ts:204`). The
+   line is from 2026-08 (`49833b6c06f`). So a phone paired to the owner's
+   computer can also ask for an AI avatar. Section 3 says "Only the owner's
+   session can spend the image key on an avatar". That sentence does not
+   name this path. How the companion signs in to the server was not read
+   (section 9).
+4. A search of the diff of each backend commit of the range for the words
+   avatar, picture and `imageGen`. Only the commits of items 1 and 2 match.
+
+**Lines that moved** (from the section "Changes up to `551b3a887f`"):
+
+| Cited in this file at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `server/index.ts:3446` (`storedAvatarExists`) | `:3457` |
+| `server/index.ts:2864` (`wireBot` sends `avatarUrl`) | `:2875` |
+| `server/index.ts:2697-2699` (the package import saves a picture) | `:2705-2707` |
+| `server/index.ts:11915` (the kept set of "Clear") | `:11895` |
+| `server/index.ts:11927` (`attachmentInUse`) | `:11908` |
+| `server/index.ts:3495`, `:3965`, `:5541`, `:6732`, `:7908`, `:8464` (the notifications that carry the picture) | `:3506`, `:3976`, `:5532`, `:6722`, `:7897`, `:8453` |
+| `server/index.ts:11602-11613` (`configForAccess`), `withoutKeyHints` `:11608` | `:11582-11593`, `withoutKeyHints` `:11588` |
+| `server/index.ts:11547` (`configStatus` sends `imageGen`) | `:11527` |
+| `server/request-auth.ts:605-613` (`CLIENT_BOT_PATCH_FIELDS` `:606-609`, `SHARED_LOOK_FIELDS` `:611-613`) | `:659-666` (`:659-662`, `:664-666`) |
+| `server/request-auth.ts:711-718` (`mutatingPublicRoute`) | `:775-782` |
+| `server/routes/bot-patch.ts:208-209` (the avatar file check) | `:209-210` |
+| `server/store.ts:368-376`, `:526` (the avatar load and its save) | `:362-370`, `:520` |
+| `server/attachments.ts:751-758` (`attachmentExists`) | `:752-759` |
+| `packages/phone-protocol/src/wire.ts:289-299` (the avatar fields of `WireBot`) | `:291-301` |
+
+The other text of these lines is the same, with one exception. The
+notification line `:3506` also lost a call that is not an avatar fact
+(`outsideLineage.carry`).
+
+### Notes from other groups and worktrees
+
+- No note of batch 25 or batch 26 names this file. The notes of batch 25
+  for this file are already in the section "Changes up to `551b3a887f`".
+
+Problems of `changelog.md` section 5 in this range: none for avatars.
+
 ## 2. Files read completely
 
 All paths are in the reference project. No reader opened a file in its
@@ -815,7 +907,9 @@ When both fail, the error names both (`:380-382`).
 Who may call the route: it is not in `CLIENT_ALLOW`
 (`server/request-auth.ts:313-440`), so `requiredScope` gives "admin"
 (`:540-547`). Only the owner's session can spend the image key on an
-avatar. Avatars do not count in the daily cap of 50 images
+avatar (incomplete: the paired-phone companion also allows this route, see
+"Changes up to `3597bf62b6`", item 3; `requiredScope` is at
+`server/request-auth.ts:619-632` at `3597bf62b6`). Avatars do not count in the daily cap of 50 images
 (`docs/image-generation.md:23-26`). At `741b0e8684` the cap is 100
 (`server/image-daily-cap.ts:9`), see "Changes up to `741b0e8684`". The per-reply limit and the "only a
 person's turn" rule are for the bot tool only

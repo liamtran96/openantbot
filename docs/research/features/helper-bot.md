@@ -9,6 +9,13 @@ model call that runs outside a turn, and the "helper models" of the
 
 - Reference: several commits of the reference project. Each path below is
   relative to its clone.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): only the section
+    "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Updated on
+    2026-12-12 (batch 26). No commit of the range changes a side job, the
+    helper bot or its booking. Two commits change what this file says:
+    `03a0dc19fc` (a one-line system prompt for a one-shot Claude call, and
+    no naming call of the CLI) and `048a7c9ca9` (a cancelled job does not
+    start after it gets a slot).
   - `551b3a887f` (2026-12-08, upstream `main` after the tag v0.1.199,
     `e096d48b4c`): only the section "Changes up to `551b3a887f` (v0.1.199
     and after)". Updated on 2026-12-09 (batch 25). No commit of the range
@@ -660,7 +667,8 @@ v0.1.194 and the activity labels in v0.1.195.
      come from `backgroundCallOptions`
      (`server/drivers/claude-background.ts:13-28`): the model, the settings
      `alwaysThinkingEnabled: false` and `disableAllHooks: true` (`:7`), the
-     preset system prompt, no tools, no saved session, and for an isolated
+     preset system prompt (changed in v0.1.200: a one-line prompt, see
+     item 1 of the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)"), no tools, no saved session, and for an isolated
      call `strictMcpConfig` and the setting source `project`. Each option
      is set only where the installed CLI accepts its flag.
    - The rule of isolation does not change: `backgroundIsolated` still
@@ -1093,6 +1101,140 @@ Problems of `changelog.md` sections 5 to 7 in this range:
 - "A turn or a wait that does not end": a new limit that a person can
   raise. A direct turn can wait up to 30 s for its effort (item 1). The
   wait still ends.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). It is
+backend only. Each line number in this section is at `3597bf62b6`. The
+range has the tags v0.1.200 (`a475ee0999`) and v0.1.201. No commit of the
+range was given to this file.
+
+The command `git log --oneline --no-merges --full-history
+551b3a887f..3597bf62b6 -- <the 189 backend paths that this file and its
+plan cite>` gives 42 commits. None of them changes these files:
+`server/side-jobs.ts`, `server/default-bot.ts`, `server/skill-review.ts`,
+`server/thread-title-generate.ts`, `server/drivers/claude-sdk.ts`,
+`server/drivers/openai-chat.ts`, `server/drivers/codex-background-text.ts`,
+`server/drivers/acp/background-text.ts`, `server/decider/index.ts`,
+`server/decider/turn-effort.ts` and `server/routes/update-check.ts`. The
+persona paragraph of the helper bot does not change. It moves by +1
+(`server/system-prompt.ts:82`, `:85`, `:88`). So the helper bot, the side
+jobs and the booking are the same. Three commits change facts of this
+file.
+
+1. **A one-shot call of Claude has a one-line system prompt**
+   (`03a0dc19fc`, #9077, in v0.1.200; the engines worktree reads it). This
+   corrects item 3 of "Changes up to `26a102f16`" ("the preset system
+   prompt") and changes section 3.15.
+   - `BACKGROUND_SYSTEM_PROMPT` is "You complete one text task for an app.
+     Follow the request exactly and reply with only what it asks for."
+     (`server/drivers/claude-background.ts:11`). `backgroundCallOptions`
+     sends it as the whole system prompt (`:26`). Before, the option was
+     `{ type: "preset", preset: "claude_code" }`.
+   - The comment gives the reason: each caller's prompt carries its own
+     instructions, so the default prompt of Claude Code ("an agent with
+     tools, about 2,500 tokens") "would only be paid for and never used"
+     (`:9-10`). The commit message says that a thread title was about
+     3,200 tokens before.
+   - The other options do not change: the thinking setting, no hooks, no
+     tools, no saved session, and the isolation rule (`:7`, `:27-30`,
+     `:40-42`). The file has 42 lines (38 at `551b3a887f`).
+   - The caller is the same: `generateReview` (`server/drivers/claude.ts:1643-1682`)
+     calls `backgroundCallOptions` (`:1654`). It is the `generateText` of
+     a Claude instance (`:1761`). So each side job, title and summary of
+     the helper on Claude sends the short prompt.
+   - A test checks that the prompt is the option and is less than 200
+     bytes (`server/drivers/claude-background.test.ts:8-9`).
+2. **The Claude CLI no longer names a session, a one-shot call included**
+   (`03a0dc19fc`, the same commit). This answers the open item of
+   section 9 of batch 25.
+   - `withoutSessionNaming` sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
+     (`server/drivers/claude-session-naming.ts:3-5`). The comment: "Claude
+     Code 2.1.337 names every SDK session, one-shot calls included, with a
+     side call to the model that [the reference project] never reads; this
+     setting turns that call off" (`:1-2`).
+   - `claudeEnvironment` calls it for each Claude process
+     (`server/drivers/claude.ts:104`, `:126`). The one-shot call takes its
+     environment from the same function (`:425-426`, `:1647`).
+   - So up to v0.1.199 each Claude side job made a second model call that
+     nobody read. The commit message says that "hi" in a
+     new thread sent 3 side calls, 2 of them to name the session, "about
+     2k tokens per new thread". Whether `total_cost_usd` of a one-shot
+     call held the naming call is still not verified.
+   - The option `title` of a new turn session (`server/drivers/claude.ts:1016`,
+     item 2 of "Changes up to `551b3a887f`") does not move.
+3. **A cancelled job does not start after it gets a slot** (`048a7c9ca9`,
+   #8887, in v0.1.200). This changes section 3.11, item 6.
+   - `run` now calls `options.signal?.throwIfAborted()` after `await
+     slot(options)` and before `job()`, inside the `try` that releases the
+     slot (`server/job-slots.ts:72-80`, `:75`). So a job whose signal
+     aborted while it took a free slot, or between the hand-over of a slot
+     and its start, never calls the engine. The slot goes back at once.
+   - Two new tests: "does not start a cancelled job after reserving an
+     immediately available slot" and "honors cancellation between a slot
+     handoff and the queued job starting"
+     (`server/job-slots.test.ts:74-86`, `:88-105`).
+   - A job with no signal still waits with no limit. The default of 3
+     slots and `slotLimit` (1 to 64, `:88-91`) do not change.
+4. **Other facts in cited files.** None changes the helper.
+   - `server/drivers/openai-compat.ts` (`c449571814`, #9039, in
+     v0.1.200): `onThisNetwork` counts only a literal private address,
+     loopback or a `.local` name as local. A name such as
+     `10.example.com` is not local now (`:34-41`). The commit message
+     says that such a public server had lost its request timeouts. The
+     idle timer of 180 s that section 8 cites (`:17-23`) is now `:21-27`.
+   - `server/routes/bot-messages.ts` (`72ec5f7865`, #9162): a message that
+     carries a page from the browser is not a `/refine` request. The check
+     is now `:363` (`!pageAttached`). It was `:352` at `741b0e8684`. The
+     skill review of a `/refine` does not change otherwise.
+   - `server/drivers/pi.ts` (`ccc00ac386`, a rewrite, 750 lines): a Pi
+     instance still has no `generateText` (`:666-748`). So the table of
+     section 3.15 still says "none" for Pi.
+   - `server/system-prompt.ts` (`8f23bf6eab`, `d60a95ba58`): new lines
+     about routine scripts and tagged apps. The persona moves by +1.
+
+**Lines that moved.** Use the new line only where the citation was at
+`551b3a887f`. Each new line was checked by its text.
+
+| Cite at `551b3a887f` | At `3597bf62b6` | What |
+|---|---|---|
+| `server/index.ts:2761` | `:2770` | the representative |
+| `server/index.ts:3851` | `:3862` | the status reply |
+| `server/index.ts:5052` | `:5043` | `helper: cacheUntilConfigChanges` |
+| `server/index.ts:5054` | `:5045` | the spend check of a title |
+| `server/index.ts:5068` | `:5059` | memory upkeep |
+| `server/index.ts:5279` | `:5270` | skill review |
+| `server/index.ts:7380` | `:7370` | "No available model can generate a title" |
+| `server/index.ts:7664` | `:7653` | `resolveTurnEffort` |
+| `server/index.ts:8125` | `:8114` | the department directory |
+| `server/index.ts:8865` | `:8858` | delete refused for a bot with the mark |
+| `server/index.ts:11892` | `:11872` | the skill burger and `reviewNow` |
+| `server/drivers/claude.ts:1644-1683` | `:1643-1682` | `generateReview` |
+| `server/drivers/claude.ts:1662-1677` | `:1661-1676` | the usage of a one-shot call |
+| `server/drivers/claude.ts:1762-1763` | `:1761-1762` | `generateText`, `reviewPermission` |
+| `server/drivers/claude-background.ts:13-27` | `:17-31` | `backgroundCallOptions` |
+| `server/routes/bot-messages.ts:352-353` (at `741b0e8684`) | `:363-364` | the `/refine` check (item 4) |
+| `server/system-prompt.ts:81`, `:84`, `:87` | `:82`, `:85`, `:88` | the persona of the helper bot |
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Batch 26 (engines `context.md:18`, `:37`): the one-line prompt of a
+  background call and the end of session naming
+  (`server/drivers/claude-background.ts:11`, `:26-27`;
+  `server/drivers/claude.ts:126`, `:1654`, `:1761`). Checked and applied in
+  items 1 and 2. The note also says that the fold summary is still not
+  booked (`server/side-jobs.ts:337`). `server/side-jobs.ts` has no diff in
+  the range, so section 3.14 holds.
+- Batch 26 (engines `process.md:26`): engine prestart does not read
+  `imageModelSelection`. Refused for this file: prestart is not a side job.
+  It belongs to the engine files.
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "Usage and cost numbers corrected": better. A Claude side job sends
+  about 2,500 fewer tokens, and one model call less (items 1 and 2).
+- "A turn or a wait that does not end": better at the edge. A job that
+  was cancelled at the hand-over no longer runs (item 3).
 
 ## 2. Files read completely
 
@@ -1868,7 +2010,10 @@ check the engine kind. It checks the call.
    250 ms (`:54-62`). Only the warm summary uses it
    (`server/host/warm-summary-host.ts:204`).
 6. A slot is held until the job's promise settles (`server/job-slots.ts:72-79`
-   at `238f2c67e`).
+   at `238f2c67e`). (Changed in v0.1.200: a job whose signal aborted
+   before it starts gives the slot back and never runs,
+   `server/job-slots.ts:75` at `3597bf62b6`. See item 3 of the section
+   "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".)
    The queue has no timer of its own.
 7. The spend check of a side job runs inside the slot, after the wait
    (`server/side-jobs.ts:288-294`, `:169`).
@@ -2687,7 +2832,11 @@ The proposals are in order of importance.
 
 Not verified in the update to `551b3a887f` (batch 25):
 
-- If the Claude CLI makes its own `generate_session_title` call for a
+- (Answered at `3597bf62b6`: yes. The reference says that Claude Code
+  2.1.337 names every SDK session, one-shot calls included, and turns it
+  off in v0.1.200, `server/drivers/claude-session-naming.ts:1-5`. See item
+  2 of the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Whether the booked cost held the second call
+  stays open.) If the Claude CLI makes its own `generate_session_title` call for a
   one-shot call with `persistSession: false` and no `title`
   (`server/drivers/claude-background.ts:13-27`). The CLI was not run. If
   it does, each Claude side job makes two model calls, and the booked

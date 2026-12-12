@@ -48,6 +48,11 @@ automations), not plan steps. The board has no step of
     to `551b3a887f` (v0.1.199 and after)". The board files did not
     change. A line that it corrected in an older section has a pointer to
     that section.
+  - `3597bf62b6` (2026-12-10, the release v0.1.201): batch 26 read
+    `551b3a887f..3597bf62b6`, which contains the release v0.1.200. It is
+    the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". The
+    board files did not change. A line that it corrected in an older
+    section has a pointer to that section.
 - **Method:** six readers read six groups of files completely or in recorded
   ranges. Two verifiers tried to refute the key claims against the code. The
   server verifier confirmed 43 of 46 claims. The tools and UI verifier
@@ -811,7 +816,7 @@ line in this section is at `551b3a887f`, unless it names another commit.
    | `server/index.ts:4416` (`groupTurnsForBot`), `:4427` (`activeGroupTurnForBot`) | `:4415`, `:4426` |
    | `server/index.ts:4145`, `:4164`, `:10664` | `:4144`, `:4163`, `:10663` |
    | `server/request-auth.ts:818-821` (the refusal outside `SERVICE_ALLOW`) | `:820-823` |
-   | `server/request-auth.ts:573-577` (the board entries), `:43-68` (`SERVICE_ALLOW`) | no move |
+   | `server/request-auth.ts:573-577` (the board entries), `:43-68` (`SERVICE_ALLOW`) | no move (moved at `3597bf62b6`: see "Changes up to `3597bf62b6`", item 3) |
    | `server/system-prompt.ts:321-322` (`ROOM_SPLIT_PROMPT`), `:323-324` | no move |
 
    Older cites of `server/index.ts` in the start-up part of the file move
@@ -839,6 +844,95 @@ that is cut can still have saved its items, and the bot can call
   before. They hold: the files that they cite have no commit in this
   range.
 - No report of batch 25 has a note for this file.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers `551b3a887f` to `3597bf62b6` (the release v0.1.201,
+2026-12-10). The release v0.1.200 (`a475ee0999`) is inside this range.
+Each line in this section is at `3597bf62b6`, unless it names another
+commit. Batch 26 read the range for this file, backend only. No commit of
+the range is owned by this file.
+
+1. **The board itself did not change.** `git log
+   551b3a887f..3597bf62b6` on the cited board files gives commits only for
+   `server/drivers/agents-catalog.ts`, the goldens and `server/store.ts`. `server/board/`, `server/routes/board.ts`,
+   `server/routes/board-tools.ts`, `server/drivers/agents-board-tools.ts`,
+   `packages/phone-protocol/src/board.ts`, `server/due-timer.ts`,
+   `server/host/team-messages.ts`, `server/routes/channels.ts`,
+   `server/agents-turn.ts`, `server/drivers/agents-tool-groups.ts`,
+   `server/drivers/agents-client.ts`, `server/drivers/agents-mcp.ts`,
+   `server/drivers/agents-catalog-profile.ts` and `server/team-mentions.ts`
+   have no commit. So the state machine, the store, the dispatcher, the
+   lease, the tries, `later`, the routes and the tools are as before.
+   - **The goldens.** Three commits of other groups make each tool list
+     longer: a script of a schedule (`8f23bf6eab`), a batch of skills
+     behind one card (`33b48293fd`, both v0.1.200) and the text of live
+     pages (`76bee28698`, v0.1.201). The team profiles have 76,647 bytes
+     with no board and 78,736 with it
+     (`server/drivers/agents-catalog-goldens/profiles.json:1226`, `:2098`).
+     The room profiles have 58,869 and 60,958 (`:1641`, `:2175`). So the
+     board part is still 2,089 bytes. In the bridged lists the team
+     profiles have 23,336 and 23,373 bytes
+     (`bridged.profiles.json:481`, `:803`), so the board part is still 37
+     bytes. The lines of these numbers do not move.
+   - **`server/store.ts`** (`fc7eb31a5b`, `3e5879251c`): the load of
+     `bots.json` uses `rosterOrEmpty` (`:291-294`), and `thread.deleted`
+     can name its bot (`:132`). The board reads neither. `bot.busy` is
+     still reset at load, at `:302-303` (`:316-317` at `140172d88`).
+2. **A confined turn cannot call the board tools** (an old open question
+   of section 9, checked at `3597bf62b6`). The board tool routes are
+   inside the block of `/api/internal/` routes (`server/index.ts:12694`,
+   the board routes at `:13253`). Before them, a turn where
+   `cloudGuestDriven` is true gets 403 with `OUTSIDE_REFUSAL` for each
+   route that is not in the fence list (`server/index.ts:12707`). That
+   list has no `/api/internal/board/*` route
+   (`server/host/outside-fence.ts:7-72`, the check at `:77-79`). So the
+   run of an outside event on a Team Cloud cannot add, list or settle a
+   board item. `fc917b752e` (v0.1.201) changes which turns are confined:
+   on a Team Cloud, the run of an outside event, a run of a routine that
+   outside work wrote, and the work that such a run hands on, but no
+   longer a person's later line in that conversation
+   (`server/host/outside-lineage.ts:86-92`, `:102-103`). A board turn
+   starts with the trigger of a bot, not from an outside event, so the
+   board turns do not change. The details are in
+   [`team-structure.md`](team-structure.md), "Changes up to
+   `3597bf62b6`", item 2.
+3. **Line moves.** For a line at `551b3a887f`:
+
+   | Cite at `551b3a887f` | Line at `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:11341` (`createTeamBoard`, the board wiring) | `:11321` |
+   | `server/index.ts:4494` (`settleRoomFloor` on a room change) | `:4514` |
+   | `server/index.ts:4415` (`groupTurnsForBot`), `:4426` (`activeGroupTurnForBot`) | `:4426`, `:4437` |
+   | `server/index.ts:4144` (`roomTurnBlocked`), `:4163` ("is finishing another conversation"), `:10663` (`peopleOnlyMention`) | `:4155`, `:4174`, `:10659` |
+   | `server/index.ts:14795` (the start in the move freeze), `:14776` (the wake time), `:14862` (the stop at shutdown) | `:14768`, `:14749`, `:14835` |
+   | `server/index.ts:11860` (the check of idle timers), `:11867-11868` (stop and start) | `:11840`, `:11847-11848` |
+   | `server/request-auth.ts:573-577` (the board entries) | `:589-593` |
+   | `server/request-auth.ts:43-68` (`SERVICE_ALLOW` with its comment) | `:52-77` |
+   | `server/request-auth.ts:820-823` (the refusal outside `SERVICE_ALLOW`) | `:890-893` |
+   | `server/system-prompt.ts:321-322` (`ROOM_SPLIT_PROMPT`), `:323-324` (`WIDGET_PROMPT`) | `:338-339`, `:340-341` |
+   | `server/drivers/chat-mcp-tools.ts:869-877` (`isReadOnly`) | `:879-887` |
+   | `server/drivers/agents-catalog.ts:839-840` (the annotations of the agents tools) | `:872-873` |
+   | `server/drivers/agents-catalog.ts:855` (`ROOM_REFUSED_TOOL_NAMES`), `:894` (the `profile.board` filter) | `:888`, `:927` |
+   | `server/drivers/agents-catalog-wire.test.ts:309-316` (the list budget of Gemini) | no move |
+
+   Each line was found by its text. The text of `ROOM_SPLIT_PROMPT` and of
+   `SERVICE_ALLOW` does not change. The commits that move them are
+   `8f23bf6eab` and `d60a95ba58` (`server/system-prompt.ts`), and
+   `15d2d6af85`, `372ee8c9fb` and `4af3a242ed`
+   (`server/request-auth.ts`).
+
+Problems of `changelog.md` section 5: no fact of this range adds a wait
+that does not end, work done two times, state lost at a restart, or a
+reversal for the board. The case of batch 24 stays: a board call that is
+cut can still have saved its items, and the bot can call `board_add` again
+(P484 c, D17).
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- No note of batch 25 or batch 26 names this file. The note of the
+  security worktree on `fc917b752e` is applied as item 2, only where it
+  touches the board.
 
 ## 2. Files read completely
 
@@ -1516,7 +1610,8 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
 
 1. At start, the board starts after the engines are read, inside the move
    freeze (`server/index.ts:15131-15133`; `:14795` at `551b3a887f`, see
-   "Changes up to `551b3a887f`", item 4).
+   "Changes up to `551b3a887f`", item 4; `:14768` at `3597bf62b6`, see
+   "Changes up to `3597bf62b6`", item 3).
 2. The file keeps each item with its state, holder, `attempts`, `later` and
    `laterCount`. The memory of the dispatcher is lost: `skipBot`,
    `holdItem`, `cappedUntil` (`dispatcher.ts:52-61`).
@@ -1536,11 +1631,12 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
    (`wiring.ts:181-185`).
 8. An item set aside keeps its time. A sleeping Cloud wakes for it through
    `nextDueAt` (`dispatcher.ts:201-207`, `server/index.ts:15114`; `:14776`
-   at `551b3a887f`). A `ready`
+   at `551b3a887f`; `:14749` at `3597bf62b6`). A `ready`
    item gives no wake time unless a cap holds.
 9. Maintenance stops the board with the other timers, and starts it again
    (`server/index.ts:11893-11901`; `:11860-11868` at `551b3a887f`, see
-   "Changes up to `551b3a887f`", item 4).
+   "Changes up to `551b3a887f`", item 4; `:11840-11848` at `3597bf62b6`,
+   see "Changes up to `3597bf62b6`", item 3).
 
 ### 3.15 Caps and models
 
@@ -2228,6 +2324,15 @@ point names are the releases of its theme in section 5 of
 
 No reader ran a test or a server.
 
+**Batch 26 (`3597bf62b6`)**
+
+- The diff of `server/index.ts` was not read line by line. The board lines
+  were found by their text (item 3 of "Changes up to `3597bf62b6`").
+- That a board turn never starts confined comes from its trigger (a bot)
+  and from `server/host/outside-lineage.ts:86-92`. The origin that the
+  board turn records was not traced through `requestWorkOrigin`
+  (`server/peer-provenance.ts:40-52`).
+
 **Batch 25 (`551b3a887f`)**
 
 - Whether a model on a Chat Completions engine calls `board_list` two
@@ -2236,7 +2341,8 @@ No reader ran a test or a server.
 - The diff of `server/index.ts` was searched for "board" and read at the
   moved cites. It was not read line by line. The cites of the request
   handler at `140172d88` (`server/index.ts:12716-12747`, `:12760-12774`,
-  `:13272`) were not mapped to `551b3a887f`.
+  `:13272`) were not mapped to `551b3a887f`. (Batch 26 gives the parts of
+  that handler at `3597bf62b6`: see "Changes up to `3597bf62b6`", item 2.)
 
 **Batch 23 (`68e42e6e61`)**
 
@@ -2281,7 +2387,8 @@ No reader ran a test or a server.
 - How the outer HTTP handler turns a 401 from `requireActive` into an answer.
 - Whether a turn with no outside access ("a confined turn",
   `docs/team-board.md:85-86`) can call the board tools. The tool routes have
-  no such check, and the route list of such a turn was not read.
+  no such check, and the route list of such a turn was not read. (Closed in
+  batch 26: it cannot. See "Changes up to `3597bf62b6`", item 2.)
 - Whether the bot-written brief is redacted for secrets. No redaction was
   seen in `wiring.ts:154-159`.
 
