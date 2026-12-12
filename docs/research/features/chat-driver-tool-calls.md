@@ -56,6 +56,13 @@ has a new rule.
 A mark "(changed in v0.1.199)" in an older section points to that
 section.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201). The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has one
+change of the MCP client: the frame limit counts bytes as they arrive.
+The Claude sub-agent commits of this range do not change the chat
+driver. A mark "(changed in v0.1.201)" in an older section points to
+that section.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -902,6 +909,70 @@ The tests are `server/drivers/openai-chat-safety-floor.test.ts:180` and
    reply now completes a routine run, partly done. A deny of the server
    in link-limited work counts as a "no" too (item 9 above). Section 5 of
    `changelog.md`: "The approval model changed".
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6`. `3597bf62b6` is the tag
+v0.1.201 (2026-12-10). The tag v0.1.200 is `a475ee0999`. Each line number
+in this section is at `3597bf62b6`. `openai-chat.ts`, the other
+`chat-*.ts` files of the driver and `server/mcp-tool-menu.ts` have no
+change in this range. One commit changes `chat-mcp-tools.ts`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The MCP client counts the bytes of a piece with no line end. It no longer measures the whole buffer again for each piece | `181d94661c` | v0.1.201 | `server/drivers/chat-mcp-tools.ts:191`, `:282-288`, `:315-316` | none (a new fact) |
+| The two Claude sub-agent commits do not change the tool loop of the chat driver | `c699f80144`, `3ae5232968` | v0.1.200, v0.1.201 | `server/drivers/claude.ts:1158-1161` | none |
+| The shared line reader of the stdio proxies, `readStdioLines`, decodes with `TextDecoder`, not with `node:string_decoder`. The comment says that `node:string_decoder` aborts the process (SIGABRT) on Node 24.22. The MCP gate and the proxies use this reader. It has no limit on the length of a line: it adds each piece to one string until a `\n` comes. The MCP client of the chat driver has a frame limit, but it does not use this reader | `b0b1bb2148` | v0.1.200 | `server/stdio-lines.ts:3-4`, `:8`, `:9`, `:14`, `:23-25`; callers `server/mcp-remote-proxy.ts:369`, `server/mcp-gate.ts:409`, `:416`, `server/connector-proxy.ts:443`, `server/drivers/dweb-proxy.ts:173`, `server/drivers/agents-proxy.ts:20`, `server/drivers/phone-proxy.ts:740` | none (a new fact) |
+
+**The frame limit of an MCP server** (`chat-mcp-tools.ts:279-317`):
+
+1. The client adds each piece of output to its buffer (`:281`).
+2. A piece with no line end only adds its own bytes to `bufferBytes`.
+   Over the frame limit, the client fails (`:282-288`).
+3. A piece with a line end goes to the old loop. That loop parses each
+   whole line and checks the size of each line (`:289-314`).
+4. After the loop, `bufferBytes` gets the size of the rest of the buffer
+   again (`:315-316`).
+
+The comment says that the old way was "quadratic (seconds of this thread
+for one big screenshot)" (`:282-283`). The commit message is about the
+speed of the tests. It names no release line for this change. Section 5
+of `changelog.md`: "One slow or stuck part blocks all the others". Our
+reader of a line-based stream must count the bytes of a frame as they
+arrive (see the plan, P1798).
+
+**The Claude sub-agents.** A child's `tool_use` is not an item of the
+parent turn. It goes to the child's row (`claude-subagents.ts:60-76`).
+A `tool_progress` frame of a known child no longer becomes the parent's
+`item.updated` (`claude-subagents.ts:132`, `:139`). The facts are in
+[`chat-streaming.md`](chat-streaming.md), section "Changes up to
+`3597bf62b6`".
+
+**Old note 1 of batch 25, checked again.** Each failed tool row still
+ends in `recordOutcome` (`openai-chat.ts:789-799`). It emits
+`item.completed` at `:792`. It sets `refusedAfterReply` only for a
+refusal of the gate (`:793`). The end of the turn reads it at
+`:893-894`. These lines are the same as at `551b3a887f`.
+
+**Lines of the section "Changes up to `551b3a887f`" that moved:**
+
+| Cite at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `chat-mcp-tools.ts:93`, `:94`, `:111`, `:114-118`, `:146-147` | No change |
+| `chat-mcp-tools.ts:624` | `:634` |
+| `chat-mcp-tools.ts:664` | `:674` |
+| `chat-mcp-tools.ts:771`, `:772-783`, `:795-798` | `:781`, `:782-793`, `:805-808` |
+| `chat-mcp-tools.ts:814` | `:824` |
+| `chat-mcp-tools.ts:869-878`, `:883` | `:879-888`, `:893` |
+| `packages/phone-protocol/src/runtime-events.ts:215-218` | `:236-238` |
+
+In general, a line of `chat-mcp-tools.ts` after `:312` at `551b3a887f`
+is now 10 lines lower. A line from `:191` to `:311` moves by 1 to 9
+lines. A line before `:191` does not move.
+
+**Not verified in the update to `3597bf62b6`:** the time that one large
+frame took before `181d94661c`. Only the comment gives "seconds". No
+test of the commit was read for it.
 
 ## 2. Files read completely
 

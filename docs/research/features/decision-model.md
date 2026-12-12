@@ -40,6 +40,14 @@ with its
   batch 23. The room routing keeps the bot that the person named in a
   thread. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
   lists it.
+- Updated to commit `741b0e8684` (after v0.1.198) in batch 24, and to
+  `551b3a887f` (v0.1.199 and after) in batch 25. The sections "Changes up
+  to `741b0e8684`" and "Changes up to `551b3a887f`" list them. Batch 25
+  adds the saved time limits of room routing and turn effort.
+- Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201
+  (v0.1.200 and v0.1.201), in batch 26. The decider does not change. The
+  section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" lists the
+  lines that moved.
 
 ## 1. In short
 
@@ -410,7 +418,7 @@ decider: `d7ece5d3b3` (#8787). No file of `server/extractor/` changes.
      - The room route passes only the cancel signal of the operation
        (`server/index.ts:10705-10707`). The queued job waits for the route
        (`:10733`).
-     - Turn effort still passes no signal (`server/index.ts:7664`).
+     - Turn effort still passes no signal (`server/index.ts:7664`). (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.) It is now `:7653`, and the room route is at `:10701-10703`, `:10729`.
      - Inbox triage and the `decide` and `extract` tools keep their own
        limits (`server/host/inbox-triage.ts:57`,
        `server/routes/helper-tools.ts:124`).
@@ -479,6 +487,78 @@ older commits. These moves apply from `741b0e8684` to `551b3a887f`:
   "Turn effort" are corrected in the table.
 - Section 8, P1364, and the row "A turn or a wait that does not end":
   the wait is bounded at 30 s, not 1.5 s.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section lists the changes of the range `551b3a887f..3597bf62b6` for
+this file. The tags v0.1.200 (`a475ee0999`) and v0.1.201 (`3597bf62b6`)
+are in the range. Each line number in this section is at `3597bf62b6`.
+
+In short: the decider does not change. No commit of the range changes
+`server/decider/`, `server/extractor/`, `shared/decider-timeouts.ts`,
+`server/app-settings/`, `server/config.ts`, `server/host/inbox-triage.ts`
+or `server/routes/helper-tools.ts` (`git log 551b3a887f..3597bf62b6` on
+these paths gives nothing). Only lines of other cited files move.
+
+1. **The decider time limits of batch 25 still hold.** The lines in
+   `server/decider/` and `shared/decider-timeouts.ts` do not move:
+   `shared/decider-timeouts.ts:1-2`, `server/decider/index.ts:26`, `:28`,
+   `:97-102`, `:388-389` and `server/decider/config.ts:71`.
+2. **The callers moved in `server/index.ts`** (commits `33b48293fd`,
+   `3e5879251c`, `4af3a242ed`, `36f5e324bc`, `fc917b752e`, `15d2d6af85`
+   and `6edbee7519`). The calls do not change.
+   - The turn effort call `:7664` is now `:7653`. It still passes no stop
+     signal and waits up to 30 s (P1364).
+   - The room route `:10705-10707` is now `:10701-10703`. It still passes
+     only `operation.cancellation.signal`.
+   - The queued job waits for the route at `:10729` (`:10733` before).
+3. **Other cited files that moved.**
+   - `server/provider-key-check.ts` (`372ee8c9fb`): `keySafeUrl` and
+     `isLoopback` `:47-63` (at `26a102f16`) are now `:61-77`. The rule
+     does not change. The commit adds `isPhoneProviderUrl` (https only)
+     for a key that a paired phone sends (`:24-26`). The engines reader
+     owns that fact.
+   - `server/routine-input.ts` (`cb448ef3c0`, `8f23bf6eab`,
+     `36f5e324bc`): `routineRunModel` `:54-66` (at `741b0e8684`) is now
+     `:61-73`. The rule does not change.
+   - `server/index.ts`: the routine model call `:5543` (at `741b0e8684`)
+     is now `:5533`.
+   - `server/credential-env.ts` (`c241ac559c`) adds
+     `QODER_PERSONAL_ACCESS_TOKEN` to the provider keys at `:113`. The
+     cited lines `:29-32`, `:41`, `:59-62` and `:69-75` do not move.
+   - `server/decider-included.e2e.test.ts`, `server/decider-rooms.e2e.test.ts`
+     and `server/testing/setup.ts` (`181d94661c`, `01a2d76d22`): test
+     set-up only (a compile cache for the child server). No test of the
+     decider changes what it checks.
+4. **The turn route can now lower the effort of a Hermes bot**
+   (`0b5415795b`, applied from the ACP reader). This is not in the
+   decider. It is in `server/turn-route.ts`, which has no commit in the
+   range.
+   - Hermes now has effort levels: `none`, `low`, `medium`, `high` and
+     `xhigh` (`server/drivers/acp/hermes.ts:424`). Before, it had none.
+   - `routeDirectTurn` gives the effort levels of the model or of the
+     engine to `routeTurn` (`server/turn-route.ts:129-131`).
+   - `routeTurn` sets the effort to `low` when all of these are true
+     (`:90-96`): the reply style is conversational, the bot follows its
+     own model, the turn is not automated, the turn is not `complex`, no
+     different quick model is found, and the bot has an effort set.
+   - Inferred, not run: before `0b5415795b`, a Hermes bot kept its effort
+     on this path, because the levels were empty.
+
+**Problems of changelog section 5 in this range.** Not found for the
+decider. "A turn or a wait that does not end": the turn effort wait of
+P1364 is still there (`server/index.ts:7653`).
+
+**Corrections of older lines.** Each points to item 2 or 3 above.
+
+- Section "Changes up to `551b3a887f`": `server/index.ts:7664`,
+  `:10705-10707` and `:10733` are now `:7653`, `:10701-10703` and
+  `:10729`.
+- Section "Changes up to `741b0e8684`": `server/routine-input.ts:54-66`
+  is now `:61-73`, and `server/index.ts:5543` is now `:5533`.
+- The table of providers, the row of `keySafeUrl`:
+  `server/provider-key-check.ts:47-63` and `:53-63` are now `:61-77` and
+  `:67-77`.
 
 ## 2. Files read completely
 
@@ -730,7 +810,7 @@ Each provider takes the key, the base URL, the model and the signal in a
 - `keySafeUrl` builds each URL from a base URL and a path. It refuses a URL
   that does not parse, a user name or password, and plain `http` except to
   `localhost`, `::1` or `127.*` (`server/provider-key-check.ts:47-63`). It
-  does not refuse a query or a fragment.
+  does not refuse a query or a fragment. (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 3.) The lines are now `:61-77`.
 
 | Provider | Address | Auth | Body | Tokens read |
 |---|---|---|---|---|

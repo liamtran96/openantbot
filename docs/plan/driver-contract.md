@@ -6,7 +6,9 @@ The proposals from the research file
 2026-11-30, to `54a74441f`, the tag v0.1.190, on 2026-12-02, and to
 `eb9059671`, the tag v0.1.193, on 2026-12-03). Updated on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195. Updated on 2026-12-08 to commit
-`551b3a887f` (batch 25, section "Update to `551b3a887f`"). The steps, the pull requests and the
+`551b3a887f` (batch 25, section "Update to `551b3a887f`"). Updated on
+2026-12-11 to commit `3597bf62b6`, the tag v0.1.201 (batch 26, section
+"Update to `3597bf62b6`"). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -648,3 +650,124 @@ VE-proc. The main session gives the P-numbers.
   (`server/drivers/chat-mcp-tools.ts:111`, `:772`). A proposal of the tool
   menu can take a limit in characters beside the limit in tools.
 
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The agent numbered the new proposal with the prefix
+VE-proc. The main session gives the P-number. The problem numbers count
+the rows of section 5 of `docs/research/changelog.md` from 1, in the
+order of its table.
+
+### Lines that moved
+
+- **P1601:** the computer routes of a bot are at `server/index.ts:12190`,
+  not `:12209`. The saved place of a new bot is at `:11913`, not
+  `:11932`, and it still compares `localComputerMcp === true`. The Auto
+  line is at `:5951`, not `:5960`. These are partial reads. The problem
+  of P1601 did not change.
+- **P1423 and P1601:** `server/drivers/grok-build/driver.ts:194-195` is
+  `:206-207`, and `:72-76` is `:74-78`. `server/contracts.ts:303-305` and
+  `server/local-routing.ts:17-20` do not move.
+- **P1766:** `server/drivers/pi-direct-mcp.ts` and
+  `server/drivers/pi-mcp-extension.ts` have no commit in the range. The
+  cites hold.
+
+### New proposal of batch 26
+
+- **P1813 (step 9, `bot-engine`, the ACP core, with P57). A driver
+  may share one engine process between sessions only when the engine can
+  close one session.** The record of an ACP driver says that it may
+  share a process. The core shares a process only when the engine also
+  declares the session close in its answer to `initialize`. Else each
+  session gets its own process, and the core writes one warning to the
+  log. One function decides it from the two facts, and a test covers
+  the four cases.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the choice to share is a static field
+    of the driver (`shareProcess`, `server/drivers/acp/core.ts:202`,
+    `:935`). The close of one session is a capability that the engine
+    declares at run time (`:409-410`). The two facts are not checked
+    together. The SDK coding engine set `shareProcess: true`
+    (`server/drivers/grok-build/driver.ts:147`) but its bridge did not
+    declare the close. The core then sends no `session/close`. It recycles
+    such a process only when no session of it runs a turn, 60 s after a
+    close (`acp/core.ts:405-412`, `:440-452`). The commit text of
+    `42a90fbdc0` (v0.1.200) says that a long-running install kept each
+    closed session. Then the heap of the bridge was full, and it stopped
+    in the middle of a turn. The fix declares the close for that one engine
+    (`server/drivers/grok-build/bridge.ts:89-92`). Two other drivers
+    share a process (`server/drivers/acp/mistral-vibe.ts:189`,
+    `server/drivers/acp/opencode-go.ts:741`). The comment of Mistral Vibe
+    says that it declares the close (`mistral-vibe.ts:5`). The answer of
+    OpenCode was not checked. So the gap is mainly for the next engine
+    that shares.
+    The release problems: 12 "Memory and the number of processes" and 1
+    "A turn or a wait that does not end" (a turn ended by a crash).
+  - Why: a flag of the driver and a capability of the engine that must
+    agree belong in one decision. The reference found the gap only when
+    a process died.
+  - Options:
+    - (a) Share only with both facts, as above.
+    - (b) Share with the flag alone, and recycle a busy shared process
+      after a count of closed sessions.
+    - (c) Follow the reference.
+  - Done when: a fake ACP engine that shares and does not declare the
+    close gets one process for each session. The same fake with the close
+    declared shares one process, and a reset sends `session/close`.
+  - Importance: medium for engines that share a process.
+
+### New facts at `3597bf62b6` for proposals that exist
+
+- **P53:** pi still ignores the turn id of a stop
+  (`server/drivers/pi.ts:697`).
+- **P54:** pi now checks the busy slot again after its awaits: the check
+  at `pi.ts:189`, awaits at `:184`, `:211` and `:212`, a second check at
+  `:213`, and the write at `:311` with no await between. So the race of
+  P54 is gone for pi. The refusal is still untyped text (`:189`, `:215`).
+  The cite `pi.ts:413` of P54 is `:189`.
+- **P55:** `sendTurn` of pi returns after `await begin` (`pi.ts:604`).
+  The tool-selection check still both settles the turn and throws
+  (`:540-545`). The cite `pi.ts:856-862` of P55 is `:540-545`.
+- **P56:** a pi stop still ends `ok: true, "cancelled"` (`pi.ts:290`).
+  The cite `pi.ts:567` is `:290`.
+- **P62:** pi still says `authenticated: true` (`pi.ts:662-663`, was
+  `:943-944`).
+- **P6 extended:** the open of a new pi process for a turn still waits
+  with no limit (`openSession`, `pi.ts:168`, `:520`). The cite
+  `pi.ts:793` is `:168`. An early start of pi has a limit of 30 s
+  (`:52`, `:621`).
+- **P63:** the fake pi CLI gets two more environment variables,
+  `FAKE_PI_MODEL_MISSING` and `FAKE_PI_MODEL_FUZZY`, and reads its launch
+  flags (`server/testing/fake-pi-cli.ts:18-25`, `:41-45`). A test that
+  needs one process for each turn sets `OMB_PI_SESSION_KEEP=0` by hand
+  (`server/drivers/pi-session-spawn.test.ts:32-34`).
+- **P1207:** a session that the engine cannot load any more is now a
+  typed failure for the SDK coding engine. The driver marks it
+  `acpSessionBroken`, and the ACP core never resumes it again
+  (`server/drivers/grok-build/driver.ts:189-198`,
+  `server/drivers/acp/core.ts:464-465`, `:1380`). The set is in memory
+  only (`:465`), so after a restart the core tries the load one more
+  time. For a missing root blob, that load fails again in
+  `session/load`, because the resume checks the root blob first
+  (`server/drivers/grok-build/agent-store.ts:516-521`). Then the core
+  starts a new session from the rebuilt conversation (test
+  `server/drivers/grok-build/agent-store.test.ts:682-720`).
+- **P1209:** the bridge of the SDK coding engine finds a broken saved
+  session by a regular expression over the error text of the SDK
+  (`server/drivers/grok-build/agent-store.ts:25`, `:37-41`). This is the
+  case of P1209 in which the engine gives no code. The expression is
+  `/Corrupt local agent (?:checkpoint|store)\b/i`. No comment names the
+  SDK version for it. The comment at `:393-396` names `@cursor/sdk`
+  1.5.3 only for the row shape of the checkpoint file. The tests feed
+  the text `Corrupt local agent checkpoint: missing root blob ...` and a
+  bad line of the SDK file `agents.ndjson`
+  (`server/drivers/grok-build/agent-store.test.ts:358-362`, `:446`,
+  `:499`). The two run texts come from fake agents. Only the bad line
+  gets its text from the real SDK store. P1209 asks for a
+  test that names that engine.
+- **P57:** the keep rule of pi reads no capability flag
+  (`pi.ts:249`, `server/drivers/pi-warm.ts:67`). The prestart refusal
+  reads a set of server names (`OWN_LISTED_BY_HARNESS`,
+  `server/drivers/claude-prestart.ts:14`). These are names of our own
+  servers, not of drivers.

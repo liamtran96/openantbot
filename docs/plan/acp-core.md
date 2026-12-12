@@ -5,6 +5,8 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`, P968 at `fa1a92378`, and the
 proposals P1197, P1199, P1204, P1216, P1222 and P1223 at `54a74441f`, v0.1.190).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201: see the
+section "Changes from the update to `3597bf62b6` (v0.1.200 and v0.1.201)".
 P1222 comes from
 [`../research/features/acp-adapter.md`](../research/features/acp-adapter.md).
 The steps, the pull requests and the
@@ -782,3 +784,131 @@ P-numbers.
 - **P108:** `sanitizeToolPayload` of Antigravity is
   `server/drivers/antigravity.ts:229`. It is still the one engine that
   sets it (a grep of `server/drivers` for `sanitizeToolPayload: true`).
+
+## Changes from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research files have the changes in their sections "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`, the tag v0.1.201 (2026-12-10). The tag v0.1.200 is
+`a475ee0999`. The main session gives the P-numbers. P1792 is in
+[`acp-engine-details.md`](acp-engine-details.md), because it changes one
+adapter.
+
+### New proposals (v0.1.200 and v0.1.201)
+
+- **P1790 (step 9, extends P61 and P1328). Each secret key of an engine
+  has one owner in one table, and the env strip and the box both read
+  it.** The adapter record declares the secret keys that its engine reads.
+  The core builds one table from all records: key name to owner engine.
+  The env of a spawn keeps a secret key only when the spawn's adapter owns
+  it. The box of the spawn gets the same list. No name prefix lets a
+  secret key through. A test checks each key of the table against each
+  adapter: only its owner gets it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** one new token needs five lists. The
+    Qoder token is in `credentialEnv` (`server/drivers/acp/qoder.ts:78`),
+    in the provider keys (`server/credential-env.ts:113`), in the keys with
+    no broker (`server/bot-box/broker-env.ts:34`) and in the new list
+    `BOX_ENV_OWN_ENGINE_ONLY` (`server/bot-box/env.ts:67`). The prefix
+    `QODER_` lets all other `QODER_` names into each box (`env.ts:52`). So
+    the box needs a special case for the token (`env.ts:73-80`). The
+    commit message says that one state of the pull request gave the token
+    to each boxed engine, a Codex turn among them. Review found it before
+    the merge, so no release had it. Other keys of the provider list are
+    still let into each box by a prefix, for example `CLINE_API_KEY`
+    through `CLINE_` (`env.ts:51`). For an ACP engine the strip before the
+    spawn deletes them (`server/drivers/acp/core.ts:341-344`). That the
+    other drivers strip them too is not verified. The release problem: #5
+    "A secret or an access right in the wrong place" (credentials in
+    "process arguments", v0.1.19; "Cloud secrets over a pipe, not the
+    environment", v0.1.92; "each bot reaches only its own AI account's
+    sign-in, not other engines' or accounts' logins", v0.1.181).
+  - Why: one table cannot disagree with itself. A new engine adds one
+    line, and the test shows each place that the key reaches.
+  - Options: (a) one table in the record of each adapter, read by the
+    core and the box (this proposal). (b) Keep the lists, and add a test
+    that each key of the provider list is in no box prefix. (b) is
+    smaller, but each new key still needs edits in many places.
+  - Source: `server/bot-box/env.ts:45-108`; `broker-env.ts:31-35`;
+    `credential-env.ts:92-114`; `core.ts:341-344`, `:353`, `:529`,
+    `:1422`.
+  - Importance: medium.
+  - Related: P61, P1328, P1431. The part of the box is also a fact for
+    [`bot-box.md`](bot-box.md).
+- **P1791 (step 9, with P103). The extra read roots of an engine are
+  for one session and read only.** When the client file system of step 9
+  is on, an adapter may declare one more read root: a folder that the
+  engine writes for the current session, as a pattern with the session id.
+  The core accepts a session id only of the form `[A-Za-z0-9_-]+`. It
+  resolves the root with `realpath` at the time of the call. It refuses a
+  write into the root, a link out of the root, and the folder of another
+  session.
+  - Kind: follows the reference
+    (`server/drivers/antigravity-profile-paths.ts:6-11`;
+    `server/drivers/acp/client-path.ts:12-19`, `:31-34`;
+    `server/drivers/acp/core.ts:206`, `:554`; commit `b63feddff4`).
+  - Why: before this fix, Antigravity told the model to read its own
+    saved output, and the core refused the read. The model tried again
+    until the loop guard stopped the turn (commit message of
+    `b63feddff4`). The loop guard ended the turn, so the turn did end.
+    Whether this counts as #1 "A turn or a wait that does not end" is a
+    judgment call. The folder layout is a fact of the Antigravity CLI with
+    no version in the code (`antigravity-profile-paths.ts:6-11`). So the
+    release problem is #4 "Sign-in to an engine, and engine CLIs that
+    change" ("recover after upgrading", v0.1.54; "failed on Codex 0.160",
+    v0.1.101). Our adapter records the CLI version where the layout was
+    seen.
+  - The test of the reference shows each case: the output of this session
+    is read, and the output of another session, a notes file and a write
+    are refused (`server/drivers/antigravity.test.ts:865-871`,
+    `:888-891`, `:968-972`).
+  - Options: (a) extra read roots as written here, for one session and
+    read only. (b) No extra roots: the core refuses the read with a final
+    error that tells the model not to try again, and the engine reads its
+    own file with its own tools. (b) keeps the core smaller, but the model
+    loses the full tool output.
+  - Importance: low. It matters only for an adapter with a client file
+    system.
+  - Related: P103.
+
+### Proposals that the range changes (v0.1.200 and v0.1.201)
+
+- **The main finding:** the core now serves 18 adapters in
+  `server/drivers/acp/` (Qoder is new, `server/drivers/builtIn.ts:20`,
+  `:50`) and the Antigravity driver.
+- **P61:** new facts. The core now gives the box of each spawn the keys
+  of `credentialEnv` that are on `BOX_ENV_OWN_ENGINE_ONLY`
+  (`core.ts:353`, `:529`, `:1422`; `server/bot-box/env.ts:104-108`). See
+  P1790.
+- **P63:** the fake ACP CLI has one more knob,
+  `FAKE_ACP_EXTRA_CONFIG_ERROR`: each set of an extra option answers with
+  a given error (`server/testing/fake-acp-cli.ts:94`, `:1415-1418`).
+- **P103:** new facts. Qoder reads its config folder from
+  `$QODER_CONFIG_DIR`, else `.qoder` under `$QODER_CLI_HOME` or the home
+  folder (`server/drivers/acp/qoder.ts:33-35`). It loads MCP servers and a
+  start mode from the person's settings (`qoder.ts:11-13`). The adapter
+  writes no file. It sets the mode on each turn instead.
+- **P106:** follows the reference for line framing. The core splits the
+  output of an engine only on `\n` (`server/drivers/acp/host.ts:166-169`,
+  no change). The bridge of the SDK coding engine used `node:readline`,
+  which also ends a line at U+2028, U+2029 and a lone CR. A prompt with
+  such a character did not parse. Commit `b0b1bb2148` moved it to
+  `readStdioLines` (`server/stdio-lines.ts:1-41`;
+  `server/drivers/grok-build/bridge.ts:120`). Our line codec splits only
+  on `\n`, and a test sends U+2028 inside a JSON string.
+- **P107:** Qoder is a new example of what P107 asks. It sets the mode on
+  each turn and stops the turn before the prompt unless the reply echoes
+  the mode (`qoder.ts:90-103`; `qoder.test.ts:140-146`). A sign-in
+  refusal of the mode call keeps its code, so the turn ends as
+  `auth_required` (`qoder.ts:96-98`).
+- **P108:** `sanitizeToolPayload` of Antigravity is now
+  `server/drivers/antigravity.ts:232` (was `:229`). The text did not
+  change.
+- **P1710:** stronger. Qoder is the second adapter with the value `"none"`,
+  because it loads MCP servers from its own settings
+  (`shared/tool-scope-support.ts:10-11`). It is a second entry in the
+  table by driver name, apart from the record. The core check
+  (`core.ts:852`) did not change.
+- **P1750:** the cited `steer.ts:30-32` and `:189-192` do not change. The
+  steer of Antigravity is `server/drivers/antigravity.ts:234` (was
+  `:231`).

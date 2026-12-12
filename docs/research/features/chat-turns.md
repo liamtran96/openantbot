@@ -27,6 +27,11 @@ v0.1.199 and after), for the two chat commits of batch 25 only. The
 section "Changes up to `551b3a887f` (v0.1.199 and after)" has the changed
 cites and the `/refine` message.
 
+Checked on 2026-12-11 at commit `3597bf62b6` (the tag v0.1.201), for
+the two Claude sub-agent commits of batch 26 only. The section "Changes
+up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the end of a turn and
+the moved lines of `claude.ts`.
+
 This file adds to these files and does not repeat them:
 
 - [`../turn-flow-comparison.md`](../turn-flow-comparison.md) has the happy
@@ -399,7 +404,8 @@ are at `26a102f16`. A statement that this range changes has the mark
       on Codex and ACP engines the background call
       (`server/side-jobs.ts:43-44`, `:111-116`). It has no tools and no
       session of the thread. The Claude one-off call runs in a new process
-      in an empty folder (`server/drivers/claude.ts:1643-1660`). So the
+      in an empty folder (`server/drivers/claude.ts:1643-1660`, now
+      `:1642-1659` at `3597bf62b6`). So the
       model of the main thread never reads a side question or its answer.
 2. **The checks of a side question, compared with `beginTurn`**
    (`ceadfa012a`). The commit line says: "A side question runs a model
@@ -454,7 +460,8 @@ are at `26a102f16`. A statement that this range changes has the mark
 5. **Stop of a Claude turn** (changed in v0.1.195, `963b643762`). The Claude
    driver now runs on the Agent SDK. A Stop interrupts the turn and keeps
    the process. The process stops when the turn does not end in 10,000 ms
-   (`server/drivers/claude.ts:296`, `:1561-1584`).
+   (`server/drivers/claude.ts:296`, `:1561-1584`, now `:1560-1583` at
+   `3597bf62b6`).
    [`queue-and-steer.md`](queue-and-steer.md) point 4 has the steer part.
    The engines group owns the driver facts.
 6. **Lines of the section "Changes up to `eb9059671`" that moved.** That
@@ -606,6 +613,64 @@ review can start.
 The code then continues to the normal send (`bot-messages.ts:360`,
 `:371`). So it can become a normal turn with the text `/refine`. Inferred
 from the code, no test read.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read two commits of `551b3a887f..3597bf62b6` for the chat:
+`c699f80144` (in v0.1.200) and `3ae5232968` (only in v0.1.201).
+`3597bf62b6` is the tag v0.1.201. Each line number in this section is at
+`3597bf62b6`. Neither commit changes the path of a turn from the send to
+the driver. The stream facts are in
+[`chat-streaming.md`](chat-streaming.md), section "Changes up to
+`3597bf62b6`". The turn-lifecycle reader owns the turn facts of
+`3ae5232968`. This section has only the facts that touch the end of a
+chat turn.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A `result`, `system` or `assistant` frame of a Claude sub-agent no longer settles, relabels or fails the parent turn | `c699f80144` | v0.1.200 | `server/drivers/claude.ts:1158-1161` | 3.6 |
+| When a turn ends, each sub-agent row of that turn that still runs becomes `failed` | `3ae5232968` | v0.1.201 | `claude.ts:1125`, `server/drivers/claude-subagents.ts:118-125`, `server/host/subagent-messages.ts:66-72` | 3.6 |
+| At a start of the server, each sub-agent row that still runs becomes `failed` | `3ae5232968` | v0.1.201 | `subagent-messages.ts:106-113`, `server/message-db.ts:469` | 3.6 |
+| A sub-agent row has the `requestMessageId` of the person's message, as a reply row does | `3ae5232968` | v0.1.201 | `server/index.ts:2052`, `:6223`, `:6297` | 4.2 |
+
+1. **The end of a Claude turn.** Before `c699f80144`, a `result` frame
+   had no check for a child (`claude.ts:1298-1345` at `c699f80144^`).
+   The driver test now sends a child `result` with `is_error` and a cost
+   of 99, a child "Not logged in" error and a child usage of 999999. The
+   parent turn still ends once, `ok`, at a cost of 0.01, with no
+   `runtime.error` (`server/drivers/claude-subagent.test.ts`, 62 lines).
+   Section 5 of `changelog.md`: "Usage and cost numbers corrected" and
+   "Sign-in to an engine, and engine CLIs that change".
+2. **A sub-agent row ends with its turn.** Two parts settle a row that
+   still runs:
+   1. The driver sends `subagent.completed` `failed` for each running
+      child, just before `turn.completed` (`claude.ts:1125-1126`).
+   2. The host listener marks each running row of the turn `failed` at
+      `turn.completed` (`subagent-messages.ts:66-72`). It does this also
+      for a retired or cancelled turn (`:64-65`).
+3. **The room timer does not see a child's work.** The room timer counts
+   only `content.delta`, `item.*` and `turn.progress` as progress
+   (`server/room-turn-timeout.ts:10-12`, `:117`). A heartbeat of a known
+   child now becomes `subagent.updated`, not `item.updated`
+   (`claude-subagents.ts:132`, `:139`). So, in a room, a long child with
+   a silent parent can reach the room limit for a running tool (60 min
+   in [`chat-streaming.md`](chat-streaming.md) section 3.14). Before
+   `3ae5232968`, that heartbeat was an `item.updated` of the parent.
+   Inferred from the code. No test was read. The direct-turn watchdog
+   counts each event, so it is not affected (`server/turn-watchdog.ts:165-168`).
+
+4. **Message fields (section 4.2).** (changed in v0.1.201) A message has
+   the new kind `subagent` and the field `subagent?: SubagentRecord`
+   (`packages/phone-protocol/src/wire.ts:445-446`,
+   `packages/phone-protocol/src/subagents.ts:14-30`).
+5. **Cites that this update did not check.** `wire.ts` and
+   `server/message-db.ts` changed in this range (50 and 52 lines). Their
+   cites in this file keep the commit that they state. They are not
+   checked at `3597bf62b6`.
+
+**Not verified in the update to `3597bf62b6`:** whether the parent's
+`result` (its cost and usage) includes the tokens of its children. Point 3
+is inferred.
 
 ## 2. Files read completely
 
@@ -1051,6 +1116,10 @@ A failed call emits no `turn.completed`. So the server ends the turn itself
 
 Normal end (`server/index.ts:5018-5034` and `:6643-6838`):
 
+(changed in v0.1.200 and v0.1.201) A Claude sub-agent no longer ends
+the parent turn, and its rows end with the turn. See "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)".
+
 1. The watchdog subscriber stops the watch. It builds the outcome text for
    the caller who waits. The text is the last reply of the turn. With no
    reply, it is the stop reason or "The bot finished without a text reply".
@@ -1247,6 +1316,9 @@ Tasks are stored in `DATA_DIR/bots.json`, inside each bot, newest first.
 Messages are stored in SQLite `messages.db`.
 
 ### 4.2 The message fields that a turn sets (`wire.ts:439-572`)
+
+(changed in v0.1.201) A new kind `subagent` and a field `subagent?`. See
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 4.
 
 | Field | Meaning |
 |---|---|

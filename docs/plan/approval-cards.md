@@ -490,3 +490,116 @@ The research file has the change in its section "Changes up to
   - Done when: a test with a fake driver sends a reply and then a card
     that the person denies, and the run is "partly done". The same test
     with a timeout gives a failed run.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The main session gives the P-numbers for P1793 and
+P1795. P1794 is in [`approval-levels.md`](approval-levels.md).
+
+### New facts for the proposals that exist
+
+- **P1505.** The call is now `skillImportApplies` at
+  `server/index.ts:13391` (commit `abb4627265`). A bot's own learned skill
+  still applies in a turn that the owner did not drive
+  (`server/direct-apply.ts:26-28`). A skill that a bot imports from an MCP
+  server now waits on a card at each level, Full access included
+  (`direct-apply.ts:30-34`). So the reference now has two exceptions in
+  opposite directions. Also, fewer turns count as "not driven by the
+  owner": on a Cloud of one owner a webhook's conversation is no longer
+  confined, and on a Team Cloud only the webhook's own turn is
+  (`server/host/outside-lineage.ts:91-92`, commit `fc917b752e`). The
+  subtitle line `server/skill-request-card.ts:30` is now `:45`. P1505
+  still holds.
+- **The outside lineage** (the batch 23 fact above) is wrong at
+  `3597bf62b6`. The mark, `settle` and `settleRuns` are gone
+  (`outside-lineage.ts:1-6`). See P1794 in
+  [`approval-levels.md`](approval-levels.md).
+- **The routine waits** and **P1753.** The lines moved (commits
+  `36f5e324bc`, `01b5742ee3`): `server/routines.ts:1272-1281` is now
+  `:1269-1278`, `:1290` is `:1287`, and `:1292-1294` is `:1289-1291`.
+  `packages/phone-protocol/src/runtime-events.ts:215-218` is now
+  `:236-239` (commit `3ae5232968`). The rules do not change.
+- **"A submitted routine always applies"** (the facts of P1505 and of the
+  Undo proposals). A routine change that adds a script, or changes its
+  code or its args, now waits on its card below Full
+  (`server/routine-requests.ts:985-988`,
+  `server/routine-request-script.ts:52-59`, commits `8f23bf6eab`,
+  `01b5742ee3`). Our plan for routines must say whether a script, if we
+  build one, waits for the person.
+- **P118 (in [`approval-levels.md`](approval-levels.md)).** The question
+  tool of Claude now takes up to four questions on one card
+  (`server/drivers/claude-asks.ts:139`, `:151-156`, commit `55e166825a`).
+  A turn in which `ask_user` is allowed leaves out Claude's own
+  AskUserQuestion (`server/drivers/claude-unusable-tools.ts:86-91`). So
+  one question card kind covers one or more questions.
+
+### New proposals
+
+- **P1793 (steps 10 and 15, `bot-core`, the question card, with
+  P118). The answer of a card with several questions is keyed by the id
+  of each question, and words that match no question go back whole.**
+  - **Problem in the reference:** `ask_user` with two or more questions
+    splits the answer with `questionAnswersByQuestion`
+    (`server/drivers/claude-asks.ts:167-171`). That function reads only
+    blocks "Q: …\nA: …" or a JSON form. A message with no block answers
+    only a lone question (`packages/phone-protocol/src/ask-question.ts:398-403`).
+    So a plain-text answer gives "(no answer)" on each line, and the words
+    of the person do not reach the model. Two questions with the same text
+    get no answer (`ask-question.ts:367-370`). The window sends the block
+    form, and the worktree found no server path that sends plain text, so
+    this is derived, not run. The commit is `55e166825a`, in v0.1.200.
+    The release problem: "The same work done or
+    delivered two times, or lost" (section 5 of
+    `../research/changelog.md`). It is a judgment call how often it
+    occurs.
+  - Reason: an answer of the person is the one input that the turn waits
+    for. A parse rule must not drop it in silence. Ids are typed data, and
+    question text is not unique.
+  - Options:
+    1. Follow the reference: the answer is text with blocks, matched by
+       question text.
+    2. This proposal: the card answer is a typed list of
+       `(question_id, answer)`. Text that matches no id goes back to the
+       model whole, with a line that says so.
+    3. Refuse a card with two questions of the same text, and keep the
+       text form.
+  - Files of the reference: `server/drivers/claude-asks.ts:141-174`,
+    `packages/phone-protocol/src/ask-question.ts:239-256`, `:280-285`,
+    `:360-404`, tests `server/drivers/claude-turns.test.ts:701-728`.
+  - Done when: a test with a fake driver opens a card with two questions,
+    sends a plain-text answer, and the model gets the whole text. A second
+    test with two questions of the same text gets both answers by id.
+- **P1795 (steps 10 and 15, `bot-core`, `change/`, with P1505). Every
+  card of a change that a bot asks for closes by one rule, alone or in a
+  batch.** Judgment call.
+  - **Problem in the reference:** a single skill card stays open when
+    `closeOpenApprovals` runs, but a skill batch card closes and its
+    staged skills are rejected (`server/index.ts:4863`, `:4868`,
+    `server/host/skill-batch-host.ts:183-206`, commit `33b48293fd`). Only
+    two callers keep batch cards (`index.ts:11686`, `:11709`). An engine
+    reload, the emergency downgrade, a routine interrupt and a held room
+    member reject the batch (`:4258`, `:8571`, `:8590`, `:8602`, `:8697`,
+    `:11784`, `:11802`). The batch card came in v0.1.200. So the same skills, asked one at a time, survive
+    an engine reload, and asked as a batch, they are lost. The release
+    problems: "The same work done or delivered two times, or lost" and
+    "State lost at a restart or a crash" (section 5 of
+    `../research/changelog.md`).
+  - Reason: the person sees one kind of card. What closes it must not
+    depend on how the bot sent the request.
+  - Options:
+    1. Follow the reference: a batch card closes on more events than a
+       single card.
+    2. This proposal: one rule for each change card. It closes only on
+       the person's Stop, on its own expiry or when its turn's work is
+       gone. A batch keeps one decision for each item, saved in the same
+       transaction as the card, as the reference does
+       (`server/skill-batch.ts:268-274`).
+    3. No batch card. Each change has its own card.
+  - Files of the reference: `server/skill-batch.ts` (335 lines),
+    `server/host/skill-batch-host.ts` (209 lines),
+    `server/host/resumable-cards.ts:4-19`, `server/index.ts:4857-4870`.
+  - Done when: a test with a fake driver and an in-memory store opens a
+    batch card and a single card, reloads the engine, and both cards are
+    still open with their stages kept.

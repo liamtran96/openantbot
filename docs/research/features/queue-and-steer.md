@@ -30,6 +30,12 @@ Updated on 2026-12-07 to commit `741b0e8684` (upstream `main` after
 v0.1.198). A press on a widget card is now always queued, never steered.
 The section "Changes up to `741b0e8684` (after v0.1.198)" has the facts.
 
+Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`, the tag
+v0.1.201. The update read `a02dbd270e`: the client now gets
+`steerImages`. The section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" has the facts. The statements that it corrects end with
+"(changed in v0.1.200)".
+
 ## 1. In short
 
 A person can type a message while a bot is still working on the previous
@@ -571,7 +577,9 @@ one old note and the line moves. All lines are at `551b3a887f`.
    - On the packaged `agy_acp_server` or a CLI older than 1.5, the steer
      is `refused`. The server then queues the text
      (`server/index.ts:7173`, `:7202-7212`). It goes to the head only when
-     it is the person's own message (`first: personsOwn`, `:7212`). This is the same case as "a
+     it is the person's own message (`first: personsOwn`, `:7212`). (Changed in
+     v0.1.200: a message with pointed items now counts as the person's own.
+     See "Changes up to `3597bf62b6`", item 2.) This is the same case as "a
      queue that looks like a steer" in section 3.
    - The prompt steer refuses when the running prompt has already
      answered (`steer.ts:152`, `:160-163`). Inferred, not run: after the
@@ -610,6 +618,73 @@ one old note and the line moves. All lines are at `551b3a887f`.
    (`:7434`). The side wiring is at `:11884` (`:11885`). `:7145` and
    `:7214` did not move. `server/routes/bot-messages.ts:426` did not
    move.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the backend part of `a02dbd270e` (v0.1.200). It
+checks one old note, one line of `e6447a8aed` (v0.1.200) and the line
+moves. All lines are at `3597bf62b6`. `3ae5232968` (subagents) does not
+change the queue or the steer. Its facts are in
+[`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), "Changes up to
+`3597bf62b6`".
+
+In short: the client now knows if an engine takes pictures in a steer.
+The server did not change its rule. A queued message with a picture on
+an engine that cannot steer pictures still goes back to the queue with
+`blockedBy: "images"`. The client now offers "Stop and send" for it. That
+client part was not read.
+
+1. **`steerImages` is in the instance list** (`a02dbd270e`).
+   - `server/harness/registry.ts:738` adds `steerImages` to the
+     capabilities of each instance. A member gets the same capabilities
+     (`server/routes/instances.ts:99`). The test is
+     `server/steer-e2e.test.ts:169`.
+   - The server gate did not change. A steer with pictures needs
+     `queueing`, `steerImages`, `nativeImageInput` and `adapter.steer`
+     (`engineSteersImages`, `server/index.ts:6065-6068`). Only Claude sets
+     `steerImages` (`server/drivers/claude.ts:1714`).
+   - The queue-steer route still does this:
+     1. It holds the whole queue (`server/routes/bot-messages.ts:481`).
+     2. It calls `admit("direct-busy")` with the picture flags
+        (`:491-495`).
+     3. For pictures that the engine cannot take, it puts the queue back
+        and answers `200 { ok, queued, threadId, blockedBy: "images" }`
+        (`:497-499`, `server/admission.ts:86-88`, `:108`, `:127`).
+   - Not verified (UI): when the head of the queue has a picture and the
+     engine has no `steerImages`, the queued action is "Stop and send".
+     The commit text says that before, "Send now" got `blockedBy:
+     "images"` and did nothing. The client reads the flag. The server
+     answer does not say "stop and send".
+2. **A message that points at something now goes first**
+   (`e6447a8aed`, one line read).
+   - `personsOwn` was `personPresent && !app && ...`. It is now
+     `personPresent && !app?.fromApp && ...` (`server/index.ts:7135`).
+   - Inferred, not run: a person's own message with pointed items or an
+     attached page now goes to the head of the queue (`first:
+     personsOwn`, `:7202`). Person first now watches it (`:7204`). Before,
+     such a message went to the end. This changes item 1 of the section
+     "Changes up to `551b3a887f`" for messages that carry `app`.
+3. **The queued line with chips** (old note, applied in batch 25).
+   - The drain still starts the turn with no `app`
+     (`server/index.ts:7005-7010`).
+   - The answer guard is now at `:7542`. Since `e6447a8aed`, it also
+     reads `opts.app.attachedPage`.
+   - The queue options carry `pointedRefs` but no `attachedPage`
+     (`server/steer-queue.ts:136`). `steer-queue.ts` changed in the range
+     only at `queuedPointed` (`:66-69`) and the `pointed` field of a
+     drained row (`:253`).
+   - Inferred, not run: the gap of item 3 of the section "Changes up to
+     `551b3a887f`" still exists. A drained line with an attached page has
+     the same gap.
+4. **Lines that moved in `server/index.ts`** since `551b3a887f`.
+   `engineCanSteer` `:7155` is now `:7145`. The `chose` line `:7159` is
+   `:7149`. `delivered` `:7173` is `:7163`. The queue of a refused steer
+   `:7202-7212` is `:7193-7202`, with `first: personsOwn` at `:7202`.
+   `personFirst.wait` `:7214` is `:7204`. The drain `:7015-7020` is
+   `:7005-7010`. The guard `:7552` is `:7542`. The restart hold `:671` is
+   `:676`. The hold check of `beginTurn` `:7433` is `:7423`. The side
+   wiring `:11884` is `:11864`. The queue-steer route of
+   `server/routes/bot-messages.ts` is at `:480-502`.
 
 ## 2. Files read completely
 
@@ -853,6 +928,10 @@ button and the second Enter both call it.
    403 `waits_its_turn` (`:398-402`).
 3. `admit("direct-busy")` with the picture flags. Pictures block: the queue
    goes back, `200 { queued: true, blockedBy: "images" }` (`:407-415`).
+   (Changed in v0.1.200) Still true, now at
+   `server/routes/bot-messages.ts:497-499`. The client now has
+   `steerImages` and offers "Stop and send" for such a queue. See
+   "Changes up to `3597bf62b6`", item 1.
 4. All prompts are joined with a blank line and sent in one `adapter.steer`
    (`:416-425`).
 5. `steered` with the turn still busy, or `indeterminate` with the bot still
@@ -890,6 +969,9 @@ also runs them again as a new turn. See section 8, point 3.
   started next (`routes/bot-messages.ts:813-825`, `src/lib/stop-turn.ts:1-4`).
 - "Stop and send" (the UI for an engine that cannot steer) sends only the
   Stop. The drain then runs the queue (`Composer.tsx:438-440`).
+  (Changed in v0.1.200) The queued action is also "Stop and send" when
+  the head of the queue has a picture and the engine has no
+  `steerImages` (commit text of `a02dbd270e`, UI not read).
 - (Changed in v0.1.190) A bot can run room turns in several room threads
   at once. A Stop that names a room thread stops the room turn of that
   thread (`server/routes/bot-messages.ts:874`, `server/index.ts:4432-4433`

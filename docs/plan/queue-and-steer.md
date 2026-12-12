@@ -286,3 +286,45 @@ The research file has the facts in its section "Changes up to
   of one press now follow a static flag, not what the engine can do.
   P1772 of [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)
   removes that gap.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The proposal P1821 is from batch 26.
+
+- **P1821 (plan, step 8, `bot-core`). The answer to a steer of the
+  queue names the next action as a typed outcome.** When the engine
+  cannot take the pictures of the queue, the runtime answers
+  `StopAndSend` (or `Queued` in a room). The client shows the outcome and
+  does not decide it from the flags.
+  - **Problem in the reference:** the server answers `200 { queued:
+    true, blockedBy: "images" }` for such a queue
+    (`server/routes/bot-messages.ts:497-499`). The rule has four parts
+    (`server/index.ts:6065-6068`). The client has only `steerImages`
+    since `a02dbd270e` (`server/harness/registry.ts:738`). It chooses
+    "Stop and send" from that flag (UI not read). Before
+    `a02dbd270e`, "Send now" did nothing (commit text). So the client and
+    the server each hold one copy of the rule, and they can disagree
+    again. Judgment call: no release names this. It is close to "The
+    same work done or delivered two times, or lost", because the person's
+    send did nothing.
+  - Options: (a) a typed outcome from `admit` (proposed). (b) send all
+    four flags to the client. (c) keep the reference rule.
+  - Files of ours: `crates/bot-core` (the admission enum),
+    `crates/bot-protocol` (the answer type).
+  - Importance: low.
+
+### New facts at `3597bf62b6` for proposals that exist
+
+- **P1775 (the answer check reads the stored message):** the gap is
+  still open. The drain starts the turn with no `app`
+  (`server/index.ts:7005-7010`). The guard is now at `:7542`. Since
+  `e6447a8aed`, the guard also reads `opts.app.attachedPage`, and the
+  queue options carry no `attachedPage` (`server/steer-queue.ts:136`).
+  So a drained line with an attached page has the same gap. P1775 must
+  store the attached page with the queued message too.
+- **P34 and P1724:** `personsOwn` now tests only `app.fromApp`
+  (`server/index.ts:7135`, `e6447a8aed`). A person's own message with
+  pointed items now goes to the head of the queue (`:7202`), and person
+  first watches it (`:7204`). Inferred, not run.

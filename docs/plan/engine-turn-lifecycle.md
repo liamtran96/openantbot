@@ -1237,3 +1237,87 @@ The research file has the facts in its section "Changes up to
   usage record for each run.
 - **P605 (the steering engine writes only an engine home that we own):**
   P1772 is the same idea for each ACP agent.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201), batch 26
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The labels P1818 to P1820 are labels of batch 26.
+The lead gives these proposals their P-numbers.
+
+- **P1818 (plan, later, `bot-core`). A subagent is a typed child of
+  a turn, and the watchdog counts its progress apart from the parent.**
+  The runtime keeps a `Subagent` record for each child: its turn, its
+  state and the time of its last frame. The parent turn has two limits:
+  the silence limit of the parent and a limit on the time with no parent
+  progress while only children run. A child that sends frames without end
+  cannot keep the turn open past the second limit.
+  - **Problem in the reference:** each `subagent.*` event resets
+    `lastEventAt` (`server/turn-watchdog.ts:165-168`). The parent `Agent`
+    tool is a running tool, so the silence limit is 2 h (`:249`,
+    `server/index.ts:4907-4908`). In v0.1.200, `c699f80144` cut child
+    frames off from the parent, so only a child `tool_progress` counted.
+    In v0.1.201, `3ae5232968` makes each child text delta, assistant
+    frame and heartbeat an event again (`server/drivers/claude-subagents.ts:31`,
+    `:112-116`). No limit on wall-clock time exists. So a child that keeps
+    sending frames keeps the parent turn open. Inferred from the code, not
+    run. The release problem: "A turn or a wait that does not end"
+    (v0.1.85, v0.1.132, v0.1.151).
+  - Good parts to keep: the parent fails each running child before
+    `turn.completed` (`server/drivers/claude.ts:1125`), and a restart
+    fails each running row (`server/host/subagent-messages.ts:106-113`).
+    Our runtime writes the child state and its event in one transaction.
+  - Options: (a) one limit on the whole turn time. (b) a child limit
+    apart from the parent limit (proposed). (c) keep the reference rule.
+    Option (b) keeps a long child that works and still stops a loop.
+  - Files of ours: `crates/bot-core` (the turn record and the watchdog),
+    `crates/bot-protocol` (the child events).
+  - Importance: medium.
+- **P1819 (plan, step 3, `bot-engine`). The driver states that it
+  reports subagents with a capability flag.** The `Driver` trait has a
+  flag `reports_subagents`. The runtime and the client read the flag.
+  - **Problem in the reference:** `3ae5232968` adds
+    `subagents: driverKind === "claudeAgent"` to the capability table
+    (`server/runtime/capabilities.ts:9`, `:66`). It is a test of the
+    driver kind. No server code reads it outside tests. Judgment call: no
+    release names this. Our rule (AGENTS.md) is "gate by capability
+    flags, never by a driver name". P250 has the same rule for context.
+  - Options: (a) a flag on the driver (proposed). (b) no flag, and the
+    client shows a child row when one arrives.
+  - Files of ours: `crates/bot-engine` (the `Driver` trait),
+    `crates/bot-protocol` (the capability list).
+  - Importance: low.
+- **P1820 (plan, later, `bot-core`). The live text of a child stays
+  in memory, and the runtime writes it at most once a second.** The
+  runtime sends each delta to the client as an event with no write. It
+  writes the row at a child event that is not a delta, at most once a
+  second, and at the end of the child.
+  - **Problem in the reference:** each child text delta emits
+    `subagent.updated` with all the text so far
+    (`server/drivers/claude-subagents.ts:112-116`). The host patches the
+    row for each event (`server/host/subagent-messages.ts:52-54`). Each
+    patch is one SQLite write (`server/store.ts:1222`) and one
+    `message.patch` broadcast with the whole row (`:1227`). The host also
+    scans the messages of the thread for each event
+    (`subagent-messages.ts:49-50`). No throttle exists. Inferred, not
+    measured. The release problem: "One slow or stuck part blocks all the
+    others" (v0.1.114, v0.1.136). Inferred, not verified: the writes are
+    synchronous, so they can delay other work of the server.
+  - Options: (a) a time throttle on writes (proposed). (b) no live text
+    in the store, only in events. (c) keep the reference rule.
+  - Files of ours: `crates/bot-core` (the store writes and the event
+    bus).
+  - Importance: low until we add subagent rows.
+
+### New facts at `3597bf62b6` for proposals that exist
+
+- **P250 (capabilities, not driver names):** one more rule keyed by a
+  driver kind (`server/runtime/capabilities.ts:66`). P1819 covers it.
+- **P593:** a child compaction no longer emits `context.compacted`
+  (`server/drivers/claude.ts:1215`). The runtime must not rebuild the
+  parent context for the compaction of a child.
+- **Old note, Claude one-shot title:** stale. `03a0dc19fc` sets
+  `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for each Claude environment
+  (`server/drivers/claude-session-naming.ts:3-5`, `claude.ts:126`). The
+  background call uses the same environment (`:425-426`, `:1647`). Not
+  run. No proposal.

@@ -4,7 +4,7 @@ The reference project is the local clone next to this repository. All paths
 in this file are relative to its root, unless a path starts with `crates/` or
 `docs/`, which are ours. Nobody opened its `enterprise/` directory.
 
-- **Reference commit:** five commits.
+- **Reference commit:** nine commits.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that has the mark "(changed
     in v0.1.187)". This commit is the version commit of v0.1.187, which has
@@ -41,6 +41,11 @@ in this file are relative to its root, unless a path starts with `crates/` or
     the range `741b0e8684..551b3a887f` changes was updated: the sign-in
     rules of the system prompt, the stable half of a browser bot, and the
     tool list of a conversation and the prompt cache.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): the section "Changes up
+    to `3597bf62b6` (v0.1.200 and v0.1.201)". Only what the range
+    `551b3a887f..3597bf62b6` changes was updated: the habit for short
+    replies, the terminal extras of Claude Code that a bot turn no longer
+    gets, and the stable half in the system prompt of pi.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -988,6 +993,278 @@ The problems in the code of this range:
 - One slow part blocks the others: item 4 is the aim of the front.
 - The approval model changed: not found.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the commits of the range `551b3a887f..3597bf62b6`
+(batch 26) that change this feature. The range has the release v0.1.200
+(`a475ee0999`). The tag `3597bf62b6` is the release v0.1.201
+(2026-12-10). All commits of the range are ancestors of `3597bf62b6`, so
+the range has no copied commits. Each line number in this section is at
+`3597bf62b6`. "v0.1.200" says that the tag v0.1.200 has the commit.
+"v0.1.201" says that only v0.1.201 has it.
+
+The core files of this feature have no diff in the range:
+`host/conversation-compaction.ts`, `compaction-summary.ts`,
+`context-budget.ts`, `context-rebuild.ts`, `delta-context.ts`,
+`turn-context.ts`, `side-jobs.ts`, `warm-summary.ts`,
+`host/warm-summary-host.ts`, `cache-keepwarm.ts`,
+`drivers/claude-keepwarm.ts`, `drivers/claude-warm-summary.ts`,
+`drivers/claude-context-usage.ts`, `host/room-sessions.ts`,
+`room-context.ts`, `host/room-transcript.ts`, `resume-plan.ts`,
+`host/resume-check.ts`, `resume-recovery.ts`, `fresh-start.ts`,
+`replay-settings.ts`, `quota-switch.ts`, `limit-failover.ts`,
+`host/limit-takeover.ts`, `host/peer-limit-resend.ts`,
+`host/sign-in-resume.ts`, `drivers/chat-size-limit.ts`,
+`drivers/chat-context-room.ts`, `drivers/local-server-queue.ts`,
+`drivers/prompt-split.ts`, `drivers/codex-instructions.ts`,
+`drivers/codex-compact.ts`, `drivers/openai-chat.ts`,
+`model-context-window.ts`, `mcp-list-front.ts`, `recent-work.ts`,
+`drivers/acp/session-reports.ts` and `shared/context-breakdown.ts`. The
+context fields of `TaskRecord` in `server/store.ts` did not change.
+
+1. **Each bot gets a habit for short replies** (commits `691ffdfe95` and
+   `2cdae81346`, v0.1.201).
+   - **The text.** The list "How you talk with the person:" gets a third
+     line: "Keep it short and easy to scan: most replies are a few lines,
+     under about 120 words; no restating their question, no warm-up.
+     Short paragraphs; bullets for several points or steps; a table only
+     when comparing things; code always in a fenced block. Go longer only
+     when they ask for detail or the task needs it."
+     (`server/reply-habits.ts:6`). The first commit added the line. The
+     second commit added "most replies are a few lines, under about 120
+     words".
+   - **Where it goes.** The reply habits are the last part of each system
+     prompt (`server/system-prompt.ts:110`). The part is not in
+     `VOLATILE_SECTIONS` (`:50-51`), so it is in the stable half. A test
+     checks that the stable half ends with the habits, for each reply
+     style (`server/system-prompt.test.ts:616-622`). The comment of the
+     file says that the habits apply "whatever its engine, persona or
+     reply style" (`server/reply-habits.ts:1`).
+   - **The size.** The commit text gives 281 more bytes. The budget pin
+     of the habits is now 2,742 bytes with the publish sentence. The pin
+     of the stable half of a direct chat is 9,395 bytes, and of a setup
+     chat 11,791 bytes (`server/turn-prompt-budget.test.ts:72-73`,
+     `:93-97`). The test
+     fails when a part grows more than 2% over its pin (`:3`, `:109`).
+   - **Line moves.** The file has 23 lines now. The list is at `:3-12`.
+     "Stop when done" moved from `:6` to `:7`, and "Look before you ask"
+     from `:7` to `:8`.
+   - **Effect on the context (inferred, no test).** The stable half
+     changes one time for each bot after the update. Then each engine
+     writes its prompt cache again one time. A Claude CLI that cannot
+     refresh the recorded prompt rebuilds the session (section 3.9, point
+     8). Codex sends one more instruction block, which counts toward the
+     85,000 characters of a thread (section 3.9, point 8). The one-off
+     side jobs, such as the fold summary, do not carry the system prompt
+     of the bot. So the text does not reach them.
+   - **Texts that disagree.** The habit says "bullets for several points
+     or steps; a table only when comparing things".
+     - The conversational reply style says "Use plain text with no
+       headings, bullet lists, tables or bold unless the person asks for
+       them or the content truly needs them" (`server/system-prompt.ts:76`).
+       The reply style comes before the parts, and the habits come last
+       (`:102-110`). So a conversational bot reads both rules.
+     - The widget rule says that numbers across items go in a chart, "then
+       one sentence, never a table of the same data" (`:341`).
+     - No test checks the order in which the model applies the rules.
+2. **Claude Code: no terminal extras in a bot turn** (commit
+   `03a0dc19fc`, v0.1.200). The commit text says that Claude Code 2.1.337
+   added these costs. Three changes:
+   - **No session naming.** `claudeEnvironment` sets
+     `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` for each process of the
+     instance (`withoutSessionNaming`,
+     `server/drivers/claude-session-naming.ts:3-5`;
+     `server/drivers/claude.ts:126`). It wins over a value in the
+     environment of the person or the instance. A test sets `0` and reads
+     `1` (`server/drivers/claude-accounts.test.ts:238-243`;
+     `server/drivers/claude-turns-3.test.ts:729`). The keep-warm fork and
+     the idle summary copy the environment of the turn
+     (`server/drivers/claude-keepwarm.ts:154`), so they have it too. The
+     commit text says that a new thread sent two naming calls, about 2,000
+     tokens. Whether the usage of the turn counted those tokens is not
+     verified.
+   - **A one-line system prompt for one-off calls.** A background call now
+     has the system prompt "You complete one text task for an app. Follow
+     the request exactly and reply with only what it asks for."
+     (`BACKGROUND_SYSTEM_PROMPT`,
+     `server/drivers/claude-background.ts:11`, used at `:26`). Before, it
+     had the agent prompt of Claude Code (the preset `claude_code`). The
+     commit text gives about 2,500 tokens for that prompt. A test checks
+     that the prompt is less than 200 bytes and that the tool list is
+     empty (`server/drivers/claude-background.test.ts:6-11`). The tool
+     list is empty only when the CLI accepts `--tools`
+     (`claude-background.ts:27`).
+   - **Which calls use it.** `generateText` of the Claude driver calls
+     `generateReview`, which builds these options
+     (`server/drivers/claude.ts:1643`, `:1654`, `:1761`). The summary of a
+     fold is a one-off job (`ONE_OFF_ONLY`, `server/side-jobs.ts:111`). So
+     on a Claude bot the fold summary (section 3.2, point 4) now runs with
+     the one-line prompt. Thread titles and the `/btw` side question use
+     the same call. The summary call on the bot's own engine is still not
+     booked (`server/side-jobs.ts:337`). So the person never saw its cost,
+     before or after.
+   - **Bundled skills by name only.** A turn that runs isolated adds
+     `skillOverrides` to its settings
+     (`server/drivers/claude.ts:837`). The list has 13 skills that ship
+     with Claude Code 2.1.337. Twelve are "name-only", and
+     "workflow-authoring" is "off" (`CLAUDE_BUNDLED_SKILL_LISTING`,
+     `server/drivers/claude-bundled-skills.ts:9-23`). The comment says that
+     a "name-only" skill is listed with no description and still loads by
+     name with the Skill tool (`:1-3`). The commit text gives about 1,900
+     tokens for each model request. Test:
+     `server/drivers/claude-turns-2.test.ts:526`.
+   - **The person's own setup.** With `OMB_CLAUDE_INHERIT_USER_CONFIG=1`
+     the turn is not isolated (`server/drivers/claude.ts:714`), so it sends
+     no `skillOverrides`, and the full descriptions come back. A bot's own
+     settings file is merged under the settings of the server, so the
+     server's value wins for each skill of the list
+     (`server/drivers/claude-bot-settings.ts:88-97`).
+   - **The forks keep the same prefix.** The keep-warm contract keeps the
+     settings of the turn (`server/drivers/claude.ts:1053-1058`). The fork
+     writes them again, without the hooks of the turn
+     (`keepWarmSettings`, `server/drivers/claude-keepwarm.ts:62-68`,
+     `:158`). So a keep-warm ping, an idle summary and a Compact now on a
+     fork send the same skill listing as the turn. The cached prefix
+     still matches.
+   - **What the approval model gets.** The driver also gives
+     `generateReview` as `reviewPermission`
+     (`server/drivers/claude.ts:1762`). No server code calls
+     `reviewPermission`. The registry reads only that it exists
+     (`server/harness/registry.ts:743`). So the approval model does not
+     change (from a search of `server/`).
+3. **Pi holds the stable half in its system prompt** (commit
+   `ccc00ac386`, v0.1.201). The process reader owns the whole commit.
+   For this feature:
+   1. The launch writes the stable half to a private file `system.md`
+      (mode 0600) and passes it with `--append-system-prompt`
+      (`server/drivers/pi-launch.ts:85`, `:106-111`). The comment says that
+      pi puts this text after its own fixed text and before the folder of
+      the conversation (`:106-107`). So the conversations of one bot share
+      the cached prefix. This is a fact of pi, not verified here.
+   2. The message of a turn carries only the volatile note, a changed
+      roster and the words of the person (`piTurnMessage`,
+      `server/drivers/pi-prompt.ts:18-26`, called at
+      `server/drivers/pi.ts:548`). A test checks that the launch gets
+      `--append-system-prompt` with the stable half, that the first
+      message holds the volatile note and the words, and that the next
+      messages hold only the words (`server/drivers/pi-warm.test.ts:52-66`).
+   3. After 24 turns with no volatile note, the turn sends the volatile
+      half again (`PI_PROMPT_RE_ANCHOR_TURNS`,
+      `server/drivers/pi-prompt.ts:9`, given to `splitSessionNote` at
+      `:22-23`). Before, a full turn put the whole
+      system prompt, stable and volatile, in the message (`pi.ts:851-868`
+      at `551b3a887f`).
+   4. The key of a kept process uses the stable half without the team
+      roster (`keyedStable`, `server/drivers/pi-launch.ts:95`). A roster
+      change goes as a note in the message (`withRosterNote`,
+      `server/drivers/pi-prompt.ts:24`). Pi is now the second driver after
+      Codex that does this.
+   5. The receipt of the split is written only after pi accepts the
+      prompt, and not when the turn saw a compaction
+      (`server/drivers/pi.ts:555-557`).
+   6. Inferred, no test: the standing instructions are now outside the
+      history of the session. So a compaction by pi cannot fold them
+      away. Also, a long conversation no longer gets a new copy of the
+      stable half each 24 turns.
+4. **Other commits that touch a file this feature cites, with no fact of
+   this feature:**
+   - `c241ac559c` (Qoder, an ACP engine). It adds `qoderAgent` to the
+     `ENGINES` table keyed by the driver kind
+     (`server/runtime/capabilities.ts:38`) and to `ENGINE_PROCESS_KINDS`
+     (`server/engine-memory.ts:60-61`). These are two more entries in
+     lists keyed by the driver kind (section 8, point 3).
+   - `3ae5232968` (the subagents of a Claude bot). It sets the capability
+     `subagents` by the test `driverKind === "claudeAgent"`
+     (`server/runtime/capabilities.ts:66`). This is one more rule keyed by
+     the driver name (section 8, point 3). Whether the subagent messages
+     enter the replay of a rebuilt session is not read.
+   - `c699f80144` and `55e166825a` (`server/drivers/claude.ts` and
+     `server/drivers/claude-asks.ts`: subagent transcripts and `ask_user`
+     with several questions). The facts of section 8, point 16 are still
+     true. After Stop, the driver hides each assistant frame and adds its
+     tool calls to `unshownTools` (`server/drivers/claude.ts:1169-1173`).
+     A question after Stop gets the "turn ended" answer
+     (`:961`; `server/drivers/claude-asks.ts:27`, `:51`). A subagent frame
+     after Stop is not shown either (`server/drivers/claude.ts:1160`).
+   - `b63feddff4` (`server/drivers/acp/core.ts`: Antigravity reads its own
+     cut-short tool output). The meter reading and `before-accept` did not
+     change.
+   - `181d94661c` (`server/drivers/chat-mcp-tools.ts`: the frame bytes are
+     counted for each chunk). The comment of `waitFor` cited in item 3 of
+     the section of `551b3a887f` is still at `:140-142`.
+   - `fc7eb31a5b` and `3e5879251c` (`server/store.ts`: stage (c2) of
+     Threads in SQLite and paged lists).
+   - `8f23bf6eab` and `d60a95ba58` (`server/system-prompt.ts`: a script
+     for a quiet routine, and an @ tag of a connected app). They add one
+     import, so the lines after `:10` moved by 1: `VOLATILE_SECTIONS` is at
+     `:50-51` and `computerPrompt` at `:189-191`.
+   - `4110a54ce2` (`server/drivers/grok-build/`: a session store of its
+     own for each agent, and recovery of a bad checkpoint). The meter
+     reading of the SDK coding engine did not change (no diff of
+     `server/drivers/grok-build/acp-updates.ts` in the range).
+   - `40a8fdb3ae` (`server/recall.ts`, archived facts in recall). The
+     citation markers are still removed (`server/recall.ts:61`).
+   - `f711f7bbf6` and `706bcccac4` (`server/engine-memory.ts`: a Cloud
+     limit on turns at once), `57feef2329` and `a02dbd270e`
+     (`server/harness/registry.ts`), `2a11ff3dfe` (`server/message-db.ts`),
+     `372ee8c9fb`, `15d2d6af85`, `4af3a242ed`, `2f85adffac`, `cb448ef3c0`
+     and `6edbee7519` (`request-auth.ts`, `user-errors.ts`,
+     `host/skills-library.ts`), `72ec5f7865` and `33b48293fd`
+     (`server/routes/bot-messages.ts`: a page from the browser in a
+     message, skill installs).
+   - The commits that change only `server/index.ts` in this list:
+     `05ea0cdd45`, `7d819b013f`, `76bee28698`, `fc917b752e`, `36f5e324bc`,
+     `abb4627265`, `e6447a8aed`, `6fb542700d`, `a884cb77c3` and
+     `116c494a4b`. A search of the diff of `server/index.ts` for the words
+     of this feature (compaction, replay, rewind, keep-warm, handed state,
+     backups, room sessions) finds only the new subagent messages of
+     `3ae5232968`.
+   - `181d94661c` and `01a2d76d22` also split and speed up test files that
+     this file cites (`server/drivers/claude.test.ts`,
+     `server/delta-context.e2e.test.ts` and four more). The cited test
+     lines were not checked again.
+5. **P1771 is still true.** The room member turn and the preview still
+   call `computerPrompt` with no option and add the browser part. The
+   lines moved: the preview `server/index.ts:2892`, `:2928`, `:2939`. The
+   normal turn `:8205`, `:8211`. The room member turn `:9436`, `:9983`,
+   `:9987`. `SIGN_IN_PROMPT` is 2,586 bytes (measured by script). The
+   budget pin is 2,552, and the test allows 2% more
+   (`server/turn-prompt-budget.test.ts:75`, `:109`).
+6. **Line moves of the section of `551b3a887f`.** The stable-half test is
+   at `server/system-prompt.test.ts:738-754` (it was `:734-751`). The
+   cites of `server/host/browser.test.ts` and `server/mcp-list-front.ts`
+   did not move (no diff in the range).
+
+The problems in the code of this range:
+
+- A turn or a wait that does not end: not found.
+- The same work done two times or lost: not found. A reply that the
+  habit keeps short can leave out a detail. Whether a hand-off reply to
+  another bot also gets shorter is not verified.
+- Engine CLIs that change: item 2 names Claude Code 2.1.337 three times.
+  The list of bundled skills is fixed in the code. How a later CLI lists a
+  skill that is not in the list is not verified.
+- The size of the tool list of one turn: item 2. The Skill tool lists 12
+  skills by name only, and a one-off call has no tools.
+- Usage and cost numbers: items 1, 2 and 3. The fold summary on Claude
+  costs less, but it is still not booked (P251).
+- The person's own engine config reaches the bots: item 2. The server
+  sets the naming switch over the value of the person. The inherit mode
+  keeps the full skill list on purpose.
+- One slow part blocks the others: not found.
+- The approval model changed: not found (item 2).
+
+Not verified in this range:
+
+- A pi session that started before `ccc00ac386` still holds old copies of
+  the full system prompt in the messages of its history. It now also gets
+  the stable half as its system prompt. So such a session can read two
+  versions of the standing instructions (inferred, no test).
+- How a later Claude CLI lists a bundled skill that is not in
+  `CLAUDE_BUNDLED_SKILL_LISTING`.
+- The commit claim that the one-line system prompt keeps the identity
+  block of Claude Code in front.
+
 ## 2. Files read completely
 
 ### 2.1 The files, by group
@@ -1417,6 +1694,31 @@ after)".
 | `server/drivers/chat-mcp-tools.ts` | 977 | the diff, lines 90-147 |
 | `server/index.ts` | 14,915 | partial: lines 2881, 2905-2928, 8216, 8222, 9440, 9970-9998, 11425-11427 |
 
+### Batch 26
+
+Read at `3597bf62b6` for "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)". The diffs of `691ffdfe95`, `2cdae81346` and `03a0dc19fc` were
+read completely. Of `ccc00ac386`, only the prompt part was read.
+
+| File | Lines | How |
+|---|---|---|
+| `server/reply-habits.ts` | 23 | whole |
+| `server/drivers/claude-background.ts`, its test | 42, 12 | whole |
+| `server/drivers/claude-bundled-skills.ts` | 23 | whole |
+| `server/drivers/claude-session-naming.ts` | 5 | whole |
+| `server/drivers/pi-prompt.ts` | 26 | whole |
+| `server/drivers/pi-launch.ts` | 134 | whole |
+| `server/drivers/prompt-split.ts` | 200 | whole |
+| `server/system-prompt.ts` | 379 | the diff, lines 40-130, 139-140, 189-191, 322, 341 |
+| `server/system-prompt.test.ts` | 776 | lines 600-665, 736-756 |
+| `server/turn-prompt-budget.test.ts` | | lines 1-110 |
+| `server/drivers/claude.ts` | 1,793 | partial: 95-140, 405-435, 714, 800-900, 1053-1058, 1620-1680, 1755-1765 |
+| `server/drivers/claude-keepwarm.ts` | | partial: 28-75, 140-180 |
+| `server/drivers/claude-bot-settings.ts` | | partial: 88-97 |
+| `server/drivers/pi.ts` | 750 | partial: 520-600, and the old lines 845-875 at `551b3a887f` |
+| `server/side-jobs.ts` | | partial: 46, 110-120, 290-357 |
+| `server/index.ts` | 14,888 | partial: lines 2892, 2928, 2939, 8205, 8211, 9436, 9983, 9987 |
+
 ## 3. How it works
 
 ### 3.1 Who compacts, and when
@@ -1485,7 +1787,9 @@ after)".
    (`server/host/conversation-compaction.ts:129`,
    `server/compaction-summary.ts:75` at `54a74441f`). So an
    OpenAI-compatible server with a required `{threadId}` header now gets a
-   model summary, not only the excerpt (changed in v0.1.190).
+   model summary, not only the excerpt (changed in v0.1.190). On a Claude
+   bot, the call has a one-line system prompt and no tools since v0.1.200
+   (item 2 of "Changes up to `3597bf62b6`").
 5. A timeout or a helper error gives an excerpt summary with no model text.
    A Stop throws and writes nothing (`server/compaction-summary.ts:78-80` at
    `54a74441f`).
@@ -1621,7 +1925,9 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
 3. This call is not booked and skips the spend check. The code says that the
    summary "belongs to a turn that already passed the spend limit"
    (`server/side-jobs.ts:291-292`, test `server/side-jobs.test.ts:380-391`;
-   `server/side-jobs.ts:334-335` at `54a74441f`).
+   `server/side-jobs.ts:334-335` at `54a74441f`). Still true at `3597bf62b6`
+   (`server/side-jobs.ts:337`). On Claude the call is smaller since
+   v0.1.200 (item 2 of "Changes up to `3597bf62b6`").
 4. When the engine has no such call, the helper writes it, if the bot allows
    it. `bot.helperModel` must be absent or exactly `true`
    (`server/side-jobs.ts:307`; `:350` at `54a74441f`, which also stops a job
@@ -2368,7 +2674,10 @@ Stop (10 seconds).
    `PRODUCT_NAMES` (`server/limit-resets.ts:22`, `:63`), the `ENGINES`
    table (`server/runtime/capabilities.ts:24`) and `SUBSCRIPTION_DRIVERS`
    (`shared/limit-backup.ts:2`). A list that nobody changes keeps a dead
-   engine, or misses a new one (changed in v0.1.194).
+   engine, or misses a new one (changed in v0.1.194). At `3597bf62b6` the
+   capability `subagents` reads `driverKind === "claudeAgent"`
+   (`server/runtime/capabilities.ts:66`), and Qoder is one more row of
+   `ENGINES` (`:38`) (item 4 of "Changes up to `3597bf62b6`").
 4. **A typed refusal for a bad replay budget.** The reference throws
    `Error("invalid context replay budget")` (`server/context-rebuild.ts:195-197`;
    `:218-220` at `54a74441f`).

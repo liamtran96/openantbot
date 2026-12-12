@@ -626,3 +626,88 @@ The research file has the changes in its section "Changes up to
   the source "user" counts as a gate refusal, like a safety floor block
   (`server/drivers/openai-chat.ts:849`; commit `9ad7c8677e`). This is one
   more place that reads the result of a decision on its own.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The main session gives the P-number for P1794.
+
+### New facts for the proposals that exist
+
+- **P117.** A second client can now raise a bot to Full. The owner's
+  paired phone may send `approvalMode` and `acknowledgeLocalAuto`
+  (`server/request-auth.ts:678-687`, `server/routes/bot-patch.ts:131-135`,
+  commit `372ee8c9fb`). A move to or from Custom still needs the
+  packaged desktop app (`bot-patch.ts:614-623`). The comment on Auto with
+  "This computer" still says that only the desktop's warning dialog sends
+  `acknowledgeLocalAuto` (`:644-645`), but that field is now on the
+  phone's list. P117 still holds, and the reference moves away from it.
+- **P120 and the reach of Full.** Since v0.1.199, `attach_file` at Full
+  reads any readable file outside the bot's folders on an unboxed
+  self-hosted install (`server/index.ts:1807`, `:10919`, `:13011`,
+  `server/bot-attachment.ts:73-77`, `:322-332`, commit `00ad8bb789`). The
+  reach is checked again before the file is published
+  (`index.ts:13014-13015`). If we copy it, the list of what Full gives
+  must name it.
+- **P1720 and P1504.** No change of the rule. The direct turn skip
+  `server/index.ts:8012` is now `:8001`. The room turn skip `:9830` is now
+  `:9826`.
+- **P1503.** It still holds. `followBotModel` is now
+  `server/store.ts:2055-2074` (commit `fc7eb31a5b`). A routine model now
+  ignores a grant that is only for the bot's main thread
+  (`server/routine-input.ts:29-32`, commit `cb448ef3c0`). So the
+  reference now separates "the bot's own level" from "the main thread's
+  grant" in one more place.
+- **P112.** `chat-tool-approval.ts` and `openai-chat.ts` have no commit in
+  the range.
+
+### New proposals
+
+- **P1794 (steps 10 and 14, `bot-core`, the delegated level, with
+  P120). Work that an outside event started never hands a level down,
+  on every install, and a conversation that holds outside text says so
+  in its record.**
+  - **Problem in the reference:** since `fc917b752e` (v0.1.201) the
+    lineage keeps no mark on a conversation. The new header: "The
+    conversation keeps no mark: a person's own line there runs at their
+    own level, whatever the event left in it"
+    (`server/host/outside-lineage.ts:1-6`). The removed comment gave the
+    reason for the old rule: "its engine reads those words as context,
+    whoever typed last". Also, `handsNoLevel` is now always false off a
+    Cloud (`outside-lineage.ts:86`, `:136`). Before, the mark held
+    off a Cloud too, and "the record only stops a level travelling". The
+    delegated level of a Chief reads `handsNoLevel`
+    (`server/host/delegated-level.ts:51`). So on a desktop, work that a
+    webhook's turn hands to a teammate can take the level of a Chief
+    (derived from the code, not run). The runtime record takes a Chief's
+    level only for a person's or a routine's origin
+    (`server/runtime/level.ts:31-32`), but `apply` saves the level on the
+    thread with no such check (`delegated-level.ts:63-69`). The release problems: "A secret
+    or an access right in the wrong place" and "The approval model
+    changed" (section 5 of `../research/changelog.md`). The rule also
+    went one way in v0.1.196 (a mark for good, in one save, commit
+    `5ccd26e9ad`) and the other way in v0.1.201: the theme "A feature
+    added, then removed or reversed".
+  - Reason: a level that came from a person must not reach work that
+    words from outside started. A record of where text came from is
+    data in the store. The runtime can test it, and it does not end when
+    a turn ends.
+  - Options:
+    1. Follow the reference: confinement holds for the turn of the event
+       on a Team Cloud only. A level travels from a webhook's turn on a
+       desktop.
+    2. This proposal: the runtime stores an `outside_content` flag on a
+       conversation in the transaction that writes the outside text. A
+       hand-off from a conversation with the flag carries no level. A
+       person's own turn there keeps the person's level, as in the
+       reference, and the window shows the flag.
+    3. The old reference: the flag confines each later turn too.
+  - Files of the reference: `server/host/outside-lineage.ts` (161 lines),
+    `server/host/delegated-level.ts:45-60`, `server/index.ts:3026-3034`,
+    `:3057`, the diff of `fc917b752e` for the removed `mark` and
+    `settle`.
+  - Done when: a test with a fake driver and an in-memory store runs a
+    turn that an outside event starts, hands work from it to a teammate
+    under a Chief at Full, and the teammate keeps its own level. The
+    event log has the flag on the conversation.

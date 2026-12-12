@@ -654,7 +654,7 @@ the new proposal P1787.
   (`server/engine-prestart-saved.ts:21-23`, `:53`). With P20 a `Secret`
   has no `Serialize`, so a record that holds one cannot be written. The
   engines reader of batch 25 proposes a kept launch as a typed record
-  with no secret field (VE-turn2, for
+  with no secret field (P1819, for
   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)). This file
   does not repeat it.
 - **P20** (the window gets only `configured`): `016ad5873d` makes

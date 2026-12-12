@@ -1181,7 +1181,7 @@ cited files. The other cited files that changed are in items 1 and 3.
   for room routing; now only the default (`d7ece5d3b3`)". Checked at
   `551b3a887f` and applied in item 1, with the correction in sections 3.7
   and 4.3. The engines worktree also raised a proposal for this setting
-  (VE-appr1 in its report, for
+  (P1793 in its report, for
   [`decision-model.md`](../../plan/decision-model.md)): a bot can raise
   the limit through `app_settings` with no card
   (`server/app-settings/registry-config.ts:59-73`).

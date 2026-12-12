@@ -11,6 +11,11 @@ step 10 of [`../../plan/README.md`](../../plan/README.md).
   up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
   are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
   `238f2c67e` are not read yet.
+- Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201
+  (v0.1.200 and v0.1.201), in batch 26. The section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" lists the changes, and each line
+  number in it is at `3597bf62b6`. The sections "Changes up to
+  `741b0e8684`" and "Changes up to `551b3a887f`" keep their own commits.
 - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, in
   batch 23. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
   lists the changes, and each line number in it is at `68e42e6e61`. Only
@@ -913,7 +918,7 @@ with the same name, item 1).
    - `PATCH /api/bots/:id`: when the body changes the model or the level
      and has no `computer`, a stored `computer: "local"` is cleared if
      `localComputerAllowed` is false for the new engine and level
-     (`server/routes/bot-patch.ts:655-669`). A body that asks for
+     (`server/routes/bot-patch.ts:655-669`). (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 3.) The lines are now `:656-670`, and a paired phone can send `approvalMode`. A body that asks for
      `computer: "local"` and is not allowed gets 400
      `serverError.computer.aiUnsupported` (`:670-675`). The route checks
      only the level of the bot. The own level of a thread is not checked
@@ -1004,6 +1009,177 @@ changes: `packages/phone-protocol/src/approval-mode.ts`,
   `ed8cb7278`. At `551b3a887f` the floor check is at `:72-75` (item 1).
 - "Changes up to `741b0e8684`", item 1: `server/index.ts:8013-8016` is now
   `:8012`, and `:9831` is now `:9830` (item 2).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section lists the changes of the range `551b3a887f..3597bf62b6` for
+this file. The tags v0.1.200 (`a475ee0999`) and v0.1.201 (`3597bf62b6`)
+are in the range. Each line number in this section is at `3597bf62b6`.
+The files of the level rule `packages/phone-protocol/src/approval-mode.ts`,
+`server/auto-approve.ts`, `server/safety-floor-gate.ts`,
+`server/local-routing.ts`, `server/host/delegated-level.ts`,
+`server/host/spawn-level.ts`, `server/drivers/chat-tool-approval.ts` and
+`server/drivers/openai-chat.ts` have no commit in the range. Four commits
+change which turn gets which level, or who may set it.
+
+In short: a webhook or an app event now confines only its own turn, and
+only on a Team Cloud. Off a Cloud and on a Cloud that only its owner has
+used, its turn runs at the owner's level and can hand that level on. The
+owner's paired phone can now set the level of a bot. A routine model is
+checked against the bot's own level, not a grant for its main thread
+only. The batch 25 note on `attach_file` at Full access is applied here.
+
+1. **`attach_file` reaches files outside the bot's folders at Full
+   access, on an unboxed self-hosted install** (commit `00ad8bb789`,
+   #8864, v0.1.199. It is in the range of batch 25 and was not in this
+   file. Each line was checked again at `3597bf62b6`.)
+   - The condition has four parts:
+     1. The turn delivers saved files. Only a self-hosted install sets it:
+        `hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE`
+        (`server/index.ts:1807`).
+     2. The level of the request is `full` (`index.ts:13011`). The level
+        comes from `roomTurnLevels.forRequest`, else
+        `sourceApprovalMode`. A held link can lower it.
+     3. The turn is not driven by a guest and is not a Bot API thread
+        (`:13011`).
+     4. The bot box is off. When `botBox.enabled()` or
+        `botBox.refusing()` is true, the reach is off (`:13011`,
+        `server/bot-box/box.ts:447`, `:456`).
+   - Then `saveTurnFile` passes `anyReadable` (the data folders to refuse)
+     and `onOutsideRead` (`index.ts:10919`). The file opens through the
+     guarded opener of the owner's outside link, with its refusals:
+     hidden folders, secret files and the app-data folders
+     (`server/bot-attachment.ts:73-77`, `:134-145`).
+   - `outsideReachGate` reads the level when the save starts. A file that
+     came through that reach is published only if the reach still holds
+     (`bot-attachment.ts:322-332`, the check at `index.ts:13014-13015`).
+     So a file from outside is not published after its conversation left
+     Full.
+   - The security comment: the server opens the file with its own rights.
+     Only an unboxed bot at Full, "whose shell already reads as the server
+     does, gains nothing from it" (`bot-attachment.ts:325-327`).
+   - `coordinate_bots` files have no such reach. Its call of
+     `saveTurnFile` passes no `outsideReach` (`index.ts:13669`).
+   - Changelog section 5: "The approval model changed" (Full access now
+     also widens what one tool reads), and "A secret or an access right
+     in the wrong place".
+
+2. **A webhook confines only its own turn, and only on a Team Cloud**
+   (commit `fc917b752e`, #9223, v0.1.201).
+   - Before (from the diff): `cloudGuestDriven` on a Team Cloud returned
+     `madeFromOutside || outsideDrivenThread(threadId)`. On a Cloud that
+     only its owner used, it returned `madeFromOutside`. `madeFromOutside`
+     was true when the routine writer, or a starter of the conversation,
+     was the outside key. `outsideDrivenThread` was true for a
+     conversation with the `outside` mark, a webhook run, a posted
+     payload, or a hand-off from such a conversation. The mark stayed for
+     good, also off a Cloud: "off a Cloud nothing is confined, the record
+     only stops a level travelling".
+   - Now (`server/host/outside-lineage.ts:86-98`):
+     1. Off a Cloud: false. No change.
+     2. The running turn was started confined: true (`:88`).
+     3. Team Cloud: true only when the routine writer is the outside key,
+        or the active run is an outside event (`:91`). A person's own
+        line in a conversation that a webhook touched runs at the
+        person's level.
+     4. A Cloud that only its owner has used: true only for a routine
+        that a Bot API key wrote (`:92`). A conversation that a webhook
+        started is no longer confined.
+     5. A Cloud with a guest: the guest rules do not change (`:93-97`).
+   - A confined turn still runs at Ask (`approvalModeForTurn`,
+     `server/index.ts:3026-3034`).
+   - On a Team Cloud the work that an outside event hands on stays
+     confined, also after the turn that handed it ended
+     (`cloudGuestDrivenHandoff`, `outside-lineage.ts:100-103`).
+   - **A level now travels from a webhook's turn off a Cloud.**
+     `handsNoLevel` is now `cloudGuestDriven(threadId) || (deps.home &&
+     !deps.solo() && eventTurn(threadId))` (`:136`). Before it was
+     `outsideDrivenThread(threadId) || cloudGuestDriven(threadId)`, and the
+     mark worked off a Cloud. The delegated level of a Chief reads it
+     (`server/host/delegated-level.ts:51`). So on a desktop, and on a
+     Cloud that only its owner has used, work that a webhook's turn hands
+     to a teammate can now take the level of a Chief (derived from the
+     code, not run).
+     - At `551b3a887f` the mark was set off a Cloud too, with no Cloud
+       guard: for the task of an outside run (`index.ts:8665` at
+       `551b3a887f`) and at each start (`:8728`).
+     - `delegated-level.ts` has no other outside guard. `apply` saves the
+       Chief's level on the teammate's thread (`:63-69`).
+     - The runtime record has its own rule: it takes a Chief's level only
+       for a person's or a routine's origin (`server/runtime/level.ts:31-32`).
+       So the record and the saved thread level can disagree for such work
+       (derived, not run).
+   - The routines that a webhook's turn makes: `routineRunsConfined` now
+     confines a routine of the outside key on a Cloud of one owner only
+     when a Bot API key wrote it (`:113-117`).
+   - The reference document of levels changed its floor line to "an
+     outside event … starts on a Cloud someone besides its owner uses"
+     (`docs/approval-levels.md:64-67` in the reference).
+   - Changelog section 5: "The approval model changed". "A secret or an
+     access right in the wrong place": the comment that the commit removed
+     gave the reason for the old rule, "its engine reads those words as
+     context, whoever typed last". Now the words of a webhook stay in the
+     conversation, and the next turn of a person there runs at the
+     person's level. See P1794 in the plan file.
+
+3. **The owner's paired phone can set the level of a bot** (commit
+   `372ee8c9fb`, #9126, v0.1.201).
+   - Before: a paired device (the companion header set to "1", `bot-patch.ts:130`) was
+     checked as a member at the level "chat", so it could change only how
+     a bot looks.
+   - Now, when the request is from the owner or an admin
+     (`ownerOrAdmin`), a paired device gets its own list
+     (`server/routes/bot-patch.ts:131-135`). The list adds `hidden`,
+     `approvalMode`, `acknowledgeLocalAuto`, `fallback` and `mcpServers`
+     (`server/request-auth.ts:678-687`). A refusal reads "Set on the
+     computer: a bot's "<field>"." (`bot-patch.ts:140`).
+   - What still holds on this route:
+     - A move to or from Custom only from the packaged desktop app
+       (`bot-patch.ts:614-623`).
+     - Full access on a hosted company workspace only under its policy
+       (`:624-626`).
+     - Auto with "This computer" needs `acknowledgeLocalAuto`
+       (`:644-651`). The comment says that only the desktop's warning
+       dialog sends it (`:644-645`). A paired phone may now send that
+       field too. Whether the phone shows the warning was not checked
+       (UI).
+   - `applyToAllThreads` is not in the list, so a phone changes the level
+     of the bot only. How a phone's request gets `ownerOrAdmin` was not
+     checked.
+   - Changelog section 5: "The approval model changed" (a new place can
+     raise a bot to Full).
+
+4. **A routine model is checked against the bot's own level** (commit
+   `cb448ef3c0`, #8992, v0.1.200).
+   - `keepsPermissions` drops a grant that is only for the bot's main
+     thread (`threadOnly`), because a new thread takes the bot's own level
+     (`server/routine-input.ts:29-32`).
+   - A routine can now run for several bots. Its model is checked against
+     each of them (`routineModelRefusal`, `routine-input.ts:34-50`).
+
+5. **Lines that moved.** No other level rule changes.
+   - `server/index.ts` (`33b48293fd`, `3e5879251c`, `4af3a242ed`,
+     `36f5e324bc`, `fc917b752e`, `15d2d6af85` and `6edbee7519`): the skip
+     of a sticky "This computer" in a direct turn, `:8012`, is now
+     `:8001`. The skip in a room turn, `:9830`, is now `:9826`. Both
+     still read `stickyLocalBlockedByApproval`.
+   - `server/routes/bot-patch.ts` (`372ee8c9fb`): `:655-669` (at
+     `741b0e8684`) is now `:656-670`, and `:670-675` is now `:671-676`.
+   - `server/store.ts` (`fc7eb31a5b`): `followBotModel` `:2061-2080` (at
+     `551b3a887f`) is now `:2055-2074`.
+   - `chat-tool-approval.ts:40-67`, `:72-75` and `openai-chat.ts:849-850`
+     do not move.
+
+**Corrections of older lines.**
+
+- Section 3.16, item 2: "Nothing travels from work that came from
+  outside (`:46`)". At `3597bf62b6` "outside" is narrower: off a Cloud and
+  on a Cloud of one owner, a webhook's turn hands its level on (item 2).
+- Section "Changes up to `741b0e8684`", the bullet on `PATCH
+  /api/bots/:id`: the lines moved (item 5), and a paired phone of the
+  owner can now send `approvalMode` (item 3).
+- Section "Changes up to `551b3a887f`", item 2: `server/index.ts:8012` is
+  now `:8001`, and `:9830` is now `:9826` (item 5).
 
 ## 2. Files read completely
 
@@ -1867,7 +2043,7 @@ address is not safe for this, because "a bot's shell could curl it"
    capped by the engine of the receiver. A Chief's Custom reads as Auto.
 2. `host/delegated-level.ts` walks up at most 32 hops to the nearest Chief
    (`:27`, `:33-41`). Nothing travels from work that came from outside
-   (`:46`). `apply` saves the level on the thread of the teammate, clears its
+   (`:46`). (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.) Off a Cloud a webhook's turn now hands its level on. `apply` saves the level on the thread of the teammate, clears its
    grants and adds the line "<Level> — handed on by X, from Y, a Chief of
    Staff on <Level>" (`:58-72`).
 3. The level of the teammate's own bot does not change

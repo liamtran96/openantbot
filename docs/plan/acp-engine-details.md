@@ -5,7 +5,10 @@ The proposals from the research file
 (batch 11, reference commit `42f86aefd`; updated on 2026-11-29 to commit
 `238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
 `fa1a92378`, and on 2026-12-02 to commit `54a74441f`, the tag v0.1.190).
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201: see the
+section "Changes from the update to `3597bf62b6` (v0.1.200 and v0.1.201)".
+The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -1075,3 +1078,103 @@ because it changes the core.
   not change.
 - **P107 (in [`acp-core.md`](acp-core.md)):** the cited `kiro.ts:117-125`
   is `:123-131`. The text did not change.
+
+## Changes from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`, the tag v0.1.201 (2026-12-10). The tag v0.1.200 is
+`a475ee0999`. The main session gives the P-numbers. P1790 and P1791
+are in [`acp-core.md`](acp-core.md), because they change the core.
+
+### New proposals (v0.1.200 and v0.1.201)
+
+- **P1792 (step 9, extends P1711 to effort levels, with P613). An effort
+  level goes to the engine only on an option that the session offers, and
+  the turn checks the echo.** What is new over P1711: the check of the
+  echo on each turn, and the notice "effort not applied". The adapter declares the config option that takes the effort
+  (for example `reasoning_effort`). The engine layer offers the levels of
+  an engine only after a session of that engine version shows the option.
+  At each turn it sets the value, reads the `currentValue` of the reply,
+  and records the effort that the engine reports. When the engine refuses
+  the option or does not echo it, the turn runs, and the turn record and
+  the status say "effort not applied". The picker then hides the levels
+  for that engine version.
+  - Kind: better than the reference.
+  - **Problem in the reference:** Hermes declares five fixed levels
+    (`server/drivers/acp/hermes.ts:424`). It sends the effort on each turn
+    and does not read the reply (`hermes.ts:485-487`). It treats the
+    errors `-32601` and `-32602` as "an older build" and runs the turn at
+    the engine's own effort, with no notice (`hermes.ts:488-490`). But
+    `-32602` "Invalid params" is also the answer to a value that the
+    engine does not take, as in the fake CLI
+    (`server/testing/fake-acp-cli.ts:1437-1443`). That a real Hermes
+    answers a bad value so is not verified. The commit message says that
+    the released Hermes 1.0.0 stores an option that it does not know and
+    does not apply it. So the person can choose "high" in the picker and
+    get the default with no sign. Hermes discovery reads only
+    `models.availableModels` of `session/new` (`hermes.ts:347-348`), so it
+    never sees whether the session offers `reasoning_effort`. The core's own variant path checks the
+    echo and fails the turn when the value differs
+    (`server/drivers/acp/core.ts:1254-1258`). The effort path of an adapter
+    has no such check. The release problem: #4 "Sign-in to an engine, and
+    engine CLIs that change" ("recover after upgrading", v0.1.54; "failed
+    on Codex 0.160", v0.1.101).
+  - Why: a choice in the picker that does nothing is worse than no
+    choice. The person cannot see that the effort did not apply.
+  - Options: (a) offer the levels only after a session shows the option,
+    and check the echo (this proposal). (b) Keep a fixed list per adapter,
+    and add a notice when the echo differs. (b) still offers levels on a
+    build that ignores them.
+  - Source: `hermes.ts:424`, `:482-492`; `hermes.test.ts:786-816`;
+    `core.ts:1254-1258`; `server/turn-route.ts:95-96`.
+  - Importance: low.
+  - Related: P613, P1711.
+
+### Proposals that the range changes (v0.1.200 and v0.1.201)
+
+- **P609:** stronger. Qoder is a new engine as one `AcpSupport` record of
+  data and small hooks, with no new hook in the core
+  (`server/drivers/acp/qoder.ts:59-107`). The core changed only in how it
+  passes `credentialEnv` to the box (`core.ts:353`, `:529`, `:1422`).
+- **P613:** a fourth effort channel: an adapter sends the effort itself in
+  `configureSession`, as a config option, on each turn, with `""` to reset
+  a pooled session (`hermes.ts:482-492`). See P1792.
+- **P619:** Qoder is a new engine that reads the person's config. Its
+  folder is `~/.qoder` unless `QODER_CONFIG_DIR` or `QODER_CLI_HOME` is
+  set (`qoder.ts:33-35`). It loads MCP servers and a start mode from the
+  person's settings (`qoder.ts:11-13`). The adapter answers with a mode on
+  each turn and refuses a tool selection
+  (`shared/tool-scope-support.ts:10-11`). The release problem: #15 "The
+  person's own engine config reaches the bots" (v0.1.104, v0.1.170,
+  v0.1.175).
+- **P621 and P1749:** the discovery client has a new data option,
+  `allowEnv` (`custom-model-catalog.ts:35-36`, `:230`). The cited lines
+  after `:34` move by +2. P621: `:102-120` is `:104-122`, `:172-178` is
+  `:174-180`, `:245-253` is `:247-255`, `:279-312` is `:281-314`, `:331`
+  is `:333`. P1749: `:43-45` is `:45-47`, `:180-186` is `:182-188`, `:182`
+  is `:184`, `:200-214` is `:202-216`, `:262-269` is `:264-271`, `:264` is
+  `:266`, `:265-268` is `:267-270`. `kiro.ts:63` does not move. The texts
+  stand.
+- **P622 (new rules by driver name):** Qoder is in 6 tables keyed by the
+  driver kind or the instance id in the backend:
+  `server/drivers/builtIn.ts:50`; `server/instance-fleets.ts:45`, `:84`;
+  `server/engine-versions.ts:33`; `server/engine-memory.ts:61`;
+  `server/runtime/capabilities.ts:38`; `shared/tool-scope-support.ts:10-11`.
+  Its token is also in 4 lists keyed by the env name
+  (`server/credential-env.ts:113`; `server/bot-box/broker-env.ts:34`;
+  `server/bot-box/env.ts:52`, `:67`). Those belong to P1790 in
+  [`acp-core.md`](acp-core.md), not to P622.
+  Qoder is not in the list of drivers with a command allow list
+  (`server/index.ts:1073-1076`). MiniMax Code is not in it either.
+- **P623 and P1331:** Qoder maps `-32000` to `invalid_credentials` only
+  when the message has the words "authentication (is) required"
+  (`qoder.ts:47-52`). A new wording of the CLI makes the check silent. The
+  release problem: #4.
+- **P1324:** new facts. Qoder pins 1.1.107 as the target and the minimum
+  (`server/engine-versions.ts:33`). The core does not check it at
+  `initialize`. The Antigravity line `antigravity.ts:287-288` of
+  `551b3a887f` is `:290-291`.
+- **P1326:** Qoder follows the rule. Its sign-in check looks only at the
+  token in the env and the presence of `.auth/user` (`qoder.ts:37-39`).
+- **P1214:** the cited `antigravity.ts:208-210` and `:211` do not move.

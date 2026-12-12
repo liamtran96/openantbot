@@ -706,3 +706,24 @@ main session gives the P-numbers for P1751 and P1752.
        fallback responders start, and a late route is only logged.
   - Done when: a test with a fake decider that answers after the budget
     shows that the fallback responder starts at the budget.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the changes in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. No commit of the range changes the decider. This update
+has no new proposal here.
+
+### New facts for the proposals that exist
+
+- **P1364.** No change of the rule. The turn effort call is now
+  `server/index.ts:7653`. It still passes no stop signal, and the limit
+  is still up to 30 s (`server/decider/index.ts:97-102`, no move).
+- **P1752.** No change of the rule. The room route is now
+  `server/index.ts:10701-10703`, and the queued job waits for it at
+  `:10729`.
+- **P1751.** No change. `server/app-settings/` has no commit in the
+  range.
+- **Lines that moved:** `server/provider-key-check.ts:47-63` (`keySafeUrl`)
+  is now `:61-77` (commit `372ee8c9fb`). `server/routine-input.ts:54-66`
+  is now `:61-73`.

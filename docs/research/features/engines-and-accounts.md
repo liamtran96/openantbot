@@ -57,6 +57,12 @@ signs them in and out, with one or more accounts for each engine.
   v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and after)"
   lists the four owned commits of `741b0e8684..551b3a887f` and checks the
   notes of batch 24. Its lines are at `551b3a887f`.
+- Updated on 2026-12-11 to commit `3597bf62b6` (upstream main, the
+  version commit of v0.1.201; v0.1.200 is `a475ee0999`). The section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" lists the four owned
+  commits of `551b3a887f..3597bf62b6`, checks the notes of batch 26 and
+  maps the lines of the section of `551b3a887f`. Its lines are at
+  `3597bf62b6`.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -489,8 +495,8 @@ accounts, keys and model lists.
 | GLM is a provider of its own in the setup: a region select (`https://api.z.ai` or `https://open.bigmodel.cn`), a key and the icon preset `zai` "GLM (Z.ai)". The setup is in Advanced mode only. A signed-in GLM engine with no models counts as set up. Section 5: none | `1f9de187b`, `c871e6b2d` | v0.1.190 | `shared/glm-provider.ts:1-13`; `shared/provider-icon.ts:3`, `:31`; `src/lib/engine-rail.ts:9-17` | 3.15, 5.4 (new fact) |
 | A GLM server asks for its model list again when the first list failed. Before, the refresh after an add returned the failed first request, so the server could stay with no models. Section 5: none | `476cee552` | v0.1.190 | `server/drivers/openai-compat.ts:247-258`, `:416`, `:430-434`; `server/routes/instances.ts:221`; test `server/drivers/openai-compat.test.ts:185-203` | new fact (see the text below) |
 | ModelGo asks for its model list again at each status read while no model is listed and a key is saved. Before, one failed read at start left ModelGo "Not set up" until a restart. Section 5: none | `98c3dce01` | v0.1.190 | `server/drivers/modelgo.ts:79-82`, `:100-103`, `:114-117`; test `server/drivers/modelgo.test.ts:139-158` | new fact |
-| An added OpenAI-compatible server has a checkbox "This server runs a local model" (Advanced mode). It saves `local: true`, so a tunnel or a VPN name counts as a local server. Section 5: none | `b14f59343`, `58fc2e23e` | v0.1.190 | `server/drivers/openai-compat.ts:118-120`, `:192`; `server/openai-compat-endpoints.ts:38`, `:64`; `src/components/OpenAiCompatServers.tsx:98-100`, `:133`, `:269-274` | 4.4 |
-| A local OpenAI-compatible server gets `chat_template_kwargs: { preserve_thinking: true }` in each request, so the Qwen3.6 template keeps the earlier thinking and the start of the prompt does not change. The test is `onThisNetwork(config.url)`, by address. Section 5: none | `05f3a389a` | v0.1.190 | `server/drivers/openai-compat.ts:49-52`, `:458`; test `server/drivers/openai-chat-prefix.test.ts:207-216` | new fact (see [`chat-streaming.md`](chat-streaming.md)) |
+| An added OpenAI-compatible server has a checkbox "This server runs a local model" (Advanced mode). It saves `local: true`, so a tunnel or a VPN name counts as a local server. (At `3597bf62b6`, commit `c449571814`, a public name that looks like a private address also needs this box. See the section "Changes up to `3597bf62b6`", item 1.) Section 5: none | `b14f59343`, `58fc2e23e` | v0.1.190 | `server/drivers/openai-compat.ts:118-120`, `:192`; `server/openai-compat-endpoints.ts:38`, `:64`; `src/components/OpenAiCompatServers.tsx:98-100`, `:133`, `:269-274` | 4.4 |
+| A local OpenAI-compatible server gets `chat_template_kwargs: { preserve_thinking: true }` in each request, so the Qwen3.6 template keeps the earlier thinking and the start of the prompt does not change. The test is `onThisNetwork(config.url)`, by address. (At `3597bf62b6` the test is `server/drivers/openai-compat.ts:475`, and `onThisNetwork` matches the ranges only on a literal IP address, `:34-41`. A server marked `local` does not get this field. See the section "Changes up to `3597bf62b6`", item 1.) Section 5: none | `05f3a389a` | v0.1.190 | `server/drivers/openai-compat.ts:49-52`, `:458`; test `server/drivers/openai-chat-prefix.test.ts:207-216` | new fact (see [`chat-streaming.md`](chat-streaming.md)) |
 | Rapid-MLX is found at `http://127.0.0.1:8000/v1` on macOS only. Only records with `owned_by: "rapid-mlx"` and a `"text"` capability count. The saved `RAPID_MLX_API_KEY` goes only after a 401 and a `/health` answer with the Rapid-MLX shape. Section 5: "A secret or an access right in the wrong place" (the key goes only to a server that proved what it is) | `04520d622`, `165c591ab`, `bc215cdec`, `e69543a17` | v0.1.190 | `server/drivers/local-inject.ts:26`, `:207-229`, `:244-262`, `:391-392`, `:411-412` | new fact (see [`acp-engine-details.md`](acp-engine-details.md)) |
 | `keepChatsOutOfCodexHistory` returns where the turn's chats stay: `"isolated"`, `"person"` or `"unlinked"`. When the person's Codex login cannot be linked (Windows with no Developer Mode), the server log has a line of its own. The chat says nothing. `9a8edf9b2` added a chat notice for this case, and `19250eabb` removed it in the same range. The net change has no notice. Section 5: "Process control on Windows" | `9a8edf9b2`, `19250eabb` | v0.1.190 | `server/drivers/codex-shared-home.ts:141-169`; `server/drivers/codex.ts:435`; tests `server/drivers/codex-shared-home.test.ts:159-171`, `:314-333`, `server/drivers/codex.test.ts:1413-1428` | 3.8, 4.2, 6.2 |
 | A Codex resume that another Codex app refuses, because it holds the writer lock of the thread, rebuilds the conversation once from the chat, with its own notice. Section 5: "'Busy' and races between bots" | `9a8edf9b2` | v0.1.190 | `server/drivers/codex-errors.ts:162-169`; `server/drivers/codex.ts:1281-1287`, `:1326-1327`; `server/resume-recovery.ts:48-61` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
@@ -2467,7 +2473,9 @@ this batch, and checked each cited line at `741b0e8684`.
 3. **The OpenAI-compatible connection has a field `localConcurrency`**
    (`6e4b15e01c`, found by the chat reader;
    `server/drivers/openai-compat.ts:124`). `decodeConfig` does not copy
-   it (`:180-212`), so it has no effect now. The chat reader found no
+   it (`:180-212`), so it has no effect now. (Still true at `3597bf62b6`:
+   the field is `:126-129`, `decodeConfig` is `:185-218`, and `:482`
+   reads the field. See the section "Changes up to `3597bf62b6`", item 1.) The chat reader found no
    route or window that writes it. See
    [`driver-contract.md`](driver-contract.md), "Changes up to
    `741b0e8684`", item 5.
@@ -2764,6 +2772,345 @@ at `551b3a887f`.
 - The Kiro wait is not run against a live kiro-cli.
 - The session list of the Claude CLI with many sessions of one title is
   not checked.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section lists the changes of this feature in the range
+`551b3a887f..3597bf62b6` (upstream main on 2026-12-10). The tag v0.1.200
+is `a475ee0999`, and `3597bf62b6` is the version commit of v0.1.201. One
+reader read the backend part of each owned commit, then the changed
+functions with their callers and tests. Each line number in this section is
+at `3597bf62b6`.
+
+In short:
+
+- An OpenAI-compatible server is "local" now only by a literal address, a
+  loopback name or a `.local` name. A public name such as
+  `10.example.com` is not local now. A saved server that the person reaches
+  by such a name loses the local handling with no notice. The box
+  "This server runs a local model" (`local: true`) brings it back.
+- Qoder is a new built-in ACP engine. It signs in by its own terminal
+  login or by a personal access token. Only the Qoder process gets that
+  token.
+- Hermes offers five effort levels. It sends the level on each turn.
+- The pi model catalog moves to a new file. The sign-in of pi does not
+  change.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A local model server is an address, not a name. Section 5: "A turn or a wait that does not end" (a public server waited in the local queue with no limit), and "The size of the tool list of one turn" (the local mark also picks the smaller tool list) | `c449571814` | v0.1.200 | `server/drivers/openai-compat.ts:34-41`, `:134-136`, `:248`, `:422`, `:475`, `:482`; `server/agents-bridge-switch.ts:40-47`; test `server/drivers/openai-compat-idle.test.ts:116-124` | 1 (the table of v0.1.190), 4.4 |
+| Qoder (`qodercli --acp`) is a built-in engine. Section 5: "Sign-in to an engine, and engine CLIs that change", and "A secret or an access right in the wrong place" (the token passes only to Qoder) | `c241ac559c` | v0.1.200 | `server/drivers/acp/qoder.ts:1-107`; `server/instance-fleets.ts:45`, `:84`; `server/engine-versions.ts:33`; `server/bot-box/env.ts:52`, `:65-67`, `:104-108` | 3.4, 3.10 |
+| Hermes offers the effort levels `none` to `xhigh` and sends the level as `reasoning_effort`. Section 5: "Sign-in to an engine, and engine CLIs that change" | `0b5415795b` | v0.1.201 | `server/drivers/acp/hermes.ts:424`, `:485-493`; `server/turn-route.ts:137-145` | none (see [`acp-engine-details.md`](acp-engine-details.md)) |
+| The pi model catalog moves from `pi.ts` to `pi-models.ts`. Section 5: none | `ccc00ac386` | v0.1.201 | `server/drivers/pi-models.ts:1-197`; `server/drivers/pi.ts:168-182`, `:634-663` | none |
+
+Each of the four commits changes this file. No other commit of the range
+changes a fact of this feature that this reader owns. The other commits
+of the range that move cited lines are in item 6.
+
+### 1. A local model server is an address, not a name (`c449571814`)
+
+The file `server/drivers/openai-compat.ts` (503 lines, read completely)
+decides if a server runs a local model.
+
+1. `onThisNetwork(url)` reads the host of the address
+   (`server/drivers/openai-compat.ts:34-41`):
+   1. A bad address gives false.
+   2. A loopback host or a name that ends in `.local` gives true (`:37`).
+   3. A name that is not a literal IP address gives false (`:39`, `isIP`
+      of `node:net`, imported at `:1`). The comment says: "A name is not
+      an address: `10.example.com` is someone else's server".
+   4. A literal address in `10.`, `192.168.`, `172.16-31.` or `fc`/`fd`
+      IPv6 gives true (`:40`).
+2. Before this commit, the same ranges were matched on the text of the
+   host. So `10.example.com`, `192.168.1.20.example.com` and
+   `172.20.example.com` counted as local. The test adds these three
+   names as not local (`server/drivers/openai-compat-idle.test.ts:116-124`).
+3. `servesLocalModel(config)` is `config.local === true` or
+   `onThisNetwork(config.url)` (`:134-136`).
+
+What the local mark changes. Each item reads the mark in its own way:
+
+| Effect | Test | Line |
+|---|---|---|
+| The server is asked for an Ollama model list. The probe sends the saved key | `onThisNetwork` | `:248`, `:251`, `:283`, `:288` |
+| The origin of an Ollama server | `onThisNetwork` | `:422` |
+| `chat_template_kwargs: {preserve_thinking: true}` in each request | `onThisNetwork` | `:475` |
+| One turn at a time for each origin (`localServerTurn`), the liveness check, the local corrective rounds, a tool list cut at the model's length, the repeat guard, the tool start in the foreground | `servesLocalModel` | `:482`; `server/drivers/openai-chat.ts:222`, `:233`, `:316`, `:406`, `:547`, `:556`, `:568`, `:598`, `:738` |
+| The bot gets the smaller bridged tool list. The comment gives the full list as "about 15,000 tokens" | `servesLocalModel` | `server/agents-bridge-switch.ts:40-47` |
+
+So a server marked `local: true` gets the one-slot queue and the bridge.
+It does not get the Ollama probe or `preserve_thinking`, because these use
+the address only. This is read from the code, not run.
+
+The flow of a saved server that the person reaches by a public name such
+as `10.example.com`:
+
+1. Before `c449571814`, the server got all the effects of the table.
+2. After it, the server gets none of them, unless its config has
+   `local: true`.
+3. No migration and no notice tell the person. The commit changes no
+   saved config. This is read from the diff, not run.
+
+The slot queue (`server/drivers/local-server-queue.ts`, 45 lines, read
+completely) has one slot for each origin (`AT_ONCE`, `:7`). A turn that
+waits for the slot ends its wait only on the abort signal of the caller
+(`:27-35`). The chat driver takes the slot before it starts its idle
+timer (`server/drivers/openai-chat.ts:222`, `:223-231`). So a turn that
+waits behind another turn on the same origin has no time limit. The
+commit message says that a server that was counted as local "lost its
+request timeouts". The wait before the idle timer is the probable cause.
+This is inferred from the code, not run. See item 7.
+
+The field `localConcurrency` is still not copied by `decodeConfig`
+(`server/drivers/openai-compat.ts:126-129`, `:185-218`), and
+`:482` reads it. So each local origin still has one slot. This holds
+the note of batch 24 (section "Changes up to `741b0e8684`", item 3, at
+new lines).
+
+### 2. Qoder is a built-in ACP engine (`c241ac559c`)
+
+The driver file `server/drivers/acp/qoder.ts` (107 lines, read completely)
+says that the reader checked it with qodercli 1.1.107 on 2026-12-07
+(`:1-13`). The vendor facts in its header:
+
+- The ACP auth method `qodercli-login` only reuses a terminal sign-in.
+  A `session/new` with no sign-in gives the error -32000 (`:4-6`).
+- There are two sign-ins: `qodercli login`, which writes
+  `<config dir>/.auth/user`, or the variable
+  `QODER_PERSONAL_ACCESS_TOKEN` (`:7-8`).
+- The config folder is `$QODER_CONFIG_DIR`, else `.qoder` under
+  `$QODER_CLI_HOME` or the home folder (`:9`).
+- The modes go from `default` (ask) to `yolo` (full). Qoder loads its own
+  MCP servers (`:10-13`).
+
+The engine:
+
+| Item | Value | Line |
+|---|---|---|
+| Instance | `qoderCli` of the driver `qoderAgent`, in the default fleet and in the product additions | `server/instance-fleets.ts:45`, `:84`; `server/drivers/builtIn.ts:20`, `:50` |
+| Command | `qodercli --acp` | `server/drivers/acp/qoder.ts:25` |
+| Install | npm `@qoder-ai/qodercli`, needs Node | `qoder.ts:59-105` |
+| Version pin | target and minimum 1.1.107 | `server/engine-versions.ts:33` |
+| Model default | `agent-default` ("Qoder default") | `qoder.ts:23-24` |
+| Model choice | the session option `model`. Variants on | `qoder.ts:82-83` |
+| Resume | yes | `server/runtime/capabilities.ts:38` |
+| Tool scope | none | `shared/tool-scope-support.ts:10-11` |
+| Process kind for the memory count | listed | `server/engine-memory.ts:61` |
+
+"Signed in" (`qoderSignedIn`, `qoder.ts:37-39`):
+
+1. A value in `QODER_PERSONAL_ACCESS_TOKEN` counts as signed in.
+2. Else the file `<config dir>/.auth/user` must exist. The reader does
+   not open it. So an expired sign-in file counts as signed in.
+3. A `session/new` error -32000 with "authentication required" is
+   `invalid_credentials` (`qoder.ts:48-52`). The engine then shows its
+   login note (`qoder.ts:28`, `:54-57`).
+4. The driver has no sign-in flow in the app (`pickAuthMethod` null,
+   `authFailure: "continue"`, `qoder.ts:85-87`). The person signs in on a
+   terminal or saves a token.
+
+The token:
+
+1. The driver lists the token in `credentialEnv` (`qoder.ts:78`). The
+   token is in `PROVIDER_CREDENTIAL_ENV` (`server/credential-env.ts:113`).
+   The ACP child environment strips that list, except the names of the
+   driver's `credentialEnv` (`server/drivers/acp/core.ts:335-347`). So a
+   token in the server's environment reaches Qoder, and no other engine.
+2. The bot box admits each variable that starts with `QODER_`
+   (`server/bot-box/env.ts:52`). The token is in
+   `BOX_ENV_OWN_ENGINE_ONLY` (`:65-67`), so the box refuses it unless the
+   spawn lists it in `allow` (`:73-79`).
+3. `spawnAllowEnv` adds the token to `allow` only for a driver that lists
+   it in `credentialEnv` (`:104-108`). The ACP core uses it at discovery,
+   at each turn and at each one-shot call (`server/drivers/acp/core.ts:350`,
+   `:526`, `:1419`).
+4. The token is in `UNBROKERED_KEY_ENV` (`server/broker-env.ts:34`). The
+   key broker does not replace it.
+
+Two facts for other readers:
+
+- The prefix `QODER_` also admits `QODER_CONFIG_DIR` and `QODER_CLI_HOME`
+  into the box of each engine. These hold a path, not a secret.
+- `ENGINE_FOLDERS` has no row for `.qoder`
+  (`server/engine-homes/layout.ts:66-78`). The sign-in masks hide only the
+  files of that table (`server/bot-box/sign-in-masks.ts`). So the box of
+  another engine is not kept away from `~/.qoder/.auth/user`. The table
+  also has no row for Hermes, MiniMax Code, Kiro or Cline. This is
+  inferred from the code, not run.
+
+`configureSession` sets the mode from `config.fullAuto`, not from the
+approval mode of the turn, and throws when the reply does not confirm the
+mode (`qoder.ts:90-103`). The file of
+[`acp-engine-details.md`](acp-engine-details.md) owns the modes.
+
+The window adds a Qoder row (`EngineLibrary.tsx` and the analytics list).
+The UI is not read here.
+
+### 3. Hermes effort levels (`0b5415795b`)
+
+1. The driver offers `["none", "low", "medium", "high", "xhigh"]`
+   (`server/drivers/acp/hermes.ts:424`).
+2. `configureSession` sends the mode, then the model for a native model,
+   then always `session/set_config_option` with
+   `configId: "reasoning_effort"` and the turn's effort, or `""` for the
+   default (`:473-480`, `:485-493`).
+3. The errors -32601 and -32602 are ignored, so an older Hermes runs the
+   turn. Any other error throws "Hermes rejected effort …" (`:489-492`).
+4. The driver does not keep the applied value, so the request goes on
+   each turn. Each request has the 300 s limit of a session config request
+   (`server/drivers/acp/core.ts:282`, `:1228-1230`).
+5. The commit message says that the released Hermes v1.0.0 stores an
+   unknown option and does not apply it. Not verified.
+
+Before this commit Hermes had no levels. A saved effort on a Hermes bot
+then gave the 409 "effort "…" is not offered by this bot's engine"
+(`server/turn-route.ts:141-143`). Now a level outside the five, such as
+`max`, gives it.
+
+The tests: `server/drivers/acp/hermes.test.ts` ("sends the turn's effort
+as reasoning_effort and resets it", "runs the turn when an older Hermes
+refuses", "declares the reasoning effort levels").
+
+### 4. The pi model catalog moves (`ccc00ac386`)
+
+1. `server/drivers/pi-models.ts` (197 lines, read completely) holds the
+   functions that were at `server/drivers/pi.ts:39-300`. The diff shows
+   the same bodies. Only `piEnvironment` is exported now (`:190-197`).
+2. The catalog writes the model file with mode 0600 and the host key
+   (`ensurePiInjectModel`, `pi-models.ts:65-137`, `:110`, `:132`). It reads
+   the model list in the box with a 15 s limit (`fetchPiModels`, `:141-178`)
+   and refreshes it after 60 s (`:180-188`). The model file is
+   `models.json` in the pi agent folder (`pi-models.ts:76-78`). The launch
+   plan calls `ensurePiInjectModel` for each turn that has a model
+   (`server/drivers/pi-launch.ts:75`). The function writes only for a model
+   of a live local host (`pi-models.ts:71-74`). It then writes the `apiKey`
+   of that host into the file (`:104`, `:110`), with mode 0600 (`:132-135`).
+   (Note of the process reader, checked here.)
+3. The snapshot of pi always has `authenticated: true`, because "pi
+   manages its own credentials" (`server/drivers/pi.ts:634-663`). The
+   sign-in does not change.
+4. The launch sets the model and the thinking level on the command line
+   (`server/drivers/pi-launch.ts:72-100`). After `get_state`, a model that
+   differs from the chosen one refuses the turn: "Pi did not confirm the
+   selected model" (`pi.ts:168-182`). The comment of the levels says that
+   pi refuses a level it does not have and keeps its default
+   (`pi.ts:691-693`).
+
+Old cites of `pi.ts` in this file are pinned to their own commits (for
+example `pi.ts:293` at `26a102f16`). At `3597bf62b6` `piEnvironment` is
+`server/drivers/pi-models.ts:190-197`.
+
+### 5. The notes for this update, checked at `3597bf62b6`
+
+| Note | What it says | Result |
+|---|---|---|
+| Codex provider secrets (`016ad5873d`) | A bearer token or a header goes to the child environment, not to `-c`. The other keys go raw to `-c` | Refused for this file: no line of this file cites `codex-config-provider.ts`. No commit of the range changes `codex-config-provider.ts`, `codex-background-text.ts` or `codex.ts`. The cites hold: `:1-4`, `:104-106`, `:112-148`, `:164-181`, the rest at `:167-172` (`set(path.join("."), raw)`), the callers `codex-background-text.ts:84-86`, `codex.ts:1422`, `:1456`. See [`write-only-secrets.md`](write-only-secrets.md) |
+| (a) `server/index.ts` moved | Check each cite of `server/index.ts` | The path did not change. The lines moved. Item 6 maps the cites of the section "Changes up to `551b3a887f`". Older sections give their own commit |
+| (b) `system-prompt.ts:296` for `BASH_MAX_TIMEOUT_MS` | The cite is wrong | This file has no such cite. At `3597bf62b6` the constant is `server/system-prompt.ts:322` |
+| (c) The report of batch 25 | A start point | Used |
+
+### 6. Lines that this update maps
+
+Each row was found by the diff hunks. These rows were also compared by
+their text at both commits: the first row of `server/routes/instances.ts`
+and four rows of its second row (`:163`, `:372`, `:585`, `:677`), the rows
+of `server/request-auth.ts`, `server/store.ts` and
+`server/host/person-waits.ts`, the six cites of `server/index.ts`, and
+four rows of its second row (`:670`, `:1356`, `:9322`, `:14777`).
+
+| File | At `551b3a887f` | At `3597bf62b6` | Commit that moves it |
+|---|---|---|---|
+| `server/routes/instances.ts` | `:115`, `:118-130`, `:124-126`, `:128-129`, `:131`, `:538`, `:547`, `:589`, `:683` | `:130`, `:133-145`, `:139-141`, `:143-144`, `:146`, `:564`, `:573`, `:618`, `:712` | `372ee8c9fb` |
+| `server/routes/instances.ts` (the table of item 6 of `551b3a887f`) | `:91-101`, `:163`, `:372`, `:375-376`, `:388`, `:446-452`, `:481-486`, `:491-496`, `:531`, `:585`, `:596`, `:602`, `:617`, `:677-679` | `:92-102`, `:178`, `:398`, `:401-402`, `:414`, `:472-478`, `:507-512`, `:517-522`, `:557`, `:614`, `:625`, `:631`, `:646`, `:706-708` | `372ee8c9fb` |
+| `server/request-auth.ts` | `:718` | `:782` | `15d2d6af85`, `372ee8c9fb`, `4af3a242ed` |
+| `server/index.ts` | `:4899`, `:6643`, `:6666-6667`, `:8468`, `:8624`, `:11997` | `:4890`, `:6633`, `:6656-6657`, `:8457`, `:8613`, `:11978` | 22 commits |
+| `server/index.ts` (the table of item 6 of `551b3a887f`) | `:670`, `:1070`, `:1356`, `:4618`, `:6961`, `:7486`, `:7492`, `:9322`, `:9488`, `:11681`, `:11859`, `:12183`, `:14777` | `:675`, `:1074`, `:1360`, `:4626`, `:6951`, `:7476`, `:7482`, `:9317`, `:9484`, `:11661`, `:11839`, `:12164`, `:14750` | 22 commits |
+| `server/store.ts` | `:1595-1613` | `:1589-1607` | `fc7eb31a5b`, `3e5879251c` |
+| `server/host/person-waits.ts` | `:172-181` | `:175-184` | `c8201856b2` |
+| `server/drivers/acp/custom-model-catalog.ts` | `:43-45`, `:262-269` | `:45-47`, `:264-271` | `c241ac559c` (the option `allowEnv`, `:35-36`) |
+| `server/routes/bot-patch.ts` | `:260-264`, `:308-309` | `:261-265`, `:309-310` | `372ee8c9fb` |
+| `server/drivers/openai-compat.ts` | `:124`, `:180-212`, `:233-241`, `:470`, `:477` | `:126-129`, `:185-218`, `:238-246`, `:475`, `:482` | `c449571814` (the cite `:466` of [`chat-streaming.md`](chat-streaming.md) is at an older commit) |
+
+`server/runtime/capabilities.ts:37` (`minimaxCodeAgent`) does not move.
+Commit `3ae5232968` sets `subagents: driverKind === "claudeAgent"`
+(`server/runtime/capabilities.ts:66`). This is a check by driver name
+(section 8, point 6).
+
+Commit `372ee8c9fb` (v0.1.201) lets a phone that is paired to the owner's
+computer add, rename, hide and remove accounts and endpoints, by its
+commit message. A `PATCH` from such a phone takes only `displayName` and
+`hidden`. This reader did not read its code. The security and the
+paired-device readers own it.
+
+### 7. Not verified in this update
+
+- No Qoder, Hermes or pi process ran.
+- The commit message of `c449571814` says that a server that was counted
+  as local lost its request timeouts. The reader infers the cause from the
+  order of `server/drivers/openai-chat.ts:222` and `:223-231`. No server
+  ran.
+- That a server marked `local` gets no Ollama probe and no
+  `preserve_thinking` is read from the code, not run.
+- That the box of another engine can read `~/.qoder/.auth/user` is
+  inferred from `ENGINE_FOLDERS` and the masks. No box ran.
+- That released Hermes v1.0.0 stores `reasoning_effort` and does not
+  apply it comes from the commit message only.
+- Whether pi refuses an unknown `--thinking` value at launch.
+- `openSession` of pi waits for `get_state` with no limit by default
+  (`timeoutMs = Infinity`, `server/drivers/pi.ts:168`). The callers that
+  pass a limit are not read.
+- The window parts of Qoder (`EngineLibrary.tsx`, the analytics list, the
+  built-in instance list) and the locales.
+- The code of `372ee8c9fb`. The cites of `server/drivers/claude.ts` in the
+  older sections are not mapped. Four commits change that file
+  (`3ae5232968`, `c699f80144`, `03a0dc19fc`, `55e166825a`).
+
+### 8. Notes of other readers, checked at `3597bf62b6`
+
+Other readers of batch 26 own these commits. This reader read the cited
+lines and the functions around them. No Claude process ran.
+
+1. **The Claude driver reads the person's own deny lists**
+   (`55e166825a`, v0.1.200, note of the approvals reader). Section 5:
+   "The person's own engine config reaches the bots".
+   1. `unusableBuiltIns` removes the tool `AskUserQuestion` from a bot turn
+      only when a turn is isolated, does not list its tools, is not a
+      guest turn and allows questions
+      (`server/drivers/claude-unusable-tools.ts:86-91`). The caller is
+      `server/drivers/claude.ts:715`.
+   2. Then it reads the deny lists of these files
+      (`settingsDenyFiles`, `claude-unusable-tools.ts:67-84`):
+      - `.claude/settings.json` and `.claude/settings.local.json` of the
+        launch folder and of each folder above it (`:69-72`).
+      - `settings.json` in `CLAUDE_CONFIG_DIR` of the turn environment,
+        else in `.claude` of `HOME` or `USERPROFILE` (`:73-74`).
+      - Each managed policy file and each `.json` file in its
+        `managed-settings.d` folder (`:75-82`).
+   3. A rule that can deny the tool `mcp__ogb__ask_user` keeps
+      `AskUserQuestion` (`:41-48`, `:89`). A file that exists but cannot
+      be read or parsed counts as "deny all" (`denyList`, `:53-63`).
+   4. The code only reads these files. It does not write them.
+2. **The Claude environment always turns off the session names of Claude
+   Code** (`03a0dc19fc`, v0.1.200, note of the context reader).
+   `claudeEnvironment` calls `withoutSessionNaming`
+   (`server/drivers/claude.ts:126`). This sets
+   `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
+   (`server/drivers/claude-session-naming.ts:3-5`). A value that the
+   person set is replaced. The comment says that Claude Code 2.1.337
+   names each SDK session with a side call to the model (`:1-2`).
+3. **A background call gets a one-line system prompt** (`03a0dc19fc`).
+   `BACKGROUND_SYSTEM_PROMPT` is "You complete one text task for an app.
+   Follow the request exactly and reply with only what it asks for."
+   (`server/drivers/claude-background.ts:11`). `backgroundCallOptions`
+   sets it as `systemPrompt` (`:26`). The caller is `claude.ts:1654`.
+   The commit message says that the identity block of Claude Code stays
+   in front. This is not verified.
+4. **The bundled skills of Claude Code are listed by name only**
+   (`03a0dc19fc`). In an isolated turn the settings get `skillOverrides`
+   from `CLAUDE_BUNDLED_SKILL_LISTING` (`claude.ts:837`). The table sets
+   12 skills to `"name-only"` and `workflow-authoring` to `"off"`
+   (`server/drivers/claude-bundled-skills.ts:9-23`). A turn that inherits
+   the person's setup does not get this setting.
 
 ## 2. Files read completely
 
@@ -3353,6 +3700,36 @@ Read in ranges at `551b3a887f`:
   and `server/drivers/claude-prestart.test.ts`, and
   `server/routes/instances.test.ts:560-590`.
 
+### Group `engines` (batch 26)
+
+Read at `3597bf62b6` for the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". The backend diffs of `c449571814` (read completely),
+`c241ac559c`, `0b5415795b` and the `pi-models.ts` part of `ccc00ac386`
+were read.
+
+Read completely: `server/drivers/openai-compat.ts` (503),
+`server/drivers/local-server-queue.ts` (45),
+`server/drivers/acp/qoder.ts` (107), `server/drivers/pi-models.ts` (197),
+`server/bot-box/sign-in-masks.ts` (70).
+
+Read in ranges at `3597bf62b6`:
+
+- `server/drivers/openai-chat.ts`: 101-136, 215-260, and the lines that
+  read `localModel`. `server/agents-bridge-switch.ts`: 38-48.
+  `server/drivers/openai-compat-idle.test.ts`: 110-126.
+- `server/drivers/acp/hermes.ts`: 415-498. `server/drivers/acp/core.ts`:
+  278-285, 335-360, 520-530, 1225-1232, 1415-1422.
+  `server/turn-route.ts`: 90-100, 137-145. `server/contracts.ts`: 290-300.
+- `server/bot-box/env.ts`: 40-110. `server/credential-env.ts`: 50-115.
+  `server/engine-homes/layout.ts`: 40-90. `server/instance-fleets.ts`:
+  40-88. `server/engine-versions.ts`: 1-50.
+  `server/runtime/capabilities.ts`: 30-68.
+- `server/drivers/pi.ts`: 100-125, 165-185, 630-700.
+  `server/drivers/pi-launch.ts`: 70-100.
+- `server/drivers/codex-config-provider.ts`: 1-4, 104-106, 164-181.
+  `server/system-prompt.ts`: the line of `BASH_MAX_TIMEOUT_MS`.
+- The cites of item 6, at both commits.
+
 ## 3. How it works
 
 ### 3.1 The engine list
@@ -3718,7 +4095,7 @@ The probe cache keeps `--version` and `--help` answers on disk, for the desktop 
 
 #### Pinned engine versions
 
-1. `ENGINE_VERSIONS` gives a pin for each of 15 driver kinds: `target`, `minimum`, optional `acp` arguments and optional `formerNpm` (`server/engine-versions.ts:13-41`). For example, `claudeAgent` has `target: "latest"` and `minimum: "2.1.267"`. `codex` has `0.167.0` and `0.146.0`. (changed in v0.1.194: 14 `target` entries, `server/engine-versions.ts:24-38`; the pins of `minimax` and `cursorAgent` are removed.)
+1. `ENGINE_VERSIONS` gives a pin for each of 15 driver kinds: `target`, `minimum`, optional `acp` arguments and optional `formerNpm` (`server/engine-versions.ts:13-41`). For example, `claudeAgent` has `target: "latest"` and `minimum: "2.1.267"`. `codex` has `0.167.0` and `0.146.0`. (changed in v0.1.194: 14 `target` entries, `server/engine-versions.ts:24-38`; the pins of `minimax` and `cursorAgent` are removed.) (At `3597bf62b6`: 15 entries, `server/engine-versions.ts:24-40`. Commit `c241ac559c` adds `qoderAgent` with 1.1.107, `:33`. See the section "Changes up to `3597bf62b6`", item 2.)
 2. `pinnedNpmVersion(driverKind)` gives the target, or undefined for "latest" (`server/engine-versions.ts:44-47`). The registry gives it to the npm install (`server/harness/registry.ts:492`).
 3. The comment says each version was installed and answered `--version` on 2026-11-07 (`server/engine-versions.ts:3-5`). So Settings installs a tested version, not a newer one.
 
@@ -3960,7 +4337,7 @@ There are three kinds of named account in this theme:
 2. The route accepts JSON only. Another content type gives 415. Malformed JSON gives 400 (`server/claude-account-api.test.ts:428-457`).
 3. The route checks the body with `createClaudeAccountSchema`. The schema is strict. `displayName` is trimmed, 1 to 80 characters, with no control characters. `configDir` is trimmed, at most 4096 characters, with no control characters (`server/claude-accounts.ts:13-15`). An extra key, for example `environment`, gives 400 (`server/claude-accounts.test.ts:14-27`).
 4. Only one settings change runs at a time. A second change gets 409 "provider settings are already being updated" at once. It does not wait (`server/routes/instances.ts:171-188`, `server/routes/instances.ts:565-571`).
-5. A paired client token gets 403. Only the owner (the "admin" scope) can create, change or delete an account (`server/request-auth.ts:535-542`, `server/claude-account-api.test.ts:449-455`).
+5. A paired client token gets 403. Only the owner (the "admin" scope) can create, change or delete an account (`server/request-auth.ts:535-542`, `server/claude-account-api.test.ts:449-455`). (At `3597bf62b6`, commit `372ee8c9fb` lets a phone that is paired to the owner's computer add, rename, hide and remove accounts, by its commit message. Not read here. See the section "Changes up to `3597bf62b6`", item 6.)
 6. `newClaudeAccount(cfg, body)` builds the new map from `persistableInstanceConfigs(cfg)`. It does not write (`server/claude-accounts.ts:71-89`).
    - The id is `claude-<uuid>` (`server/claude-accounts.ts:73`).
    - The entry copies the `cli` of the first `claudeAgent` entry. It does not copy that entry's environment or sign-in (`server/claude-accounts.ts:74-76`). So the token of the default entry never reaches the new account (`server/claude-accounts.test.ts:14-27`).
@@ -4730,6 +5107,7 @@ An ACP engine is an engine that the server drives through the Agent Client Proto
 | Kimi | a token file in `credentials/` that parses and has tokens that are not empty | signed out | `server/drivers/acp/kimi.ts:29-50` |
 | Cline | a key in `CLINE_API_KEY`, else the OAuth entry of `providers.json` | signed out | `server/drivers/acp/cline.ts:138-141` |
 | DeepSeek | `DEEPSEEK_API_KEY`, else the credentials file, else `.env` | signed out (no key) | `server/drivers/acp/deepseek.ts:121-128` |
+| Qoder (at `3597bf62b6`) | `QODER_PERSONAL_ACCESS_TOKEN`, else the file `<config dir>/.auth/user` exists. The file is not opened | signed out (no file). An expired file counts as signed in | `server/drivers/acp/qoder.ts:37-39` |
 | Codex (start of a sign-in) | `codex login status` | `unknown`, and the start fails with "could not confirm the existing sign-in" | `server/drivers/codex-device-auth.ts:34-41` |
 
 So a brief failure has opposite results. Grok and Copilot "fail open": they keep "signed in", and the turn shows the real error. Cursor, Kimi, Cline and DeepSeek "fail closed": they show "signed out", and the person sees a sign-in request that is not necessary. Codex refuses to start a sign-in. The Grok rule has one more effect: if a new Grok version changes its words, the answer is always `unknown`, and Grok never reports "signed out" again (`server/drivers/acp/grok-sign-in.ts:36-62`). (changed in v0.1.194: the engines of `grok.ts` and `cursor.ts` are removed. Copilot fails open; Kimi, Cline and DeepSeek fail closed, not checked again. Back in v0.1.196 for `grok.ts`: at `68e42e6e61` the subscription CLI engine fails open again. A probe that times out gives `unknown`, and only `signed-out` counts as signed out, `server/drivers/acp/grok-sign-in.ts:21`, `:56-61`.)
@@ -6063,7 +6441,7 @@ Test states are `"testing" | "passed" | "failed" | "untestable"`. A test reason 
 
 `SelectableInstance` is `{instanceId, driverKind, snapshot, models, capabilities?{effortLevels, modelVariants}, access?, enabled?}` (`server/default-model-selection.ts:5-13`). The selection context has `company(instanceId)`, `refusal(instance)` and `answered(instance)` (`server/default-model-selection.ts:15-20`). `answered` is true, false or undefined (`server/tested-ai.ts:146-151`).
 
-Update (v0.1.190): `OpenAICompatConfig` is `{tools?, url, apiKeyEnv, catalog? "openai"|"lmstudio"|"ollama", key?, model?, provider?, managedModels?, reasoningEfforts?, replyWaitMinutes? 1-60, customHeaders?, local?}` (`server/drivers/openai-compat.ts:101-121`, at `54a74441f`). `customHeaders` is the config of custom request headers. `local` marks a server behind a tunnel, a VPN name or a proxy as a local model server. The default `url` is `https://openrouter.ai/api/v1` and the default `apiKeyEnv` is `OPENAI_COMPAT_API_KEY` (`server/drivers/openai-compat.ts:57`, `server/drivers/openai-compat.ts:172-176`).
+Update (v0.1.190): `OpenAICompatConfig` is `{tools?, url, apiKeyEnv, catalog? "openai"|"lmstudio"|"ollama", key?, model?, provider?, managedModels?, reasoningEfforts?, replyWaitMinutes? 1-60, customHeaders?, local?}` (`server/drivers/openai-compat.ts:101-121`, at `54a74441f`). `customHeaders` is the config of custom request headers. `local` marks a server behind a tunnel, a VPN name or a proxy as a local model server. (At `3597bf62b6` the type is `server/drivers/openai-compat.ts:106-130`, with `local?` at `:123-125` and `localConcurrency?` at `:126-129`. `local` is now also the only way to mark a server that has a public name. See the section "Changes up to `3597bf62b6`", item 1.) The default `url` is `https://openrouter.ai/api/v1` and the default `apiKeyEnv` is `OPENAI_COMPAT_API_KEY` (`server/drivers/openai-compat.ts:57`, `server/drivers/openai-compat.ts:172-176`).
 
 The preset type `ProviderPreset` (not used at run time, see 3.15) is `{id, catalogId?, label, recommended?, api, npm?, env?, doc?, anthropic?{baseUrl, auth?, doc?}, codex?, keyCheck?, publicModels?, chat?, checkedAt}` (`server/model-catalog/presets.ts:24-45`).
 
@@ -7122,7 +7500,7 @@ The registry tests use fake drivers, fake timers and a temporary status file. (`
 | `server/routes/instances.test.ts` | A real HTTP server with a real registry and a fake driver (21-80). Sign-in routes cause a new probe only when something changed (83-109). A paired phone gets 403 for a browser sign-in (114-147). Each phone has its own sign-in owner: 409 on start, 404 on cancel of the computer's flow (150-164). `?fresh=1` reads every engine again (166-175). `/api/health/engines` counts and names none (177-191). `check` goes through `checkInstance` (193-200). `install` with `{useCli}` (202-258). Hiding gives 409 while in use (365-389). Body caps give 413 (421-441). |
 | `server/engine-status-reads.e2e.test.ts` | A slow (9 s) or once-empty `--version` still gives `available` and signed in to three concurrent list reads, with one or two version runs (70-95). At a later start, `--version`, `--help` and `auth` run once each (97-116). A sign-out, a model refresh, a saved key and a Claude update cause a new probe. Else the last read is reused (118-160). Hide and show do not probe (162-184). DELETE of `claudeApi` disposes its engine (186-191). Update (`741b0e8684`, complete read): the test asserts only that `claudeApi` leaves the list, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/engine-status-seed.e2e.test.ts` | A saved seed shows its version and `update` before the probe ends. The probed version shows within 15 s after the probe is released (36-62). |
-| `server/host/engine-hints.test.ts` | Each reason why an engine cannot run gets one line of text for the bots, and every built-in driver gets a non-empty text for every case (10-128). No line about engines is in the bot persona (132-135). A fresh install names every engine in at most 7 groups and under 1,000 bytes (137-172). |
+| `server/host/engine-hints.test.ts` | Each reason why an engine cannot run gets one line of text for the bots, and every built-in driver gets a non-empty text for every case (10-128). No line about engines is in the bot persona (132-135). A fresh install names every engine in at most 7 groups and under 1,000 bytes (137-172). Update (`3597bf62b6`): both checks now cover Qoder, because they loop over `BUILT_IN_DRIVERS` and `DEFAULT_FLEET` (`server/host/engine-hints.test.ts:116`, `:139`). The test was not run. See the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2 |
 | `src/App.engine-status.test.ts` | A saved conversation stays while its engine is unavailable (21-45). With no conversation and every engine unavailable, the setup page shows "Check again" (47-63). A `busy` failure of an engine that worked does not show the setup page again. A "CLI not found" answer shows it (65-85). |
 
 #### doctor and headless commands
@@ -7257,14 +7635,14 @@ The onboarding verification doc names three of these as the check for "Providers
 
 ### 6.5 Tests of the client UI for engines and accounts
 
-The tests render the components with a mocked store or a small model of the server. No test uses a real provider sign-in or a real home folder. A manual preview script uses sample engines and rejects every install, sign-in, path and account request with HTTP 400 "Preview only: no real account or installation is changed." (`scripts/verify-engines-ui.ts:124-126`).
+The tests render the components with a mocked store or a small model of the server. No test uses a real provider sign-in or a real home folder. A manual preview script uses sample engines and rejects every install, sign-in, path and account request with HTTP 400 "Preview only: no real account or installation is changed." (`scripts/verify-engines-ui.ts:124-126`). Update (`3597bf62b6`): the sample engines include Qoder (`scripts/verify-engines-ui.ts:40`, commit `c241ac559c`).
 
 #### 6.5.1 The AI page of the settings
 
 | Test file | What behaviour it guarantees |
 |---|---|
 | `src/components/EnginesSettings.test.ts` | ChatGPT accounts: a signed-out account shows `data-account-state="signedOut"`, "Not signed in" and one "Sign in" (34-41). A signed-in account shows its e-mail, or "Signed in" (43-49). An API-key login shows "Uses an API key" and no sign-out (51-59). `accountActions` for the built-in and added ChatGPT accounts (61-72). The workspace note shows only with a browser account (94-100). Grok uses its own device-code sign-in, never the ChatGPT card (104-132). One Add button per provider, none on a read-only or custom card, none when `authenticationUnavailableReason` is set (135-170). Antigravity e-mail, Remove only for `antigravity-*`, Sign out for every signed-in account (195-239). Company providers have no Set CLI, Sign out, Update or Add (241-257). "Install Kimi here" turns into "Update Kimi here" (259-276). A server warning shows as `data-engine-warning-notice` (278-297). API-key engines: the inline key row, then the masked key `••••••••a1b2` (318-352). Claude accounts on one card, "2 accounts · 1 signed in", "Sign-in not confirmed yet" for an absent value, and a Sign in button for both signed out and unknown (403-465). Simple mode order and the "More providers" count (467-501). |
-| `src/components/EnginesSettings.hidden-providers.dom.test.ts` | Hide sends `PATCH {hidden: true}`. The provider moves to "More providers → Hidden" with "Hidden from every model list". Unhide brings it back. Neither way needs a full refresh (93-119). A refused Unhide keeps the provider hidden and shows the server message (131-140). A CLI sign-out shows the CLI line in the dialog, sends `POST .../auth/sign-out` and keeps the provider listed (161-206). No Sign out for an API-key engine (224-231). Every built-in driver stays reachable in each state: CLI missing, connected, signed out, sign-in unknown, hidden (234-271). Hide is disabled while a bot uses the account as model or as backup (319-333). |
+| `src/components/EnginesSettings.hidden-providers.dom.test.ts` | Hide sends `PATCH {hidden: true}`. The provider moves to "More providers → Hidden" with "Hidden from every model list". Unhide brings it back. Neither way needs a full refresh (93-119). A refused Unhide keeps the provider hidden and shows the server message (131-140). A CLI sign-out shows the CLI line in the dialog, sends `POST .../auth/sign-out` and keeps the provider listed (161-206). No Sign out for an API-key engine (224-231). Every built-in driver stays reachable in each state: CLI missing, connected, signed out, sign-in unknown, hidden (234-271). Update (`3597bf62b6`): this check now covers Qoder, because it loops over `BUILT_IN_INSTANCE_DRIVERS` (`:245`; `src/lib/built-in-instances.ts:3`, commit `c241ac559c`). Hide is disabled while a bot uses the account as model or as backup (319-333). |
 | `src/components/EnginesSettings.antigravity.dom.test.ts` | All Antigravity accounts share one card (105-113). Add sends `{ displayName, sourceInstanceId }` and starts the sign-in of the new row at once (122-144). Two accounts can wait on Google at the same time (146-154). Cancel sends `POST .../auth/cancel` and holds the controls until the server answers (156-210). Focus moves into a new panel and back to "Sign in" after Cancel (233-289). An account with `authenticated` absent has `data-account-state="unknown"` and offers Sign in, not Install (382-389). |
 | `src/components/EnginesSettings.antigravity-switch.dom.test.ts` | The "Switch to Google Antigravity CLI" offer shows only for a Classic account (79-100). A failed install puts the old path back and shows the error (119-130). While the server installs, the button reads "Downloading and verifying…" and starts no second install (140-148). |
 | `src/components/EnginesSettings.added-server.dom.test.ts` | An added server is removed only after the confirm dialog, with one `DELETE` (51-61). Remove is disabled while a bot uses the server (63-69). |
@@ -7481,6 +7859,9 @@ up to `e1cc6a290` (v0.1.186)" have the details.
    At `551b3a887f` the CLI checker adds three more tables by driver kind
    (`server/cli-updates.ts:41-54`), see the section
    "Changes up to `551b3a887f` (v0.1.199 and after)", item 1.
+   At `3597bf62b6` the capability `subagents` is
+   `driverKind === "claudeAgent"` (`server/runtime/capabilities.ts:66`,
+   commit `3ae5232968`).
 
    Our `AGENTS.md` forbids such checks. This answers no release problem
    directly. It is the rule of `AGENTS.md`. P507.
@@ -7536,7 +7917,8 @@ up to `e1cc6a290` (v0.1.186)" have the details.
     (`onWorkspaceServer`, `server/credential-env.ts:86-89`). The key has
     no such check. An added OpenAI-compatible server with its own address
     and the default key variable reads the workspace key, and sends it to
-    its own address (`server/drivers/openai-compat.ts:233-241`). Read from
+    its own address (`server/drivers/openai-compat.ts:233-241`; at
+    `3597bf62b6` `:238-246`, with the same behaviour). Read from
     the code, not run. Our settings keep each key with the address of
     its vendor. A driver gets the key only for that address. Another
     address needs its own key. Changelog problem: "A secret or an access
@@ -7604,7 +7986,8 @@ The problems of section 5 that the reference project has here:
   (At `e1cc6a290`, the sign-in of Devin with an API key is in the section
   "Changes up to `e1cc6a290` (v0.1.186)".)
   The engines Pi, OMP, Hermes, Droid, Devin, Kiro and Command Code were not
-  read.
+  read. (At `3597bf62b6` the snapshot of pi and the effort path of Hermes
+  are read, see the section "Changes up to `3597bf62b6`", items 3 and 4.)
 - The fake CLIs `fake-kimi-login-cli.ts`, `fake-cursor-login-cli.ts` and
   `fake-acp-cli.ts`.
 - (Closed at `741b0e8684`: read whole, see the section "Sections 6 and 8 read completely at `741b0e8684`".) `server/config-backup.ts` lines 101-195 (the listing, the keep rule and

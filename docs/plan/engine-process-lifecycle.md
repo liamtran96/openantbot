@@ -29,6 +29,12 @@ the process group. The sections "New proposals from the update to
 `551b3a887f`" and "New facts at `551b3a887f` for proposals that exist"
 list what this changes here.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201), in
+batch 26. This update reads only the owned commits of the process group.
+The sections "New proposals from the update to `3597bf62b6`" and "New
+facts at `3597bf62b6` for proposals that exist" list what this changes
+here.
+
 - **Steps:** 3, 9, 10.
 - **State:** all open. Decide P65, P66 and P67 before step 3 is typed,
   because they change the `interrupt` method of the `Driver` trait.
@@ -693,3 +699,148 @@ from 1, in the order of its table.
   (`server/drivers/claude.ts:460`). A launch before that read differs from
   the next one. A start-time read of a CLI must end before the first
   launch uses its result.
+
+## New proposals from the update to `3597bf62b6`
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here
+is at `3597bf62b6`. The agent numbered the proposals with the prefix
+VE-proc. The main session gives the P-numbers. The problem numbers count
+the rows of section 5 of [`../research/changelog.md`](../research/changelog.md)
+from 1, in the order of its table.
+
+- **P1811 (step 9, `bot-engine`, extends P1215 and P66). A kept
+  engine process whose stop is not confirmed blocks its session.** The
+  driver can stop using a kept process for four reasons: a changed
+  launch, another session, a reset or the idle timer. Then the stop goes
+  through the one stop ladder of P67. It returns the `TreeStop` of P66. On `NotConfirmed`, the process
+  stays in the list of leaving processes of its thread (P1215), with its
+  private folder. The next turn of that thread gets the typed refusal
+  `SessionHeldElsewhere { holder_is_ours: true }` (P1207), and no second
+  process opens the same session. A later stop attempt runs at each
+  sweep until the tree is gone, and then the private folder goes.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the pi driver closes a kept process
+    and ignores the result of its end (`server/drivers/pi-warm.ts:56-59`).
+    Its entry and its idle timer are already gone (`:46-53`). So:
+    - in `take`, the turn then spawns a new pi process
+      (`pi-warm.ts:102`, `server/drivers/pi.ts:218`). It gets `--session`
+      on the same file when the contract changed, or for a late spare
+      that was opened with a cursor (`server/drivers/pi-launch.ts:110`).
+      The comment says that "two never share the session"
+      (`pi-warm.ts:88`).
+    - after the idle close, nothing calls the end again. The process
+      continues with no owner, and its private folder with the MCP config stays
+      on disk, because only a confirmed end removes it
+      (`server/drivers/pi-process.ts:152-156`).
+    - The turn path handles the same failure: it reports an error and
+      settles when the process exits (`pi.ts:262-267`). The kept path
+      does not.
+    From reading, not run. How often it happens depends on how often
+    `killCliTree` returns false. This came in `ccc00ac386` (v0.1.201).
+    The release problems: 2 "The same work done or delivered two times,
+    or lost" (two processes write one session) and 12 "Memory and the
+    number of processes" (a process with no owner).
+  - Why: P1215 already holds a leaving process until its tree is gone.
+    A kept process is the same case. One rule covers each way that a
+    process leaves its session.
+  - Options:
+    - (a) The leaving list of P1215 for each kept process, as above.
+    - (b) Follow the reference: forget the process and spawn again. Less
+      code, and the gap stays.
+  - Done when: a test with a fake engine that ignores SIGTERM and SIGKILL
+    (a fake stop function that returns `NotConfirmed`) changes the launch
+    of a kept thread. The next turn gets `SessionHeldElsewhere`, and the
+    fake records no second spawn. A second test closes a kept process by
+    its idle timer with the same fake and checks that the sweep tries the
+    stop again and then removes the private folder.
+  - Importance: medium. It matters only when a stop fails, but then it
+    can corrupt a session file.
+  - Source: research "Changes up to `3597bf62b6`", the three cases, 1
+    and 2.
+- **P1812 (step 9, `bot-engine`, with P1626 and P70). The launch
+  contract of a kept process is a typed value, and planning a launch
+  writes no shared file.** The key that decides if a kept process can
+  serve a turn is a struct with one field for each input (the engine
+  copy, the model, the effort, the folder, the tool servers, the
+  standing prompt, the environment). It derives `PartialEq`, and a
+  function gives the names of the fields that differ. The plan of a
+  launch only reads. A file that the engine needs for one model of one
+  conversation goes in the private folder of that launch, or is written
+  when the person changes the engine config, not at each plan.
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:** `planPiLaunch` writes the shared
+    `models.json` of the instance on each plan, also for a prestart, when
+    the turn picks a local host model (`server/drivers/pi-launch.ts:75`,
+    `server/drivers/pi-models.ts:65-137`). The contract of each launch
+    hashes that file (`pi-launch.ts:34-44`, `:96`). So the first pick of
+    a new local model, or a new address of the host, on one conversation
+    changes the contract of every kept process of the instance. Each of
+    them closes at its next turn with "launch contract changed", and the
+    turn starts a cold process. Inferred, not run. The contract is a JSON
+    text, and the field names of a change come from parsing it again
+    (`server/drivers/pi-warm.ts:15-31`). The release problem: 12 "Memory
+    and the number of processes" (needless cold starts), as a judgment
+    call. No release note names it.
+  - Why: a typed key cannot drift from the parse that reads it. A plan
+    that only reads cannot change another conversation's key.
+  - Options:
+    - (a) Typed key and a read-only plan, as above.
+    - (b) Typed key, but the shared model file stays. Then the field of
+      that file must leave the key, and an engine that reads the file
+      once at start may run with an old model list.
+    - (c) Follow the reference.
+  - Done when: a test with a fake engine keeps the processes of two
+    threads of one instance, picks a new local model on the first
+    thread, and checks that the second thread's next turn takes its kept
+    process.
+  - Importance: low. It costs a cold start, not a wrong answer.
+  - Source: research "Changes up to `3597bf62b6`", the three cases, 3.
+
+The commits `4110a54ce2`, `b0b1bb2148` and `42a90fbdc0` change no
+proposal of this file.
+
+## New facts at `3597bf62b6` for proposals that exist
+
+- **P65.** Partly overtaken for pi by v0.1.201. When pi cannot confirm
+  its stop, it still reports an error, and now it settles the turn when
+  the process exits after all (`server/drivers/pi.ts:262-267`). If the
+  process never exits, the thread stays busy, because only the
+  completion deletes it (`:253-254`). The cites `pi.ts:494`, `:507-510`
+  and `:528-546` of P65 are this code. The problem of P65 holds for a
+  process that never exits, and for the Stop route.
+- **P67.** pi has a kept process now, and a stopped turn never keeps it
+  (`pi.ts:249`). The stop sends `abort` and settles at once
+  (`:285-291`). So pi has no graceful wait. The ladders still differ.
+- **P70 and P1765.** Kept pi processes and pi spares join the shared
+  idle-engine list (`server/drivers/pi-warm.ts:72`,
+  `server/drivers/session-idle.ts:178-191`). The policy is "PI"
+  (`OMB_PI_SESSION_IDLE_MS`, `pi-warm.ts:34`). A pi early start opens
+  within 30 s (`pi.ts:52`, `:621`). It is refused for a mount of the
+  browser, this computer, the data, the mail or the device server
+  (`server/drivers/claude-prestart.ts:14`, `pi.ts:614`). So an early
+  start of pi can hold the connected apps and the bot's own servers. The
+  count of P70 must count a pi spare as an engine. `OMB_PI_SESSION_KEEP=0`
+  ends each pi process with its turn (`pi-warm.ts:11`).
+- **P1215.** The kept pi process is a new case of "a process that
+  leaves a session". See P1811.
+- **P1717.** A new pi turn process still opens with no time limit
+  (`openSession`, `pi.ts:168`, `:520`). A Stop during that wait settles
+  the turn at once and ends the new process (`:249-252`, `:285-291`). So
+  a Stop does end this wait. The time limit is still
+  missing.
+- **P1763.** Not changed: `server/engine-prestart-saved.ts` has no
+  commit in the range. The pi prestart takes its launch from the same
+  kept record (`server/engine-prestart.ts:151-160`, `:170`).
+- **P1764.** Not changed: `server/routes/tasks.ts` has no commit in the
+  range. A pi spare carries the approval level in its MCP config, and
+  the contract hashes it (`server/drivers/pi-launch.ts:84`, `:92`). So a
+  turn with another level never takes a pi spare. This guards the pi
+  engine, not the stored conversation.
+- **Old notes checked.** `server/engine-prestart.ts` still reads no
+  `imageModelSelection`. The shape of a conversation is the model of the
+  bot, the approval level, the project and the folder
+  (`server/index.ts:1657`). The bot box still allows
+  `OMB_MCP_CLOCK_DIR` (`server/bot-box/env.ts:32`), and
+  `OMB_MCP_LIST_CACHE` and `OMB_MCP_LIST_WAIT_MS` stay server-only
+  (`server/bot-box/env.test.ts:10-12`).

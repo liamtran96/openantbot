@@ -8,6 +8,11 @@ inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
 - **Reference commit:** five commits.
+  - Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201
+    (v0.1.200 and v0.1.201), in batch 26. The section "Changes up to
+    `3597bf62b6` (v0.1.200 and v0.1.201)" lists the changes, and each line
+    number in it is at `3597bf62b6`. The sections "Changes up to
+    `741b0e8684`" and "Changes up to `551b3a887f`" keep their own commits.
   - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
     section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, and
     each line number in it is at `68e42e6e61`. Only the two commits that
@@ -611,6 +616,7 @@ The changes:
      (section "Changes up to `741b0e8684` (after v0.1.198)", item 1).
    - The question tool `ask_user` is still on the server `ogb`, now an SDK
      MCP server in the same process (`claude-asks.ts:25-26`, `:140-161`).
+     (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 1.) It is at `:146-176` and takes up to four questions.
    - Other fields of a Claude card: the Bash command, `reads`,
      `requiresExplicitApproval` for a Bash call with
      `dangerouslyDisableSandbox`, and `nativeReview`
@@ -651,6 +657,7 @@ The changes:
       null. Only an import keeps the rule of the conversation
       (`direct-apply.ts:23-27`; the call at `server/index.ts:13383`). The
       write applies with its Undo note.
+      (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 3.) The call is now `skillImportApplies` at `index.ts:13391`.
     - The header still says that nothing in such a turn "may reach the
       owner's turns", and now adds "all but the bot's own learned-skill
       writes" (`direct-apply.ts:3-5`). A skill is in the prompt index of
@@ -828,6 +835,7 @@ It does not repeat the vault section above. Each line number in it is at
    an outside event and each thread that an outside-driven thread handed
    work to (`:155-166`). So the rule of item 11 of the update to
    `26a102f16` does not change. Only the write count changes.
+   (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 5.) The mark, `settle` and `settleRuns` are gone.
 3. **The skill card checks what the person saw.** An answer to a skill
    card must send `reviewedSha256`. If it is not the hash of the skill on
    the card, the server answers 409 "reviewedSha256 must match the skill
@@ -1050,6 +1058,286 @@ routine run that reads it.
   engine can now complete the run, partly done (item 1).
 - "Changes up to `741b0e8684`", item 3: `server/routines.ts:1276-1285` is
   now `:1272-1281` (item 2).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section lists the changes of the range `551b3a887f..3597bf62b6` for
+this file. The tags v0.1.200 (`a475ee0999`) and v0.1.201 (`3597bf62b6`)
+are in the range. Each line number in this section is at `3597bf62b6`.
+The worktree read commit `55e166825a` completely, with its tests. It read
+the server parts of `33b48293fd`, `abb4627265`, `fc917b752e`,
+`8f23bf6eab`, `01b5742ee3`, `7d819b013f` and `36f5e324bc` for the card
+facts. Nobody read `src/`, `electron/` or the locales.
+
+In short: the question tool `ask_user` of Claude takes up to four
+questions on one card. Several learned-skill writes can wait on one batch
+card, with a decision for each skill. A skill that a bot imports from an
+MCP server waits on a card at each level, Full access included. A routine
+change that adds a script, or changes its code or its args, waits on its
+card below Full. The outside lineage no longer marks a conversation for
+good.
+
+1. **`ask_user` takes up to four questions on one card** (commit
+   `55e166825a`, #9071, v0.1.200).
+   - Before: `ask_user` had one required `question`, and optional
+     `choices` and `multiSelect`. It made at most one question, and only
+     for `multiSelect` (`multiSelectQuestion`,
+     `server/drivers/claude-asks.ts:130-133`, no change).
+   - Now `question` is optional. A new field `questions` takes 1 to 4 rows
+     in the shape of Claude Code's AskUserQuestion: `question`, `header`,
+     `options` (a string or `{label, description}`) and `multiSelect`
+     (`claude-asks.ts:151-156`). `MAX_ASK_USER_QUESTIONS` is 4 (`:139`).
+     The zod `.max(4)` refuses a fifth row before the handler runs. How
+     the SDK tells the model about that refusal was not checked.
+   - The flow of one call:
+     1. With no open asks (no turn), the tool gives an error and tells the
+        model to ask in its reply (`:159-160`). No change.
+     2. `askUserQuestions` gives the parsed rows of `questions`, else the
+        one multi-select question, else null (`:141-144`). It cuts the
+        rows to 4. The shared parser keeps at most 6 questions and 12
+        options (`packages/phone-protocol/src/ask-question.ts:13-14`,
+        `:122-132`), so the limit of 4 is the limit of the tool only.
+     3. The card text is `question`, else the text of the first row. With
+        neither, the tool gives the error "ask_user needs question, or
+        questions with question text in each." and opens no card
+        (`claude-asks.ts:162-163`).
+     4. One card opens with `question`, `choices` and the parsed rows
+        (`:165`). The driver reads the rows of `ask_user` as a question set
+        (`askQuestions`, `server/drivers/claude.ts:274-276`) and puts them
+        on the card event (`:970`, `:987-988`). The subtitle is the first
+        question and "(+N more questions)"
+        (`ask-question.ts:145-149`).
+     5. The answer: only an answer with the source "user" is split by
+        question (`claude-asks.ts:167`). With one row, the tool gives the
+        answer of that row (`:169-170`). With two or more rows, it gives
+        one line for each row, "<question>: <answer>", and "(no answer)"
+        for a row with no answer (`:171`). An answer of the system ("the
+        turn is ending") goes back as it is (`:166`).
+     6. A deny gives `isError` (`:173`). No change.
+   - The question card still has no timer, and the end of a turn still
+     drains it (`:62`, `:69-71`). The lines `:1-128` of `claude-asks.ts`
+     do not change.
+   - Tests (moved by `181d94661c` into a new file):
+     `server/drivers/claude-turns.test.ts:701` (two questions, the answer
+     "Which day?: Friday\nWhich rooms?: A, B") and `:717` (the shape of
+     AskUserQuestion, headers and descriptions kept).
+   - A risk (derived, not run): with two or more rows,
+     `questionAnswersByQuestion` reads only blocks "Q: …\nA: …" or the JSON
+     form. A message with no block answers only a lone question
+     (`ask-question.ts:398-403`). So a plain-text answer to a card with
+     two or more rows gives "(no answer)" on each line, and the words of
+     the person do not reach the model. Two rows with the same text get no
+     answer either (`:367-370`). The window sends the block form
+     (`formatQuestionAnswers`, `:239-256`), as the tests do. The worktree
+     found no server path that sends plain text to such a card. See
+     P1793 in the plan file.
+   - The tool list changes too. A bot turn in which `ask_user` is allowed
+     leaves out Claude's own AskUserQuestion, unless a deny rule could
+     cover `ask_user` (`server/drivers/claude-unusable-tools.ts:86-91`,
+     the call at `server/drivers/claude.ts:715`). For the cards this
+     means: in such a turn, a question card of Claude comes from
+     `ask_user`. The path of AskUserQuestion (`claude-asks.ts:99-114`) does
+     not change. The tools reader owns the facts of the tool list.
+   - Changelog section 5: "The size of the tool list of one turn" (the
+     commit message gives 4.6 KB less on each model call). "The person's
+     own engine config reaches the bots": to decide, the server now reads
+     the deny lists of the person's own Claude settings, the project
+     settings of each folder above the launch folder and the managed
+     policy (`claude-unusable-tools.ts:53-84`). It reads them only. It
+     passes nothing of them to the bot.
+
+2. **Several learned-skill writes wait on one batch card** (commit
+   `33b48293fd`, #8590, v0.1.200).
+   - `skill_manage` gets the action `batch`: 2 to 20 skills, each a
+     create, an update or an import (`server/skill-batch.ts:61-63`,
+     `:69`). A batch cannot go with `all_bots` or teammates (`:57-58`). An
+     update of a shared library skill must go alone (`:74`). An update
+     whose skill changed since the batch read it is refused with 409
+     (`:86-90`). A skill from an MCP server cannot be in a batch
+     (`server/skill-request-card.ts:120`).
+   - The flow:
+     1. The route stages each skill. A failure releases the stages
+        already written (`skill-batch.ts:77-108`).
+     2. With no direct apply, one card shows all the skills. Its options
+        are "Apply" and "Deny", its tool is `stage_skill` and it has the
+        new field `skillBatch` (`server/host/skill-batch-host.ts:112-128`,
+        the type, `packages/phone-protocol/src/skill-request.ts:74-95`,
+        the wire field, `packages/phone-protocol/src/wire.ts:679`).
+     3. With a direct apply, each skill applies in turn. When the thread
+        stops applying directly, that skill and each skill after it go on
+        one card (`skill-batch.ts:124-134`, `:153-184`). So a batch can be
+        part applied and part on a card.
+     4. The answer carries `skillDecisions` (allow or deny for each staged
+        id) and `reviewedSha256ByStage`
+        (`server/routes/bot-messages.ts:754-755`, `:810-811`). Each
+        approved skill must match its reviewed hash
+        (`skill-batch.ts:224-235`). A plain answer ("answer") is refused
+        (`skill-batch-host.ts:144`).
+     5. Each decision is saved on the card before the first write
+        (`skill-batch.ts:268-274`). After a restart, the authorized items
+        continue and the person is not asked again (`:239-250`,
+        `skill-batch-host.ts:51-69`).
+     6. The parked turn gets one summary: "Skill batch <id>: N applied, N
+        rejected, N failed, N pending." and one line for each skill
+        (`skill-batch.ts:192-207`).
+   - The batch card is a "review" card for the window and the phone
+     (`packages/phone-protocol/src/live-approval.ts:21`). It is not a
+     persistent question card (`ask-question.ts:55`, `:62`). Only someone
+     who may edit the bot can answer it
+     (`server/host/bot-access-gate.ts:93`, `:99`). Its text is redacted as
+     the single skill card is (`server/message-redaction.ts:103`,
+     `skill-request-card.ts:168-173`).
+   - What closes it:
+     - A Stop closes it and releases its pending stages, so the same names
+       are free again (`server/index.ts:2026`,
+       `skill-batch-host.ts:183-206`).
+     - `closeOpenApprovals` closes it and releases its stages too, unless
+       the caller sets `keepSkillBatches` (`index.ts:4857`, `:4863`,
+       `:4868`). Only two callers set it: the change of a company
+       connection and the end of a room speaker (`index.ts:11686`,
+       `:11709`, through `:11678` and `:2249`). The emergency downgrade,
+       an engine reload, a routine interrupt and a held room member close
+       it (`:8571`, `:8590`, `:8602`, `:8697`, `:11784`, `:11802`,
+       `:4258`). A single skill card stays open in all of these
+       (`:4863`).
+   - A parked turn now also waits on a single skill card of a create or an
+     update, for this bot only (`server/host/resumable-cards.ts:8-10`).
+     When the person answers it, the turn gets "Skill "<name>" was approved
+     and applied. Continue the original request without repeating this
+     write…" (`skill-batch-host.ts:70-77`). A Stop closes such a card
+     (`closedByStop`, `resumable-cards.ts:16-19`).
+   - Changelog section 5: "The same work done or delivered two times, or
+     lost" (the decisions are saved before the writes) and "State lost at
+     a restart or a crash" (a restart continues the batch). "The approval
+     model changed": one card can now hold up to 20 decisions.
+
+3. **A skill from an MCP server waits on a card at each level** (commit
+   `abb4627265`, #8422, v0.1.201).
+   - `skill_manage import` takes the source `mcp:<server>:<skill uri>`
+     from a remote MCP server of the bot that declares the Skills
+     extension (commit message, and `skill-request-card.ts:118-120`).
+   - The new function `skillImportApplies` gives null for such an import,
+     so the card always waits, at Full access too
+     (`server/direct-apply.ts:30-34`). Each other skill write keeps
+     `ownSkillWriteApplies` (`:26-28`). The header says so
+     (`direct-apply.ts:5-6`).
+   - The route calls `skillImportApplies` at `server/index.ts:13391`. The
+     call of `ownSkillWriteApplies` is no longer in `index.ts`.
+   - Changelog section 5: "The approval model changed" (a new exception
+     to "a change applies at once at every level"). "A secret or an access
+     right in the wrong place": the reason in the code is that "the server
+     wrote it, and nothing else vouches for it" (`direct-apply.ts:30-31`).
+
+4. **A routine that brings a script waits on its card below Full**
+   (commits `8f23bf6eab`, `01b5742ee3` and `7d819b013f`, v0.1.201).
+   - A routine can now carry a script that runs on each tick with no AI
+     (commit message of `8f23bf6eab`). The trigger tool takes `script`,
+     `script_args` and `clear_script`.
+   - A submitted change still applies at once, except one case: the
+     change adds a script, or changes its code or its args, and the
+     conversation is not at Full access
+     (`server/routine-requests.ts:985-988`). Then the card waits for
+     "Confirm" or "Cancel" (`:977`).
+   - `scriptNeedsApproval` compares a hash of the code and the args
+     (`scriptApproval`, `server/routine-request-script.ts:29-33`,
+     `:52-59`). `01b5742ee3` added the args: "args can name the command,
+     the address or the tool it runs" (`:29-30`). A removal of a script
+     applies at once (`:52-53`).
+   - The card shows what the script uses and its whole code
+     (`routine-request-script.ts:81-96`). Confirming applies the code that
+     the card shows (`:1-3`).
+   - A change that sends the saved script again with the same code and
+     args drops the script, so the pending cards of the routine stay as
+     they are. A change with nothing else is refused: "Nothing changed: …"
+     (`withoutSavedScript`, `routine-request-script.ts:41-50`, commit
+     `7d819b013f`).
+   - A script cannot open a card. The run of a script has its own thread
+     that nobody reads (`server/routine-script-thread.ts:1-10`). The
+     outbound hold refuses a send from that thread with
+     `SCRIPT_CANNOT_ASK` (`server/outbound-hold.ts:56-57`, commit
+     `36f5e324bc`).
+   - Changelog section 5: "The approval model changed". The automations
+     reader owns the facts of the script runs.
+
+5. **The outside lineage no longer marks a conversation** (commit
+   `fc917b752e`, #9223, v0.1.201).
+   - Before: `mark` set `outside` on the record of a thread for good, and
+     `settle` and `settleRuns` marked the threads at each start, in one
+     save. The removed comment said: "a person's line in such a
+     conversation runs confined too: its engine reads those words as
+     context, whoever typed last."
+   - Now `mark`, `carry`, `settle`, `settleRuns`, `outsideDrivenThread`
+     and `personLineConfined` are gone. The new header:
+     "The conversation keeps no mark: a person's own line there runs at
+     their own level, whatever the event left in it"
+     (`server/host/outside-lineage.ts:1-6`).
+   - For the owner card this means: on a Team Cloud only the turn that an
+     outside event starts, and the work that it hands on, is confined
+     (`:91`, `:100-103`). On a Cloud that only its owner has used, only
+     a routine that a Bot API key wrote is confined (`:92`). So fewer
+     turns run at Ask, and fewer changes wait for the owner
+     (`appliesDirectly`, `server/index.ts:3047-3049`).
+   - The level facts are in
+     [`approval-levels.md`](approval-levels.md), the section with the same
+     name, item 2.
+   - Changelog section 5: "The approval model changed", and "A secret or
+     an access right in the wrong place" (the words of a webhook stay in
+     the conversation, and the next turn of a person runs at the person's
+     level).
+
+6. **Commits that only move lines of cited files.** No card rule changes.
+   - `server/routines.ts` (`36f5e324bc`, `01b5742ee3`): the routine wait
+     lines `:1272-1281` are now `:1269-1278`. `:1274-1278` is
+     `:1271-1275`. `:1290` is `:1287`. `:1292-1294` is `:1289-1291`.
+   - `packages/phone-protocol/src/runtime-events.ts` (`3ae5232968`):
+     `:215-218` is now `:236-239`.
+   - `server/drivers/openai-chat.ts`, `server/drivers/chat-tool-approval.ts`,
+     `server/routine-recovery.ts` and `server/routine-waits.ts` have no
+     commit in the range.
+   - `server/drivers/claude.ts` (`3ae5232968`, `c699f80144`,
+     `03a0dc19fc`, `55e166825a`): `:676-680`, `:814-815`, `:960-1003`,
+     `:979-986` and `:1014` do not move. `pause` at `:1107` is now
+     `:1113`, and at `:1568` it is now `:1567`. `respondToRequest`
+     `:1726-1733` is now `:1725-1733`.
+   - `server/skill-request-card.ts` (`33b48293fd`, `abb4627265`): the
+     subtitle "Adds one line to the prompt index" (`:29` at `551b3a887f`,
+     `:30` at `26a102f16`) is now `:45`. `skillCardCopy` starts at `:27`.
+     `scrubbedSkillRequest` is at `:147`.
+   - `server/index.ts`: the owner check `appliesDirectly` (`:3037` at
+     `551b3a887f`) is now `:3048`.
+   - `server/command-allowlist.ts` (`3e5879251c`): the refusal of "remember
+     this command" moves from `index.ts` into `rememberCommandRefusal`
+     (`command-allowlist.ts:155-159`), called at `index.ts:4726`. The text
+     does not change.
+
+**Corrections of older lines.** Each correction points to an item above.
+
+- Section "Changes up to `26a102f16`", item 11, and section 8.1, item 14:
+  the call of `ownSkillWriteApplies` at `server/index.ts:13383`
+  (`:13382` at `68e42e6e61`, `:13435` at `551b3a887f`) is now the call
+  of `skillImportApplies` at `:13391`. An import from an MCP server waits
+  at each level (item 3). The subtitle line `skill-request-card.ts:30`
+  is now `:45` (item 6).
+- Section "Changes up to `68e42e6e61` (v0.1.198), batch 23", item 2: wrong
+  at `3597bf62b6`. `settle`, `settleRuns` and `batchSaves` are gone, with
+  the mark (item 5).
+- Section 3.11, the row "Owner approval on a Cloud":
+  `outside-lineage.ts:66-128` and `index.ts:3037-3039` are older lines.
+  The rule changed (item 5). `appliesDirectly` is at `index.ts:3047-3049`.
+- Section 3.4, the row "Stop": `closeOpenApprovals` still skips a single
+  skill card, but it closes a skill batch card and releases its stages,
+  unless `keepSkillBatches` is set (item 2).
+- Section 3.5, item 1: the resumable cards now also include a single
+  skill card of a create or an update, and a skill batch card (item 2).
+- Section 3.6, "Routines, webhooks and app triggers never wait on a
+  card", and section 2.2, check 20: wrong at `3597bf62b6` for a routine
+  change that adds a script or changes its code or args below Full
+  (item 4).
+- Section "Changes up to `26a102f16`", item 8, the cite of `ask_user`
+  (`claude-asks.ts:25-26`, `:140-161`): the server is now at `:146-176`,
+  and the tool takes up to four questions (item 1).
+- Section "Changes up to `551b3a887f`", items 1 and 2: the lines of
+  `server/routines.ts` and of `runtime-events.ts` moved (item 6).
 
 ## 2. Files read completely
 
@@ -1298,7 +1586,7 @@ with the code.
 20. A submitted routine always applies (`server/routine-requests.ts:1008-1010`,
     `:1022-1025`), and the test of another bot's routine at Ask
     (`server/routine-requests.test.ts:1973-1988`). The docs line is
-    `approvals-and-inspector.mdx:21`.
+    `approvals-and-inspector.mdx:21`. (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 4. A change that adds a script waits below Full.)
 21. The `provided`, `resume` and `dismiss` routes of a secret card do not
     call `threadVisible` or the answer refusal (`server/routes/secret-cards.ts:114-163`).
     The `saved` and `use` routes do (`:60-62`). `resume` and `dismiss` are
@@ -1454,7 +1742,7 @@ steps with their own wire.
 |---|---|---|
 | No answer in 15 minutes | The driver denies with source `timeout`. The card gets `expired: true, dismissed: true`. The model reads "<app>: nobody answered this permission request in time. Skip this action and finish what you can without it." | `claude.ts:344-345`, `:511`; `codex.ts:838`; `acp/core.ts:673-676`; `index.ts:6603-6604` |
 | The turn ends | The driver drains each open ask with source `system`. A persistent question stays open | `claude.ts:564-569`, `:1350`; `codex.ts:671`; `acp/core.ts:508`; `ask-question.ts:63-65` |
-| Stop | `closeOpenApprovals` sets each open card (not a routine, skill, inbox or persistent question card) to `answered: "unavailable", dismissed: true`. `stopCards` sets secret, connector and sign-in cards to `stopped` | `index.ts:4867-4881`, `:2013-2025`; `server/host/resumable-cards.ts:12-15` |
+| Stop | `closeOpenApprovals` sets each open card (not a routine, skill, inbox or persistent question card) to `answered: "unavailable", dismissed: true`. `stopCards` sets secret, connector and sign-in cards to `stopped` (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.) A skill batch card is closed and its stages released, unless `keepSkillBatches` is set | `index.ts:4867-4881`, `:2013-2025`; `server/host/resumable-cards.ts:12-15` |
 | A new turn | The generation check keeps the cards of the new turn open | `index.ts:2242-2244` |
 | "Ask on all threads" (emergency downgrade) | Interrupts all threads and closes their approvals. At `54a74441f` this is also each room thread in which the bot has a turn (`index.ts:8619-8629`; changed in v0.1.190). Other level changes close nothing | `index.ts:3281-3286`, `:8616-8650` |
 | Engine reload, change of a company connection | `closeOpenApprovals` for each affected thread | `index.ts:11761`, `:11784`, `:11860`, `:11878` |
@@ -1484,6 +1772,7 @@ cannot, because it lives only while the engine process waits.
    cards of the turn (`index.ts:1957-1975`). Resumable cards are team setup
    and MCP cards, connector cards, secret cards and sign-in cards that are
    not resumed, superseded or stopped (`server/host/resumable-cards.ts:19-46`).
+   (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.) Skill cards of a create or an update and skill batch cards are resumable too.
 2. If such cards are open, the turn returns
    `cards: {question: "Waiting on the person: …", ids}`. The runtime node
    goes to `needs_input` (`server/runtime/types.ts:54`, `:148-150`).
@@ -1589,6 +1878,7 @@ null when the owner must confirm (`:17-20`). The server wires it as
 
 **Routines, webhooks and app triggers never wait on a card.** `submit`
 always applies, and the grant only names why (`routine-requests.ts:1008-1010`).
+(Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 4.) A routine change that adds a script, or changes its code or args, waits on its card below Full.
 Webhook and app-trigger services have no grant parameter
 (`webhook-requests.ts:1-2`, `app-trigger-requests.ts:1-2`). A deleted
 routine comes back with a **new** id (`routine-requests.ts:1144-1158`). A
@@ -1838,7 +2128,7 @@ produces it. Saved secrets are masked once the message is saved, as before."
 
 | Part | What it is | Files |
 |---|---|---|
-| Owner approval on a Cloud | A turn on a personal Cloud that its owner did not drive runs at Ask, and its self-changes wait for the owner | `server/direct-apply.ts:1-4`; `server/index.ts:3037-3039`; `server/host/outside-lineage.ts:66-128`; `server/cloud-routine-level.ts:1-82`; `server/cloud-owner.ts:1-4`; `server/routes/secret-cards.ts:15`, `:31` |
+| Owner approval on a Cloud | A turn on a personal Cloud that its owner did not drive runs at Ask, and its self-changes wait for the owner (Corrected at `3597bf62b6`: see "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 5.) | `server/direct-apply.ts:1-4`; `server/index.ts:3037-3039`; `server/host/outside-lineage.ts:66-128`; `server/cloud-routine-level.ts:1-82`; `server/cloud-owner.ts:1-4`; `server/routes/secret-cards.ts:15`, `:31` |
 | Website sign-in policy | When a bot may sign in to a site, and the "Sign in needed" card | `permissions-and-secrets.mdx:76-137`; `server/system-prompt.ts:133-134`; `src/components/SignInRequestCard.tsx` (263); `server/host/sign-in-settle.ts` (136); `server/routes/browser-sites.ts` (52) |
 | Remote browser control | Renderer permission lists of the desktop app and the VNC viewer | `electron/app-permissions.mjs` (212); `electron/desktop-viewer-permissions.mjs` (27); their `.node-test.mjs` files; `server/browser/control.ts` (not opened) |
 | Saved logins | A sealed store of website logins, the fill tool, and a 60 s hold of page scripts after a fill | `server/vault-store.ts:1-4` (667); `server/login-fill.ts:81` (758); `server/browser-secret-hold.ts` (60); cookie import in `server/browser/cookies/requests.ts:1-3` (37) |

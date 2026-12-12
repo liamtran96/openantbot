@@ -26,6 +26,11 @@ file.
   driver. No proposal of this file changes, and there is no new one. The
   research file has a short section for the changed cites and for the
   `/refine` route of `482be8c488`.
+- **Updated on 2026-12-11 to reference commit `3597bf62b6`** (v0.1.201).
+  The two Claude sub-agent commits of batch 26 do not change the path of
+  a turn from the send to the driver. New proposal: P1800, in the
+  section "New proposals and facts from the update to `3597bf62b6`". P35
+  has a moved cite.
 
 ## Proposals
 
@@ -372,6 +377,49 @@ its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
 - **P35 (Stop):** a Stop of a Claude turn now interrupts first and stops
   the process after 10,000 ms (`server/drivers/claude.ts:296`,
   `:1561-1584`). No change to P35.
+
+## New proposals and facts from the update to `3597bf62b6` (v0.1.201)
+
+Batch 26 read the Claude sub-agent commits `c699f80144` (v0.1.200) and
+`3ae5232968` (v0.1.201). The research file has the facts in "Changes up
+to `3597bf62b6` (v0.1.200 and v0.1.201)". Each line number here is at
+`3597bf62b6`. The proposal P1800 is from batch 26.
+
+- **P35 (Stop).** The cite `claude.ts:1561-1584` is now `:1560-1583`.
+  `:296` does not move. No change to P35.
+- **P1800 (plan, step 7, with P1796 of
+  [`chat-streaming.md`](chat-streaming.md)). A sub-agent belongs to its
+  turn.** The runtime stores each sub-agent as a row of its turn. The
+  end of the turn closes each open sub-agent row in the same transaction
+  as the turn row. The work of a sub-agent counts as progress of its
+  turn for each timer.
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    1. Three parts close a sub-agent row: the driver at the end of the
+       turn (`server/drivers/claude.ts:1125`,
+       `server/drivers/claude-subagents.ts:118-125`), the host at
+       `turn.completed` (`server/host/subagent-messages.ts:66-72`) and a
+       repair at each start of the server (`:106-113`). Each part is a
+       separate write.
+    2. The room timer counts only `content.delta`, `item.*` and
+       `turn.progress` as progress (`server/room-turn-timeout.ts:10-12`).
+       A heartbeat of a known child is now a `subagent.updated`, not an
+       `item.updated` (`claude-subagents.ts:132`, `:139`). So a room turn
+       can end while its child still works. Inferred from the code. No
+       test read.
+  - Section 5 of `changelog.md`: "State lost at a restart or a crash"
+    and "A turn or a wait that does not end". Point 2 is a judgment
+    call: no release note names it.
+  - Options:
+    1. The host keeps the rows, as in the reference. Each consumer must
+       know the sub-agent events.
+    2. The runtime owns the rows. A turn end and a restart repair are
+       one rule of the runtime, and the progress of a sub-agent is the
+       progress of its turn. Recommended. It follows the rule "the
+       runtime owns all work state" of `AGENTS.md`.
+  - Files: ours `bot-core` (the turn and its rows), the timers of step 7.
+    Reference `subagent-messages.ts:44-115`, `room-turn-timeout.ts:10-12`,
+    `:117`.
 
 ## Corrections of our documents
 

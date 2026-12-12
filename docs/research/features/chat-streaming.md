@@ -51,6 +51,13 @@ and a stable order of the tool list. They rename a field of
 `runtime.error` to `refusedAfterReply`. A mark "(changed in v0.1.199)" in an older section
 points to that section.
 
+Updated on 2026-12-11 to commit `3597bf62b6` (the tag v0.1.201). The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has two
+commits of the Claude driver. A frame of a sub-agent no longer reaches
+the reply of the parent turn, and each sub-agent gets its own row. A
+mark "(changed in v0.1.200)" or "(changed in v0.1.201)" in an older
+section points to that section.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -992,6 +999,207 @@ the merge: "replay is append-only again". The replay files did not change
 in this range. The prompt change of the commit (`server/system-prompt.ts`,
 `server/index.ts:8216`) is for the prompt reader.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read two commits of `551b3a887f..3597bf62b6` that change the
+stream of a Claude turn: `c699f80144` and then `3ae5232968`. `3597bf62b6`
+is the tag v0.1.201 (2026-12-10). The tag v0.1.200 (`a475ee0999`) has
+only `c699f80144`. Each line number in this section is at `3597bf62b6`.
+The chat driver (`openai-chat.ts`, `bus.ts`) has no change in this
+range. These commits change the Claude driver and the host, and so they
+change section 3.14 and section 4. The turn facts of `3ae5232968` belong
+to the turn-lifecycle reader. One more commit, `c449571814` of the
+generic service, changes which servers get local-model handling. See "A
+local model is an address, not a name" below.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A frame of a sub-agent (a frame with `parent_tool_use_id`) of type `assistant`, `user`, `stream_event`, `system` or `result` does not reach the events of the parent turn. The native log still keeps it | `c699f80144` (rule), `3ae5232968` (now routes it) | v0.1.200, v0.1.201 | `server/drivers/claude.ts:1157-1161` | 3.14 |
+| The sign-in recovery and the refusal reader run after that check. So a child's "Not logged in" does not start the sign-in recovery of the parent. Before, they read each frame first | `c699f80144` (moved them), `3ae5232968` (keeps the order for routed frames) | v0.1.200 | `claude.ts:1163-1164` | 3.14 |
+| Three new events: `subagent.started`, `subagent.updated` and `subagent.completed` | `3ae5232968` | v0.1.201 | `packages/phone-protocol/src/runtime-events.ts:140-158`, `packages/phone-protocol/src/subagents.ts:1-30`, `server/thread-events.ts:125-130`, `:206-212` | 4 |
+| The host makes one message of kind `subagent` for each child and patches it for each event | `3ae5232968` | v0.1.201 | `server/host/subagent-messages.ts:44-115`, `server/index.ts:6223` | 3.14 |
+| The host redacts each `subagent.*` event before it goes to the clients | `3ae5232968` | v0.1.201 | `server/harness/public-reply.ts:14` | 3.14 |
+| The child's live text goes out as `subagent.updated` with `liveText`, the whole text up to now. It is not a `content.delta` | `3ae5232968` | v0.1.201 | `server/drivers/claude-subagents.ts:112-116`, `:135-137` | 3.14, 4 |
+| Only the `claudeAgent` engine says that it has sub-agents | `3ae5232968` | v0.1.201 | `server/runtime/capabilities.ts:66` | 4 |
+
+**The problem before `c699f80144`.** The Claude CLI puts
+`parent_tool_use_id` on each frame of a sub-agent. Before the fix, only
+a `stream_event` frame of a child stopped early (`if
+(o.parent_tool_use_id) break;`, at `c699f80144^`). A complete
+`assistant` frame of a child became an `item.completed` of the parent.
+So the child's report became a reply of the bot. A `result` frame had
+no check for a child (`claude.ts:1298-1345` at `c699f80144^`). The
+sign-in recovery and the refusal reader read each frame, also a frame of
+a child, before any other step (`claude.ts:1149-1150` at `c699f80144^`).
+The release note of v0.1.200 says: "keep subagent transcripts out of parent
+chats" (#9112). The driver test sends five long child reports and one
+late report. It expects one reply only, "hello from fake claude"
+(`server/drivers/claude-subagent.test.ts`, 62 lines). Section 5 of
+`changelog.md`: "The same work done or delivered two times, or lost",
+and "Sign-in to an engine, and engine CLIs that change".
+
+**The path of a frame now** (`claude.ts:1155-1176`):
+
+1. The driver writes each frame to the native log first (`:1157`).
+2. A frame with `parent_tool_use_id` and of type `assistant`, `user`,
+   `stream_event`, `system` or `result` stops here (`:1158-1161`):
+   1. A `user` frame goes to `handleClaudeUserFrame`. It finds the child
+      that owns each `tool_result` and updates the child's row. It sends
+      no `item.completed` of the parent for a child frame
+      (`claude-subagents.ts:157-162`).
+   2. Another type goes to `claudeSubagentFrame`, but not after a Stop
+      (`claude.ts:1160`).
+3. Then the sign-in recovery and the refusal reader read the frame
+   (`:1163-1164`).
+4. After a Stop, the driver drops `assistant` and `stream_event` frames
+   (`:1170-1173`).
+5. `claudeSubagentFrame` takes the other frames of a known child, for
+   example `tool_progress` (`:1174`). It returns `false` only for a frame
+   with no parent and for a `tool_progress` of an unknown child
+   (`claude-subagents.ts:129-133`). So a frame of an unknown child is
+   dropped, but its heartbeat still becomes the parent's `item.updated`
+   (`claude.ts:1293-1296`).
+
+**Where a child comes from.** Each `tool_use` of the parent named
+`Agent` or `Task` starts a child. The child's id is the id of that tool
+call (`claude.ts:1269`, `claude-subagents.ts:33-49`). The parent still
+sends `item.started` for the call, so the person sees the step
+(`claude.ts:1268`). A child's own `Agent` call makes a sibling row under
+the same step (`claude-subagents.ts:70-75`).
+
+**The events of a child** (`claude-subagents.ts:60-125`):
+
+1. `subagent.started` has the description, the type, the model and a
+   preview of the prompt (`:42-47`). Each text is redacted and cut to
+   100 or 200 characters (`:14-16`).
+2. A complete `assistant` frame of the child sends `subagent.updated`
+   with its text and tool entries, its model and its usage (`:60-86`).
+   `liveText: ""` clears the live text (`:84`).
+3. A `text_delta` of the child sends `subagent.updated` with
+   `liveText`. `liveText` is the whole text since the last complete
+   frame, not the new part (`:112-116`).
+4. A `tool_result` for the child's own call sends `subagent.completed`,
+   `done` or `failed` (`:93-101`). An API error of the child sends
+   `failed` (`:87-90`).
+5. At the end of the turn, `settle` sends `failed` for each child that
+   still runs (`:118-125`, called at `claude.ts:1125`).
+
+**The host** (`server/host/subagent-messages.ts`):
+
+1. It is its own listener on the bus (`server/index.ts:6223`). The
+   listener drops events of retired or cancelled turns, but not
+   `subagent.completed` and `turn.completed` (`subagent-messages.ts:64-65`).
+2. `subagent.started` appends a message `{ role: "bot", kind:
+   "subagent" }` with the turn id (`:74-88`).
+3. `subagent.updated` patches the row. It merges tool entries by id,
+   keeps the last 500 entries and adds the usage (`:7`, `:25-42`,
+   `:90-101`). The patch redacts the whole record (`:52-54`).
+4. `turn.completed` marks each row of the turn that still runs as
+   `failed` (`:66-72`). At a start of the server, each row that still
+   runs becomes `failed` (`:106-111`, `server/message-db.ts:469`).
+5. The main fold of the host sends each event to the clients through
+   `publicReplyEvent` (`index.ts:6284-6285`). That function redacts a
+   `subagent.*` event (`public-reply.ts:14`). A `content.delta` still
+   goes out as the engine wrote it (`public-reply.ts:3`).
+6. For a goal coordinator turn, the fold does not send `subagent.*`
+   events to the clients (`index.ts:6264`). But the listener of step 1
+   has no such check. It still appends and patches the row, and the
+   store sends each new or patched row to the clients
+   (`index.ts:4471-4476`). Inferred from the code. No test was read for
+   this case.
+
+**The cost of the live text of a child.** The bus joins only
+`content.delta` events for 50 ms (`server/harness/bus.ts:159-167`). It
+writes each other event to the event log of the thread, redacted
+(`bus.ts:202-214`). So each `text_delta` of a child does these things:
+
+1. One `subagent.updated` with the whole text up to now
+   (`claude-subagents.ts:112-116`).
+2. One line in the event log with that whole text (`bus.ts:211-214`).
+3. One search through all messages of the thread
+   (`subagent-messages.ts:49-50`).
+4. One redaction of the whole record and one SQLite update
+   (`subagent-messages.ts:52-54`, `server/store.ts:1215-1222`).
+5. One `message.patch` to each client (`store.ts:1227`) and one
+   `runtime` event to each client (`index.ts:6285`).
+
+The bytes written grow with the square of the length of the child's
+text. Inferred from the code. Nobody measured it. When the queue of the
+log is full, the bus drops the log line of an event that is not
+terminal (`bus.ts:215-217`). The listeners still get the event
+(`bus.ts:202-205`). So the text of a child can push the log lines of
+other events out of the event log.
+
+**Two small facts.**
+
+- A child's `compact_boundary` now returns at `claude.ts:1161`. So the
+  check `if (!o.parent_tool_use_id)` at `:1215` never sees a child frame.
+- The usage of a child goes only to its row (`claude-subagents.ts:18-22`,
+  `subagent-messages.ts:16-23`). It is not a `thread.token-usage.updated`
+  of the parent. Whether the parent's `result` (cost and usage) includes
+  the tokens of the children is not verified.
+- The parent merges the usage of one model call by its message id
+  (`itemId`, `claude.ts:1272-1276`, `runtime-events.ts:222-223`). The
+  child path adds the usage of each `assistant` frame with no such key
+  (`claude-subagents.ts:78`, `subagent-messages.ts:16-23`, `:98`). If the
+  CLI sends one call in more than one frame, the usage of the row is too
+  high. Not verified.
+
+**A local model is an address, not a name** (`c449571814`, v0.1.200,
+from the engines reader of this batch).
+
+1. `onThisNetwork` gives true for a loopback host and for a `.local`
+   name (`server/drivers/openai-compat.ts:37`). For other hosts it gives
+   true only when the host is a literal IP address in `10.*`,
+   `192.168.*`, `172.16-31.*` or IPv6 `fc`/`fd` (`:39-40`).
+2. Before, the check compared the start of the host name. So a public
+   name such as `10.example.com` counted as a server on this network.
+   The test now has `10.example.com`, `192.168.1.20.example.com` and
+   `172.20.example.com` as false
+   (`server/drivers/openai-compat-idle.test.ts:121`).
+3. `servesLocalModel` calls `onThisNetwork` (`openai-compat.ts:134-136`).
+   So such a public name no longer gets the options of `:482`:
+   `livenessEveryMs` (the liveness probe) and `localModel` (the room in
+   the window and the one-slot queue of the local server). The commit message says that such a server
+   also lost its request timeouts before.
+4. The body field `chat_template_kwargs` (`preserve_thinking`) uses
+   `onThisNetwork` too. It is now at `:475`.
+5. `decodeConfig` still drops `localConcurrency` (`:185-218`). `:482`
+   still reads it. So each local origin still keeps one slot.
+
+**Lines of older sections that moved in this range:**
+
+| Cite at `551b3a887f` (section) | At `3597bf62b6` |
+|---|---|
+| `runtime-events.ts:215-218` (section "Changes up to `551b3a887f`", 4) | `:236-238` |
+| `server/drivers/claude.ts:1644`, `:1648` (section "Changes up to `68e42e6e61`", item 2) | `:1643`, `:1647` |
+| `chat-mcp-tools.ts:114-118`, `:94` | No change |
+| `chat-mcp-tools.ts:814` (section "Changes up to `551b3a887f`") | `:824` (`181d94661c`, see [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md)) |
+| `index.ts:6256-6840` (3.14, the listener) | `:6224-6794` |
+| `index.ts:6311-6316` (3.14, to all clients) | `:6284-6285` |
+| `index.ts:6618-6624`, `:6626`, `:6637-6642` (3.14) | `:6574`, `:6578`, `:6589` (first line of each) |
+| `openai-compat.ts:466` (`onThisNetwork` in the body, table after "Changes up to `54a74441f`") | `:475` |
+| `openai-compat.ts:121-124`, `:180-212`, `:477` (section "Changes up to `741b0e8684`") | `:126-129`, `:185-218`, `:482` |
+
+The other cites of `index.ts` in this file are not checked at
+`3597bf62b6`. `index.ts` changed in 445 lines in this range.
+
+**Not verified in the update to `3597bf62b6`:**
+
+- Whether the Claude CLI sends `rate_limit_event` or another frame type
+  outside the list of `claude.ts:1158` with `parent_tool_use_id`. Such a
+  frame still reaches the sign-in recovery and the refusal reader
+  (`:1163-1164`).
+- How the window shows a `subagent` row, or the badge of running
+  children. That is UI code (`src/`), not read.
+- Whether a person in a room sees the rows of a goal coordinator's
+  children. Step 6 of "The host" is inferred. The `item.started` of the
+  parent's `Agent` call, with a preview of the prompt, is not filtered
+  for a coordinator turn either (`claude.ts:1268`, `index.ts:6244-6264`).
+- Whether the CLI sends one model call of a child in more than one
+  `assistant` frame.
+- The size of the cost of the live text of a child.
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -1048,7 +1256,7 @@ the update to v0.1.193.
 `packages/phone-protocol/src/runtime-events.ts` (213),
 `server/runtime/capabilities.ts` (66), `server/first-reply-rescue.ts`
 (175), `server/room-turn-timeout.ts` (189), `server/harness/bus.ts` (312),
-`server/harness/public-reply.ts` (17), `docs/custom-engines.md` (235),
+`server/harness/public-reply.ts` (17, now 18 at `3597bf62b6`), `docs/custom-engines.md` (235),
 `docs/verification/openai-tools.md` (212),
 `docs/verification/provider-recovery.md` (129).
 
@@ -1280,7 +1488,9 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
    per-connection setting `replyWaitMinutes` (a whole number from 1 to 60),
    which wins (`compat.ts:17-23`, `:107-113`, `:434`).
 5. For a server on this computer or this network (loopback, `.local`,
-   `10.*`, `192.168.*`, `172.16-31.*`, IPv6 `fc`/`fd`), the driver also
+   `10.*`, `192.168.*`, `172.16-31.*`, IPv6 `fc`/`fd`. Changed in
+   v0.1.200: these ranges match only a literal address, not a name such
+   as `10.example.com`, see "Changes up to `3597bf62b6`"), the driver also
    runs a **liveness probe**: each 30 s it asks `GET <address>/models`
    (`compat.ts:24-34`, `:435`, `chat.ts:239-250`).
    - Any HTTP answer, a 5xx too, resets the count of misses.
@@ -1734,6 +1944,10 @@ The host handles the driver's events in one listener
   again. The deltas go out "as the engine writes them"
   (`server/harness/public-reply.ts:1-3`): the host does not redact them, so
   only the driver's own redaction (section 3.7) protects them.
+  (changed in v0.1.201) The host now redacts each `subagent.*` event
+  (`public-reply.ts:14` at `3597bf62b6`). `content.delta` is still not
+  redacted. The listener is now at `index.ts:6224-6794`. See "Changes up
+  to `3597bf62b6` (v0.1.200 and v0.1.201)" for the moved lines.
 - `content.delta` never becomes a message. The bus writes the joined
   deltas to the thread's event log, redacted (`bus.ts:159-170`).
 - `item.completed` becomes the saved reply (`index.ts:6382-6384`).
@@ -1790,6 +2004,12 @@ Update (v0.1.186): `runtime.error` has a new field `blockedAfterReply?`
 `unsent?: true` for `stopReason: "auth_required"`, when the prompt never
 reached the model (`events.ts:65-67`). The chat driver does not set
 `unsent`. `turn.retrying` can now have the reason `stream_cut`.
+
+(changed in v0.1.201) The union has three new members for the
+sub-agents of a Claude turn: `subagent.started`, `subagent.updated` and
+`subagent.completed` (`runtime-events.ts:140-158` at `3597bf62b6`). The
+chat driver does not send them. See "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)".
 
 Update (v0.1.190): the chat driver can now set `contextWindow` of
 `thread.token-usage.updated` to the window that a local server refused a
@@ -2195,7 +2415,9 @@ answer is empty.
     places:
     - The driver redacts the configured secrets with a held-back tail
       (`chat.ts:643-657`).
-    - The host does not redact deltas (`public-reply.ts:1-3`).
+    - The host does not redact deltas (`public-reply.ts:1-3`). (changed in
+      v0.1.201) It redacts only the `subagent.*` events (`:14` at
+      `3597bf62b6`).
     - The window redacts again and holds the last word
       (`live-reply.ts:182-186`).
 

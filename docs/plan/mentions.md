@@ -771,7 +771,7 @@ The research file has the facts in its section "Changes up to
   `server/index.ts:10733`. P334 follows the reference, so the limit is a
   setting of the decision model, not of the mention rules. The engines
   worktree raised the proposal about this setting for
-  [`decision-model.md`](decision-model.md) (VE-appr1 in its report). No
+  [`decision-model.md`](decision-model.md) (P1793 in its report). No
   new proposal here.
 - **The lines of P1137, P1663 and P336** moved one line up:
   `server/index.ts:3904-3924` → `:3903-3923`, `:3910-3913` →

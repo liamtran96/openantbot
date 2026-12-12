@@ -72,6 +72,13 @@ correction: the steering engine came back in v0.1.196. The statements that
 this section corrects end with "(changed in v0.1.196)" or "(corrected in
 batch 23)".
 
+Updated on 2026-12-11 (batch 26) to commit `3597bf62b6`, the tag
+v0.1.201. The update read `3ae5232968` (subagents of a Claude turn) and
+`a02dbd270e` (a queued picture on an engine that cannot steer it). The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the
+facts. The statements that it corrects end with "(changed in v0.1.200)"
+or "(changed in v0.1.201)".
+
 **What this file adds to the done research files:**
 
 - [`queue-and-steer.md`](queue-and-steer.md) §3.12 has the steer of each
@@ -1254,6 +1261,228 @@ moves. All lines are at `551b3a887f`.
    `:7433`. `createRestartHold` `:672` is `:671`. The side wiring
    `:11885` is `:11884`. `:7145` and `:7214` did not move.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the backend part of `3ae5232968` (v0.1.201) and
+`a02dbd270e` (v0.1.200). It also reads the step before `3ae5232968`
+(`c699f80144`, v0.1.200) and one part of `03a0dc19fc` (v0.1.200). It
+checks the old notes and the line moves. All lines are at `3597bf62b6`.
+
+In short: a Claude turn now shows each subagent that the model starts as
+its own row in the chat. The frames of a subagent now reach the host as
+`subagent.*` events. Each event counts as life for the turn watchdog. The
+parent turn fails each subagent that still runs when it ends. The UI part
+of `3ae5232968` (chat rows, group view, a sidebar badge) was not read.
+
+1. **Child frames no longer reach the parent turn** (`c699f80144`,
+   v0.1.200).
+   - At `551b3a887f`, the driver dropped only two kinds of child frame: a
+     child `stream_event` (`claude.ts:1209` at `551b3a887f`) and a child
+     compaction (`:1202`). A child `assistant`, `system` or `result`
+     frame went through the parent cases (`:1163`, `:1221`, `:1298` at
+     `551b3a887f`), and the sign-in and refusal readers read each child
+     frame (`:1149`).
+   - So, inferred from the code and the new tests, a child frame could
+     add its text and tools to the parent, send its usage as parent
+     usage, set the session id from a child `init`, or settle the parent
+     turn with a child `result`. The test
+     `server/drivers/claude-subagent.test.ts:40-60` checks each of these
+     now: one `turn.completed` at the parent's cost, no child session id,
+     no child tool, no child usage.
+   - `c699f80144` returns from the handler for a child frame of type
+     `assistant`, `user`, `stream_event`, `system` or `result`, before
+     those readers.
+   - `docs/verification/claude-subagents.md:3-7` states the rule. A child
+     frame must not change the parent chat, the sign-in state, the usage
+     or the turn end. A child `tool_progress` still passes, because a
+     running tool also carries `parent_tool_use_id`.
+   - `3ae5232968` keeps the same boundary and routes the frames to
+     subagent rows (item 2).
+2. **The driver routes child frames** (`3ae5232968`).
+   1. Each session gets one subagent tracker
+      (`server/drivers/claude.ts:1085-1089`). Its events carry the turn id
+      of the event or the current turn.
+   2. A child frame of the five types returns early
+      (`claude.ts:1158-1161`). A `user` frame always goes to
+      `handleClaudeUserFrame`, also after Stop. Other child frames go to
+      the tracker only when no Stop was asked.
+   3. Other child frames (for example `tool_progress`) go to
+      `claudeSubagentFrame` at `:1174`
+      (`server/drivers/claude-subagents.ts:128-140`). A child
+      `tool_progress` with no known owner returns false and falls
+      through to the parent `tool_progress` case (`:131`,
+      `claude.ts:1293`). Any other child frame with no known owner is
+      dropped with no event (`claude-subagents.ts:132`).
+   4. Each parent `tool_use` block calls `subagents.start(b)` (`:1269`).
+      The tracker starts a row only for a tool named `Agent` or `Task`
+      (`server/drivers/claude-subagents.ts:33-38`). It keeps the
+      description, the type and the model, cut to 100 characters and
+      redacted (`:14-16`).
+   5. A nested `Agent` or `Task` call in a child starts a sibling row
+      under the same parent step. An API error frame of a child completes
+      it as `failed`. A tool result for the child's own id completes it as
+      `done` or `failed`, and updates the parent agent's entry
+      (`claude-subagents.ts:79-107`).
+   6. A child text delta adds to the live text and emits
+      `subagent.updated` with all the live text so far (`:112-116`, called
+      from `:137`). No throttle exists.
+   7. A child compaction does not emit `context.compacted`
+      (`claude.ts:1215`).
+   8. Other child frames emit a heartbeat: `subagent.updated` with only
+      the agent id (`claude-subagents.ts:31`).
+   - Tests: `server/drivers/claude-turns.test.ts:132` (parallel
+     subagents, redacted, not in the parent reply), `:164` (a running
+     subagent fails when the parent settles), `:173` (child text streams,
+     and a nested `Agent` gets its own row).
+3. **The parent turn ends its children** (`3ae5232968`).
+   1. `settle` calls `subagents.settle(turnId)` before
+      `turn.completed` (`claude.ts:1125`).
+   2. The tracker emits `subagent.completed` with `failed` for each
+      running child and clears its maps
+      (`claude-subagents.ts:118-121`).
+   3. On `turn.completed`, the host also fails each running row of that
+      turn (`server/host/subagent-messages.ts:66-72`).
+   4. At boot, the host fails each running row through
+      `openSubagentMessages` (`subagent-messages.ts:106-113`,
+      `server/message-db.ts:469`).
+   - The CLI `result` still ends the turn. A child does not hold the
+     turn open past the parent's result.
+4. **The host keeps each subagent as a message** (`3ae5232968`).
+   - One subscriber writes the rows
+     (`server/index.ts:6223`). It skips the events of a retired or
+     cancelled turn, except `subagent.completed` and `turn.completed`
+     (`subagent-messages.ts:65`).
+   - `subagent.started` appends a message of kind `subagent` with the
+     request message id of the turn (`:74-88`, `index.ts:2052`).
+     `subagent.updated` patches only a running row and skips a heartbeat
+     with no fields (`:90-101`). A row keeps at most 500 entries (`:7`,
+     `:37`).
+   - Each write is redacted (`:52-54`). The redaction of bot-authored
+     messages redacts `subagent` (`server/message-redaction.ts:20`), and
+     so does the public reply (`server/harness/public-reply.ts:14`).
+   - A goal coordinator turn drops subagent events (`index.ts:6264`).
+   - The wire types are in `packages/phone-protocol/src/subagents.ts`
+     (30 lines). `server/thread-events.ts` validates the events.
+   - E2E: `server/claude-subagents.e2e.test.ts` (73 lines): two children,
+     a restart, redaction, and no secret in the events file.
+5. **Child frames now keep the parent turn alive** (inferred from the
+   code, not run).
+   - The watchdog resets `lastEventAt` for each event of the thread
+     (`server/turn-watchdog.ts:165-168`). It tracks only parent tool
+     items as running tools (`:169-171`). The host calls `observe` for
+     each event (`server/index.ts:5021`).
+   - The parent `Agent` tool is a running tool. So the silence limit is
+     the tool limit, 2 h (`turn-watchdog.ts:249`,
+     `server/index.ts:4907-4908`).
+   - `server/turn-watchdog.test.ts:82-86` checks that a subagent update
+     counts as progress and does not become a parent tool.
+   - History: at `551b3a887f`, child `assistant`, `system` and `result`
+     frames reached the parent handlers, so they were watchdog events
+     (item 1). In v0.1.200, `c699f80144` cut them off, and only a child
+     `tool_progress` counted. In v0.1.201, `3ae5232968` makes each child
+     delta, assistant frame and heartbeat an event again, now as
+     `subagent.*` events. Nothing limits the wall-clock time of a turn.
+6. **Other parts of `3ae5232968`.**
+   - `subagents: driverKind === "claudeAgent"` is a new field of the
+     capability table (`server/runtime/capabilities.ts:9`, `:66`). It is
+     a test of the driver kind, not a flag of the driver. A grep of
+     `server/` found no reader outside tests.
+   - Child usage: `input` is `input_tokens + cache_read_input_tokens`
+     (`claude-subagents.ts:18-22`). It is summed for each assistant frame.
+     It does not go into `thread.token-usage.updated`. It is for display
+     only. Not verified: whether the real CLI repeats the usage of one
+     message on several frames. Then the display sum is too high.
+   - Inferred: each child text delta does one SQLite write
+     (`server/store.ts:1222`, `mdb.updateMessage`) and one `message.patch`
+     broadcast (`:1227`). `find` scans the messages of the thread in
+     memory for each event (`subagent-messages.ts:49-50`,
+     `store.ts:1053`).
+   - The sign-in recovery no longer reads child frames. A child's "Not
+     logged in" does not start the parent's sign-in recovery (commit
+     text of `3ae5232968`, `claude.ts:1158-1161`).
+7. **`steerImages` reaches the client** (`a02dbd270e`).
+   - The instance list now has `steerImages`
+     (`server/harness/registry.ts:738`). A member gets it too
+     (`server/routes/instances.ts:99`). The test is
+     `server/steer-e2e.test.ts:169`.
+   - Only Claude sets it (`server/drivers/claude.ts:1714`). The server
+     gate for a steer with pictures needs four parts: `queueing`,
+     `steerImages`, `nativeImageInput` and `adapter.steer`
+     (`server/index.ts:6065-6068`).
+   - The UI part was not read. From the commit text: when the head of the
+     queue has a picture and the engine has no `steerImages`, the queued
+     action is "Stop and send". Before, "Send now" got
+     `blockedBy: "images"` and did nothing.
+     [`queue-and-steer.md`](queue-and-steer.md), "Changes up to
+     `3597bf62b6`", has the route.
+8. **The background call of Claude** (`03a0dc19fc`, only these parts
+   read).
+   - `withoutSessionNaming` sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
+     (`server/drivers/claude-session-naming.ts:3-5`). `claudeEnvironment`
+     calls it for each Claude environment (`claude.ts:126`). The
+     background call takes its environment from the same function
+     (`:425-426`, `:1647`). The code comment says that Claude Code
+     2.1.337 names each SDK session with a side call. Not run.
+   - The background call now has a one-line system prompt
+     (`server/drivers/claude-background.ts:11`, `:26`).
+   - The turn still sends a session `title` (`claude.ts:1016`).
+   - `reviewPermission` is `generateReview` (`claude.ts:1762`), so it
+     uses the same environment and the one-line prompt
+     (`claude.ts:1654`). No code in `server/` calls `reviewPermission`.
+     The instance list reads only if it exists (`approvalReview`,
+     `server/harness/registry.ts:743`), and
+     `server/engine-homes/own-claude.ts:161` replaces it.
+   - **Pi sends no `engineStart`** (`ccc00ac386`, applied from the
+     process reader). A Pi turn emits `turn.started` with no
+     `engineStart` (`server/drivers/pi.ts:603`), also when it takes a
+     prestarted or kept process. Only the native log records `took:
+     "prestarted"` or `"kept"` (`server/drivers/pi-warm.ts:98`). Inferred,
+     not run: the turn timings give a Pi turn no start kind
+     (`server/perf/turn-timings.ts:182`). Item 5 of the section "Changes
+     up to `551b3a887f`" ("Only Claude sets `engineStart`") is still
+     true.
+9. **Old notes.**
+   - The `endParkedRoot` note of batch 24 is item 7 of the section
+     "Changes up to `551b3a887f`". `server/host/computer-park.ts` has no
+     commit in the range. The lines moved (item 10).
+   - The Codex background call (`016ad5873d`, v0.1.199, applied here).
+     Section 3.10 point 2 and section 2 cite the files.
+     1. A background call with `--ignore-user-config` on a provider that
+        the person declared gets the provider's table as `-c` overrides
+        (`server/drivers/codex-config-provider.ts:1-4`, `:20-39`).
+     2. The reader takes each key of the provider table, also from an
+        inline table. `leaves` and `splitInline` split an inline table
+        into keys (`:104-106`, `:112-148`). A broken inline table gives
+        no key (`:115`, `:120`).
+     3. Security: a string bearer goes to the child environment, and
+        argv gets `env_key` (`:164-165`, `:178-181`). Each string header
+        goes to the environment, and argv gets `env_http_headers`
+        (`:169`, `:174-176`). A header that is not a string is left out
+        (`:171`).
+     4. Open risk: each other key goes raw to `-c` (`:167-172`), for
+        example `query_params`. A secret in such a key reaches argv.
+     5. Callers: `server/drivers/codex-background-text.ts:86` and
+        `server/drivers/codex.ts:1450-1456`. Tests:
+        `server/drivers/codex-background-text.test.ts:168-193`.
+     6. The file has no commit in `551b3a887f..3597bf62b6`. It is now 183
+        lines (142 in section 2).
+   - The note that the Claude one-shot call sets no title is stale. See
+     item 8.
+10. **Line moves in `server/index.ts`** since `551b3a887f`. Keep-warm
+    `:5165` is now `:5156`, and its arm `:5199` is `:5190`. The turn usage
+    `:6599-6600` is `:6589-6590`. The turn end `:6643` is `:6633`, and
+    `:6666-6667` is `:6656-6657`. The prepared sweep `:12097` is `:12078`.
+    The list filter `:2864` is `:2875`. Prestart `:1652` is `:1656`. The
+    restart hold `:671` is `:676`. `:7177` is `:7167`, and `:7214` is
+    `:7204`. The person-wait wiring `:4899` is `:4890`. The computer park
+    `:2158` is `:2165`, `:2227-2228` is `:2234-2235`, `:3878` is `:3889`
+    and `:8398` is `:8387`. The sign-in refusal `:8468` is `:8457`.
+    Sticky `:8012` is `:8001`, and `:9830` is `:9826`. `assertTurns`
+    `:7433` is `:7423`. The side wiring `:11884` is `:11864`. The hidden
+    lists `:12209`, `:13043` and `:13706` are `:12190`, `:13000` and
+    `:13672`. The steer gate `:7166` (at `26a102f16`) is now at `:7145`.
+    The image gate is `engineSteersImages` (`:6065-6068`).
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -1392,6 +1621,24 @@ only those line ranges were read.
 lines; `server/mcp-http.ts` no more lines; `server/index.ts` (15210) the
 lines of the diffs only.
 
+**Read at `3597bf62b6`** (the update to v0.1.201, batch 26). Read
+completely: `server/drivers/claude-subagents.ts` (167),
+`server/host/subagent-messages.ts` (115) and its test (121),
+`server/claude-subagents.e2e.test.ts` (73),
+`server/runtime/capabilities.ts` (68), `server/harness/public-reply.ts`
+(18), `packages/phone-protocol/src/subagents.ts` (30),
+`server/drivers/claude-background.ts` (42),
+`server/drivers/claude-session-naming.ts` (5),
+`docs/verification/claude-subagents.md` (30),
+`server/drivers/claude-subagent.test.ts` (62),
+`server/drivers/codex-config-provider.ts` (183). Partial:
+`server/drivers/claude.ts` (1793) 104-126, 1080-1180, 1210-1300,
+1640-1660, 1714. `server/turn-watchdog.ts` (281) 160-172, 236-281.
+`server/store.ts` (2240) 1053, 1114-1130, 1215-1229.
+`server/harness/registry.ts` (781) 720-745. `server/message-db.ts` (986)
+469-472. `server/drivers/claude-turns.test.ts` 132-190.
+`server/index.ts` (14888) the cites of the new section only.
+
 ## 3. How it works
 
 ### 3.1 One Claude turn
@@ -1490,6 +1737,10 @@ changed (changed in v0.1.195).
      notification (`:1300`) at `26a102f16`. After Stop, `assistant` and
      `stream_event` messages are dropped (`:1157-1161`) (changed in
      v0.1.195).
+   - (Changed in v0.1.200 and v0.1.201) A frame of a subagent no longer
+     reaches these rules. It returns early and goes to the subagent
+     tracker (`claude.ts:1158-1161` at `3597bf62b6`). See "Changes up to
+     `3597bf62b6`", items 1 and 2.
 9. **The end.** At a `result`, the driver holds the result while a steer
    waits (section 3.8). Else it calls `settle` (`:1266-1299`), which:
    1. answers each open permission ask with the system reply
@@ -2130,6 +2381,9 @@ This section has what the engine does with a steer.
      or addresses (`server/routes/instances.ts:76-83`, `:133`, commit
      `d48ce8033`).
    - Only Claude sets `steerImages` (`claude.ts:1891`).
+     (Changed in v0.1.200) Now at `claude.ts:1714`, and the instance
+     list carries `steerImages` (`server/harness/registry.ts:738` at
+     `3597bf62b6`). See "Changes up to `3597bf62b6`", item 7.
    - ACP sets `queueing` only when the adapter has a steer
      (`server/drivers/acp/capabilities.ts:20`), and it refuses pictures
      (`acp/core.ts:1500-1501`).
@@ -2569,6 +2823,10 @@ on `api_key` is at `:410`, and the engine home at `:34-36`.
 2. **Codex.** It uses `codex exec --ephemeral --ignore-user-config` with 16
    features off. Any tool item ends the call before its result is read
    (`server/drivers/codex-background-text.ts:104-125`, `:185-190`).
+   (Checked in batch 26) A provider that the person declared reaches the
+   call as `-c` overrides, with the bearer and string headers in the
+   environment (`server/drivers/codex-config-provider.ts:160-183` at
+   `3597bf62b6`). See "Changes up to `3597bf62b6`", item 9.
 
 ## 4. The data
 
@@ -3343,3 +3601,20 @@ All line numbers in this list are at `26a102f16`.
     `2501e7f04d`, `13808e49bb`, `c4ec7ec5c6` and `4a7269dd54`. Cites in
     those files outside the new section are at `741b0e8684` or older.
   - `server/index.ts` was read only at the cites of the new section.
+- The update to `3597bf62b6` (v0.1.200 and v0.1.201):
+  - The UI part of `3ae5232968` (chat rows, group view, sidebar badge)
+    and of `a02dbd270e` ("Stop and send" for a queued picture) was not
+    read.
+  - Whether the real Claude CLI repeats the usage of one message on
+    several frames. The display sum of a child can then be too high.
+  - Whether `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` stops the naming call of
+    the real CLI. The fact comes from a code comment.
+  - The cost of one write for each child text delta in a real run. It is
+    inferred from the code.
+  - These range commits change cited files but were not read:
+    `706bcccac4` (a limit on turns at once on Cloud), `181d94661c` (test
+    split), `57feef2329`, `b63feddff4`, `72ec5f7865`, `e6447a8aed`,
+    `ccc00ac386`, `c241ac559c`, `4110a54ce2`, `b0b1bb2148`, `42a90fbdc0`,
+    `55e166825a`, and about 25 other commits that touch `server/index.ts`
+    or `server/store.ts`. Cites in
+    those files outside the new section are at `551b3a887f` or older.

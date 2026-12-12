@@ -20,6 +20,9 @@ file.
   now become a fork. The section "New proposals from the update to
   `26a102f16` (v0.1.195)" has three proposals, P1410 to P1412. No earlier
   proposal is overtaken.
+- Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201, in
+  batch 26, for the section "Notes from the update to `3597bf62b6`" only.
+  It has no new proposal.
 
 The older proposals of this feature are in section 8 of the research file and are not in a plan file yet. Item 13 there (a window-sized rebuild) is now "follow": the reference builds it for engines that replay natively (`server/host/resume-check.ts:41-44`).
 
@@ -316,3 +319,28 @@ The main session gives the P-number. Updated on 2026-12-08 to commit
     a list.
   - Source: research "Changes up to `551b3a887f`", item 1.
 
+## Notes from the update to `3597bf62b6` (batch 26)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. This update has no new proposal for this file. The
+commits `b0b1bb2148` and `42a90fbdc0` change nothing here.
+
+- **P1768.** The cites moved: `restore` is at
+  `server/prepared-threads.ts:81-90`, not `:73-82`. The write is still
+  `durable: false` (`:30`). `3e5879251c` (not owned) adds `unlisted`, so
+  the lists do not show a conversation while `retire` removes it (`:32`, `:41-44`, `:59-62`). The problem of P1768 (a crash
+  before the file is on disk) did not change.
+- **P1644.** A reset or a rewind on pi now also ends the kept pi process
+  (`server/drivers/pi.ts:212`, `server/drivers/pi-warm.ts:61-62`,
+  `:102`). The resume rules of `server/resume-plan.ts` and
+  `server/turn-context.ts` did not change in the range.
+- **Section 3.6 of the research (resume or rebuild).** Two more cases
+  use the recovery text. A pi cursor whose file is missing starts a new
+  session with it (`server/drivers/pi-session.ts:22-30`,
+  `server/drivers/pi.ts:209-210`). A broken saved session of the SDK
+  coding engine starts a new session with it, and the ACP core never
+  resumes the broken one again (`server/drivers/grok-build/driver.ts:189-198`,
+  `server/drivers/acp/core.ts:464`, `:1380`). So two more engines
+  rebuild a session that they cannot load. This supports item 13 of
+  section 8 of the research (a rebuild sized to the window).

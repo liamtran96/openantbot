@@ -17,7 +17,13 @@ v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the
 range `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. Updated on
 2026-12-07 to commit `741b0e8684` (after v0.1.198): the section "Changes
 up to `741b0e8684` (after v0.1.198)" reads the ACP part of
-`68e42e6e61..741b0e8684`, with lines at `741b0e8684`. All paths
+`68e42e6e61..741b0e8684`, with lines at `741b0e8684`. Updated on
+2026-12-08 to commit `551b3a887f` (v0.1.199 and after): the section
+"Changes up to `551b3a887f` (v0.1.199 and after)" reads the range
+`741b0e8684..551b3a887f`. Updated on 2026-12-11 to commit `3597bf62b6`,
+the tag v0.1.201: the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" reads the ACP part of `551b3a887f..3597bf62b6`, with lines at
+`3597bf62b6`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -1036,6 +1042,150 @@ line of this file):
 | 1637 | The prompt steer serves Devin and the xAI CLI | Also Antigravity, from CLI 1.5.0 (item 1). The SDK coding engine also has one (`server/drivers/grok-build/driver.ts:148`), from before this range |
 | 1639 | Steers of one turn go one at a time (`steer.ts:60-137`) | `steer.ts:63-140`. A prompt steer does not wait for an earlier steer (`steer.ts:144-166`) |
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the ACP part of the range `551b3a887f..3597bf62b6`. The
+tag v0.1.200 is `a475ee0999`, and the tag v0.1.201 is `3597bf62b6`
+(2026-12-10). Each line number is at `3597bf62b6`. Paths without a folder
+are in `server/drivers/acp/`. The adapter parts of Qoder, Hermes and
+Antigravity are in [`acp-engine-details.md`](acp-engine-details.md),
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+
+In short: the core passes the keys that an adapter declares into the bot
+box, it gives the read roots hook a session id, and one ACP test waits
+longer on a slow host. `core.ts` keeps 1514 lines, because both commits
+change lines in place. So each `core.ts` line of this file stands.
+
+1. **The box of an engine process keeps the engine's own token**
+   (commit `c241ac559c`, v0.1.200).
+   - Before, the core gave the box only the keys that the person saved for
+     the instance (`instanceEnvNames`).
+   - Now each spawn gets `spawnAllowEnv(input.environment, env,
+     support.credentialEnv)` (`core.ts:353`, `:529`, `:1422`). It adds each
+     name of `credentialEnv` that is set in the env and that is on the list
+     `BOX_ENV_OWN_ENGINE_ONLY` (`server/bot-box/env.ts:65-67`, `:104-108`).
+     That list holds only `QODER_PERSONAL_ACCESS_TOKEN`.
+   - The three places are the model read (`core.ts:353`), the turn process
+     (`:529`) and the one-shot turn (`:1422`).
+   - Model discovery has a new option `allowEnv`
+     (`custom-model-catalog.ts:35-36`). With a list that is not empty, the
+     discovery process gets the same box rule (`:230`).
+   - The strip of keys before the spawn did not change. The core still
+     deletes each provider key that the adapter does not name
+     (`core.ts:341-344`). The list now also has
+     `QODER_PERSONAL_ACCESS_TOKEN` (`server/credential-env.ts:113`).
+2. **The read roots hook gets the instance and the session**
+   (commit `b63feddff4`, v0.1.200).
+   - The hook is now `clientReadRoots(turn, { instanceId, sessionId })`
+     (`core.ts:206`). The core calls it for each `fs/read_text_file` with
+     the session id of the open session (`core.ts:554`).
+   - The path rules did not change (`client-path.ts:9-36`). A read root
+     must be a real folder at its expected place: not a link, and its
+     `realpath` must be the same path (`client-path.ts:12-19`). A link
+     inside the root that points out is refused (`:31-32`). A link as the
+     last part is refused (`:33-34`).
+   - Writes still go only inside `cwd`. The core passes no read roots to a
+     write (`client-file-request.ts:20`).
+   - Antigravity is still the one user. It adds the folder of its own
+     cut-short tool output for this session. See
+     [`acp-engine-details.md`](acp-engine-details.md), the new section,
+     item 3.
+3. **The fake ACP CLI has one more knob** (commit `c241ac559c`).
+   `FAKE_ACP_EXTRA_CONFIG_ERROR` is a JSON `{code, message}`. Each set of an
+   option of `FAKE_ACP_EXTRA_CONFIG_IDS` answers with that error
+   (`server/testing/fake-acp-cli.ts:94`, `:1415-1418`). The Qoder test uses
+   it for a sign-in refusal of the mode switch. An option that the fake does
+   not know still gets `-32602` "Invalid params" (`:1437-1443`).
+4. **The graceful-shutdown test waits longer on a slow host** (commit
+   `8eaaa78b87`, v0.1.201). The commit changes a test only.
+   - The test starts a server with a Cline instance on the fake CLI. It
+     stops the server while a reply is half sent. Then it checks that the
+     partial reply is in the store and in the transcript after a restart
+     (`server/acp-shutdown.e2e.test.ts:12-74`).
+   - The stop now waits `hostTimeout(10_000)`, and the test limit is
+     `hostTimeout(90_000)` (`:35`, `:74`).
+   - `hostTimeout` doubles a time on Windows, or when more than one test
+     worker runs on one Linux host (`server/testing/host-timeout.ts:5-10`).
+   - The reason, from the commit message: on a loaded Windows runner the
+     server took more than 10 s to stop, so the test killed it and read
+     the exit code `null`. The release problem: #10 "Tests that fail by
+     chance".
+5. **A queued picture goes as "Stop and send" on each ACP engine**
+   (commit `a02dbd270e`, v0.1.201).
+   - The instance list now has the capability `steerImages`
+     (`server/harness/registry.ts:738`).
+   - The ACP capabilities do not set it (`capabilities.ts:13-21`). So for
+     each ACP engine it is `false`. The core also refuses a steer with
+     pictures (`core.ts:1475-1476`, no change).
+   - The window part of the commit (the queue changes the button to "Stop
+     and send") is UI. It is not verified.
+6. **The SDK coding engine's bridge declares session close and reads
+   lines only on `\n`** (commits `42a90fbdc0` and `b0b1bb2148`).
+   - The core sends `session/close` only to an agent that declares
+     `sessionCapabilities.close`. The bridge had the method but did not
+     declare it. So a shared bridge kept each closed session in memory,
+     until the process ran out of memory. Now it declares it
+     (`server/drivers/grok-build/bridge.ts:89-92`).
+   - The bridge read its input with `node:readline`. That reader also ends
+     a line at U+2028, U+2029 and a lone CR, which `JSON.stringify` leaves
+     raw. So a prompt with such a character did not parse. Now the bridge
+     uses `readStdioLines`, which splits only on `\n`
+     (`server/stdio-lines.ts:1-41`; `bridge.ts:120`).
+   - The core reads the two facts from different places. `shareProcess`
+     is a fixed field of the driver (`core.ts:202`). It decides the host
+     key at the turn start (`:935`). But the close is a capability that
+     the engine declares at run time in its `initialize` answer. The core
+     reads it at each close of a session on a shared host
+     (`:409-410`). Without that answer, the core sends no
+     `session/close`, and the closed session stays in the process.
+   - A shared host with a closed session ends only when no session of it
+     has a running turn for 60 s (`recycleWhenIdle`, `core.ts:443-453`,
+     `OMB_ACP_SHARED_RECYCLE_MS`). The core arms that timer at a close
+     (`:408`) and at the end of a turn (`:504`).
+   - `brokenSessions` is a `Set` in memory only (`core.ts:465`, added at
+     `:1380`). A restart of the server forgets it.
+   - `readStdioLines` decodes with `TextDecoder`, not with
+     `node:string_decoder` (`server/stdio-lines.ts:8`, `:23-25`, commit
+     `b0b1bb2148`). The comment says that `node:string_decoder` aborts
+     the process (SIGABRT) on Node 24.22 (`:3-4`). The reader has no
+     limit on the length of a line: it adds each piece to one string
+     until a `\n` comes (`:9`, `:14`). The other callers get the same
+     reader: `server/mcp-remote-proxy.ts:369`,
+     `server/mcp-gate.ts:409`, `:416`, `server/connector-proxy.ts:443`,
+     `server/drivers/dweb-proxy.ts:173`,
+     `server/drivers/agents-proxy.ts:20` and
+     `server/drivers/phone-proxy.ts:740`.
+   - The core's own reader of the engine output already split only on
+     `\n` (`host.ts:166-169`). It did not change.
+7. **Commit `0b5415795b` does not change the core.** It changes only
+   `hermes.ts` and its test. See
+   [`acp-engine-details.md`](acp-engine-details.md), the new section,
+   item 2.
+8. **No change** in this range to `steer.ts`, `capabilities.ts`,
+   `driver-hooks.ts`, `host.ts`, `turn-state.ts`, `client-path.ts`,
+   `client-file-request.ts` or `version-probe.ts`.
+
+Cited lines that move (old line at `551b3a887f`, new line at
+`3597bf62b6`):
+
+| File | Old | New |
+|---|---|---|
+| `custom-model-catalog.ts` | each line after `:34`, for example `:131-338`, `:182`, `:264` | +2: `:133-340`, `:184`, `:266`. `:12-16` does not move |
+| `server/testing/fake-acp-cli.ts` | `:94-1413` | +1. Lines after `:1413` move +5. For example `:135-136` is `:136-137` |
+| `server/drivers/antigravity.ts` | each line after `:228`, for example `:229`, `:231`, `:274` | +3: `:232`, `:234`, `:277` |
+| `server/drivers/grok-build/driver.ts` | `:148` (the steer) | `:149-153` |
+| `server/index.ts` | `:7173`, `:7174-7192`, `:7175-7179`, `:7200-7215`; `:6599-6600` | -10: `:7163`, `:7164-7182`, `:7165-7169`, `:7190-7205`; `:6589-6590` |
+| `steer.ts` | `:189-192`, `:30-32` | no change. The `if` of the prompt kind is `:189`, and the choice `supported`, `enabled`, capability is `:190-192` |
+
+Statements of this file that are wrong at `3597bf62b6` (the line is the
+line of this file):
+
+| Line | Old text | At `3597bf62b6` |
+|---|---|---|
+| 1376 | `BUILT_IN_DRIVERS` has 17 drivers from `./acp/*` | 18: Qoder is new (`server/drivers/builtIn.ts:20`, `:50`). See [`acp-engine-details.md`](acp-engine-details.md), the new section, item 1 |
+| 1508 | Ten of the 18 adapters return null from `pickAuthMethod` | 11 of the 18 adapters in `server/drivers/acp/` do: Qoder is new (`qoder.ts:85`) |
+| 1650-1658 | The read roots are a list from the turn | The hook also gets `{ instanceId, sessionId }` (`core.ts:206`, `:554`). Item 2 |
+
 ## 2. Files read completely
 
 Nine subagents read the files, one for each group. The usage limit stopped
@@ -1247,7 +1397,7 @@ v0.1.194: Cursor and the xAI CLI are removed; 15 adapters. See "Changes up to `2
 
 ### 3.2 Registration and the instance
 
-1. `BUILT_IN_DRIVERS` (`builtIn.ts:34-66`) has 17 drivers from `./acp/*` and
+1. `BUILT_IN_DRIVERS` (`builtIn.ts:34-66`) has 17 drivers from `./acp/*` (changed in v0.1.200: 18, with Qoder, see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)") and
    the Antigravity driver, which wraps `createAcpDriver`
    (`antigravity.ts:261`, `:345` at `54a74441f`). (changed in v0.1.194:
    `builtIn.ts:33-64` has 15 from `./acp/*`, and the SDK coding engine from
@@ -1379,7 +1529,7 @@ the person. Section 8 lists what each adapter does about it.
      the `loginNote`, "fail-request" throws the error
      (`driver-hooks.ts:115-121`).
    - With no method and "fail", the turn throws the `loginNote`.
-5. Ten of the 18 adapters return null from `pickAuthMethod`. The sign-in
+5. Ten of the 18 adapters return null from `pickAuthMethod` (changed in v0.1.200: 11 of the 18 adapters in `server/drivers/acp/`, with Qoder, see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)"). The sign-in
    of those engines is done outside ACP (section 3.14).
 
 ### 3.6 Session: new, load, resume and rebuild
@@ -1527,6 +1677,8 @@ this section are at `54a74441f` (changed in v0.1.190).
    - The path must be absolute and inside `cwd` (reads can also use the read
      roots). A symbolic link as the last part is refused. The nearest
      existing parent is resolved with `realpath` (`client-path.ts:9-36`).
+     (Changed in v0.1.200: the read roots hook also gets the instance id and
+     the session id, see the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", item 2.)
    - The limit is 8 MiB (`client-file-request.ts:7`).
    - Each error is answered `-32602` with the message.
 3. (changed in v0.1.194: no adapter has a question method now. See

@@ -5,6 +5,8 @@ The proposals from the research file
 (batch 8, reference commit `83d18e3af`). Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195. Only what the range `eb9059671..26a102f16`
 changes was updated, with the new proposal P1491 and new facts at the end.
+Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201: new
+facts and the proposal P1814 at the end.
 The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -448,3 +450,82 @@ Each line of the reference here is at `551b3a887f` (upstream main,
   the reference from the environment of the person's server
   (`server/mcp-gate.ts:246-247`). Our gate gives the person's server no
   variable of our own.
+
+## New facts and proposals from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line of the reference here is at `3597bf62b6` (the tag v0.1.201,
+2026-12-10). The research file has the section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". P1815 to P1817 are in
+[`agent-tools.md`](agent-tools.md).
+
+- **P1656 (a question tool that the scope excludes).** The lines moved,
+  and the tool changed (commit `55e166825a`).
+  - The ask server lists `ask_user` only when the scope allows it
+    (`server/drivers/claude-asks.ts:175`). The tool now takes up to 4
+    questions (`:139-157`).
+  - `allowsQuestions` is at `server/drivers/claude.ts:1791-1793` (was
+    `:1792-1794`). The key of the process holds it at `:882`. The ask
+    server is mounted at `:1013`.
+  - New: the scope removes only our tool. The native tool
+    `AskUserQuestion` of Claude Code stays when the scope excludes
+    `ask_user`, because Claude is an `mcp` engine
+    (`shared/tool-scope-support.ts:7`). `claudeCanUseTool` sends each
+    `AskUserQuestion` call to a question card with no scope check
+    (`server/drivers/claude-asks.ts:117-119`). So the reference does not
+    reach the aim of P1656 for Claude: the bot can still ask. P1814
+    covers this.
+- **P445.** `memberBotCreateViolation` is at `server/request-auth.ts:726`.
+  P445 does not cite it. No change.
+- **The support table.** The new ACP engine Qoder has `none`
+  (`shared/tool-scope-support.ts:10-11`). It loads MCP servers from its
+  own settings. The table is still keyed by the driver
+  (see the main finding of this file).
+
+- **P1814 (decision, step 16, `bot-engine`, with P1656). One
+  question tool for each turn, chosen from our data only.** A driver
+  capability says that an engine has a native question tool and that the
+  driver can remove it. When the scope allows our question tool, the
+  driver removes the native one. When the scope excludes our question
+  tool, the driver removes the native one too. The choice uses only
+  the scope and the engine settings that we store. It reads no file of
+  the person.
+  - **Problem in the reference:** the choice reads the files of the
+    person, and the scope does not reach the native tool.
+    - `unusableBuiltIns` removes `AskUserQuestion` only when no rule in a
+      settings file may deny `mcp__ogb__ask_user`
+      (`server/drivers/claude-unusable-tools.ts:88-90`). It reads
+      `.claude/settings.json` and `settings.local.json` in the work
+      folder and each folder above it, the person's own
+      `~/.claude/settings.json` and the managed policy files (`:67-84`).
+      It reads the person's file also when the CLI reads only project
+      settings (`server/drivers/claude.ts:714`; comment at
+      `claude-unusable-tools.ts:65-66`).
+    - A file that it cannot read keeps the native tool (`:53-63`). So the
+      tool list of a bot depends on files that the person can change at
+      any time.
+    - The list is part of the key of the process
+      (`server/drivers/claude.ts:862`, `:1781-1789`). A change in one of
+      these files between two turns starts a new process. Derived: the
+      prompt cache is lost.
+    - A scope that excludes `ask_user` keeps `AskUserQuestion`
+      (`shared/tool-scope-support.ts:7`; `claude-unusable-tools.ts:88`).
+      Its calls still reach the person as a question card
+      (`server/drivers/claude-asks.ts:117-119`).
+    - The reads are synchronous, at each turn start (`:53-63`, `:70-84`).
+    - The problems are "The person's own engine config reaches the bots"
+      (v0.1.104, v0.1.170) and "The size of the tool list of one turn"
+      (v0.1.101, v0.1.111) of section 5 of `changelog.md`.
+  - Why: a turn that is isolated from the setup of the person must not
+    change with the files of the person, so our data alone decides. One question tool saves the bytes of the other
+    on each model call. The comment of the reference gives about 4.6 KB
+    for `AskUserQuestion` (`claude-unusable-tools.ts:15-16`; not
+    measured).
+  - Options:
+    - (a) Follow the reference: read the settings files of the person.
+    - (b) This proposal: decide from the scope and our engine settings.
+    - (c) Keep both tools in each turn. This costs the bytes of the
+      native tool on each model call.
+  - Source: `server/drivers/claude-unusable-tools.ts:15-17`, `:41-91`;
+    `server/drivers/claude.ts:714-715`, `:862`, `:1781-1793`;
+    `server/drivers/claude-asks.ts:117-119`, `:139-176`;
+    `shared/tool-scope-support.ts:7`.

@@ -83,6 +83,12 @@ order of the tool menu, the Pi share, the in-process agents server of the
 chat driver, the lazy tool list, parallel read-only calls and the
 Gemini-safe enums.
 
+Updated on 2026-12-11 to commit `3597bf62b6`, the tag v0.1.201. The range
+also holds v0.1.200. Only what the range `551b3a887f..3597bf62b6` changes
+was updated, in "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)": the
+catalog bytes, the Claude question tool, the frame count of the chat MCP
+client and seven browser commits.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -1701,7 +1707,9 @@ their callers and their tests.
    now has 14,915 lines). The part "tool-cues" is at `:8234` and `:9998`
    (was `:8235` and `:9999`). The Auto place checks of item 2 of "Facts
    from the other readers of batch 24" are at `:8018`, `:8069` and
-   `:8077` (was `:8019`, `:8070` and `:8078`).
+   `:8077` (was `:8019`, `:8070` and `:8078`). (At `3597bf62b6`: `:8223`, `:9994`,
+   `:8007`, `:8058` and `:8066`. See item 11 of "Changes up to
+   `3597bf62b6` (v0.1.200 and v0.1.201)".)
 10. **The goldens do not change in the range.** No commit of the range
     changes `server/drivers/agents-catalog-goldens/`,
     `agents-catalog.ts`, `agents-tool-cues.ts` or `agents-mcp.ts`
@@ -1746,6 +1754,211 @@ their callers and their tests.
 - The net change of `server/drivers/pi-mcp-extension.ts` for the browser.
   It belongs to the Pi reader.
 - Whether the Gemini engines also refuse a `const` that is not a string.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6` (2026-12-08 to
+2026-12-10). The range holds the tags v0.1.200 (`a475ee0999`) and v0.1.201
+(`3597bf62b6`). It has no copied commits. All lines are at `3597bf62b6`.
+
+In short: the agents catalog grows by 570 bytes for the default profile
+and by 1,648 bytes with skills. A Claude turn drops the native question
+tool `AskUserQuestion` when our `ask_user` can do its work. Six browser
+fixes end waits on a closed tab, release keys and close connections. A
+bot's close of its whole browser in the cloud sandbox now quits its
+Chrome. A bot can now give a page a file of up to 8 GiB.
+
+1. **The agents catalog grows** (`33b48293fd`, `8f23bf6eab`,
+   `76bee28698`). Item 10 of "Changes up to `551b3a887f`" is still right
+   for its range. In this range three commits change the goldens. The
+   bytes of the profiles in
+   `server/drivers/agents-catalog-goldens/profiles.json`:
+
+   | Commit | What it adds | `default` | `skills` |
+   |---|---|---|---|
+   | `551b3a887f` (start) | | 64,118 | 67,667 |
+   | `33b48293fd` | the action `batch` of `skills`, with a list `skills` of 2 to 20 items (`server/drivers/agents-catalog.ts:753`, `:758-787`) | 64,118 | 68,745 |
+   | `8f23bf6eab` | the fields `script`, `script_args` and `clear_script` of a schedule (`:116-118`), the action `script` of `trigger_info` (`:619`) | 64,606 | 69,233 |
+   | `76bee28698` | a longer text of `show_html` (its source is `server/drivers/agents-app-tools.ts`) | 64,688 | 69,315 |
+
+   - `8f23bf6eab` also adds one sentence about the schedule script to
+     `TRIGGER_PROMPT` (`server/system-prompt.ts`). The routines reader owns
+     the script.
+   - The profile `default+tools-off` grows from 59,296 to 59,784 bytes.
+2. **A Claude turn drops `AskUserQuestion`** (`55e166825a`). `ask_user`
+   now takes up to 4 questions on one card
+   (`server/drivers/claude-asks.ts:139-176`). When the scope allows
+   `ask_user` and no settings file can deny it, the driver adds
+   `AskUserQuestion` to the list `disallowedTools`
+   (`server/drivers/claude-unusable-tools.ts:86-91`;
+   `server/drivers/claude.ts:715`, `:862`). The comment says this saves
+   most of 4.6 KB on each model call (`claude-unusable-tools.ts:15-17`).
+   The flow and its problems are in item 2 of
+   [`tool-selection.md`](tool-selection.md), section "Changes up to
+   `3597bf62b6` (v0.1.200 and v0.1.201)".
+3. **The chat MCP client counts a long frame in parts** (`181d94661c`).
+   A chunk with no line end now adds only its own bytes to a counter
+   (`bufferBytes`, `server/drivers/chat-mcp-tools.ts:191`, `:282-288`).
+   Before, each chunk measured the whole buffer again. The comment says
+   that was quadratic: "seconds of this thread for one big screenshot".
+   The limit and its error do not change (`:315-316`).
+4. **Keys are released after a failed key action** (`79f016561f`).
+   `press` and `type` now go through `#stroke`
+   (`server/browser/cdp/keyboard.ts:450-456`, `:459-482`, `:491`).
+   1. `#stroke` presses each modifier, then the key, and records each key
+      that it tried (`:463-469`).
+   2. When Chrome refuses a key, it keeps the error (`:470-473`).
+   3. It releases each recorded key in reverse order. A failed release
+      does not stop the others and does not replace the first error
+      (`:474-479`).
+   4. It throws the first error at the end (`:480`).
+   Before, a refused key kept the modifiers pressed for the next action.
+5. **A load wait ends when the tab closes** (`8a4472fa5e`).
+   - `waitFor` and `nextDocument` reject at once on a detached session,
+     with the code `closed` (`server/browser/cdp/wait.ts:54-55`, `:82-83`).
+   - While they wait, they listen to `onDetach` and reject with "The tab
+     closed while waiting for …" (`:70-73`, `:97-100`). `clear()` removes the
+     listener, the hook and the timer (`:59-63`).
+   - Callers: `server/browser/cdp/page.ts:237`, `:246`, `:253`;
+     `server/browser/cdp/navigations.ts:66` (it ignores the error).
+   Before, the wait went on until its timeout.
+6. **A child session ends after its parent is gone** (`198110ce2b`). The
+   connection now runs `#detach` for each `Target.detachedFromTarget`
+   event, also when the session that sends it is already gone
+   (`server/browser/cdp/connection.ts:126-133`). `#detach` marks the
+   session detached and rejects its calls that wait (`:142-153`). The test
+   checks that no timer is left (`connection.test.ts`, the test "settles
+   a child detach delivered after its parent session is gone").
+7. **A failed connect to a browser closes its connection**
+   (`6c8d373a76`). `ConnectedBackend.open` closes the transport and throws
+   the error again when the setup fails (`server/browser/backends.ts:266-288`).
+   This covers My Chrome and a browser by its DevTools address. Test:
+   `server/browser/connected-backend-startup.test.ts`.
+8. **The built-in browser follows the language of the computer**
+   (`4fb8c7a143`). `browserLanguage` takes, in order: `OMB_BROWSER_LANG`,
+   the app language, the POSIX locale, then the new `OMB_HOST_LOCALE`
+   (`server/browser/chrome/wrapper.ts:242-254`). `canonicalLanguage`
+   checks the tag (`:229-240`). The desktop app sets `OMB_HOST_LOCALE`
+   from the system locale (UI part, `electron/main.mjs`, not read).
+9. **A bot can give a page a file of up to 8 GiB** (`6e38f5f4a0`).
+   - `STAGED_UPLOAD_MAX_BYTES` is 8 GiB, for each file and for each batch
+     (`server/browser-upload.ts:13-14`, `:68`, `:99`). Before, the limits
+     were 100 MB for a file and 100 MiB for a batch.
+   - The copy goes disk to disk in 1 MiB parts (`copyUpload`, `:107-125`).
+     A copy is kept for one day (`:18`, `:139-146`).
+   - Only a file that needs a new name is copied and checked. A file that
+     keeps its name goes to Chrome by its path, with no size check (`:64`).
+   - Three limits now apply. A staged copy: 8 GiB. A file to the cloud
+     sandbox: 50 MiB (`server/cloud-browser/companion.ts:17`, `:190`). A
+     file that a person picks: 100 MiB
+     (`packages/phone-protocol/src/upload-limits.ts:8`).
+   - The flow of the upload tool: `server/index.ts:12886-12891` checks the
+     paths with `uploadableFiles`, then `uploadPaths` stages them
+     (`server/host/browser.ts:941-946`).
+10. **The cloud browser sandbox: a bot's close quits its Chrome, and an
+    empty sandbox is deleted** (`3307ebe2a7`).
+    1. After each browser call, the host calls `closedByBot`
+       (`server/host/browser.ts:316-317`). The router now passes the call
+       to `afterCall` (`server/browser/engines.ts:264`, `:349`).
+    2. `closedByBot` acts only on `agent_browser_close` with no tab and
+       with no error (`server/cloud-browser/index.ts:520-524`).
+    3. It starts `close` and answers after the close or after 5 s
+       (`CLOSE_ANSWER_MS`, `:26`, `:525-530`). The close continues.
+    4. `close` keeps one promise for each session in `closings`. A second
+       close gets the same promise (`:460-468`).
+    5. The next `open` of the session waits for that promise (`:411-413`).
+       The host also waits for it through `settled` before it picks the
+       place of a browser (`:556-558`; `server/host/browser.ts:384`).
+    6. After a close that the bot asked for, the sandbox stays awake for
+       its idle window. Its awake time ends with that window (`letSleep`,
+       `:155-165`; `endSpell`, `:166-171`).
+    7. `erase` now checks the sandbox each time a deleted bot had a
+       profile in it (`:229-246`). `removeIfEmpty` deletes a sandbox that
+       is broken or holds no profile, when no browser is open
+       (`:278-291`).
+    8. At the server start, `checkLeftover` deletes a sandbox that no live
+       bot has a profile in (`:293-306`; `server/host/browser.ts:448`). It
+       runs only when `rails.json` was read from disk
+       (`server/cloud-browser/rails.ts:84`, `:105`, `:132`).
+    Before, the close of the bot dropped only the CDP connection. The
+    commit says that Chrome then ran until the idle close.
+11. **Line moves.**
+    - `server/index.ts` (14,888 lines): the part "tool-cues" is at `:8223`
+      and `:9994` (was `:8234` and `:9998`). The Auto place checks are at
+      `:8007`, `:8058` and `:8066` (was `:8018`, `:8069` and `:8077`).
+    - `server/drivers/chat-mcp-tools.ts`: the direct client of item 3 of
+      "Changes up to `551b3a887f`" is at `:781` (was `:771`). `isReadOnly`
+      is at `:879-888` (was `:869-878`). `:94` and `:111` did not move.
+12. **A Claude turn lists the bundled skills by name only**
+    (`03a0dc19fc`, v0.1.200). This changes the skill listing of the Skill
+    tool. It does not change the tool list.
+    - A turn that runs isolated adds `skillOverrides` to its own settings
+      (`server/drivers/claude.ts:837`).
+    - The map has 13 skills that ship with Claude Code 2.1.337. Twelve are
+      "name-only". "workflow-authoring" is "off"
+      (`CLAUDE_BUNDLED_SKILL_LISTING`,
+      `server/drivers/claude-bundled-skills.ts:9-23`).
+    - The comment says that the listing of a "name-only" skill has no
+      description, and the Skill tool still loads the skill by name
+      (`:1-3`). The comment and the commit text give about 1,900 tokens
+      for each model request. Batch 26 did not measure this.
+    - A bot settings file cannot set a listed skill back. `botSettingsFor`
+      takes only `hooks`, `enabledPlugins`, `extraKnownMarketplaces`,
+      `permissions` and `env` from that file
+      (`server/drivers/claude-bot-settings.ts:72-85`). Also,
+      `withBotSettings` merges the server settings last, so the server
+      value wins (`:88-97`, called at `claude.ts:850-851`).
+    - Test: `server/drivers/claude-turns-2.test.ts:526`.
+    - The other two changes of this commit are in item 2 of
+      [`context.md`](context.md), section "Changes up to `3597bf62b6`
+      (v0.1.200 and v0.1.201)".
+
+### Old notes checked in batch 26
+
+- The tool-cues lines: corrected in item 11.
+- `37e62952ef`: applied in batch 25 (items 1 to 6 of "Changes up to
+  `551b3a887f`").
+- `BASH_MAX_TIMEOUT_MS` (`system-prompt.ts`): this file does not cite it.
+- `memberBotCreateViolation` (`server/request-auth.ts:726`): this file
+  does not cite it. The bot settings reader owns it.
+
+### The problems in the code of this range
+
+These are the problems of section 5 of [`../changelog.md`](../changelog.md).
+
+- A turn or a wait that does not end: items 5 and 6 fix two waits. Item
+  10 adds one. The next open of a closed session waits for the whole
+  close, with no limit of its own (`server/cloud-browser/index.ts:411-413`,
+  `:556-558`). The close runs `companion.stop()`, which brings each
+  waiting download home one at a time
+  (`server/cloud-browser/companion.ts:198-200`). Each copy has a limit of
+  10 minutes (`server/cloud-browser/remote.ts:177-181`). The limit of 12 s
+  (`OPEN_DEADLINE_MS`, `index.ts:23`) covers only `decide` (`:446`). So
+  the next browser call of the bot can wait for minutes. Derived. See
+  P1815 in [`../../plan/agent-tools.md`](../../plan/agent-tools.md).
+- The same work done two times or lost: item 10 stops a second close of
+  the same session. Not found otherwise.
+- Sign-in to an engine, and engine CLIs that change: item 10 depends on a
+  behaviour of agent-browser 0.45 (`index.ts:518-519`).
+- The size of the tool list of one turn: items 1 and 2. Item 12
+  makes the skill listing of a Claude turn smaller.
+- Usage and cost numbers: item 10 counts the idle window after a close
+  as awake time.
+- The person's own engine config reaches the bots: item 2.
+- One slow part blocks the others: item 3 removes one. Item 10 adds the
+  wait above.
+- The approval model changed: not found.
+
+### Not verified in batch 26
+
+- Whether a copy of 8 GiB ends before the engine stops the tool call. The
+  comment of `OPEN_DEADLINE_MS` speaks of 60 s for a tool call
+  (`server/cloud-browser/index.ts:21-22`).
+- The free disk before a staged copy. `namedUploadPaths` does not check
+  it. A full disk stops the copy and removes the new folders
+  (`server/browser-upload.ts:82-84`).
+- The size of `AskUserQuestion`.
+- The UI part of `4fb8c7a143` (`electron/main.mjs`).
 
 ## 2. Files read completely
 
@@ -2021,6 +2234,34 @@ after)".
 | `server/composio.ts` | | lines 240-270 |
 | `server/index.ts` | 14,915 | partial: lines 2905-2928, 8216, 8234, 9970-9998, 11425-11427, and the lines found by search |
 | the backend diffs of `37e62952ef` (its tool list part) and `db1507639c` (its schema part) | | whole for the files above |
+
+### Batch 26
+
+Read at `3597bf62b6` for "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)".
+
+| File | Lines | How |
+|---|---|---|
+| `server/drivers/claude-asks.ts` | 176 | whole |
+| `server/drivers/claude-unusable-tools.ts` and test | 96, 70 | whole |
+| `server/drivers/claude.ts` | 1,793 | partial: lines 714-757, 862, 882, 1013, 1781-1793, and the diff of `55e166825a` |
+| `server/browser-upload.ts` | 146 | whole |
+| `server/browser/cdp/connection.ts` | 255 | lines 1-220 |
+| `server/browser/cdp/wait.ts` | 202 | lines 54-110 and the diff |
+| `server/browser/cdp/keyboard.ts` | 508 | lines 410-495 |
+| `server/browser/backends.ts` | 289 | lines 240-289 |
+| `server/browser/chrome/wrapper.ts` | | the diff of `4fb8c7a143`, lines 229-254 |
+| `server/cloud-browser/index.ts` | 610 | partial: lines 20-30, 150-310, 405-560, and the diff of `3307ebe2a7` |
+| `server/cloud-browser/companion.ts` | 293 | lines 140-275 |
+| `server/cloud-browser/remote.ts` | 309 | lines 170-215, 290-309 |
+| `server/cloud-browser/rails.ts` | 287 | the diff of `3307ebe2a7` |
+| `server/host/browser.ts` | | lines 310-320, 345-360, 380-386, 445-450, 925-946 |
+| `server/browser/engines.ts` | | lines 261-264, 346-349 |
+| `server/drivers/chat-mcp-tools.ts` | | the diff of `181d94661c`; lines 94, 111, 781, 879-888 |
+| `server/drivers/agents-catalog.ts` | | the diffs of `33b48293fd` and `8f23bf6eab` |
+| `server/drivers/agents-catalog-goldens/profiles.json` | | the bytes at five commits |
+| the tests of the browser commits | | the diffs |
+| `server/index.ts` | 14,888 | partial: lines 8007, 8058, 8066, 8223, 9994, 12875-12905 |
 
 ## 3. How it works
 
