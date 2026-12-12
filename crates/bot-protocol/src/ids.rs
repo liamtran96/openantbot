@@ -20,6 +20,12 @@ pub struct TurnId(String);
 #[serde(transparent)]
 pub struct MessageId(String);
 
+/// Identifies an item of a turn: one reply text or one reasoning text. It is
+/// unique in its turn, not in its thread. A plain string in JSON.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ItemId(String);
+
 impl BotId {
     pub fn new(value: impl Into<String>) -> Self {
         Self(value.into())
@@ -59,9 +65,19 @@ impl MessageId {
     }
 }
 
+impl ItemId {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{BotId, MessageId, ThreadId, TurnId};
+    use super::{BotId, ItemId, MessageId, ThreadId, TurnId};
 
     #[test]
     fn bot_id_is_a_plain_string_in_json() {
@@ -93,5 +109,13 @@ mod tests {
         let json = serde_json::to_string(&id).unwrap();
         assert_eq!(json, r#""message-1""#);
         assert_eq!(serde_json::from_str::<MessageId>(&json).unwrap(), id);
+    }
+
+    #[test]
+    fn item_id_is_a_plain_string_in_json() {
+        let id = ItemId::new("item-1");
+        let json = serde_json::to_string(&id).unwrap();
+        assert_eq!(json, r#""item-1""#);
+        assert_eq!(serde_json::from_str::<ItemId>(&json).unwrap(), id);
     }
 }

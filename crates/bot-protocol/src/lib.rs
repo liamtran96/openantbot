@@ -4,6 +4,6 @@ mod event;
 mod ids;
 mod message;
 
-pub use event::{Event, EventKind, Outcome};
-pub use ids::{BotId, MessageId, ThreadId, TurnId};
+pub use event::{Event, EventKind, Outcome, StreamKind};
+pub use ids::{BotId, ItemId, MessageId, ThreadId, TurnId};
 pub use message::{Message, Role};

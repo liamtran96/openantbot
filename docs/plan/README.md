@@ -216,7 +216,7 @@ table.
 | [x] 2.2 | `feat(protocol): add the identifier types` | `ids.rs`, `lib.rs` | `BotId`, `ThreadId`, `TurnId` and `MessageId`: one struct around a `String` for each. Each one is a plain string in JSON | A test turns each identifier into JSON and back |
 | [x] 2.3 | `feat(protocol): add the message types` | `message.rs`, `lib.rs` | `Role` (`user`, `assistant`) and `Message` (identifier, role, text) | A test shows the JSON of a message |
 | [x] 2.4 | `feat(protocol): add the event envelope and the turn events` | `event.rs`, `lib.rs` | `Event` (thread, turn, kind), and `EventKind` with a `type` field in JSON: `turn.started` and `turn.completed`. `Outcome`: `completed`, `failed`, `interrupted` | One test for each event shows its exact JSON. An unknown `type` is an error |
-| [ ] 2.5 | `feat(protocol): add the item identifier and the content delta` | `ids.rs`, `event.rs`, `lib.rs` | `ItemId` (D26). `content.delta`: an item, a kind of stream and a piece of text | One test for each shows its exact JSON |
+| [x] 2.5 | `feat(protocol): add the item identifier and the content delta` | `ids.rs`, `event.rs`, `lib.rs` | `ItemId` (D26). `content.delta`: an item, a kind of stream and a piece of text | One test for each shows its exact JSON |
 | [ ] 2.6 | `feat(protocol): add the item and error events` | `event.rs`, `lib.rs` | `item.completed` (an item, the reply text and `partial`, D27) and `runtime.error` (a code and a message) | One test for each event shows its exact JSON |
 
 **The order of the events of one turn.** Decisions D20, D26 and D27 record

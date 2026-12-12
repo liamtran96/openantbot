@@ -8,5 +8,5 @@ Type the code, run the check, then tick the box.
 - [x] [2.2 the identifier types](2.2-identifier-types.md)
 - [x] [2.3 the message types](2.3-message-types.md)
 - [x] [2.4 the event envelope and the turn events](2.4-turn-events.md)
-- [ ] [2.5 the item identifier and the content delta](2.5-content-delta.md)
+- [x] [2.5 the item identifier and the content delta](2.5-content-delta.md)
 - [ ] [2.6 the item and error events](2.6-item-and-error-events.md)

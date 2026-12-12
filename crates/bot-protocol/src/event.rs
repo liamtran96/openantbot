@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{ThreadId, TurnId};
+use crate::ids::{ItemId, ThreadId, TurnId};
 
 /// One thing that happens while an engine runs a turn.
 ///
@@ -22,9 +22,28 @@ pub enum EventKind {
     #[serde(rename = "turn.started")]
     TurnStarted,
 
+    /// The next piece of text of an item. It is for the live display only:
+    /// the text to keep is the text of `item.completed`.
+    #[serde(rename = "content.delta")]
+    ContentDelta {
+        item_id: ItemId,
+        stream_kind: StreamKind,
+        delta: String,
+    },
+
     /// The last event of each turn that started.
     #[serde(rename = "turn.completed")]
     TurnCompleted { outcome: Outcome },
+}
+
+/// What a piece of streamed text is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamKind {
+    /// Text of the reply.
+    AssistantText,
+    /// Text that the model wrote while it reasoned. It is not part of the reply.
+    ReasoningText,
 }
 
 /// How a turn ended.
@@ -41,8 +60,8 @@ pub enum Outcome {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{Event, EventKind, Outcome};
-    use crate::ids::{ThreadId, TurnId};
+    use super::{Event, EventKind, Outcome, StreamKind};
+    use crate::ids::{ItemId, ThreadId, TurnId};
 
     fn assert_json(kind: EventKind, expected: Value) {
         let event = Event {
@@ -59,6 +78,44 @@ mod tests {
         assert_json(
             EventKind::TurnStarted,
             json!({ "thread_id": "thread-1", "turn_id": "turn-1", "type": "turn.started" }),
+        );
+    }
+
+    #[test]
+    fn content_delta_json() {
+        assert_json(
+            EventKind::ContentDelta {
+                item_id: ItemId::new("item-1"),
+                stream_kind: StreamKind::AssistantText,
+                delta: "Hel".to_owned(),
+            },
+            json!({
+                "thread_id": "thread-1",
+                "turn_id": "turn-1",
+                "type": "content.delta",
+                "item_id": "item-1",
+                "stream_kind": "assistant_text",
+                "delta": "Hel",
+            }),
+        );
+    }
+
+    #[test]
+    fn reasoning_delta_json() {
+        assert_json(
+            EventKind::ContentDelta {
+                item_id: ItemId::new("item-2"),
+                stream_kind: StreamKind::ReasoningText,
+                delta: "The person asks".to_owned(),
+            },
+            json!({
+                "thread_id": "thread-1",
+                "turn_id": "turn-1",
+                "type": "content.delta",
+                "item_id": "item-2",
+                "stream_kind": "reasoning_text",
+                "delta": "The person asks",
+            }),
         );
     }
 
