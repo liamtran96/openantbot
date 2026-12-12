@@ -33,6 +33,7 @@ file.
     section 7.
   - Option a: now, in a new PR 2.6. Option b: at step 14. Recommendation: b.
     Part 1 has one person and one bot, so `user` always means the person.
+  - Decided on 2026-12-12: option b. The author adds the field at step 14.
 
 - **P18 (step 6). One private write path.** `DataDir` is the only type that gives a
   path in the data folder. Its only write is `write_private(path, bytes)`:

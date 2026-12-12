@@ -58,7 +58,8 @@ the reference project.
 
 ## Proposals
 
-- **P218 (decision, with P1 to P7, before step 2.5). A typed sender and
+- **P218 (decision at step 14; the author moved it there from step 2.5 on
+  2026-12-12, with P4). A typed sender and
   authority on each message.** `bot-protocol::Message` gets a sender (the
   person, a bot with the assignment id, or the system) and an authority
   (their own request, on their behalf at your level, or information only).

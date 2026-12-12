@@ -13,21 +13,9 @@ becomes a decision, a pull request or a choice, and its text leaves this
 file.
 
 - **Steps:** 2, 7, 8.
-- **State:** open. No proposal is decided.
+- **State:** open. P1 is decided: D26 (2026-12-12).
 
 ## Proposals
-
-- **P1 (step 2). An item identifier on each content event.** Add `ItemId` to
-  `ids.rs`. `ContentDelta` and `ItemCompleted` get a mandatory `item_id`. The
-  driver or the runner makes it (D17). In step 8, a unique index on
-  `(thread_id, item_id)` makes a second `item.completed` a no-op.
-  - Why: the compiler refuses a delta with no item. The reference stores a
-    second row for a second `item.completed`, and keeps an old code path for
-    events with no id.
-  - Source: `event-bus-fold.md` 8.4, 8.5. `server/index.ts:6351`,
-    `src/state/live-reply.ts:118-123`.
-  - Changes: PR 2.5. D20 gets `item_id`. The D20 open risk about an event
-    identifier and a time stays open (P39).
 
 - **P27 (step 7). The runner owns the end of a turn.** The runner folds the events of
   a turn and publishes one "turn settled" fact after the state changes. The
@@ -132,7 +120,8 @@ of
 Each line of the reference here is at `68e42e6e61`. The update gives no new
 proposal.
 
-- **P1 (an item identifier, and a unique index in step 8).** Since v0.1.194
+- **P1 (an item identifier, and a unique index in step 8; decided in D26:
+  unique in its turn, the index on `(thread_id, turn_id, item_id)`).** Since v0.1.194
   the reference finds the activity row of a tool by its thread, its turn
   and its item id, not by the thread and the item id
   (`server/host/tool-turn-messages.ts:11-34`, `server/index.ts:6384`,
