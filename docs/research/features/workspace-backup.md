@@ -1,6 +1,6 @@
 # The full backup of the workspace, encrypted, and its restore
 
-Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26). The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" holds the new facts, with lines at that commit: a restore moves paths of the old home folder, the limit is 50 GiB, and a correction on the crash guard of the server.
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26). The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" holds the new facts, with lines at that commit: a restore moves paths of the old home folder, the limit is 50 GiB, and a correction on the crash guard of the server. The catch-up after batch 26 adds item 7: a backup carries the script of a routine with no mask.
 
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The tag v0.1.199 is `e096d48b4c`. The section "Changes up to `551b3a887f` (v0.1.199 and after)" holds the new facts and the batch 24 notes, with lines at that commit. A mark "(changed in v0.1.199)" points to it. Five commits change the backup modules in this range.
 
@@ -403,6 +403,38 @@ mark "(changed in v0.1.200)" or "(changed in v0.1.201)" points here.
    machine's own files and `registry-history.json` are already in this
    file. The note on the `accounts` of a routine is for the team backup and
    the move, not for this feature.
+7. **Notes of the team worktree (catch-up after batch 26): the script of a
+   routine.** v0.1.201 adds routines that run a script (`8f23bf6eab`,
+   #8940, and `01b5742ee3`, #9275). Both are in v0.1.201 (`git tag --contains`
+   gives it).
+   - The note is about the team backup, which is a different feature
+     ([`team-export.md`](team-export.md)). A team backup writes the code
+     and the arguments of a script as they are
+     (`server/team-backup.ts:139-140`). It masks only the memory files
+     (`:16-29`). A Team Cloud import leaves a script routine out
+     (`:263-264`). The test is `server/team-backup.test.ts:228-244`.
+   - The statement of the introduction stays true at `3597bf62b6`: the
+     team backup imports no module of this feature (a grep of the imports
+     of `server/team-backup.ts`).
+   - For this feature: a workspace backup copies `routines.json` whole. It
+     filters the file only on a Team Cloud, for the private chats
+     (`server/workspace-backup.ts:416`, `:419`). So the archive holds the
+     `script` of each routine (`code`, `args`, `sha256`, `uses`) and its
+     `scriptRun` (`state`, `output`)
+     (`packages/phone-protocol/src/routines.ts:86-104`). No mask runs on
+     them.
+   - The restore sets `enabled` to false, gives a new `updatedAt` and
+     changes the paths in the prompt. It does not change `script` or
+     `scriptRun` (`server/workspace-backup.ts:784-791`).
+   - The load keeps the saved `sha256` and `uses` as they are. A code that
+     does not match its hash does not run (`server/routine-load.ts:160-170`).
+     So a restored script keeps the approval of the source computer
+     (inference, the restore was not run). The team import instead reads
+     the code again and approves it (`shared/team-backup.ts:172`).
+   - This corrects nothing in section 3.3 item 9: that item lists only
+     `config.json`, `webhooks.json` and the databases, and it stays
+     correct. It did not say what happens to a script, because no script
+     existed before v0.1.201.
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -1109,7 +1141,9 @@ For each name of each folder, sorted (`server/workspace-backup.ts:345-434`):
    `O_NOFOLLOW`, copy in 1 MiB pieces with SHA-256, then compare size,
    times, inode and device with the first stat. A change gives "A workspace
    file changed during backup. Stop its writer and retry." (`:214-246`,
-   `:411-431`).
+   `:411-431`). (Since v0.1.201 `routines.json` can hold the code of a
+   script, and the export copies it with no mask: item 7 of the section
+   "Changes up to `3597bf62b6`".)
 10. Over 10 GiB in total: "The workspace exceeds the 10 GB backup limit.",
     or a user error that says how much of it is Data tables
     (`server/workspace-backup-databases.ts:88-91`) (changed in v0.1.200: 50 GiB, section "Changes up to `3597bf62b6`").
@@ -1982,6 +2016,10 @@ New facts for existing proposals:
 
 ## 9. Not verified
 
+- In the catch-up after batch 26: whether `scriptRun.output` is masked
+  before it is saved (no `redact` in `server/routine-script-runs.ts`, the
+  writers in `server/routines.ts` not traced). Whether a restored script
+  routine runs its code with no new approval when the person turns it on.
 - In the update to `3597bf62b6`: the home pass of a restore was not run.
   Which launcher a Cloud uses after an exit code 1. The free disk space
   that a restore of 50 GiB needs. What a server of 0.1.199 does with an

@@ -334,6 +334,39 @@ the feed table (point 4).
    (reader automations): `c8201856b2` and `routineReports`. The fact is
    in point 1, from this reader's own read of the diff. No note of batch
    25 names this file. No note is refused.
+8. **Notes of the team worktree (catch-up after batch 26).** One note
+   names this file: the line of the "Check before done" maker lost a call
+   to `outsideLineage.carry(...)`.
+   1. **The line.** The maker "Check before done" of section 3.5 (cited
+      `server/index.ts:3508` at `96ff84455`) is now in the one line
+      `const checkWork = createCheckWork({...})` at `server/index.ts:3506`
+      (`:3495` at `551b3a887f`). Its `done` callback marks the thread
+      unread with `{turnEnd: true}`. It sends the `done` notification when
+      `doneNotice.atTurnEnd(...)` says `notify`, or after a restart.
+   2. **What changed.** `fc917b752e` (#9223, 2026-12-09, in v0.1.201, not
+      in v0.1.200) removes only `outsideLineage.carry(from, task.threadId);`
+      from the `openCheck` callback of that line. A character diff of the
+      old and the new line shows no other change. So the `done` callback,
+      its unread mark and its notification do not change.
+   3. **What `carry` did.** At `551b3a887f`, `carry` marked the new check
+      thread as outside work when its source thread was outside work
+      (`server/host/outside-lineage.ts:114-116` at `551b3a887f`). At
+      `3597bf62b6` the function is gone, and no `.carry(` call is left in
+      `server/` (a search of the non-test files). So a check thread no
+      longer gets the stored outside mark of its source thread.
+   4. **The scope.** The mark is read through `cloudGuestDriven`, which is
+      false on a server that is not a Cloud home
+      (`server/host/outside-lineage.ts:87`). The commit title says that a
+      solo Cloud and a desktop get no confinement, and a Team Cloud
+      confines only the turn that a webhook starts.
+   5. **For notifications.** The callers of `cloudGuestDriven` and
+      `outsideLineage.confinedWork` in `server/index.ts` that this reader
+      read (`:5065`, `:5274`, `:5342`, `:6824`) gate memory capture, the
+      routine review, the daily log and the origin of a hand-off. None of
+      them calls `notify`. Check work itself skips a turn of a guest
+      (`server/host/check-work.ts:329`). Whether a check thread now reaches
+      a `done` notification that it did not reach before is not verified
+      (section 9).
 
 Read for this update: the diff of `c8201856b2` without `src/`;
 `server/phone-push.ts` lines 85-180, 244-260, 300-350, 376-400 and
@@ -2661,3 +2694,7 @@ Where the documents of the reference disagree with its code:
 - v0.1.199 and after: the resume of a "waiting-on-you" task by
   `setup-recovered` comes from the diff of `8dfc8b0f8d` only. The whole
   file `server/host/setup-recovered.ts` is not read.
+- v0.1.201 (`fc917b752e`): whether the end of `outsideLineage.carry`
+  changes a notification of a check thread on a Team Cloud. Not every
+  caller of `cloudGuestDriven` was read (section "Changes up to
+  `3597bf62b6`", point 8.5).

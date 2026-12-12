@@ -327,7 +327,8 @@ number in this section is at `3597bf62b6`.
      `subagent.completed` (`server/thread-events.ts:206-212`), and one more
      bus listener before the fold (`server/index.ts:6223`). Section 3.8
      (the listeners) and section 4.1 (the runtime events) do not have them
-     yet. See section 9.
+     yet. See section 9. (The catch-up after batch 26 reads them: see
+     point 5. The types are in `runtime-events.ts:140-158`.)
    - `3e5879251c` (paged conversation lists) moves `streamCursorSeq` and
      `streamHeartbeatMs` to `server/host/event-stream-cursor.ts:5-18`. The
      rules of the cursor and of the heartbeat do not change: a cursor of
@@ -430,7 +431,42 @@ number in this section is at `3597bf62b6`.
 4. **Notes of earlier batches for this file:** no note of batch 25 or of
    the reports of batch 26 names this file (a search of
    `.research/batch-25/` and `.research/batch-26/`). Batch 25 has no item
-   for this file in its "Not done" list.
+   for this file in its "Not done" list. (The catch-up after batch 26
+   applies a note of the team worktree in point 5.)
+5. **Notes of the team worktree (catch-up after batch 26): the subagent
+   events** (`3ae5232968`, #8589, 2026-12-09, in v0.1.201, not in
+   v0.1.200). This corrects point 1: the three types are in
+   `packages/phone-protocol/src/runtime-events.ts`, and
+   `server/thread-events.ts:206-212` is the check of the log reader.
+   1. **The types.** `subagent.started { agentId, parentItemId,
+      description, subagentType?, model?, prompt? }` (`:140-148`),
+      `subagent.updated { agentId, model?, entries?, usage?, liveText? }`
+      (`:149-157`) and `subagent.completed { agentId, status: "done" |
+      "failed", output? }` (`:158`). The union is now at `:42-250`.
+   2. **Who sends them.** Only the Claude driver
+      (`server/drivers/claude-subagents.ts:7-9`). Its capability is
+      `subagents: driverKind === "claudeAgent"`
+      (`server/runtime/capabilities.ts:66`).
+   3. **A new listener before the fold.** `createSubagentMessages(...)` is
+      at `server/index.ts:6223`, after the usage trace (`:6222`) and before
+      the fold (`:6224`). It stores one row of kind `subagent` for each
+      child and patches it. At `turn.completed` it sets each running child
+      of the turn to `failed`. At start it sets each open row to `failed`
+      (`server/host/subagent-messages.ts:62-113`). For a retired or
+      cancelled turn, only `subagent.completed` and `turn.completed` pass
+      (`:65`).
+   4. **The fold.** It drops a `subagent.*` event of a goal coordinator
+      turn before the broadcast (`server/index.ts:6264`). The listener of
+      point 5.3 has no such check, so it still stores the row (inference
+      from the code, not run). Other `subagent.*` events go to the window
+      as `{kind:"runtime", event}` (`:6284`).
+   5. **The mask.** `publicReplyEvent` gives `redactSecrets(event)` for each
+      `subagent.*` event (`server/harness/public-reply.ts:14`). So this live
+      text is masked by the server, but a `content.delta` is not.
+      `redactSecrets` passes no bot (`server/redact.ts:17`), so every held
+      value is masked (`shared/redact.ts:153`). The stored row is masked the
+      same way (`server/message-redaction.ts:20`). The text of a reply is
+      masked for its bot only (`:11`).
 
 Read for this update: the diff of `a884cb77c3` (the server part, and
 `src/lib/live-events.ts` and `src/main.tsx` for the path only);
@@ -951,6 +987,10 @@ depends on this order. Two comments say "registered before the fold"
 13. Live turns and the first-reply rescue (`:7029`)
 14. The queue drain on each `turn.completed` (`:7032-7036`)
 
+(Changed in v0.1.201: a listener for the subagent rows now runs before the
+fold, at `server/index.ts:6223` at `3597bf62b6`. See the section "Changes
+up to `3597bf62b6`", point 5.)
+
 Three more modules add listeners inside their own code: the perf host, cloud
 health and the first-hour host (`index.ts:2765`, `:2783`, `:8788`). We did
 not read them. A room member turn adds a temporary listener and removes it
@@ -1341,6 +1381,10 @@ The variants (`:40-211`):
 | Text | `content.delta { streamKind: assistant_text or reasoning_text, delta, botId? }` |
 | Requests | `request.opened`, `request.resolved` |
 | Other | `thread.token-usage.updated`, `runtime.error { message, partial?, setup?, terminal?, and 7 more }`, `runtime.notice`, `context.compacted`, `context.summarizing { active }` |
+
+(Changed in v0.1.201: three `subagent.*` types are new, at
+`:140-158` at `3597bf62b6`. See the section "Changes up to `3597bf62b6`",
+point 5.)
 
 ### 4.2 The frames (`packages/phone-protocol/src/wire.ts:953-1000`)
 
@@ -1812,7 +1856,11 @@ Step 7 does not need these parts:
 - v0.1.200 and v0.1.201 (`3597bf62b6`): the three `subagent.*` runtime
   events and the new bus listener of `3ae5232968`
   (`server/thread-events.ts:206-212`, `server/index.ts:6223`) are not read
-  for this file. Sections 3.8, 3.9 and 4.1 do not have them.
+  for this file. Sections 3.8, 3.9 and 4.1 do not have them. (Read by
+  the catch-up after batch 26: see the section "Changes up to
+  `3597bf62b6`", point 5. Not verified: what the window does with the
+  frames, and whether the bus logs `subagent.updated` with its
+  `liveText`.)
 - v0.1.200 and v0.1.201: the client side of the first snapshot
   (`src/state/first-snapshot.ts`, `src/state/store.tsx`) is from the
   commit message and a short look at the diff, not a full read. Whether a

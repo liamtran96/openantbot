@@ -492,7 +492,9 @@ unless a line names another commit. The commits `96d23c7fb9` and
      each bot whose digest moved. `server/bots-text.ts:43` calls it.
    - Inferred, not tested: a field added to `THREAD_SAFETY_FIELDS` and not
      to the hand-written checks is left out of the digest. A change of that
-     field in place is then not saved until its bot is named.
+     field in place is then not saved until its bot is named. (Corrected
+     in the section "Changes up to `3597bf62b6`", "Notes of the team
+     worktree": a test covers each listed field.)
 4. **What stays from `947bc286c6`: a rollback of one thread.**
    - `commitRegistryChange` takes an optional `touchedTask`. Then the
      rollback copies the record fields and that one task, not every task of
@@ -688,7 +690,9 @@ change is still `git diff 26a102f16 2bd09a761d`.
        fill the threads from the rows (`server/registry-folder.ts:3-5`).
      - A known change in place gets a name: `task.outside = true` in
        `server/cloud-chat-merge.ts:251` calls `threadChangedInPlace`
-       (`server/store.ts:637`).
+       (`server/store.ts:637`). (Since v0.1.201 no code reads `outside`.
+       See the section "Changes up to `3597bf62b6`", "Notes of the team
+       worktree".)
      - A bench (`scripts/bench-registry.ts`) counts bytes, syncs and CPU for
        each operation. Its gate never uses the wall time (the commit
        message). A test compares the bytes of `bots.json` and `groups.json`
@@ -2082,6 +2086,58 @@ The lead checked each of these facts at `3597bf62b6`.
   The point "A backup marks a clean stop while the server runs" (section
   "Changes up to `551b3a887f`") is true only for the dual registry.
 
+### Notes of the team worktree (catch-up after batch 26)
+
+The store worktree checked each of these facts at `3597bf62b6`.
+
+- **`threadSafetyPart` is a third hand copy of the seven thread fields**
+  (`fc7eb31a5b`).
+  - The function gives the safety part of one thread. It gives `undefined`
+    when the thread has none of the seven fields
+    (`server/bot-safety-digest.ts:80-97`).
+  - Its check names the seven fields by hand (`:81-89`). Its loop then
+    reads the list `THREAD_SAFETY_FIELDS` (`:91-95`).
+  - Only the flipped registry uses it, for bots
+    (`server/registry-flipped.ts:39`, `:266`,
+    `server/registry-flipped-load.ts:196`). A narrowed save also writes a
+    thread that it did not name when the safety part of that thread moved
+    (`server/registry-flipped-plan.ts:47-49`, `:87`, `:130`).
+  - No test names `threadSafetyPart`. A search of the tests
+    `server/registry-c2-*.test.ts` finds no "safety".
+  - Inferred, not run: a field added to `THREAD_SAFETY_FIELDS` and not to
+    the check of `:81-89` gives `undefined` for a thread that has only that
+    field. A narrowed save then does not see a change of that field in
+    place. No release flips a folder yet (point 2), so this is not live.
+- **The first hand copy has a test.** This corrects point 3 of the section
+  "Changes up to `26a102f16`". The test "names every listed field" sets
+  each field of `THREAD_SAFETY_FIELDS` on a thread with no other safety
+  field. It checks that `botSafetyDigest` moves
+  (`server/bot-safety-digest.test.ts:22`, `:129-141`). The test came in
+  `e61074dabe` (2026-12-03), before the tag v0.1.195. So a field added
+  only to the list fails this test.
+- **The field `outside` of a thread now has no reader** (`fc917b752e`,
+  #9223, in v0.1.201, not in v0.1.200).
+  - The type of the reference project says: "Read by nothing: a
+    conversation keeps no mark of the outside work it held, and a saved one
+    stays only so a record still loads."
+    (`packages/phone-protocol/src/wire.ts:133`). The field stays in the
+    type, so an older record still loads. The data format does not change.
+  - The Bot API still sets it on a thread that a key opens when the key
+    does not act for the owner (`server/bot-api-host.ts:239`).
+  - A fork copies it (`server/store-forks.ts:60`). The Cloud chat merge
+    carries it and sets it in place (`server/cloud-chat-merge.ts:144`,
+    `:251`). The team backup copies it (`server/team-backup.ts:65`,
+    `:213`).
+  - A search of `server/` finds no code that decides on the field. The set
+    `outside` in `server/cloud-home-settle.ts:52-66` holds routine ids,
+    not this field.
+  - `fc917b752e` removed the settle at start of
+    `server/host/outside-lineage.ts`. It marked threads in one batched
+    save, and a failed save kept the marks in memory
+    (`server/host/outside-lineage.ts:148-152` at `2bd09a761d`). At
+    `3597bf62b6` the file has 161 lines, no `batchSaves` and no write of
+    `outside`.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its files completely, and the
@@ -3187,7 +3243,8 @@ Each point has a reason of one of these kinds:
 - For the update to v0.1.195: `server/registry-sqlite.ts` was read in
   ranges at `60b2dfbb04` (1-40, 51-115, 165-215, 300-390), and its test was
   not read. Whether a test covers the hand-written fields of the digest
-  (`server/bot-safety-digest.ts:47-62`) was not searched. The cost of
+  (`server/bot-safety-digest.ts:47-62`) was not searched (searched in the
+  catch-up after batch 26: a test covers it). The cost of
   `unreportedTerminalIds()` on a large `runtime.db` was not measured. The
   growth of `bots.json` with routine threads comes from a commit message,
   not from a run.

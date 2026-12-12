@@ -274,7 +274,26 @@ new proposal, P1863.
   subagents of a bot (`server/thread-events.ts:206-212`) and a bus
   listener before the fold (`server/index.ts:6223`). This file did not
   read them. If they change the fold, P27 and P29 get the facts in a later
-  batch.
+  batch. (The catch-up after batch 26 reads them. The facts are in the
+  research file, section "Changes up to `3597bf62b6`", point 5, and below.)
+- **P27 (the runner owns the end of a turn), catch-up after batch 26:** the
+  reference adds one more listener whose place matters. The subagent rows
+  listener runs before the fold (`server/index.ts:6223`). At
+  `turn.completed` it sets each running child to `failed`
+  (`server/host/subagent-messages.ts:66-72`). The fold drops `subagent.*`
+  of a goal coordinator turn at `:6264`, but the listener has no such
+  check. With P27, the runner settles the children in the step that ends
+  the turn.
+- **P29 (one payload enum), catch-up after batch 26:** three new runtime
+  kinds, `subagent.started`, `subagent.updated` and `subagent.completed`
+  (`packages/phone-protocol/src/runtime-events.ts:140-158`). Only the Claude
+  driver sends them (`server/runtime/capabilities.ts:66`).
+- **Section 8, point 9 of the research (one place redacts live text),
+  catch-up after batch 26:** the server now masks the live text of
+  `subagent.*` events (`server/harness/public-reply.ts:14`), with no bot,
+  so every held value is masked (`server/redact.ts:17`). A `content.delta`
+  is still not masked by the server. This is one more case for one
+  redaction function in `bot-core`.
 
 ### New proposal
 

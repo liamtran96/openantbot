@@ -729,3 +729,16 @@ The facts are in the research file, section "Changes up to `3597bf62b6`
 - **P1629:** the list of names grows again: `cloud-limits.json`
   (`server/workspace-backup.ts:43`, `706bcccac4`) and `registry-stop.json`
   (`server/workspace-backup-policy.ts:56`, `fc7eb31a5b`).
+- **P1629 and P1620** (catch-up after batch 26, note of the team
+  worktree): since v0.1.201 a routine can hold a script. The workspace
+  backup copies `routines.json` with the `code`, `args`, `sha256` and
+  `uses` of each script, and its `scriptRun`, with no mask
+  (`server/workspace-backup.ts:416`,
+  `packages/phone-protocol/src/routines.ts:86-104`). The restore turns the
+  routine off but keeps the script and its hash
+  (`server/workspace-backup.ts:784-791`, `server/routine-load.ts:160-170`).
+  The team backup also writes the code as it is
+  (`server/team-backup.ts:139-140`). P1620
+  ([`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md))
+  already asks that each backup export masks every saved value, and P1629
+  asks that each store file states its backup rule. No new proposal.
