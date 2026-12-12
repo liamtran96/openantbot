@@ -53,20 +53,30 @@ D20). It has two parts, and in JSON the two parts are one object:
 | `turn_id` | `TurnId` | a string |
 | `kind` | `EventKind` | a `type` field, and the fields of that event |
 
-`EventKind` has three events now:
+`EventKind` has five events:
 
 | `type` | Fields | When |
 |---|---|---|
 | `turn.started` | none | The first event of a turn |
 | `content.delta` | `item_id`, `stream_kind`, `delta` | The next piece of text, for the live display only |
+| `item.completed` | `item_id`, `text`, `partial` | The text of an item, one time when the item ends |
+| `runtime.error` | `code`, `message` | Why the turn failed. A `turn.completed` with `failed` follows |
 | `turn.completed` | `outcome` | The last event of each turn that started |
 
 ```json
 { "thread_id": "thread-1", "turn_id": "turn-1", "type": "content.delta", "item_id": "item-1", "stream_kind": "assistant_text", "delta": "Hel" }
+{ "thread_id": "thread-1", "turn_id": "turn-1", "type": "item.completed", "item_id": "item-1", "text": "Hello", "partial": false }
+{ "thread_id": "thread-1", "turn_id": "turn-1", "type": "runtime.error", "code": "engine_failed", "message": "the engine closed the connection" }
 ```
 
 - `stream_kind` is `assistant_text` (the reply) or `reasoning_text` (text
   that the model wrote while it reasoned).
+- `partial` is in each `item.completed`. It is `true` when an error, a stop
+  or a length limit cut the text. Then the turn ends `failed` or
+  `interrupted`, never `completed` (decision D27).
+- `code` says what the person can do: `setup` (a setting is absent or
+  wrong), `engine_failed` (to try again can help) or `internal` (a fault in
+  this application).
 
 ```json
 { "thread_id": "thread-1", "turn_id": "turn-1", "type": "turn.completed", "outcome": "failed" }
@@ -84,12 +94,10 @@ person stopped the turn).
 - `crates/bot-protocol/src/ids.rs`: the identifiers and their tests.
 - `crates/bot-protocol/src/message.rs`: `Role`, `Message` and their tests.
 - `crates/bot-protocol/src/event.rs`: `Event`, `EventKind`, `StreamKind`,
-  `Outcome` and their tests.
+  `ErrorCode`, `Outcome` and their tests.
 
 ## Not built
 
-- The events `item.completed` and `runtime.error`: PR 2.6 of the plan. Add them to the "Events" section in the pull request that
-  adds the code.
 - An event has no identifier and no time. Add them with the event log in
   step 8.
 - The desktop window does not use these types yet. It has its own mock types

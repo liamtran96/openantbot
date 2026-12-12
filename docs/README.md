@@ -16,7 +16,7 @@ we plan. Change the page in the same pull request that changes the behaviour
 
 | Feature | Page | State |
 |---|---|---|
-| Wire types | [`protocol.md`](protocol.md) | Identifiers, messages, the turn events and the content delta are built. The item and error events are PR 2.6 |
+| Wire types | [`protocol.md`](protocol.md) | Identifiers, messages and all five turn events are built |
 | Desktop window | [`desktop-window.md`](desktop-window.md) | The layout is built, with mock data |
 | Settings | [`settings.md`](settings.md) | The dialog is built. Nothing is saved |
 | Backgrounds | [`backgrounds.md`](backgrounds.md) | Built. The choice is not saved |
