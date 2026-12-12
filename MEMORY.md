@@ -29,6 +29,15 @@ asked.
 - **How:** Prepare the branch and the code-to-type file. Wait until the
   author says the code is typed. Then review it against the file and run the
   checks. Report an error for the author to correct. Do not correct it.
+- **The agent creates the files, the author types the code (2026-12-12):**
+  for each pull request, the agent makes the branch and each new file and
+  folder that the code file names, empty. The author types all the code
+  into them. The agent does not type a line of the code.
+  - **Why:** the author said: "please note that create all nescessary file
+    for me I will write the code".
+  - **How:** when the author starts a pull request, make its branch from an
+    updated `main` and the empty new files it needs. A new module is not
+    added to `lib.rs`: that line is code, and the author types it.
 - **Exception: the mascot and the avatar (2026-11-29):** the agent writes
   the code of the mascot and avatar feature (`docs/plan/mascot.md`,
   `docs/plan/avatars.md`), with no code-to-type file. The rule above stays
