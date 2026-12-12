@@ -11,6 +11,10 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201) by
+  batch 26. No search code changed. The section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" gives the new title search of the
+  thread lists, which is not full-text search, and the lines that moved.
 - Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the
   tag v0.1.199) by batch 25. No commit of `741b0e8684..551b3a887f` changes
   a search file. The section "Changes up to `551b3a887f` (v0.1.199 and
@@ -131,6 +135,68 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads `551b3a887f..3597bf62b6` for this file. The tag v0.1.200
+is `a475ee0999`, and the tag v0.1.201 is `3597bf62b6`. Each line number in
+this section is at `3597bf62b6`.
+
+1. **The search of messages does not change.** No commit of the range
+   changes `server/message-search-query.ts`,
+   `server/message-search-worker.ts`, `server/message-search.worker.ts` or
+   `server/cjk-search.ts` (`git log --full-history` on each path).
+   `server/message-db.ts` changes in four commits, and none of them
+   changes a search query:
+   - `2a11ff3dfe` moves the schema of `notification_log` to
+     `server/message-db-notification-schema.ts` and adds the table
+     `thread_purges` (`server/message-db.ts:103-104`). The SQL of
+     `notification_log` is the same.
+   - `40a8fdb3ae` (memory recall) splits `recallTerms` in two.
+     `recallWords` gives all the words and CJK bigrams of a text
+     (`:745`). `recallTerms` keeps the same limits, 16 words and 24
+     bigrams (`:762`). So the query of the bot is the same.
+   - `3ae5232968` adds `openSubagentMessages`, a read of open subagent
+     rows. `181d94661c` adds a hook for tests (`ombCloseMessageDb`).
+2. **A new title search on the thread lists** (`3e5879251c`, v0.1.200).
+   `GET /api/bots/:id/threads?q=<text>` finds the threads of one bot whose
+   title holds the text, with no case difference
+   (`server/thread-paging.ts:119`, `:125`;
+   `server/routes/thread-pages.ts:45`, `:72-79`). It is not the full-text
+   search of this file:
+   - It reads the titles in memory, as the viewer sees them. It never
+     reads message text, and it does not use `messages_fts`.
+   - `%` and `_` are plain characters (test
+     `server/thread-paging.test.ts:156`).
+   - With no `state`, it looks in the open, settled and archived lists at
+     once (`server/thread-paging.ts:123`). Automation run threads are in
+     no list, so the search never finds them.
+   - It is for an owner or an admin only, and no client uses it yet
+     (`server/routes/thread-pages.ts:1-5`).
+   - Each request wires all the threads of the bot first. The design
+     document of the reference gives about 14 ms for 10,000 threads.
+3. **The lines moved.** `server/index.ts` has 14,888 lines now.
+
+   | Text | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|---|
+   | `GET /api/internal/session-search` | `server/index.ts:13337` | `:13294` |
+   | `recallMessages(q, ownThreads, ...)` in that route | `:13367` | `:13324` |
+   | `function threadBusy` | `:2177` | `:2184` |
+   | `function botAtThreadCapacity` | `:2186` | `:2193` |
+   | `function canAdmitDirectTurn` | `:2196` | `:2203` |
+   | `function unattendedDispatchState` | `:2204` | `:2211` |
+   | the maintenance wait: `await closeMessageSearch()` | `:11872` | `:11852` |
+   | the stop: `() => closeMessageSearch()` | `:14884` | `:14857` |
+   | `ensureRecallIndex` | `server/message-db.ts:131` | `:119` |
+   | `deleteThreads` | `:652` | `:638` |
+   | `searchMessages`, `searchMessagesAsync` | `:694`, `:698` | `:680`, `:684` |
+   | `recallTerms` | `:759` | `:762` |
+   | `recallMessages` | `:821` | `:810` |
+   | its `snippet(...)` and its `ORDER BY ... bm25` | `:830`, `:833` | `:819`, `:822` |
+   | `closeMessageSearch`, `closeMessageDb` | `:981`, `:988` | `:970`, `:977` |
+
+   The older cites of `server/message-db.ts` in this file keep the label
+   of their commit. Use this table to find them at `3597bf62b6`.
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 

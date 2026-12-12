@@ -316,3 +316,44 @@ No new proposal.
   `:11739`. `server/config.ts` changes by two lines only in the range (the
   `decider` patch at `:34` and `:389`), so its cites in P1669 do not move.
   The facts of P1669 do not change.
+
+## Batch 26: changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line of the reference here is at
+`3597bf62b6`.
+
+### Proposals
+
+- **P1867 (step 6, refines P1669). A side file with a newer version is kept,
+  not written over.**
+  - **Problem in the reference:** `cloud-limits.json` is read only when
+    `v` is 1, and any other value gives the default
+    (`server/host/cloud-turn-cap.ts:235-242`). The next limit that the
+    Admin sends writes `{ v: 1, ... }` over the whole file (`:284-290`).
+    So a file of a later release loses its newer fields after a person
+    goes back. The loss is small here, because the Admin sends the limit
+    again, but each small file that follows this pattern has the same
+    problem. The release problem: "A file written over after a failed
+    read" (v0.1.103, v0.1.107, v0.1.151, v0.1.190).
+  - Proposal: each small JSON file of the data folder has a version field.
+    A reader that finds a higher version uses its default for the run and
+    does not write the file. It writes one log line that names the file
+    and the version. A test writes a file of version 2, runs a change that
+    would save the file, and checks that the file did not change.
+  - Kind: better than the reference.
+  - Source: research file, section "Changes up to `3597bf62b6`", item 4.
+
+### New facts for open proposals
+
+- **P22.** A newer data folder now stops the whole start: `reads` is 3
+  since v0.1.200 (`server/data-format.ts:15`), so v0.1.199 or older stops
+  with exit 1 on a folder with marker 3. A newer flipped `registry.db`
+  stops as `db_newer_version` with exit 78
+  (`server/registry-flipped-open.ts:77-79`). For data that is the truth,
+  a stop is right; P22 still asks for "unavailable" only for a part that
+  the rest of the program can run without.
+- **P1669.** No commit of the range changes `server/config.ts` or
+  `server/stored-config.ts`. The cite `server/index.ts:11737-11749` of
+  P1669 is `:11717-11729` at `3597bf62b6`, and `replaceInstances: true`
+  is at `:11719`. The facts of P1669 do not change.

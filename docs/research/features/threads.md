@@ -41,6 +41,12 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-12 to commit `3597bf62b6`** (the tag v0.1.201,
+batch 26). The tag v0.1.200 is `a475ee0999`. The section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" holds the paged lists, the shared
+list rule, the frame `thread.deleted`, the field `parentThreadId`, the
+check of the thread id in the log retention, and the lines that moved.
+
 **Updated on 2026-12-08 to commit `551b3a887f`** (upstream main after
 v0.1.199, batch 25). The tag v0.1.199 is `e096d48b4c`. The section "Changes
 up to `551b3a887f` (v0.1.199 and after)" holds the new facts, the batch 24
@@ -1570,6 +1576,195 @@ Only the backend and `packages/phone-protocol` were read.
 timings were not read. The two open risks of items 2 and 3 come from the
 code, not from a test. The cost of item 4 was not measured.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6`. The tag v0.1.200
+is `a475ee0999`, and the tag v0.1.201 is `3597bf62b6`. All four commits of
+this section are in v0.1.200 (`git tag --contains`). The release note of
+v0.1.200 has no line for them. Each line is at `3597bf62b6`. Only the
+backend and `packages/phone-protocol` were read.
+
+1. **Paged thread lists on the server, opt-in** (`3e5879251c`). No client
+   uses them yet. The design is section 13 of
+   `docs/design/threads-in-sqlite.md` of the reference.
+   - The snapshot `GET /api/bots?threads=page` sends a first page of each
+     bot's threads and a new field `threadCounts` (`server/routes/threads.ts:129`,
+     `:137-139`; `packages/phone-protocol/src/wire.ts:274`). A client that
+     does not ask gets every thread, as before.
+   - The first page holds every open thread and the newest 25 settled
+     threads (`DEFAULT_SETTLED_PREVIEW`, `server/thread-paging.ts:11`). It
+     also holds, at any age: a pinned, unread, running or guarded thread,
+     the selected thread and the main thread (`pageBotTasks`, `:83-103`).
+     `threadCounts` gives the size of the lists `open`, `settled`,
+     `archived`, the count of automation run threads `runs`, and
+     `settledMore`, the settled threads that the page leaves out.
+   - A new route `GET /api/bots/:id/threads` gives one page of a list
+     (`server/routes/thread-pages.ts:45`). It takes `state` (open, settled
+     or archived), `before` (a cursor), `limit` and `q`. A page has 50
+     threads by default and 200 at most (`server/thread-paging.ts:12-13`,
+     `:118`). The answer has `threads`, `nextBefore`, `hasMore` and
+     `total` (`:130-135`). With no `state` and no `q`, the list is the
+     settled list (`:124`).
+   - `GET /api/bots/:id/threads/unread` gives the unread threads
+     (`server/routes/thread-pages.ts:53`; `server/thread-paging.ts:139-142`).
+     A run thread and an archived thread do not count.
+   - `GET /api/bots/:id/threads/:tid` gives one thread, 410 for a thread
+     that was deleted, or 404 (`server/routes/thread-pages.ts:57-61`).
+   - A bad `state`, cursor or `limit` gives 400 (`:65`, `:68`, `:71`).
+   - Who: an owner or an admin only. The routes are not in the client
+     allow-list of `server/request-auth.ts`, so a member gets 403
+     (`server/routes/thread-pages.ts:4-5`; test
+     `server/thread-pages-team.e2e.test.ts:45`). Another person's private
+     thread is in no list, search, count or fetch, also for the owner and
+     an admin (`:54`).
+   - The only other route on this path is `POST .../threads/follow-model`
+     (`server/routes/thread-models.ts:26-27`). The paged route takes GET
+     only, so they do not clash.
+2. **The rule of the lists is shared code** (`2a11ff3dfe`). The file
+   `packages/phone-protocol/src/thread-list.ts` (204 lines) holds it.
+   - A thread has one of four states: open, settled, archived, deleted
+     (`:13`). The order of the checks is: deleted, archived, pinned (open),
+     closed (settled), then idle for more than 7 days with no guard
+     (settled) (`threadState`, `:112-120`; `SETTLED_AFTER_MS`, `:10`).
+     "Settled" is computed when the list is read. Nothing writes it.
+   - A guard keeps an idle thread open: a running turn, a wait on a person
+     or on teammates, or an armed check-back or wait (`:30-38`,
+     `isGuarded`, `:99-102`). The host builds the guards for each request
+     (`server/host/thread-pages-host.ts:36-44`; wiring
+     `server/index.ts:4457-4463`). The thread fields `busy`,
+     `waitingForTeammates` and the activity "waiting-on-you" also count
+     (`guardsWith`, `server/thread-paging.ts:49-61`).
+   - A thread with no valid time sorts last and never settles by time
+     (`threadOrderAt`, `thread-list.ts:56-59`).
+   - The cursor is `<pinned>,<order time>,<thread id>` (`:128-163`). A tie
+     of time is broken by the thread id, not by the place in the list
+     (`compareThreadCursors`, `:140-147`). So a thread made or deleted
+     between two pages does not repeat or hide another (tests
+     `server/thread-paging.test.ts:58`, `:63`). The parser refuses an id
+     outside `[\w-]+` (`thread-list.ts:159`).
+   - The order of the side bar (`orderedThreadList`, `:62-73`) still
+     breaks a tie by the place in the list. So the two orders differ only
+     for threads with the same time.
+   - `listedThreads` puts each thread in exactly one of `open`, `settled`,
+     `archived` and `runs`. A deleted thread is in none (`:183-204`).
+     `nextOpenThread`, `orderedThreadList` and `isSnoozed` moved here from
+     `wire.ts` with no change. `inMainList` (`:83-86`) is the old inline
+     filter of `nextOpenThread`.
+3. **Each page is cut from the whole bot.** Each route wires the whole
+   bot, narrows it to what the viewer may see, and then cuts the page
+   (`narrowedBot`, `server/routes/thread-pages.ts:22-24`, `:50`). So the
+   list, the search, the unread count and the fetch agree with the
+   snapshot. The cost: the design document gives about 14 ms for each call
+   on a bot with 10,000 threads, and 13 ms of it is the wiring. `total`
+   counts the list again on each request, so it can change between two
+   pages (`server/thread-paging.ts:134`). This is the theme "One slow or
+   stuck part blocks all the others" of `changelog.md` section 5: the cost
+   of a page grows with all the threads of the bot (inference from the
+   code and the measured number of the reference).
+4. **The title search of the lists** (`3e5879251c`). `q` matches the
+   title as the viewer sees it, with no case difference, as a part of the
+   text (`server/thread-paging.ts:119`, `:125`). With no `state`, it looks
+   in the three lists at once (`:123`). `%` and `_` are plain characters
+   (test `server/thread-paging.test.ts:156`). It never reads the message
+   text. Run threads are in no list, with or without a search.
+5. **A frame `thread.deleted`** (`3e5879251c`).
+   - The store change `thread.deleted` now names the bot (`botId`,
+     `server/store.ts:132`). Only `deleteTasks` sets it (`:2228`). The
+     delete of a room (`:872`), of room threads (`:1025`) and of a whole
+     bot (`:1424`) set no bot, so they send no frame. The room frame and
+     `bot.deleted` tell those.
+   - `createThreadDeletions` hears the change (`server/index.ts:4482`).
+     It sends one frame for each bot for what one delete removed, after
+     the delete returns (`queueMicrotask`,
+     `server/host/thread-deletions.ts:38-45`). A thread made ahead and
+     never used is told to nobody (`unlisted`,
+     `server/prepared-threads.ts:60-61`; the set `going`, `:32`, `:42-43`,
+     covers the time of the remove).
+   - The frame goes only to a stream opened with `/api/events?threads=page`
+     (`server/host/thread-pages-host.ts:51`, `:56`;
+     `server/index.ts:4656`, `:14352`). For a member, the frame keeps only
+     the ids the member may see (`server/bot-visibility.ts:630-635`). The
+     wire type is at `packages/phone-protocol/src/wire.ts:973`. A `bot`
+     frame stays whole for every stream. So paging now makes only the
+     first load smaller.
+   - The memory of deleted threads is in memory only: the newest 10,000
+     (`server/host/thread-deletions.ts:12`). After a restart, a deleted
+     thread gives 404, as one that never existed (`:8-9`). A flipped
+     folder also answers from its deleted rows
+     (`server/host/thread-pages-host.ts:31-32`, from `fc7eb31a5b`;
+     `server/registry-flipped.ts:565`). At `3597bf62b6` the reference
+     tells a paging client to treat 404 as "not known", never as deleted.
+     This is the theme "State lost at a restart or a crash", on purpose
+     and written down.
+6. **The table `thread_purges`, with no user yet** (`2a11ff3dfe`). It is
+   in `messages.db`: `thread_id` (key), `requested_at`, `attempts`
+   (`server/thread-purges.ts:14-21`). The database opens it at
+   `server/message-db.ts:104`. Nothing writes or reads a row. The
+   `user_version` does not change. The design document plans a delete as
+   cancel, then the threads it opened, then a purge in the background, and
+   says that the cascade is not built. The first version of the pull
+   request had the cascade, a `closedAt` change and the purge job. Review
+   took them out (commit message). A delete still runs one transaction of
+   four `DELETE` statements (`deleteThreads`, `server/message-db.ts:638-650`).
+   A new end-to-end test shows that the delete of a thread leaves the
+   threads that it opened on other bots, and refuses a running thread
+   with 409 (`server/delete-leaves-children.e2e.test.ts`).
+7. **A row that opens a thread says so** (`6fb542700d`).
+   - `start_thread` now stores the source thread in
+     `openedBy.parentThreadId` (`server/index.ts:13863`;
+     `packages/phone-protocol/src/task-provenance.ts:21-23`). The doc
+     comment says that it grants nothing. `steersOwn` reads only
+     `openedBy.threadId` (`server/host/own-threads.ts:51-54`). The first
+     version of the pull request put the parent in `openedBy.threadId`.
+     That made a thread with no `report_back` steerable by the bot. The
+     end-to-end test found it, and the same pull request fixed it (commit
+     message; test `server/parallel-threads.e2e.test.ts:450-457`). This is
+     the theme "A secret or an access right in the wrong place".
+   - The chip row gets `spawn: { turnId }` when a turn runs in the source
+     thread (`server/index.ts:13871`). The hand-off "sent" row gets it too
+     (`server/host/handoff-sent.ts:23`, `:40`; caller
+     `server/index.ts:13583`). A room chip sent through the room gets none.
+     The turn id comes from `liveTurnByThread`, a map in memory
+     (`server/index.ts:5360`). The wire field is
+     `packages/phone-protocol/src/wire.ts:593`.
+   - New optional fields of `TaskCreation`: `sideOf`, `contextMode:
+     "clean"`, `machine` (`task-provenance.ts:49-63`). At `3597bf62b6` no
+     server code reads `spawn`, `sideOf`, `contextMode`, `machine` or
+     `parentThreadId` (search of `server/`). The commit message says the
+     subagent row reads them next.
+   - The opening text still puts the model's own `message` in a frame
+     (`server/index.ts:13876`). The limit of five threads for each turn is
+     at `:7220`.
+8. **The log retention checks the thread id** (`b590827622`). A thread id
+   must match `^[A-Za-z0-9_-]{1,128}$` (`server/thread-retention.ts:17`).
+   A candidate that fails is skipped (`:32`) before the path join (`:38`).
+   The test removes nothing for `../escape`, `a/b` and `..`
+   (`server/thread-retention.test.ts:103-120`). The candidates come from
+   `bot.tasks` (`server/host/start-upkeep.ts:38-51`).
+   - Other sweeps check too, each with its own rule:
+     `server/task-workspace-retention.ts:13` (the same rule),
+     `server/host/delete-leftovers.ts:19` (`/^[\w-]{1,128}$/`) and
+     `assertThreadId` in `server/thread-events.ts:27-29` (no length limit).
+   - Open risk (inference): `Store.deleteThreadRecord` still joins the id
+     into four file paths with no check (`server/store.ts:849-862`). The id
+     comes from `bots.json`, which a person can edit or a restore can
+     replace. This is the theme "A secret or an access right in the wrong
+     place".
+9. **Lines that moved**, from `551b3a887f` to `3597bf62b6` (checked by
+   content). `server/index.ts` has 14,888 lines.
+
+   | At `551b3a887f` | At `3597bf62b6` | What |
+   |---|---|---|
+   | `server/index.ts:2177`, `:2186` | `:2184`, `:2193` | `threadBusy`, `botAtThreadCapacity` |
+   | `server/index.ts:14789` | `:14762` | `startUpkeep`, which starts the log retention |
+   | `server/message-db.ts:652` | `:638` | `deleteThreads` |
+   | `packages/phone-protocol/src/wire.ts` (`nextOpenThread`) | `packages/phone-protocol/src/thread-list.ts:91-96`, re-exported at `wire.ts:613` | the next open thread |
+
+**Not verified in this part.** The UI part of `6fb542700d` and the client
+of the paged lists were not read. The cost of a page was not measured here.
+The four unlink paths of item 8 were not tried with a bad id. Which release
+writes the first flip marker was not checked.
+
 ## 2. Files read completely
 
 Nine subagents read the files in nine groups. Each one read its files from
@@ -1978,7 +2173,9 @@ Edge cases:
 - The window guesses that the open thread was deleted. The guess is: the bot
   frame names another `threadId`, and the old thread is not in its list
   (`src/state/store.tsx:1136-1148`). No "thread deleted" frame reaches the
-  window as such.
+  window as such. (Changed in v0.1.200: a stream opened with
+  `?threads=page` gets a frame `thread.deleted`. No client asks for it yet.
+  See the section "Changes up to `3597bf62b6`", item 5.)
 
 ### 3.6 Order and the short list (checked: `wire.ts:608-619`, `src/components/SidebarThreadRow.tsx:140-167`)
 
@@ -2471,7 +2668,9 @@ in v0.1.197).
      409 "Only a person's own request can open separate threads on yourself
      ...". So a bot cannot fan out from its own threads.
 3. The store creates the thread with `openedBy {botId, name, at}`, the
-   source's model and level, and the folder.
+   source's model and level, and the folder. (Changed in v0.1.200:
+   `openedBy` also has `parentThreadId`, the source thread. It gives no
+   steer right. See the section "Changes up to `3597bf62b6`", item 7.)
 4. The source thread gets a chip "Opened thread #Title". The person's selected
    thread does not change.
 5. The opening message is the model's own `message`, inside a frame:
@@ -2543,7 +2742,7 @@ Only the first is on by default.
 | Mechanism | Default | What it does |
 |---|---|---|
 | Log size cap | on, 256 MiB for each file | keeps the newest half of an event log (`server/thread-log-rotation.ts`) |
-| Log retention by days | off | removes the event logs of threads closed or archived longer than N days, once a day (`server/thread-retention.ts`) |
+| Log retention by days | off | removes the event logs of threads closed or archived longer than N days, once a day (`server/thread-retention.ts`). Since v0.1.200 it skips a thread id that does not match `^[A-Za-z0-9_-]{1,128}$` (section "Changes up to `3597bf62b6`", item 8) |
 | Workspace dependency sweep | off (`OMB_TASK_WORKSPACE_RETENTION`) | removes `node_modules` and virtual environments from idle thread folders. After v0.1.198 it reads the task again before each delete (item 3 of the section "Changes up to `741b0e8684`") |
 | Cloud log sweep | off, Cloud only | trims idle logs when the volume is full |
 | Cloud folder clean-up, idle reclaim, orphan sweep | off, Cloud only | removes installs from the folders of deleted or idle threads |
@@ -2692,6 +2891,10 @@ behind marker files (`store-and-data-format.md` section 3.6).
 
 The thread list has no server paging. Every write answers with the whole bot,
 all its thread records and 50 messages (`server/index.ts:3450-3453`).
+(Changed in v0.1.200: `GET /api/bots?threads=page` and
+`GET /api/bots/:id/threads[/unread|/:tid]` page the lists, opt-in and used
+by no client yet. The writes and the `bot` frames still carry every thread.
+See the section "Changes up to `3597bf62b6`", items 1 to 5.)
 
 An old client that sends no thread id to a bot with two or more threads gets
 409 "This bot has more than one thread. Update the ... app on this device"
@@ -2706,7 +2909,9 @@ An old client that sends no thread id to a bot with two or more threads gets
 - `message`, `message.patch`.
 
 No event exists for "thread created", "thread renamed" or "thread deleted".
-The window works them out from `bot` frames.
+The window works them out from `bot` frames. (Changed in v0.1.200: a
+stream opened with `?threads=page` gets `thread.deleted` for the threads of
+a bot. See the section "Changes up to `3597bf62b6`", item 5.)
 
 ### 4.7 Settings
 
@@ -3042,7 +3247,9 @@ Where the documents of the reference disagree with its code:
     then sets `"manual"` (changed in v0.1.190).
 19. **Server paging of the thread list.** Every snapshot and every write sends
     all thread records of a bot (`server/index.ts:3450-3453`). Reason: a bot
-    with many threads makes every answer large.
+    with many threads makes every answer large. (v0.1.200 of the reference
+    adds opt-in paging, but each page is still cut from the whole bot in
+    memory. See the section "Changes up to `3597bf62b6`", items 1 and 3.)
 20. **Name the short-list numbers.** The 6 is a literal
     (`src/components/SidebarThreadRow.tsx:165`), and Simple mode has other
     numbers. Reason: less code to keep in step.
@@ -3085,6 +3292,17 @@ Where the documents of the reference disagree with its code:
 ## 9. Not verified
 
 Checked by the lead against the code: the claims of section 2.3.
+
+Not verified in the update to `3597bf62b6` (v0.1.200 and v0.1.201):
+
+- The UI part of `6fb542700d` and any client of the paged lists. The UI
+  was not read, and the reference says no client uses the lists yet.
+- The cost of one page on a bot with many threads. The number (about
+  14 ms for 10,000 threads) is from the design document of the reference,
+  not measured here.
+- That a bad thread id in `bots.json` can reach the four unlink paths of
+  `Store.deleteThreadRecord` (`server/store.ts:849-862`). This is an
+  inference from the code.
 
 Not verified in the update to `551b3a887f` (v0.1.199 and after):
 

@@ -9,6 +9,11 @@ file.
 
 - **Steps:** 2, 6, 7.
 - **State:** open. No proposal is decided.
+- **Updated on 2026-12-12 to commit `3597bf62b6`** (the release v0.1.201).
+  The section "Update to `3597bf62b6` (v0.1.200 and v0.1.201)", at the
+  end, adds P1864 (the aside copy is durable before the live write) and P1865
+  (an id in a path is checked by its type), new facts for P18, P1180, P24,
+  P1620 and P25, and maps the lines.
 - **Updated on 2026-12-08 to commit `551b3a887f`** (upstream main, after
   the release v0.1.199). No new proposal: the section "Update to
   `551b3a887f` (v0.1.199 and after)", at the end, adds new facts for
@@ -606,3 +611,107 @@ This update adds no proposal. Each new case fits a proposal that exists.
 - P24: `server/index.ts:735` (the mailbox service) is `:733`.
 - P25: `server/index.ts:6391`, `:6408`, `:6294` are `:6389`, `:6406`,
   `:6292`. `:14928-14933` is `:14692-14698`.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line number here is at
+`3597bf62b6` (the release v0.1.201, 2026-12-10). This update adds two
+proposals, P1864 and P1865.
+
+### New proposals
+
+- **P1864 (step 6, with P18 and P1180). A copy that keeps the old state is
+  written and synced through `write_private` before the live file
+  changes.** A store that puts an old file aside, before it writes over
+  the live file, writes the aside copy with the one private write path:
+  atomic, `0o600`, the file synced, the folder synced. Only then does it
+  write the live file. If the copy fails, the live write does not start,
+  and the store returns a typed refusal.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the recovery choice "take the
+    conversations inside the files" copies each live registry file aside
+    with `copyFileSync`, with no `chmod` and no `fsync`, and then writes the
+    live file with the atomic helper, which syncs the new file
+    (`server/registry-recovery.ts:239-240`). After a power loss, the live
+    file can hold the new text while the aside copy, the only old state, is
+    empty or short. With no `chmod`, the aside copy keeps the mode that
+    `copyFileSync` gives it (Node gives the mode of the source; not
+    tested here). A second copy path makes the copy private but ignores a failed
+    `chmod` (`server/registry-aside.ts:71-72`). Derived from the code, not
+    tested. The release theme is "State lost at a restart or a crash"
+    (`changelog.md` section 5).
+  - Why: the old copy is the way back. It must reach the disk before the
+    step that it protects.
+  - Changes: P18 names the aside copy as one more caller of
+    `write_private`. P1180 gets the rule "the old state is durable before
+    the new state is written".
+- **P1865 (step 2 and step 6, with P18). An id that goes into a path is
+  checked when it is made, and only the checked type builds the path.**
+  `ThreadId`, `BotId` and the other ids that name a file get a
+  constructor that refuses a value that is not 1 to 128 ASCII letters,
+  digits, `_` or `-`. `DataDir` builds a file path from the checked type
+  only, never from a `&str`.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the retention sweep now checks a thread
+    id before it joins it into `<folder>/<id>.ndjson`
+    (`server/thread-retention.ts:17`, `:32`, `b590827622`). The writers of
+    the same files still join the id with no check: the event log
+    (`server/harness/bus.ts:307`), the engine protocol log
+    (`server/drivers/native.ts:92`) and the delete of a thread
+    (`server/store.ts:855-856`). So the check is in one place of four. The
+    server makes the ids. Whether each source of an id is checked before
+    these calls was not traced. The release theme is "A secret or an access
+    right in the wrong place".
+  - Our state: `ThreadId::new` takes any string
+    (`crates/bot-protocol/src/ids.rs:33-35`). `bot-protocol` does no I/O,
+    so the check is a pure function there, and serde reads an id through
+    the same check.
+  - Why: one check at the type is in every place that uses the type. A
+    check at each caller is missed at the next caller.
+
+### New facts for proposals that exist
+
+- **P18** (one private write path, with a sync of the parent folder):
+  the reference now syncs the parent folder in one writer.
+  `writeRecordsFile` calls the atomic helper at `0o600` and then
+  `fsyncSync` on the folder, but not on Windows
+  (`server/registry-flipped-io.ts:194-203`). It writes `bots.json` and
+  `groups.json` (`server/registry-flipped.ts:434`,
+  `server/registry-flipped-open.ts:166`). The helper itself still does not
+  sync the folder (`server/atomic.ts`, no change). So the reference agrees
+  with the folder sync of P18, for two files. The new file
+  `registry-stop.json` uses the helper at `0o600`
+  (`server/registry-stop.ts:121`). The doctor check "Private files" does
+  not name the new registry files or their aside copies.
+- **P1180:** the set-aside copies (`.aside-`, `.unaccepted-`, `.damaged-`,
+  `.placing-`) are never deleted. The doctor counts them
+  (`server/doctor/checks/registry-stop.ts:29-30`). A damaged `registry.db`
+  is still moved aside and never pruned (`server/registry-db.ts:136-150`).
+  `registry-history.json` is written with `durable: false`, and an error
+  is ignored (`server/registry-history.ts:135-141`).
+- **P24 and P1620** (the redaction rules, a mask for every value):
+  - `SecretVault.scrub` now masks all held forms in one pass, longest
+    first, on the original text (`server/secret-vault.ts:277-291`). Before,
+    a short value could eat the front of a long value and leave its tail.
+    The chain of scrubbers still runs one after the other on the changed
+    text (`shared/redact.ts:151-157`), so the case stays across two
+    scrubbers. Our mask of P1620 collects the values of all scrubbers
+    first, and masks in one pass, longest first.
+  - Sub-agent events and rows are now masked
+    (`server/harness/public-reply.ts:14`, `server/message-redaction.ts:20`).
+    `runtime.error`, `runtime.notice` and `request.opened` still go out
+    unchanged (`public-reply.ts:17`).
+- **P25** (where the redaction runs): a team backup masks memory files
+  (`server/team-backup.ts:18-25`) but writes the code and the arguments of
+  a script routine as they are (`:140`).
+
+### Lines that moved
+
+- P25: the held scrubbers `server/index.ts:733-735` are `:737-739`. The
+  tool output and input `:6389`, `:6406` are `:6379`, `:6396`. The live
+  reply `:6292` is `:6284`. The top-level handler `:14697` is `:14670`.
+- P1620: `server/index.ts:8167`, `:9788` are `:8156`, `:9784`; `:7908`,
+  `:8464` are `:7897`, `:8453`.
+- `server/workspace.ts` (`40a8fdb3ae`): the memory writes that mask are at
+  `:211`, `:368`, `:443`, `:573`, `:592` and `:655`.

@@ -27,7 +27,11 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** nine commits.
+- **Reference commit:** ten commits.
+  - `3597bf62b6` (2026-12-10, the tag v0.1.201): batch 26 read the
+    commits of `551b3a887f..3597bf62b6` that change phone push and the
+    inbox, and the notes of batches 25 and 26. The section "Changes up to
+    `3597bf62b6` (v0.1.200 and v0.1.201)" has them.
   - `551b3a887f` (2026-12-08, upstream main, after the tag v0.1.199):
     batch 25 read the commits of `741b0e8684..551b3a887f` that change the
     "waiting-on-you" activity, and the notes of batch 24. The section
@@ -173,6 +177,174 @@ Five facts that change our design:
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads the commits (not merges) from `551b3a887f` to `3597bf62b6`
+(the tag v0.1.201, 2026-12-10) that the store group gives to this file.
+The release v0.1.200 (`a475ee0999`, 2026-12-09) is in this range. Each line
+number in this section is at `3597bf62b6`. No commit of the range changes
+`server/notify.ts`, `server/routes/notifications.ts`,
+`server/routes/phone-push.ts` or `server/routes/inbox.ts` (a `git log` of
+the range). So the makers, the feed routes and the inbox routes do not
+change. The changes are a new push switch (point 1), the inbox of a paired
+phone (point 2), the Done of a routine question (point 3) and the place of
+the feed table (point 4).
+
+1. **A phone can turn off the pushes of routine reports**
+   (`c8201856b2`, #8994, 2026-12-08, in v0.1.200).
+   1. **The problem.** The report of a scheduled routine run reaches a
+      closed phone as a `done` push, under the same switch as a reply in a
+      chat. A person with a busy routine got a push for each run, and could
+      not keep the chat replies and stop the reports (from the commit
+      message).
+   2. **The field.** A push registration (`PUT /api/push/device`) can now
+      carry `routineReports: false`, on iPhone and on Android
+      (`packages/phone-protocol/src/phone-push.ts:70-73`;
+      `server/phone-push.ts:90-91`). Any value that is not a boolean gets
+      400. The server stores the field only when it is `false`
+      (`server/phone-push.ts:103`, `:329`). The answer always lists
+      `device.routineReports`, `true` or `false` (`:254`). A phone sends
+      the field only to a server whose answer lists it
+      (`packages/phone-protocol/src/phone-push.ts:72`, `:92-94`).
+   3. **Which push is a routine report.** A push is marked `routine` only
+      when its kind is `done` and its notification has `routine: true`
+      (`server/phone-push.ts:384`). `buildNotification` sets that mark
+      only on a `done` (`server/notify.ts:76`), and the makers set it only
+      for a run that its schedule started (`isScheduledRun`,
+      `server/index.ts:5532`, `:6722`). So these still push with the
+      switch off:
+      - a routine question (kind `question`);
+      - the `done` of a routine run that the person started by hand.
+
+      A failed routine (`routine-failed`) never wakes a phone, with or
+      without the switch: phone push has only the kinds `approval`,
+      `question`, `sign-in` and `done`
+      (`packages/phone-protocol/src/phone-push.ts:52`), and `offer` stops
+      for any other kind (`server/phone-push.ts:380`).
+   4. **The rule `silenced`.** A push is silenced for one phone when its
+      bot is muted on that phone, or when it is a routine report and that
+      phone has `routineReports: false` (`server/phone-push.ts:174-175`).
+      The rule is applied at four places:
+      - when a frame is offered (`:387`);
+      - at a registration, to drop each waiting push of that phone that
+        the new state silences (`:335`). So a report that waits for a
+        retry is dropped;
+      - before each send attempt (`:455`);
+      - after a registration again on a 404 of the relay (`:476`).
+   5. **The order of the tests.** In `offer`, the test of `kinds` comes
+      before `silenced` (`server/phone-push.ts:387`). So a phone with the
+      `done` kind off gets no routine report also when `routineReports`
+      is on. The phone switch can only remove the reports from the `done`
+      pushes. The desktop switch "Scheduled report notifications" is
+      different: it can show the reports with the "finished" banners off
+      (the section "Changes up to `238f2c67e`", the row of `4b2f021e6`).
+   6. **An absent field means "on".** Each registration replaces the
+      device. A registration with no `routineReports` turns the reports on
+      again (`server/phone-push.ts:329`), as an absent `mutedBots` clears
+      the mutes (the section "Changes up to `54a74441f`"). The test of the
+      commit checks it (`server/phone-push.test.ts:276-279`). The mark
+      `routine` itself never goes to the relay (`:273`).
+   7. **The checks of `changelog.md` section 5:**
+      - "State lost at a restart or a crash": the field is in the device
+        file, and a new `PhonePush` reads it back
+        (`server/phone-push.test.ts:274-275`).
+      - "The same work done two times or lost": a report that waits for a
+        retry is dropped when the switch goes off (`:282-294` of the test).
+        A report that is sent is not sent again.
+      - "A secret or an access right in the wrong place": the answer of
+        the registration still has no token (`:196` of the test).
+2. **A phone paired to a Mac can read and mark its inbox**
+   (`c8201856b2`). The companion of the Mac now lets these calls through
+   (`companion/src/routes.ts:288-291`):
+   - `GET /api/inbox` and `GET /api/inbox/count`;
+   - `POST /api/inbox/read-all`;
+   - `POST /api/inbox/<id>/read`, `/unread` and `/done`.
+
+   Other methods and paths still get 404, for example
+   `POST /api/inbox/<id>/answer` and an id with `%2e%2e`
+   (`companion/test/routes.test.ts:209-216`).
+   The server signs in such a call as `loopback` with the scopes `admin`
+   and `client` and a `companionDevice` (`server/request-auth.ts:862-870`).
+   `placeInboxViewer` gives any `loopback` call that is not `service`
+   trust the viewer `owner` (`server/host/place-inbox.ts:63-66`). So the
+   phone sees and marks the whole inbox of the owner. "A secret or an
+   access right in the wrong place": this is a wider right for the phone.
+   Since point 3, a Done from the phone can also change a stored message.
+3. **Done lets a routine question go** (`c8201856b2`). Before, Done on a
+   routine question was refused with 409 ("answer required"), and the
+   chat stayed under "Needs you" for a week. Now `markDone` takes
+   `needsYou` off the report line, when the line is a text report with
+   `needsYou` and is not a copy (`server/host/place-inbox.ts:311-318`;
+   the 409, `server/routes/inbox.ts:42`). A sign-in, a password or an app
+   to connect still needs its answer. The patch of the line is a
+   `message.patch` change of a routine report, so `person-waits` reads the
+   thread again (`server/host/person-waits.ts:145`). The wait ends, and
+   `person-waits` clears the "waiting-on-you" activity that it set
+   (`:91`; the section "Changes up to `551b3a887f`", point 1.3). The row
+   of a routine question now shows the question, not the first words of
+   the report (`server/host/person-waits.ts:37`, `:51`). The routine side
+   is in [`automations.md`](automations.md).
+4. **The feed table moved to its own module** (`2a11ff3dfe`, #9181,
+   2026-12-09; the store group owns it). The `CREATE TABLE` of
+   `notification_log`, its index on `at` and the three added columns
+   (`for_person`, `read_by`, `cleared_by`) are now in
+   `server/message-db-notification-schema.ts:5-26`. `message-db.ts` calls
+   it when it opens the file (`server/message-db.ts:103`). The commit
+   message says that the move keeps `message-db.ts` under its size limit.
+   The columns and the rules do not change. Section 4.3 cites the old
+   place.
+5. **Lines that moved** (checked by content at both commits):
+
+   | Cited as (at `551b3a887f`) | At `3597bf62b6` |
+   |---|---|
+   | `server/phone-push.ts:247` (`publicDevice`, the list `mutedBots`) | `:254` |
+   | `server/phone-push.ts:321` (a stored `mutedBots`) | `:328` |
+   | `server/phone-push.ts:327` (the drop of waiting pushes) | `:335` |
+   | `server/phone-push.ts:368`, `:377-378` (`offer`, the loop over devices) | `:376`, `:386-387` |
+   | `server/phone-push.ts:446` (the drop before an attempt) | `:455` |
+   | `server/phone-push.ts:461-469` (the registration again) | `:470-478` |
+   | `server/host/person-waits.ts` from `:37` on (each line of the batch 25 table) | add 3: `:58` is `:61`, `:142` is `:145`, `:171-183` is `:174-186`, `:186-190` is `:189-193`, `:202` is `:205` |
+   | `server/message-db.ts:28` (`ROUTINE_ASK`) | `:30` |
+   | `server/message-db.ts:77` (`messages_routine_asks`) | `:79` |
+   | `server/message-db.ts:559-567` (`threadsWithCardsSince`) | `:545-553` (the union at `:548`) |
+   | `server/message-db.ts:297` (`read` of a feed row) | `:285` |
+   | `companion/src/routes.ts:238` (`PUT /api/push/presence`) | `:283` |
+   | `server/request-auth.ts:374-375` (the routes of the `client` scope) | `:390-391` |
+   | `server/request-auth.ts:596-602` (`requiredScope`) | starts at `:619`, its last line at `:631` |
+   | `server/request-auth.ts:772-775` (the deny of a scope) | `:836-843` |
+   | `server/index.ts:4899` (`heldElsewhere`) | `:4890` |
+   | `server/index.ts:4560`, `:4567` (`away`, `!client.away`) | `:4580`, `:4587` |
+   | `server/index.ts:6667`, `:8468` (`activityAfterSignInBlock`) | `:6657`, `:8457` |
+   | `server/index.ts:8624` (`personWaiting`) | `:8613` |
+   | `server/index.ts:12315` (the presence route) | `:12296` |
+   | `server/index.ts:14381` (`away: false`) | `:14347` |
+   | `server/index.ts:5542-5543` (the report maker, from the table of an older section; at `551b3a887f` the line `routine: isScheduledRun(run)` was `:5541`, and `:5542` was `createProactive`) | `:5532` |
+
+   The moves of `companion/src/routes.ts` and `server/request-auth.ts`
+   come from other commits of the range (`7145aecafa`, `1f5584fa34`,
+   `372ee8c9fb` for the companion; `15d2d6af85`, `372ee8c9fb`,
+   `4af3a242ed` for `request-auth.ts`). This reader did not read them.
+   The batch 25 section says "the lines of `server/phone-push.ts` do not
+   move". That was true at `551b3a887f`; the table above gives the lines
+   at `3597bf62b6`. `server/routes/tasks.ts:307-308` (`seen=0`) does not
+   move.
+6. **P1679 is still open.** `PUT /api/push/presence` is still not in the
+   routes of the `client` scope (`server/request-auth.ts:390-391`).
+7. **Notes of earlier batches for this file:** batch 26, security group
+   (reader automations): `c8201856b2` and `routineReports`. The fact is
+   in point 1, from this reader's own read of the diff. No note of batch
+   25 names this file. No note is refused.
+
+Read for this update: the diff of `c8201856b2` without `src/`;
+`server/phone-push.ts` lines 85-180, 244-260, 300-350, 376-400 and
+445-480; `server/notify.ts` lines 45-80; `server/host/person-waits.ts`
+lines 30-55 and 130-160; `server/host/place-inbox.ts` lines 60-80 and
+300-320; `server/routes/inbox.ts` lines 30-45;
+`server/request-auth.ts` lines 860-875; `companion/src/routes.ts` lines
+280-292; `server/message-db-notification-schema.ts` (26 lines)
+completely; the diff of `server/message-db.ts` in the range; the cited
+lines of `server/index.ts` by content at both commits (all partial).
+
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
 Batch 25 reads the 56 commits (not merges) from `741b0e8684` to
@@ -291,7 +463,10 @@ So the makers, the feed and phone push do not change. The change is in the
    | `person-waits.ts:185` (the notification) | `:202` |
 
    The lines of `server/phone-push.ts`, `server/routes/phone-push.ts` and
-   `server/message-db.ts` do not move.
+   `server/message-db.ts` do not move. (At `3597bf62b6`, the lines of
+   `server/phone-push.ts`, `server/message-db.ts` and
+   `server/host/person-waits.ts` move again. See the section "Changes up
+   to `3597bf62b6`", point 5.)
 6. **Commits that were read and that give no fact for this file:**
    - `13808e49bb` (the health telemetry of the thread store, stage c1).
      It changes the Cloud health report and the thread store.
@@ -614,7 +789,10 @@ The changes:
       makes `person-waits` read the thread again, and the wait ends
       (`person-waits.ts:134`). (Since `7b94f66a10` a patched report line
       does it too, at `:142` at `551b3a887f`. See the section "Changes up
-      to `551b3a887f`", point 2.)
+      to `551b3a887f`", point 2.) (Since v0.1.200, Done in the inbox also
+      ends it: it takes `needsYou` off the report line,
+      `server/host/place-inbox.ts:311-318` at `3597bf62b6`. See the section
+      "Changes up to `3597bf62b6`", point 3.)
    6. At start, `threadsWithCardsSince` also gives the threads with a
       routine question of the last 7 days, through a new partial index
       `messages_routine_asks` (`server/message-db.ts:28`, `:77`,
@@ -2003,6 +2181,11 @@ Lean `server/mausbot-notifications.ts:20-36`. Look
 of `done` (`:218`).
 
 ### 4.3 The feed table (`server/message-db.ts:96-112`)
+
+(Changed after v0.1.199: the table is now made in
+`server/message-db-notification-schema.ts:5-26`, called at
+`server/message-db.ts:103`. The columns do not change. See the section
+"Changes up to `3597bf62b6`", point 4.)
 
 | Column | Type | Note |
 |---|---|---|

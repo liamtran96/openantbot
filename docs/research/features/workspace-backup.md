@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26). The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" holds the new facts, with lines at that commit: a restore moves paths of the old home folder, the limit is 50 GiB, and a correction on the crash guard of the server.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The tag v0.1.199 is `e096d48b4c`. The section "Changes up to `551b3a887f` (v0.1.199 and after)" holds the new facts and the batch 24 notes, with lines at that commit. A mark "(changed in v0.1.199)" points to it. Five commits change the backup modules in this range.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "Changes up to `741b0e8684` (after v0.1.198)" holds the new facts and the batch 23 notes, with lines at that commit. The backup modules do not change in this range.
@@ -98,7 +100,7 @@ These are the main facts:
 4. **Crash safety of the restore.** A journal records the swap. A crash in
    the middle of the swap puts the old data back at the next start.
 5. **Limits.** 10 GiB of file content, 100,000 entries, a password of at
-   least 12 characters.
+   least 12 characters (changed in v0.1.200: 50 GiB, section "Changes up to `3597bf62b6`").
 6. **Weak points.** Section 8 lists them. These are the main ones:
    - The clear-text staging and safety copies stay on the disk.
    - The restore work blocks the server thread.
@@ -287,6 +289,120 @@ Lines of the section "Changes up to `2bd09a761d`" that moved:
 | `server/workspace-backup-policy.ts:62-64` (`grok-connector-key`) | `:71-73` |
 | `server/workspace-backup-policy.ts:65-66` (the mailbox rule) | `:74-75` |
 | `server/workspace-backup.ts:110-114` (the archive check) | `:110-114` (same) |
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6`. The tag v0.1.200
+is `a475ee0999` and v0.1.201 is `3597bf62b6` (2026-12-10). Each line is at
+`3597bf62b6`. Only the backend was read. `server/workspace-backup.ts`
+still has 1000 lines. `server/workspace-backup-paths.ts` has 146 lines. A
+mark "(changed in v0.1.200)" or "(changed in v0.1.201)" points here.
+
+1. **A restore moves paths in the old home folder to the new home folder**
+   (`1f20d01e0c`, #8917, in v0.1.200).
+   - `movedHome(source, destination)` gives the two home folders when both
+     data folders are `<home>/.openmausbot`, and both homes are of one kind:
+     `/Users/<name>`, `/home/<name>` or `<drive>:\Users\<name>`. It gives
+     null when the homes differ only in case, or for a Cloud home or a data
+     folder at another place (`server/workspace-backup-paths.ts:122-131`).
+   - `restoreWorkspacePaths` runs `restorePaths` for the data folder first.
+     Then it runs a second `restorePaths` from the old home to the new home
+     (`:133-146`). The `leftBehind` list comes from the first pass only
+     (`:144`).
+   - The second pass checks the rest of a path with `sameKindRelative`
+     (`:27-28`). This check refuses only NUL, an empty part, `.` and `..`.
+     It does not refuse names that Windows reserves, because the two
+     computers are of one kind. `restorePaths` takes this check as a new
+     third argument (`:30`).
+   - Only the restore calls it (`server/workspace-backup.ts:16`, `:743`,
+     `:909`). The move to a Cloud, the chat merge and the repair of moved
+     paths still call `restorePaths` alone
+     (`server/cloud-send-kinds.ts:81`, `server/cloud-chat-merge.ts:262`,
+     `server/moved-paths-repair.ts:98`).
+   - The restore does not copy the working folders. It only changes the
+     paths. The site page tells the person to copy those folders
+     (`apps/docs/content/docs/self-hosting/data-and-backups.mdx:110-115`).
+   - Before this change, a restore onto a second account of the same
+     computer kept each working folder under `/Users/<old name>`, which is
+     the home of another person (inference from the code at `551b3a887f`).
+     Now the paths point at the new home. On Linux `/home/ada` and
+     `/home/Ada` are two persons, but `movedHome` gives null for them
+     (`:130`), so the paths stay in the other home (inference, no test).
+   - The receipt sets `pathsRewritten: true` always
+     (`server/workspace-backup.ts:914`). It does not say if the home pass
+     ran.
+   - The test file is `server/workspace-backup-paths.test.ts` (67 lines,
+     read completely). It shows that `resumeCursors` stay when a home path
+     moves (`:9-17`). So the engine sessions of the old home are not moved
+     (inference).
+2. **The limit is now 50 GiB** (`2f85adffac`, #8730, in v0.1.200). This
+   corrects the limit of 10 GiB in sections 1, 2.3, 3.3, 3.6, 4.1 and 8.
+   - `MAX_WORKSPACE_BACKUP_BYTES = 50 * 1024 ** 3`. The comment says that
+     one AES-256-GCM stream encrypts the whole archive, "~64 GiB max per
+     IV" (`server/workspace-backup.ts:25`). The upload limit is that plus
+     256 MiB (`:27`).
+   - The texts say "50 GB" (`server/workspace-backup-databases.ts:91-95`,
+     `server/workspace-backup-http.ts:231`, `server/user-errors.ts:160`).
+   - The test `server/workspace-backup-databases.test.ts` checks 50 GiB and
+     that the upload stays below the GCM limit of NIST SP 800-38D.
+   - The commit text says that 50 GB is "as far as the current format
+     goes". So the next raise needs a new format (P877).
+   - The format, scrypt and the entry limit do not change.
+   - Problems of `changelog.md` section 5 that get larger:
+     - "One slow or stuck part blocks all the others": the export holds
+       the gate for the whole copy with no time limit, and the restore
+       hashes up to 50 GiB on the server thread three times (P875, P876).
+     - Disk: no code of the export or the restore checks the free space.
+       A restore can hold the upload, `archive.tar`, `staged/`, `apply/`
+       and the safety copy, so up to about 250 GiB (inference). The Cloud
+       stage checks free space (`server/cloud-backup-stage.ts:298-300`);
+       the workspace backup does not.
+     - An archive over 10 GiB made by 0.1.200 cannot be restored on 0.1.199
+       or older: the old upload limit gives 413 (inference from the code
+       at `551b3a887f`).
+3. **The restore at start is outside the crash guard** (found while
+   reading `05ea0cdd45`, #9339, in v0.1.201).
+   - The commit moves the timer that primes lent memory to after the open
+     of the store (`server/index.ts:2749`, after `:2745-2746`). Before, a
+     start longer than 10 s ran the timer before `store` existed, and the
+     server exited at each start (commit text). This is not a backup
+     change.
+   - Correction: sections 2.3 and 3.8 say that the server has no
+     `uncaughtException` handler. That is wrong. `server/crash-guard.ts`
+     (`:94-128`) exists since `d4108c8b05` (v0.1.165).
+   - But `installCrashGuard` runs at the last line of `server/index.ts`
+     (`:14888`). The restore at start runs at `:671-675`, much earlier. So
+     a throw of the restore is still outside the guard, and the conclusion
+     of section 3.8 stays.
+   - `restartPolicy` restarts only on exit code 75 or a crash code (70,
+     134 to 139) (`server/restart.ts:14-17`, `:32-38`). An uncaught throw
+     at the top level gives exit code 1 in Node. So a launcher with this
+     policy does not start the server again (inference; which launcher a
+     Cloud uses was not read).
+4. **`e4923b46b5` (#9277, in v0.1.201) is a test change only.** It sets
+   the time limit of the `beforeAll` hook of
+   `server/cloud-send-big.test.ts` to `hostTimeout(120_000)`, which doubles
+   on Windows or with many workers (`server/testing/host-timeout.ts:5-10`).
+   It is the setup time of the test of a big move, not the backup limit and
+   not a size limit of a move.
+5. **Other commits of the range that move lines this file cites.**
+   - `706bcccac4` adds `cloud-limits.json` to `EXCLUDED`
+     (`server/workspace-backup.ts:43`). `EXCLUDED` is still `:34-66`, and
+     the four names of item 4 of the next section are still at `:49-50`.
+   - `fc7eb31a5b` adds `registry-stop.json` to `threadRowsFile`
+     (`server/workspace-backup-policy.ts:56`). `setAsideRegistryCopy` also
+     takes the prefixes `.aside-` and `.placing-` (`:59-62`). So
+     `excludedWorkspaceAuthPath` is now `:64-91`. The Cloud stage lines move
+     up by one: `isFlippedForBackup` `server/cloud-backup-stage.ts:150-159`,
+     `stageMatchedRegistrySet` `:162-273`, the throw `:272`.
+   - `2a11ff3dfe`: the team-private filter also deletes the
+     `thread_purges` rows (`server/workspace-backup-team-private.ts:179-180`).
+   - The maintenance flush that closes the thread rows is now
+     `server/index.ts:11853`.
+6. **Batch 25 notes, checked at `3597bf62b6`.** The four names of the
+   machine's own files and `registry-history.json` are already in this
+   file. The note on the `accounts` of a routine is for the team backup and
+   the move, not for this feature.
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -794,7 +910,7 @@ then read the changed functions and their callers in ranges.
 | The archive is written under its final name with `wx`, header first, tag last, and no rename | `server/workspace-backup.ts:456-465` | Correct |
 | A failed decryption gives one message for a wrong password and for a damaged file | `server/workspace-backup.ts:534-539` | Correct |
 | Commit writes only `pending-restore.json`. The swap is at the next start, with plain `renameSync` | `server/workspace-backup.ts:667-677`, `:970-974` | Correct |
-| A safety copy with data and no journal throws at each start | `server/workspace-backup.ts:944-950`, `server/workspace-backup.test.ts:1000-1021` | Correct. `server/index.ts:663-669` has no `try`, and a grep finds no `uncaughtException` handler in `server/index.ts` |
+| A safety copy with data and no journal throws at each start | `server/workspace-backup.ts:944-950`, `server/workspace-backup.test.ts:1000-1021` | Correct. `server/index.ts:663-669` has no `try`, and a grep finds no `uncaughtException` handler in `server/index.ts`. (Corrected at `3597bf62b6`: `server/crash-guard.ts` has one, installed at the last line of `server/index.ts`, after the restore; section "Changes up to `3597bf62b6`", item 3.) |
 | The gate refuses (409), never waits, has no timeout, and stays shut after a committed restore | `server/workspace-backup-maintenance.ts:19-38` | Correct |
 | The restore is done at start, before config, store and sessions | `server/index.ts:662-669` | Correct |
 | `restart` exists only on a Cloud home | `server/index.ts:11908` | Correct |
@@ -996,7 +1112,7 @@ For each name of each folder, sorted (`server/workspace-backup.ts:345-434`):
    `:411-431`).
 10. Over 10 GiB in total: "The workspace exceeds the 10 GB backup limit.",
     or a user error that says how much of it is Data tables
-    (`server/workspace-backup-databases.ts:88-91`).
+    (`server/workspace-backup-databases.ts:88-91`) (changed in v0.1.200: 50 GiB, section "Changes up to `3597bf62b6`").
 11. A socket, a FIFO or a device: "Cannot back up special or live runtime
     file: <path>" (`server/workspace-backup.ts:432`).
 
@@ -1117,7 +1233,7 @@ gives 409 with the bot's name.
    (`src/components/WorkspaceBackupSettings.tsx:189-196`).
 2. The route needs a `content-length` between 1 and 10 GiB + 256 MiB, else
    413 "Select a backup containing no more than 10 GB of workspace data."
-   (`server/workspace-backup-http.ts:230-231`). It removes the owner's
+   (`server/workspace-backup-http.ts:230-231`) (changed in v0.1.200: 50 GiB, section "Changes up to `3597bf62b6`"). It removes the owner's
    earlier upload and staged job, refuses a fifth file (409), and refuses a
    `.backups` or `uploads` folder that is a link (`:232-239`).
 3. It streams the body to `.backups/uploads/<uuid>.ombbackup` (mode 0600,
@@ -1217,7 +1333,9 @@ store, sessions and the doctor: when `.backups` exists, call
       `calendar-calls.json`, the instruction files and the message records.
       A Windows source restored on another system clears the paths that it
       cannot map and lists up to 20 of them as "left behind"
-      (`server/workspace-backup-paths.ts:27-117`).
+      (`server/workspace-backup-paths.ts:27-117`). (Changed in v0.1.200:
+      a second pass moves paths of the old home folder to the new one,
+      section "Changes up to `3597bf62b6`", item 1.)
    3. `config.json` = the destination's connection sections + the 9
       portable keys of the backup. The destination keeps its own
       `features.sharedComputers`. Since `0897f8978` the backup also gives
@@ -1272,7 +1390,10 @@ The last two rows throw out of the top level of `server/index.ts`
 (`:664-670` at `54a74441f` has no `try`). A grep of `server`, `scripts` and
 `electron` (tests left out) finds no `uncaughtException` handler in the
 server. The only one is the crash record of the Electron main process
-(`electron/diagnostics.mjs:243` at `54a74441f`). Both rows need a change from outside: the
+(`electron/diagnostics.mjs:243` at `54a74441f`). (Corrected at
+`3597bf62b6`: the server has a crash guard since v0.1.165, but it is
+installed after the restore, so the conclusion stays. Section "Changes up
+to `3597bf62b6`", item 3.) Both rows need a change from outside: the
 journal is written before the first rename (`server/workspace-backup.ts:969`)
 and never deleted, and a conflict needs a file that something made during
 the swap. So the server does not start until a person
@@ -1390,7 +1511,7 @@ so the first gap is closed. The final write still has no `try`, at
 - The tar has two roots: `manifest.json` and `data/` (`:463`). Only regular
   files and folders. `portable: true` (package `tar` 7.5.22).
 - The smallest valid file is 60 bytes. The largest upload is 10 GiB +
-  256 MiB (`:27`).
+  256 MiB (`:27`) (changed in v0.1.200: 50 GiB, section "Changes up to `3597bf62b6`").
 - The file name is `OpenMausBot-<YYYY-MM-DD>.ombbackup`
   (`server/workspace-backup-http.ts:142`).
 - The format has no version outside the magic text. The manifest has
@@ -1754,7 +1875,7 @@ Each point has a reason. The proposals are P870 to P883, and their full text is 
    a restart or a crash".
 6. **Do the restore work off the UI and async threads, and hash once for each
    step (P875).** Reason: the staging and the commit hash every file on the
-   server thread, up to 10 GiB, and the start does it a third time
+   server thread, up to 10 GiB (50 GiB since v0.1.200), and the start does it a third time
    (`:635`, `:672`, `:955`). The reference document admits it
    (`backup-responsiveness.md:7-8`). Theme: "One slow or stuck part blocks
    all the others".
@@ -1764,6 +1885,7 @@ Each point has a reason. The proposals are P870 to P883, and their full text is 
    every change at 503 until a restart. Themes: "A turn or a wait that does
    not end" and "One slow or stuck part blocks all the others".
 8. **Encrypt in authenticated chunks (P877).** Reason: one GCM over 10 GiB
+   (50 GiB since v0.1.200, near the limit of the format)
    checks the tag only at the end. So the reference writes the whole
    unauthenticated plaintext to `archive.tar` before it knows that the file
    is good (`:626-629`). With a chunked AEAD (the STREAM construction), each
@@ -1859,6 +1981,11 @@ New facts for existing proposals:
   (`server/config-backup.ts:141-146`, `:194`).
 
 ## 9. Not verified
+
+- In the update to `3597bf62b6`: the home pass of a restore was not run.
+  Which launcher a Cloud uses after an exit code 1. The free disk space
+  that a restore of 50 GiB needs. What a server of 0.1.199 does with an
+  archive over 10 GiB (from the code at `551b3a887f` only).
 
 - In the update to `551b3a887f`: the matched set of the Cloud stage was not
   run. Which release first writes a flip marker. What an older server does

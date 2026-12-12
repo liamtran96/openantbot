@@ -1,5 +1,7 @@
 # Plan: Threads
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26). The section "New proposals from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)" adds P1872 to P1875, and the section after it has new facts for P186, P187, P189, P909, P1136 and P1585.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The section "New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)" adds P1741 and P1742, and the section after it has new facts for P186, P189, P193, P1260, P1585, P1672 and P1673.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New proposals from batch 24 at `741b0e8684` (after v0.1.198)" adds P1671 to P1673, and the section after it has new facts for P189, P192, P1585 and P1649.
@@ -1099,3 +1101,128 @@ upstream main on 2026-12-08. The tag v0.1.199 is `e096d48b4c`.
   cite moved. `:13786` is now `:13839` (`roomPostThread`), and `:15024` is
   now `:14789` (`startUpkeep`). The P1649 fact cites `:6236`, now `:6235`.
   The lines cited at older commits keep the label of their commit.
+
+## New proposals from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line of the reference here is at
+`3597bf62b6`, the tag v0.1.201. The tag v0.1.200 is `a475ee0999`.
+
+- **P1872 (step 11, with P187 and P189). A deleted thread leaves a row, and
+  its event is written with the delete.** The delete marks the thread row
+  deleted (a `deleted_at` time) and writes the event `thread.deleted` in
+  the same transaction. A purge job removes the messages later. A fetch of
+  a deleted thread answers "deleted" also after a restart. A client
+  removes a thread on the event or on that answer, never on "not found".
+  - Kind: better than the reference.
+  - **Problem in the reference:** the memory of deleted threads is in
+    memory only, the newest 10,000 (`server/host/thread-deletions.ts:8-9`,
+    `:12`). After a restart, a folder that is not flipped answers 404 for
+    a deleted thread, as for one that never existed
+    (`server/host/thread-pages-host.ts:31-32`). The frame is sent from a
+    microtask after the delete returns, not from a stored event
+    (`server/host/thread-deletions.ts:43`). So a crash after the commit
+    loses the frame (inference). The release problem: "State lost at a
+    restart or a crash" (`changelog.md` section 5; for example v0.1.24,
+    v0.1.165).
+  - What: `bot-core` deletes in one transaction: the thread row gets
+    `deleted_at`, and an event row is added. The event stream reads the
+    event rows. The table `thread_purges` of the reference
+    (`server/thread-purges.ts:14-21`) is the model for the purge queue.
+  - Why: `AGENTS.md`: "Every state change in the runtime writes the row and
+    its event in one transaction before anything acts on it." A client can
+    then trust "deleted" across a restart.
+- **P1873 (step 8, `bot-protocol`). A thread id is a checked type.** A
+  `ThreadId` type parses `^[A-Za-z0-9_-]{1,128}$` one time, where an id
+  comes in: a route, a file of the store, a restore. Every path join takes
+  a `ThreadId`, never a plain string.
+  - Kind: better than the reference.
+  - **Problem in the reference:** v0.1.200 adds the check to the log
+    retention only (`server/thread-retention.ts:17`, `:32`). Other sweeps
+    have their own rules: the same rule in
+    `server/task-workspace-retention.ts:13`, `/^[\w-]{1,128}$/` in
+    `server/host/delete-leftovers.ts:19`, and no length limit in
+    `server/thread-events.ts:27-29`. `Store.deleteThreadRecord` joins the
+    id into four file paths with no check (`server/store.ts:849-862`). An
+    id comes from `bots.json`, which a person or a restore can change
+    (inference). The release problem: "A secret or an access right in the
+    wrong place" (`changelog.md` section 5).
+  - What: `ThreadId::parse` in `bot-protocol`, with a test for `..`,
+    `a/b`, `../escape`, an empty id and 129 characters (the cases of
+    `server/thread-retention.test.ts:103-120`). Serde reads the type, so a
+    bad id in a stored file fails at load and the store reports it.
+  - Why: one rule, in one place, that the compiler applies to each path.
+- **P1874 (step 11, with P189 and P1136). A page of a thread list is one
+  query of the store.** Follow the rule of the reference for the lists:
+  the four states open, settled, archived and deleted; "settled" computed
+  when read (idle for more than 7 days with no guard, or closed); the
+  guards running, waiting and armed; the cursor `<pinned>,<order
+  time>,<thread id>` with a tie broken by the id; the first page with the
+  open threads, the newest 25 settled and every pinned, unread, guarded,
+  selected or main thread; the run threads in no list
+  (`packages/phone-protocol/src/thread-list.ts:10`, `:112-120`,
+  `:128-163`, `:183-204`; `server/thread-paging.ts:11-13`, `:83-103`).
+  Change one thing: the store reads one page with an index on
+  `(owner, pinned, order_at, thread_id)`, not all threads.
+  - Kind: the rule follows the reference. The query is better than the
+    reference.
+  - **Problem in the reference:** each page request wires all threads of
+    the bot and then cuts the page (`server/routes/thread-pages.ts:50`).
+    Its design document gives about 14 ms for each call on a bot with
+    10,000 threads, 13 ms of it for the wiring. The `bot` frames still
+    carry every thread. The release problem: "One slow or stuck part
+    blocks all the others" (`changelog.md` section 5). This is partly a
+    judgment call: 14 ms is small, and the cost grows with the threads.
+  - What: in `bot-core`, `list_threads(owner, state, cursor, limit)` reads
+    rows. "Settled" by time needs the guards, so the query takes the ids
+    of guarded threads as an argument. A test pages through threads with
+    the same time and checks that no thread repeats or goes missing (as
+    `server/thread-paging.test.ts:45`, `:58`, `:63`).
+  - Why: the cost of a page does not grow with the history of the bot.
+- **P1875 (step 12, with P186). The parent of an opened thread is a field
+  that grants nothing.** Follow the reference of v0.1.200: `start_thread`
+  stores the source thread in `opened_by.parent_thread_id`. Only
+  `opened_by.thread_id` gives a bot the right to steer its own thread, and
+  only with `report_back`. The parent field gives no right.
+  - Kind: follows the reference.
+  - Source: `packages/phone-protocol/src/task-provenance.ts:21-23` (the doc
+    comment); `server/index.ts:13863`; `steersOwn`,
+    `server/host/own-threads.ts:51-54`. The first version of the pull
+    request in the reference put the parent in `openedBy.threadId`, and a
+    thread with no `report_back` became steerable. Its end-to-end test
+    found it (`server/parallel-threads.e2e.test.ts:450-457`).
+  - What: two fields with two names in `bot-protocol`, and a test in
+    `bot-core` that a thread with only a parent refuses a steer from the
+    bot.
+  - Why: the steer right stays in one field, and a link for the display
+    cannot widen it.
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201) for proposals that exist, batch 26
+
+- **P187 (thread events):** the reference now has a frame `thread.deleted`
+  (`packages/phone-protocol/src/wire.ts:973`). It goes only to a stream
+  opened with `?threads=page` (`server/host/thread-pages-host.ts:56`), one
+  frame for each bot for what one delete removed
+  (`server/host/thread-deletions.ts:38-45`). It is not written with the
+  delete. The window still guesses a delete from `bot` frames when it does
+  not ask for pages. P187 stays. P1872 adds the durable part.
+- **P186 (`start_thread`):** the opening still puts the model's own
+  `message` in a frame (`server/index.ts:13876`). The limit of five
+  threads for each turn is at `:7220`. The chip row now has `spawn` with
+  the turn id (`:13871`). P186 does not change.
+- **P909 (delete the closed threads):** a delete is still one
+  transaction of four `DELETE` statements (`server/message-db.ts:638-650`).
+  A delete leaves the threads that the deleted thread opened on other bots
+  (`server/delete-leaves-children.e2e.test.ts`). The reference plans a
+  cascade, but did not build it.
+- **P189 (a `threads` table):** `messages.db` has a new table
+  `thread_purges` with no user yet (`server/thread-purges.ts:14-21`,
+  `server/message-db.ts:104`). A flipped folder answers "deleted" from its
+  deleted rows (`server/registry-flipped.ts:565`).
+- **P1585 (ended run threads):** the paged lists leave out the run
+  threads and count them apart (`threadCounts.runs`,
+  `server/thread-paging.ts:83-103`). The first page still carries a run
+  thread that runs or is selected. This supports option b again.
+- **P1136 (the longer thread list):** the server now has a first page of
+  the open threads and the newest 25 settled threads
+  (`server/thread-paging.ts:11`). No client uses it yet.

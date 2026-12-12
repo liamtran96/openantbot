@@ -7,6 +7,11 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
+Updated on 2026-12-12 at commit `3597bf62b6` (the tag v0.1.201) by batch
+26: the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". It
+reads the cursor of the first snapshot (`a884cb77c3`) and maps the cited
+lines.
+
 Updated on 2026-12-08 at commit `551b3a887f` (upstream main, after the
 tag v0.1.199) by batch 25: the section "Changes up to `551b3a887f`
 (v0.1.199 and after)". It reads the commits of `741b0e8684..551b3a887f`
@@ -304,6 +309,138 @@ The fold in `server/index.ts` now starts at `:6235-6236` (`:6256` at
      of the fold now depends on which bot owns the thread.
    - "The same work done or delivered two times, or lost": point 1. A late
      tool event of an old turn can no longer change a row of a newer turn.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads the commits (not merges) from `551b3a887f` to `3597bf62b6`
+(the tag v0.1.201, 2026-12-10) that the store group gives to this file.
+The release v0.1.200 (`a475ee0999`, 2026-12-09) is in this range. Each line
+number in this section is at `3597bf62b6`.
+
+1. **The bus and the fold.** A `git log` of the range finds no commit
+   for `server/harness/bus.ts`, `server/sse-fanout.ts`,
+   `server/host/sse-replay.ts`, `server/routes/event-feed.ts`,
+   `server/save-batch.ts` or `server/host/bot-frames.ts`. Two commits of
+   other readers touch files near the bus. This reader did not read them:
+   - `3ae5232968` (the subagents that a bot starts) adds three runtime
+     events, `subagent.started`, `subagent.updated` and
+     `subagent.completed` (`server/thread-events.ts:206-212`), and one more
+     bus listener before the fold (`server/index.ts:6223`). Section 3.8
+     (the listeners) and section 4.1 (the runtime events) do not have them
+     yet. See section 9.
+   - `3e5879251c` (paged conversation lists) moves `streamCursorSeq` and
+     `streamHeartbeatMs` to `server/host/event-stream-cursor.ts:5-18`. The
+     rules of the cursor and of the heartbeat do not change: a cursor of
+     another run of the server is null (`:5-12`), and the heartbeat is the
+     configured number of milliseconds or 15,000 (`:15-18`).
+2. **The first snapshot now carries the cursor of the stream**
+   (`a884cb77c3`, #9074, 2026-12-08, in v0.1.200).
+   1. **The problem.** On a cold load, the page asked for its snapshot
+      (`GET /api/bots`) only after the stream said `hello`. That came after
+      about 90 scripts of the app and the handshake of the stream (from
+      the commit message).
+   2. **The server side.** `GET /api/bots` now answers also `cursor`, the
+      cursor of the stream at the time of the read:
+      `` `${STREAM_ID}:${lastSeq}` `` (`server/index.ts:11906`;
+      `server/routes/threads.ts:83`, `:132-134`;
+      `packages/phone-protocol/src/responses.ts:107-109`). The handler reads
+      the cursor and then builds the list of bots in the same synchronous
+      pass, with no `await` between them (`server/routes/threads.ts:130-140`).
+      `broadcast` adds one to `lastSeq` and puts the frame in the replay
+      buffer in one synchronous pass too (`server/index.ts:4666`, `:4673`).
+      So each frame after the cursor is a change that the snapshot may not
+      have (inference from the code). A frame that the snapshot already has
+      can come again in the replay. Nobody checked that a second apply of
+      each frame kind gives the same state.
+   3. **The client side** (from the commit message and the diff of
+      `src/lib/live-events.ts`; `MEMORY.md`, 2026-12-02, so no other
+      line of `src/` is read). The entry script asks for the snapshot
+      before it loads the app. The store applies the snapshot when it
+      mounts, and then opens the stream with `since=<cursor>`. The new
+      handler field `since` is the first cursor of the stream. A snapshot
+      with no cursor is dropped and never applied.
+   4. **The resume.** The stream handler does not change. With the cursor
+      of the snapshot as `since`, it answers `hello` with `resumed: true`
+      and replays each frame after the cursor, when the buffer still has
+      them, the stream lost no whole bot frame, and for a member no
+      audience change came after the cursor (`server/index.ts:14353-14363`).
+      Else it answers `resumed: false`, and the store reads a new snapshot
+      as before (section 3.13, point 4). The end-to-end test checks both: a
+      task made after the snapshot comes in the replay, and a fresh cursor
+      gives `resumed: true` with the same cursor
+      (`server/first-snapshot-cursor.e2e.test.ts:7-38`).
+   5. **A test changed for this.** The cursor moves with each frame, also
+      with the frames of an import that was rolled back. So the test of a
+      failed team import compares the bot list without `cursor`
+      (`server/team-package-skills.e2e.test.ts:43-46`).
+   6. **The checks of `changelog.md` section 5:**
+      - "State lost at a restart or a crash": a cursor of an older run has
+        another `STREAM_ID`, so it gives `resumed: false` and a new
+        snapshot (`server/host/event-stream-cursor.ts:9`). Nothing is lost.
+      - "The same work done two times or lost": a frame can be applied
+        two times (point 2.2), but no frame is lost between the snapshot
+        and the stream.
+      - "One slow part blocks the others": the snapshot no longer waits
+        for the scripts of the app. The commit gives these medians for a
+        cold load with 100 ms and 250 ms of delay: 2,546 to 2,194 ms and
+        5,744 to 4,865 ms (from the commit message; not run by us).
+3. **Lines that moved** (checked by content at both commits):
+
+   | Cited as (at `551b3a887f`) | At `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:4560` (the field `away` of a stream) | `:4580` |
+   | `server/index.ts:4567` (`!client.away`) | `:4587` |
+   | `server/index.ts:4610-4617` (`closeSessionStreams`) | starts at `:4618` |
+   | `server/index.ts:4643-4647` (`SSE_HEARTBEAT_MS`) | `:4651`, one line that calls `streamHeartbeatMs` |
+   | `server/index.ts:4666-4685` (`broadcast`) | `:4663-4681` |
+   | `server/index.ts:4687-4701` (`streamJson`) | starts at `:4683` |
+   | `server/index.ts:14376-14398` (the `/api/events` handler) | `:14342-14367` |
+   | `server/index.ts:14381` (`away: false`) | `:14347` |
+   | `server/index.ts:14392-14397` (the replay) | `:14358-14364` |
+   | `server/index.ts:2264` (`retiredProviderTurns`) | `:2271` |
+   | `server/index.ts:5381` (`toolTurnMessages.end`, the digest) | `:5372` |
+   | `server/index.ts:6233-6234` (the start of the fold) | `:6224-6225` |
+   | `server/index.ts:6235` (`eventBotId`) | `:6226` |
+   | `server/index.ts:6248` (`toolTurnMessages.end` at the turn end) | `:6239` |
+   | `server/index.ts:6285` (the coordinator text masked) | `:6277` |
+   | `server/index.ts:6292` (`publicEvent`) | `:6284` |
+   | `server/index.ts:6382-6390` (`take`) | `:6372-6380` |
+   | `server/index.ts:6395` (`pokeScreenPoller` call) | `:6385` |
+   | `server/index.ts:6406` (the input of the tool row) | `:6396` |
+   | `server/index.ts:6409` (`toolTurnMessages.start`) | `:6399` |
+   | `server/index.ts:7284` (`SCREEN_SETTLE_TIMEOUT_MS`) | `:7274` |
+   | `server/index.ts:7327`, `:7331` (`pokeScreenPoller`, `touched`) | `:7317`, `:7321` |
+   | `server/index.ts:7386` (`startTurn`) | `:7376` |
+   | `server/index.ts:11683` (the detach) | `:11663` |
+   | `server/index.ts:1655` (the record of threads made ahead) | `:1659` |
+   | `server/index.ts:2864` (`wireBot` leaves out hidden tasks) | `:2875` |
+   | `server/index.ts:12097` (`preparedThreads.restore()`, the sweep) | `:12078` |
+   | `server/prepared-threads.ts:37` (a busy thread is not removed) | `:38` |
+   | `server/prepared-threads.ts:46-49` (`add`) | `:50-53` |
+   | `server/prepared-threads.ts:52-54` (`hidden`) | `:56-58` |
+   | `server/prepared-threads.ts:56-60` (`land`) | `:64-68` |
+   | `server/prepared-threads.ts:73-82` (`restore`), `:76` (the parse) | `:81-90`, `:84` |
+
+   `server/prepared-threads.ts:9`, `:11` and `:30` do not move.
+   `3e5879251c` adds `unlisted` to `server/prepared-threads.ts`
+   (`:59-62`): a thread is unlisted while it is hidden or while it is
+   being removed as a thread that was never used (`:32`, `:41-44`). This reader
+   did not trace its callers. The rule of P1747 (the record in memory,
+   saved with `durable: false`, `:30`) does not change.
+4. **Notes of earlier batches for this file:** no note of batch 25 or of
+   the reports of batch 26 names this file (a search of
+   `.research/batch-25/` and `.research/batch-26/`). Batch 25 has no item
+   for this file in its "Not done" list.
+
+Read for this update: the diff of `a884cb77c3` (the server part, and
+`src/lib/live-events.ts` and `src/main.tsx` for the path only);
+`server/routes/threads.ts` lines 75-140; `server/index.ts` lines
+4645-4690 and 14342-14367; `server/host/event-stream-cursor.ts` (18
+lines) and `server/first-snapshot-cursor.e2e.test.ts` (39 lines)
+completely; `server/host/bot-frames.ts:31`; the diff of
+`server/prepared-threads.ts` and `server/thread-events.ts` in the range;
+the cited lines of `server/index.ts` by content at both commits (all
+partial).
 
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
@@ -1089,6 +1226,11 @@ numbers above. We did not measure it.
    5. It loads all data again.
 
    The cursor moves only after a good load (`live-events.ts:316-330`).
+   (Changed in v0.1.200: on a cold load the store applies a snapshot that
+   it asked for before the app loaded, and the first stream opens with the
+   cursor of that snapshot. So the first `hello` can now say
+   `resumed: true`, and no second snapshot is read. See the section
+   "Changes up to `3597bf62b6`", point 2.)
 5. `hello` with `resumed: true`: the cursor does not move. Each replayed
    frame moves it (`:300`, `:335-341`).
 6. Each other frame first goes to `tapLiveFrame` (checked: `:134-144`). A
@@ -1667,3 +1809,14 @@ Step 7 does not need these parts:
 - v0.1.199 and after: the citations of `server/index.ts` at commits older
   than `68e42e6e61` are not mapped to `551b3a887f`. Eleven commits of the
   range change that file.
+- v0.1.200 and v0.1.201 (`3597bf62b6`): the three `subagent.*` runtime
+  events and the new bus listener of `3ae5232968`
+  (`server/thread-events.ts:206-212`, `server/index.ts:6223`) are not read
+  for this file. Sections 3.8, 3.9 and 4.1 do not have them.
+- v0.1.200 and v0.1.201: the client side of the first snapshot
+  (`src/state/first-snapshot.ts`, `src/state/store.tsx`) is from the
+  commit message and a short look at the diff, not a full read. Whether a
+  second apply of a replayed frame that the snapshot already had is
+  harmless for each frame kind was not checked.
+- v0.1.200 and v0.1.201: the callers of `unlisted`
+  (`server/prepared-threads.ts:59-62`, `3e5879251c`) are not traced.

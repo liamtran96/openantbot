@@ -23,6 +23,10 @@ belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
 range. It is a leftover of batch 16, read at the tag, and not a change of
 this range.
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201). The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" says that the
+sign-in does not change, and maps the cited lines that move.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main, after the
 release v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and
 after)" says that the sign-in does not change, applies the notes of batch
@@ -391,6 +395,58 @@ update owns no commit of this feature.
    The citations at `140172d88` in sections 2 to 9 were not mapped, because
    the gap from `140172d88` to `fa1a92378` is not read.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6`. The releases
+v0.1.200 (bump `8d0fccd921`) and v0.1.201 (bump `cc4c43608d`) are in the
+range. Each line number in this section is at `3597bf62b6`. No commit of
+the range changes the GitHub sign-in: `server/github/`,
+`server/routes/github-sign-in.ts`, `server/host/github-sign-in-cards.ts`,
+`shared/github-sign-in.ts`, `server/vault-store.ts`,
+`server/host/connect-card-settle.ts`, `server/composio.ts`,
+`server/procs.ts`, `server/env-path.ts`, `server/engine-homes/layout.ts`,
+`server/lent-clone.ts`, `server/share-github.ts`, `shared/redact.ts` and
+`server/redact.ts` have no commit in the range (`git log --no-merges
+--full-history 551b3a887f..3597bf62b6` for each path). So the sign-in, the
+git of a bot, the push guard and the card do not change.
+
+1. **Cited files that other commits change.** They do not change the
+   sign-in, the token rule or the push guard.
+
+   | File | Commit | What changes | Effect on this file |
+   |---|---|---|---|
+   | `server/request-auth.ts` | `15d2d6af85`, `372ee8c9fb`, `4af3a242ed` | A sign-in for the browser extension, members reach the Local VM of a bot, and the paired phone may set engines | The two client routes of the sign-in move to `:607-609`. Their rule does not change |
+   | `server/bot-box/env.ts` | `c241ac559c` | A new engine prefix `QODER_`, and a key that passes only into the spawn of its own engine (`BOX_ENV_OWN_ENGINE_ONLY`) | `GH_TOKEN` and `GITHUB_TOKEN` of the server are still not on the allow-list |
+   | `server/credential-env.ts` | `c241ac559c` | One more engine key name | None |
+   | `server/workspace-backup-policy.ts` | `fc7eb31a5b` | `registry-stop.json` and the set-aside registry copies are thread-row files (`:56`, `:62`) | The Vault files and their key are at `:72-74`, and the GitHub rule at `:83-84` |
+   | `server/skill-fetch.ts` | `6edbee7519` | The import also takes a pasted `skills add` command line (`unwrapSkillCliCommand`, `:194`) | `skillImportToken` is still at `:31`. The token rule does not change |
+   | `server/routes/bot-skills.ts` | `372ee8c9fb`, `6edbee7519` | A paired device may not import a skill folder. A workspace skill can be switched on and off | The GitHub import does not change |
+
+2. **Lines that moved in `server/index.ts`** (14,888 lines at
+   `3597bf62b6`). The cites of the section "Changes up to `551b3a887f`"
+   map so (by a diff of the file, and the content checked at each anchor):
+
+   | At `551b3a887f` | Content | At `3597bf62b6` |
+   |---|---|---|
+   | `:1896-1897` | `connectionUpdateText` | `:1900-1901` |
+   | `:1931-1937` (function at `:1911`) | the connector branch of `reconcileParkedNode` | `:1936-1942` (function at `:1915`) |
+   | `:1973` | "Waiting on the person: ..." | `:1978` |
+   | `:9356`, `:9370` | the call and the function `reconcileParkedRoots` | `:9351`, `:9365` |
+   | `:11304-11313` | `maybeResumeConnectors` | `:11284-11293` |
+   | `:11435` | `composio.CURATED_APPS` for the settle | `:11415` |
+   | `:12001` | `remember: (token) => heldSecrets.remember(token, "password")` | `:11982` |
+   | `:12097` | `githubSignIn.forgetPerson` | `:12078` |
+   | `:13425`, `:13434` | the skill authoring check, and the import with `gitAudience(fromThreadId)` | `:13381`, `:13390` |
+
+3. **Old notes.** The batch 25 and batch 26 reports have no new note for
+   this file. Two notes about the settle of a connect card
+   (`connect-card-settle.ts:36`, the map to `server/index.ts:11435`) are
+   already in the section "Changes up to `551b3a887f`". At `3597bf62b6`
+   the settle file has no change, and the line of the curated apps is
+   `:11415` (item 2).
+4. **Problems of section 5 of `changelog.md`:** no case is new or fixed
+   for this feature in the range.
+
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
 This section reads the range `741b0e8684..551b3a887f` (upstream main on
@@ -411,9 +467,9 @@ commit in the range (`git log 741b0e8684..551b3a887f`).
 
    | File | Commit | What changes | Effect on this file |
    |---|---|---|---|
-   | `server/request-auth.ts` | `016ad5873d` (#8626), `74723688cc` (#8985) | A `GET` of `/api/mcp/servers` hands out stored keys, so it is a route of a loopback reader only. One more update route | The two client routes of the sign-in stay at `:591-593`. Their rule does not change |
+   | `server/request-auth.ts` | `016ad5873d` (#8626), `74723688cc` (#8985) | A `GET` of `/api/mcp/servers` hands out stored keys, so it is a route of a loopback reader only. One more update route | The two client routes of the sign-in stay at `:591-593` (`:607-609` at `3597bf62b6`, see item 1 of the section "Changes up to `3597bf62b6`"). Their rule does not change |
    | `server/bot-box/env.ts` | `bfefcb28e6` (#8996) | One more `<product>_` name passes into the box (`<product>_MCP_CLOCK_DIR`, `:32`) | `GH_TOKEN` and `GITHUB_TOKEN` of the server are still not on the allow-list |
-   | `server/workspace-backup-policy.ts` | `13808e49bb` (#8945) | `registry-history.json` is a thread-row file (`:56`) | The GitHub rule stays at `:82-83`, and the Vault files and their key at `:71-73` |
+   | `server/workspace-backup-policy.ts` | `13808e49bb` (#8945) | `registry-history.json` is a thread-row file (`:56`) | The GitHub rule stays at `:82-83`, and the Vault files and their key at `:71-73` (`:83-84` and `:72-74` at `3597bf62b6`) |
 
 2. **The general settle of a connect card, from the notes of batch 24**
    (the code does not change in the range. `server/host/connect-card-settle.ts`
@@ -442,7 +498,8 @@ commit in the range (`git log 741b0e8684..551b3a887f`).
 3. **Lines that moved in `server/index.ts`.** The file has 14,915 lines at
    `551b3a887f`: about 300 lines went to `server/routes/` (`2501e7f04d`),
    and `897e11112c` also changes it. The live cites are corrected to these
-   lines with a pointer. The ranges of section 2 ("Files read
+   lines with a pointer. (Item 2 of the section "Changes up to
+   `3597bf62b6`" maps them again at `3597bf62b6`.) The ranges of section 2 ("Files read
    completely") record what a reader read, so they keep their lines.
 
    | Cite (commit) | Content | At `551b3a887f` |

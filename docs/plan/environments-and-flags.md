@@ -1,5 +1,7 @@
 # Plan: Feature flags and local environments
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201; v0.1.200 is in the range), batch 26: the section "Batch 26: the changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" adds P1861 and P1862 and new facts for P1677, P1745 and P556, with lines at `3597bf62b6`.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the tag v0.1.199), batch 25: the section "Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)" adds P1745 and new facts for P553, P556, P1083 and P554, with lines at `551b3a887f`.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), batch 24: the section "Batch 24: the changes up to `741b0e8684` (after v0.1.198)" adds P1677 and new facts for P1235 and P554, with lines at `741b0e8684`.
@@ -614,8 +616,8 @@ Each line of the reference here is at `741b0e8684`.
 The source is the section "Changes up to `551b3a887f` (v0.1.199 and
 after)" of
 [`../research/features/environments-and-flags.md`](../research/features/environments-and-flags.md).
-Each line of the reference here is at `551b3a887f`. The agent numbered
-the new proposal P1745. The main session gives the P-number.
+Each line of the reference here is at `551b3a887f`. The new
+proposal: P1745.
 
 - **P1745 (plan, step 6, with P556). Each environment variable of the
   core is declared in one typed list, and a test switch is not in a
@@ -691,3 +693,102 @@ From `68e42e6e61` and `741b0e8684` to `551b3a887f`:
 - `server/index.ts:2814-2826` (P1080, the sweeps at start) is now
   `:2812-2824`.
 - `server/index.ts:12182` (P1677, the SIGHUP install) is now `:12181`.
+
+## Batch 26: the changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The source is the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" of
+[`../research/features/environments-and-flags.md`](../research/features/environments-and-flags.md).
+Each line of the reference here is at `3597bf62b6`. The new
+proposals: P1861 and P1862.
+
+- **P1861 (plan, step 6, with P1745). A test changes a time or a limit
+  through a typed argument, not by a rewrite of the source text.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the range adds six loader hooks. Each
+    one rewrites one constant of a module when it loads, if a test
+    variable is set (research item 3). The checks that keep a hook away
+    from real data are not the same in each hook. The hooks of check-backs
+    and of routines need only some `OMB_DATA_DIR`
+    (`server/testing/check-back-clock-hooks.mjs:10`,
+    `server/testing/routine-clock-hooks.mjs:11`). Others need the data
+    folder under `HOME` (`server/testing/body-deadline-clock-hooks.mjs:9`,
+    `server/testing/connections-clock-hooks.mjs:9`), or exactly `HOME`
+    (`server/testing/retry-clock-hooks.mjs:7`). The hook for the screen
+    poll rewrites two texts of `server/index.ts` and fails when a text
+    changes (`server/testing/group-local-vm-hooks.mjs:120-128`). The same
+    commits add other seams as optional arguments (for example
+    `retryMs` of `server/bot-link/link-files.ts`). So the reference has
+    two ways to change a time for a test, and a fold of a line can break
+    the first. The release problem: "Tests that fail by chance, and a
+    red main branch" (v0.1.77, v0.1.99).
+  - What:
+    1. Each time or limit that a test must shorten is a field of a typed
+       config that the root gives to the part (a `Duration`), with the
+       product value as its default.
+    2. A test builds the part with a short value. No test changes the
+       source, and no environment variable carries a time.
+    3. A test that starts the whole binary uses one test config file
+       that only a test build reads (P1745, item 2), with one check: its
+       data folder is in a temporary folder of the test.
+  - Why: a typed argument cannot point at a wrong text, and one check of
+    the data folder is the same for each test.
+- **P1862 (plan, step 6, with P556). A limit from the environment that is
+  not valid is refused with its name.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** `OMB_BACKGROUND_TEXT_MAX` and
+    `OMB_CHECKPOINT_GIT_MAX` take a whole number from 1 to 64. Any other
+    value gives the default with no log (`server/job-slots.ts:88-91`,
+    `:94-98`). `OMB_CLOUD_TURN_CAP` is the same: a value it does not
+    know gives the default (`server/host/cloud-turn-cap.ts:31-38`). So an
+    operator who types `OMB_BACKGROUND_TEXT_MAX=100` gets 3 and is not
+    told. The release problem: "One slow or stuck part blocks all the
+    others" (v0.1.114, v0.1.177), because the limit is the one that
+    keeps background jobs from taking the engines.
+  - What: the parser of P556 reads these limits. A value out of range
+    stops the start with the name, the value and the range, or, if the
+    author prefers, a warning in the health report. The limit is a field
+    of the config that the root gives to the job queue, not a module
+    value that reads the environment when it loads.
+  - Why: a wrong number must be seen. A module value that reads the
+    environment at load cannot be tested with two values in one process.
+
+### New facts for proposals that exist
+
+- **P1677 (one reload path):** `RESTART_SECTIONS` holds `postiz` but not
+  `composio` (`server/config-reload.ts:17-24`). The schema has a
+  `composio` key with its `apiKey` (`server/config.ts:329`), and
+  `COMPOSIO_API_KEY` wins over the file at start (`:701-702`). So a
+  reload writes a new key of the connected apps into the running
+  settings, while a variable can hide it at start. Whether a client made
+  before the reload keeps the old key was not read. Our reload gives a
+  typed result that names each held section, and a list test checks
+  that each section of the settings type is "live" or "held".
+- **P1745 (one typed list of variables):** the shipped server reads more
+  test switches than `OMB_TEST_LOOPBACK_CLOUD`:
+  `OMB_TEST_PLAN_USAGE_FILE` (`server/limit-resets.ts:354`),
+  `OMB_TEST_TAILNET_STAND_IN` (`server/tailnet-listener.ts:43`, `:78`),
+  `OMB_TEST_SEALED_PATH` (`server/env-path.ts:24`),
+  `OMB_TEST_COOKIE_KEY` (`server/browser/cookies/sources.ts:284`), and
+  `OMB_TEST_ORG_LIBRARY_KEY` and `OMB_TEST_INTERNAL_CAPABILITY_KEY`
+  (`server/index.ts:12634`, `:12646`). Two stores register a close for
+  the tests when `VITEST` is set (`server/message-db.ts:986`,
+  `server/registry-dual.ts:362`). Item 2 of P1745 covers all of them.
+- **P1745:** two new server-only names, `OMB_CLOUD_TURN_CAP` and
+  `OMB_UPGRADE_PROMPTS`, are again in the hand-kept list
+  (`server/bot-box/env.test.ts:14`, `:40`).
+- **P556:** see P1862. `OMB_CLOUD_TURN_CAP` takes `off`, `report`, `on`,
+  `report:<N>` or `on:<N>`, and a limit of the Admin wins over it except
+  over `off` (`server/host/cloud-turn-cap.ts:5`, `:31-38`).
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/index.ts:11583` (P553, P1082, the `features` answer) is now
+  `:11563`.
+- `server/index.ts:1401` (P553, `placesWorkTogether`) is now `:1405`.
+- `server/index.ts:2812-2824` (P1080, the sweeps at start) is now
+  `:2823-2835`.
+- `server/index.ts:12181` (P1677, the SIGHUP install) is now `:12162`.
+- `server/routes/bot-link.ts:67-69` (P1745) is now `:70-72`.

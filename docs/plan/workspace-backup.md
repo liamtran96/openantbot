@@ -1,5 +1,7 @@
 # Plan: The workspace backup
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201, batch 26). The section "New proposals from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)" adds P1876 and P1877 and new facts for P872, P875, P877 and P1629.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after v0.1.199, batch 25). The section "New proposals from batch 25 at `551b3a887f` (v0.1.199 and after)" adds P1743, and the section after it has new facts for P871, P874, P876, P879, P1578 and P1629.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24" has new facts for P871, P883, P1563 and P1629. It adds no proposal.
@@ -79,7 +81,9 @@ or a choice, and its text leaves this file. A path that starts with
   (`server/workspace-backup.ts:710`) and a safety copy with data but no
   journal (`:947-949`, test `server/workspace-backup.test.ts:1000-1021`).
   `server/index.ts:663-669` has no `try`, and `server/index.ts` has no
-  `uncaughtException` handler. The server does not start until a person
+  `uncaughtException` handler. (Corrected at `3597bf62b6`: a crash guard
+  exists, but it is installed at `server/index.ts:14888`, after the
+  restore at `:671-675`. The problem stays. See the batch 26 section.) The server does not start until a person
   repairs `.backups` by hand. Both states need a change from outside the
   code: the journal is written before the first rename and never deleted
   (`server/workspace-backup.ts:969`, `:971`), so a missing journal means
@@ -128,7 +132,8 @@ or a choice, and its text leaves this file. A path that starts with
 ### P875 (backup step). Restore work off the UI and async threads, hashed once for each step, with a free-space check
 
 - **Problem in the reference:** the staging and the commit hash every file
-  with synchronous reads on the server thread, up to 10 GiB, and the start
+  with synchronous reads on the server thread, up to 10 GiB (50 GiB since
+  v0.1.200), and the start
   does it a third time (`server/workspace-backup.ts:635`, `:672`, `:955`).
   The commit also copies every file synchronously (`:733`). The reference
   says: "it does not ... make restores nonblocking"
@@ -159,7 +164,8 @@ or a choice, and its text leaves this file. A path that starts with
 
 ### P877 (backup step). Authenticated chunks instead of one GCM tag at the end
 
-- **Problem in the reference:** one AES-256-GCM over up to 10 GiB checks
+- **Problem in the reference:** one AES-256-GCM over up to 10 GiB (50 GiB
+  since v0.1.200, see the batch 26 section) checks
   the tag only at `final()`. The whole plaintext tar is written to
   `archive.tar` before the reference knows that the file is good
   (`server/workspace-backup.ts:626-629`, `:535-536`). This is a judgment
@@ -654,3 +660,72 @@ upstream main on 2026-12-08. The tag v0.1.199 is `e096d48b4c`.
   `:186`). The final write still has no `try` (`:194`). The name race at
   `:101-103` stays. Our store writes one config copy with a unique
   temporary name and a rename, so neither gap applies.
+
+## New proposals from batch 26 at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line of the reference here is at
+`3597bf62b6`. The new proposals are from batch 26.
+
+### P1876 (backup step, with P875). Check the free disk space before an export, a staging and a commit
+
+- Kind: better than the reference.
+- **Problem in the reference:** v0.1.200 raises the limit from 10 GiB to
+  50 GiB (`server/workspace-backup.ts:25`, `:27`). No code of the export or
+  the restore checks the free space. A restore can hold the upload,
+  `archive.tar`, `staged/`, `apply/` and the safety copy at one time, so up
+  to about five copies (inference from section 4.3 of the research file).
+  The Cloud stage of the same project checks the free space
+  (`server/cloud-backup-stage.ts:298-300`). A full disk in the middle of a
+  restore stops the other writes of the server too. The release problem:
+  "One slow or stuck part blocks all the others" of `changelog.md`
+  section 5.
+- **Proposal:** before each step, compute the bytes that the step needs
+  from the manifest (the export: the size of the folder; the staging: the
+  archive size; the commit: the staged size). Compare them with the free
+  space of the volume plus a margin. When the space is too small, return a
+  typed refusal that gives the two numbers. Do not start the step.
+- **Done when:** a test with a fake volume of small free space gets the
+  typed refusal, and no file is written.
+
+### P1877 (backup step, with P871). A restore on another account changes only the paths that the store holds, and says which paths it changed
+
+- Kind: better than the reference.
+- **Problem in the reference:** since v0.1.200 a restore moves each path in
+  the old home folder to the new home folder, also outside the data folder
+  (`server/workspace-backup-paths.ts:133-146`). It does not copy these
+  folders, so a working folder can point at an empty or a wrong folder. The
+  receipt always says `pathsRewritten: true`
+  (`server/workspace-backup.ts:914`) and lists only the paths that the
+  first pass could not map (`server/workspace-backup-paths.ts:144`). Two
+  Linux homes that differ only in case get no move (`:130`), so their
+  paths stay in the home of another person (inference). The release
+  problem: "A secret or an access right in the wrong place" of
+  `changelog.md` section 5.
+- **Proposal:** our store keeps paths relative to `DataDir` (section 7 of
+  the research file). A path outside `DataDir` is a working folder that the
+  person chose. A restore does not rewrite it. It lists each such path in
+  the summary before the restore and marks each one that does not exist on
+  the new computer. The person then chooses a new folder for each one.
+- **Done when:** a test restores an archive with a working folder outside
+  `DataDir`. The summary lists it, and the store still holds the old path
+  until the person chooses.
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201) for proposals that exist, batch 26
+
+- **P872:** the server has a crash guard since v0.1.165
+  (`server/crash-guard.ts:94-128`). It is installed at the last line of
+  `server/index.ts` (`:14888`). The restore at start runs at `:671-675`,
+  before it, so a throw of the restore still stops the start. The same
+  kind of early fault happened in v0.1.201: a timer read `store` before the
+  store was open, and the server exited at each start (`05ea0cdd45`, the
+  timer is now at `server/index.ts:2749`).
+- **P875:** the restore hashes and copies up to 50 GiB on the server
+  thread now (`server/workspace-backup.ts:25`). P1876 adds the free-space
+  check.
+- **P877:** the commit text of `2f85adffac` says that 50 GB is as far as
+  the current format goes. The comment gives about 64 GiB for one IV
+  (`server/workspace-backup.ts:25`). A chunked AEAD has no such ceiling.
+- **P1629:** the list of names grows again: `cloud-limits.json`
+  (`server/workspace-backup.ts:43`, `706bcccac4`) and `registry-stop.json`
+  (`server/workspace-backup-policy.ts:56`, `fc7eb31a5b`).

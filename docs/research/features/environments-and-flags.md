@@ -1,5 +1,7 @@
 # Feature flags and local environments
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201; v0.1.200 is in the range), for batch 26: the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the two limits of the job slots, the new memory rule of the machine pressure, the new test variables and their loader hooks, the test switches that the shipped server reads, `RESTART_SECTIONS` with no `composio`, `OMB_CLOUD_TURN_CAP`, `OMB_UPGRADE_PROMPTS` and the lines that moved. Its line numbers are at `3597bf62b6`.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream `main`, after the tag v0.1.199), for batch 25: the section "Changes up to `551b3a887f` (v0.1.199 and after)" has `placesWorkTogether` in the config answer, the Auto effort wait as a setting of the file, six new variables, `OMB_THREAD_ROWS` that the data can overrule, and the notes of batch 24. Its line numbers are at `551b3a887f`.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), for batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" has the SIGHUP reload, the MCP token revoke on reload and the start that keeps the good values of a bad file. Its line numbers are at `741b0e8684`.
@@ -187,6 +189,143 @@ What this file adds to the finished research:
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the backend commits of the range
+`551b3a887f..3597bf62b6` that this worktree owns: `57feef2329`,
+`048a7c9ca9`, the backend part of `a884cb77c3`, and the files that are not
+tests of `181d94661c` and `01a2d76d22`. `3597bf62b6` is the release
+v0.1.201 (2026-12-10). The release v0.1.200 (`a475ee0999`) is in the
+range. Each line number in this section is at `3597bf62b6`. A
+`git grep` of `OMB_TEST_` and of `process.env.VITEST` in `server/`, with
+no test file and no file of `server/testing/`, gives item 4.
+
+`server/config.ts`, `server/config-reload.ts`, `server/stored-config.ts`,
+`electron/environments.cjs`, `electron/environments-file.mjs` and
+`electron/environment-switch.mjs` have no diff in the range
+(`git diff --stat 551b3a887f 3597bf62b6`). So `features` still has 29
+keys, and the reload rules hold. `electron/local-profiles.mjs` and
+`electron/main.mjs` change (item 6).
+
+1. **Two limits of the job slots** (`048a7c9ca9` reads them, from an
+   older commit). `OMB_BACKGROUND_TEXT_MAX` sets how many background
+   engine jobs run at once, 3 by default. `OMB_CHECKPOINT_GIT_MAX` sets
+   how many git jobs of checkpoints run at once, 4 by default
+   (`server/job-slots.ts:94-98`). `slotLimit` takes only a whole number
+   from 1 to 64. Any other value gives the default, with no log
+   (`:88-91`). The module reads them once, when it loads. A change needs
+   a restart. `048a7c9ca9` itself adds no variable: it stops a job whose
+   signal was aborted while it waited for a slot (`:75`).
+2. **The machine pressure has a new rule and no new switch**
+   (`57feef2329`). Free memory under 320 MB or 10 % of the total, the
+   larger of the two, counts as pressure (`server/machine-pressure.ts:65-66`,
+   `server/engine-memory.ts:31`). The pressure is on only on Linux, and
+   only when the memory gate of the engines is on
+   (`server/machine-pressure.ts:53`, `server/engine-memory.ts:888`). No
+   variable or setting turns this rule off.
+   [`headless-server.md`](headless-server.md) has the effect on the
+   status of the engines.
+3. **New test variables.** They are read only by loader hooks that a
+   test loads with `--import`. An end-to-end test adds the hook to the
+   arguments of the server that it starts, or `scripts/control-omb.ts`
+   adds it when the variable is `1` (`:300-310`). The new hook files
+   come from `181d94661c` (five) and `01a2d76d22` (one). Each hook rewrites one constant of the
+   source text when the module loads.
+
+   | Variable | Commit | What it changes | Isolation check of the hook | Source |
+   |---|---|---|---|---|
+   | `OMB_TEST_CHECK_BACK_CLOCK` | `181d94661c` | the clock of check-backs | only that `OMB_DATA_DIR` is set | `server/testing/check-back-clock-hooks.mjs:10`, `scripts/control-omb.ts:259`, `:308` |
+   | `OMB_TEST_ROUTINE_CLOCK` | `181d94661c` | the clock of routines | only that `OMB_DATA_DIR` is set | `server/testing/routine-clock-hooks.mjs:11` |
+   | `OMB_TEST_BODY_DEADLINE_CLOCK` | `181d94661c` | the deadline of a request body, 55 s to 3 s | the data folder must be under `HOME` | `server/testing/body-deadline-clock-hooks.mjs:9` |
+   | `OMB_TEST_CONNECTIONS_CLOCK` | `181d94661c` | the wait of connections, 20 s to 1 s | the data folder must be under `HOME` | `server/testing/connections-clock-hooks.mjs:9` |
+   | `OMB_TEST_LENT_CLOCK` | `181d94661c` | the clocks of a lent computer, 40 s and 20 s to 8 s and 2 s | `OMB_DATA_DIR` must be the default folder under `HOME` | `server/testing/lent-online-clock-hooks.mjs:9` |
+   | `OMB_TEST_RETRY_CLOCK` | `01a2d76d22` | two retry waits, 15 s and 30 s to 1 s | `OMB_DATA_DIR` must be `HOME` | `server/testing/retry-clock-hooks.mjs:7`, `scripts/control-omb.ts:269`, `:305` |
+   | `OMB_TEST_SCREEN_POLL_MS`, `OMB_TEST_STALL_RELEASE_MS` | `01a2d76d22` | `SCREEN_POLL_MS` and the 6 s release of a stalled turn in `server/index.ts` | none in these lines | `server/testing/group-local-vm-hooks.mjs:120-128` |
+   | `OMB_TEST_LIMIT_CLOCK`, `OMB_TEST_PLAN_USAGE_FILE` | older (`cbef345cb5`) | now passed to the child by `control-omb.ts` (`01a2d76d22`) | - | `scripts/control-omb.ts:266-267`, `server/limit-resets.ts:354` |
+   | `NODE_COMPILE_CACHE` | `01a2d76d22` | a cache of compiled code that all test workers share | - | `server/testing/setup.ts:13`, `scripts/control-omb.ts:176-177` |
+   | `OMB_VITEST_WORKERS` | older | doubles a test timeout when more than one worker runs, as on Windows (`e4923b46b5` uses it for one test) | - | `server/testing/host-timeout.ts:5-6`, `server/cloud-send-big.test.ts:63` |
+
+   The isolation checks are not the same in each hook. Two hooks need
+   only some `OMB_DATA_DIR`. A product start does not load a hook, so a
+   person who sets a variable that only a hook reads changes nothing
+   (from reading `control-omb.ts`, not run). This is not true of
+   `OMB_TEST_PLAN_USAGE_FILE` (item 4) or of `NODE_COMPILE_CACHE`, which
+   Node itself reads at each start.
+4. **Test switches that the shipped server reads** (some, from the
+   `git grep`). `server/message-db.ts:986`
+   and `server/registry-dual.ts:362` put a close function on
+   `globalThis` only when `VITEST` is set. `server/data-dir.ts:12` uses a
+   temporary home when `VITEST` is set and the home is the real one.
+   `server/limit-resets.ts:354` reads `OMB_TEST_PLAN_USAGE_FILE` in the
+   product code: with a value, the server reads plan usage from that
+   file and not from the engines. `OMB_TEST_LOOPBACK_CLOUD`
+   (`server/routes/bot-link.ts:72`), `OMB_TEST_TAILNET_STAND_IN`
+   (`server/tailnet-listener.ts:43`, `:78`), `OMB_TEST_SEALED_PATH`
+   (`server/env-path.ts:24`), `OMB_TEST_COOKIE_KEY`
+   (`server/browser/cookies/sources.ts:284`),
+   `OMB_TEST_ORG_LIBRARY_KEY` and `OMB_TEST_INTERNAL_CAPABILITY_KEY`
+   (`server/index.ts:12634`, `:12646`) are read in the product code too.
+   Of these, only `OMB_TEST_SEALED_PATH` goes into a bot box
+   (`server/bot-box/env.ts:41`). Other reads of `VITEST` in the product
+   code, for example: the save checks of the registry are on in each
+   test and off in the product unless a variable turns them on
+   (`server/registry-flipped.ts:81`, `server/registry-save.ts:59`,
+   `server/registry-store.ts:127`). `server/env-path.ts:120`,
+   `server/tested-ai.ts:65` and `server/drivers/local-inject.ts:444` read
+   it too, and one engine driver reads it to choose a test SDK.
+5. **Notes of batches 25 and 26.**
+   - **`RESTART_SECTIONS` has no `composio`.** The held sections still
+     include `postiz` but not `composio`
+     (`server/config-reload.ts:17-24`). The schema has a `composio` key
+     with `apiKey` (`server/config.ts:329`), and `COMPOSIO_API_KEY`
+     wins over the file at start (`:701-702`). So a reload writes a new
+     `composio` value into the running settings. What reads it at run
+     time, and whether a client made before the reload keeps the old
+     key, was not read.
+   - **`OMB_CLOUD_TURN_CAP`** (`706bcccac4`). Takes `off`, `report`, `on`,
+     `report:<N>` or `on:<N>`. Any other value gives the default
+     (`server/host/cloud-turn-cap.ts:15`, `:31-38`). The Cloud start
+     passes it on (`server/cloud-home-start.ts:85`). It is a server-only
+     name (`server/bot-box/env.test.ts:14`). A limit of the Admin wins
+     over it, except over `off` (`server/host/cloud-turn-cap.ts:5`).
+   - **`OMB_UPGRADE_PROMPTS`** (`f711f7bbf6`). With `off`, the server
+     tells its pages to show no upgrade prompt
+     (`server/announcements/prompts.ts:15`, `:47-48`). It is a
+     server-only name (`server/bot-box/env.test.ts:40`).
+   - Already present: `OMB_TEST_LOOPBACK_CLOUD` (section "Changes up to
+     `551b3a887f`", item 3) and the SIGHUP parse (section "Changes up to
+     `741b0e8684`").
+6. **The open of a local workspace waits** (`d2f18ade88`, desktop, read
+   only in its diff). `open(id, stale)` now waits while the own copy of
+   this computer is still held, and returns null when the person chose
+   another place in that time (`electron/local-profiles.mjs:181`,
+   `:187`). It logs why a workspace did not open (`:201`). The changes
+   of `electron/main.mjs` were not read.
+7. **Lines that moved.**
+
+   | Cite | At `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:12181` (the SIGHUP install, at `551b3a887f`) | `:12162` |
+   | `server/index.ts:11583` (the `features` answer) | `:11563` |
+   | `server/index.ts:1401` (`placesWorkTogether`) | `:1405` |
+   | `server/index.ts:2812-2824` (the library sweeps at start) | `:2823-2835` |
+   | `scripts/control-omb.ts:180-181` (`OMB_TEST_LOOPBACK_CLOUD`) | `:184` |
+   | `server/routes/bot-link.ts:67-69` (`dialOriginAllowed`) | `:70-72` |
+   | `server/bot-box/env.test.ts:58`, `:12` (server-only names) | `:58`, `:12` (no change) |
+8. **`OMB_REGISTRY_RECOVERY`** (`eaf93fb281`, from reader A of this
+   group, checked by the lead). The desktop app starts its server one
+   time with `OMB_REGISTRY_RECOVERY=<choice>:<stop id>` after a person
+   chose a recovery on the recovery page
+   (`server/registry-recovery-env.ts:1-6`, `:10`). The module reads the
+   value and removes it from `process.env` when it loads (`:13-19`), so
+   no child of the server gets it. The server applies it only when it
+   names the stop that this folder recorded and a choice that the stop
+   offers. Any other value changes nothing and gives one log line
+   (`:3-6`). It is a server-only name (`server/bot-box/env.test.ts:17`).
+   The desktop keeps its own copy of the name
+   (`electron/registry-recovery.mjs:19`). See
+   `store-and-data-format.md` for the stop and its exit codes 74 and 78.
+
 ## Changes up to `551b3a887f` (v0.1.199 and after)
 
 This section reads the backend commits of the range
@@ -301,6 +440,9 @@ each for one other line.
    | `server/index.ts:11584` (the `features` answer, at `68e42e6e61`) | `:11583` |
    | `server/index.ts:1403` (`placesWorkTogether`, at `68e42e6e61`) | `:1401` |
    | `server/index.ts:2814-2826` (the library sweeps at start, at `68e42e6e61`) | `:2812-2824` |
+
+   At `3597bf62b6` these lines moved again: see "Changes up to
+   `3597bf62b6`", item 7.
 
 ## Changes up to `741b0e8684` (after v0.1.198)
 

@@ -4,7 +4,7 @@ The proposals from the research file
 [`../research/features/notifications.md`](../research/features/notifications.md)
 (batch 7, reference commit `96ff84455`). Batch 24 adds the section "Batch
 24: the changes up to `741b0e8684` (after v0.1.198)". Batch 25 adds the
-section "Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)". The steps, the pull requests and the
+section "Batch 25: the changes up to `551b3a887f` (v0.1.199 and after)". Batch 26 adds the section "Batch 26: the changes up to `3597bf62b6` (v0.1.200 and v0.1.201)", with P1868. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -696,3 +696,94 @@ gets new facts and there is one new proposal, P1748.
     `server/host/person-waits.ts:26`, `:58`, `:85-91`, `:171-183`,
     `:186-190`; `server/host/sign-in-resume.ts:85-91`, `:190`, `:210`,
     `:264-267`; `server/index.ts:4899`, `:6667`, `:8468`, `:8624`.
+
+## Batch 26: the changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line number here is at `3597bf62b6`. No maker and no
+feed route changes in the range. Phone push gets a switch for routine
+reports, a paired phone gets its inbox, and Done now ends a routine
+question (`c8201856b2`, in v0.1.200). This adds facts to P1076, P1077,
+P1247 and P1679, and one new proposal, P1868.
+
+- **P1076 (an absent field keeps the stored choice):** the new field
+  `routineReports` follows the same full replacement. A registration with
+  no `routineReports` turns the reports on again
+  (`server/phone-push.ts:329`; the test, `server/phone-push.test.ts:276-279`).
+  So the problem of P1076 now covers four fields: `kinds`, `botChannels`,
+  `mutedBots` and `routineReports`. The reference lowers the risk with
+  the readback: a phone sends the field only to a server whose answer
+  lists it (`server/phone-push.ts:254`;
+  `packages/phone-protocol/src/phone-push.ts:72`, `:92-94`). Option b of
+  P1076 stays the better choice.
+- **P1077 (mute single bots):** the mute check is now one function,
+  `silenced`, for a muted bot and for a routine report
+  (`server/phone-push.ts:174-175`). It is used at the offer (`:387`), at a
+  registration to drop the waiting pushes (`:335`), before each attempt
+  (`:455`) and after the registration again on a 404 of the relay
+  (`:470-478`). The old lines `:327`, `:378`, `:446` and `:461-469` of
+  P1077 are now these. If we build P1077, the same one function serves
+  each switch of a phone.
+- **P1247 (a routine question waits on the person):** Done in the inbox
+  now ends a routine question. It takes `needsYou` off the report line and
+  keeps the question (`server/host/place-inbox.ts:311-318`). A card, a
+  sign-in, a password or an app to connect still needs its answer
+  (`:316`; 409 at `server/routes/inbox.ts:42`). The row shows the
+  question, kept in `automation.question`, or else the last paragraph of
+  an older report (`server/host/person-waits.ts:37-38`, `:51`). Our port:
+  a `DismissWait` command on a `RoutineAsk` wait ends it in the
+  transaction that writes the change of the line and its event. A test:
+  Done on a routine question ends the wait, and a restart does not bring
+  it back. The routine side is in `docs/plan/automations.md`.
+- **P1679 (away and the client scope):** still open.
+  `PUT /api/push/presence` is still not in the routes of the `client`
+  scope (`server/request-auth.ts:390-391`). The field `away` is at
+  `server/index.ts:4580`, the live rule at `:4587`, the presence wiring at
+  `:12296` and `away: false` at `:14347`. The offer of a push is at
+  `server/phone-push.ts:376`.
+- **P316 (the feed row and its event in one transaction):** the table
+  `notification_log` is now made in its own module
+  (`server/message-db-notification-schema.ts:5-26`, called at
+  `server/message-db.ts:103`; `2a11ff3dfe`). The columns do not change.
+- **P905 (phone push), a note for option b:** a phone paired to a Mac can
+  now read and mark the inbox through the companion
+  (`companion/src/routes.ts:288-291`). The server signs in that call as
+  `loopback` (`server/request-auth.ts:862-870`), and the inbox gives such a
+  call the viewer `owner` (`server/host/place-inbox.ts:63-66`). With Done
+  on a routine question, a paired phone can now change a stored message.
+  If we build a companion, the list of routes that a phone may call stays
+  an explicit list, as in the reference, and each route that writes names
+  the device in its event.
+
+### New proposal
+
+- **P1868 (plan, for P905 option b, with P315). A routine report is its own
+  push kind, with the same meaning on the phone and on the desktop.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the phone and the desktop switches for
+    routine reports mean different things. On the phone, a routine report
+    is a `done` push with a mark, and the test of the `done` kind comes
+    first (`server/phone-push.ts:384`, `:387`). So a phone can stop the
+    reports and keep the chat replies, but it cannot get the reports
+    without the chat replies. On the desktop, the switch "Scheduled
+    report notifications" follows the "finished" switch until the person
+    sets it, and can be on while "finished" is off (the research file,
+    the section "Changes up to `238f2c67e`", the row of `4b2f021e6`). Also
+    the mark is only on a `done` of a scheduled run
+    (`server/notify.ts:76`; `server/index.ts:5532`, `:6722`), so the `done`
+    of a run that the person started by hand counts as a chat reply. No
+    theme of section 5 of `changelog.md` names this. This is a judgment
+    call; the author can keep the reference.
+  - What: the notification policy of P315 gives a scheduled routine report
+    its own kind, `RoutineReport`, not `Done` with a mark. Each surface
+    (a banner of the desktop, a later phone push) has one switch for each
+    kind. A routine question stays a `Question`, and a failed run stays
+    `RoutineFailed`.
+  - Why: one meaning for each switch on each surface, and one test of the
+    kind list instead of a kind test and a mark test.
+  - Test: the policy function with the `Done` kind off and the
+    `RoutineReport` kind on gives a report and no chat reply; with the
+    reverse, it gives a chat reply and no report.
+  - Source: `server/phone-push.ts:174-175`, `:384-387`;
+    `server/notify.ts:76`; `server/index.ts:5532`, `:6722`;
+    `packages/phone-protocol/src/phone-push.ts:70-73`.

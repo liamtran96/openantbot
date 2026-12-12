@@ -9,6 +9,11 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Updated on 2026-12-12 to commit `3597bf62b6` (the release
+  v0.1.201; v0.1.200 is in the range), batch 26. The section "New
+  proposals and facts from the update to `3597bf62b6` (v0.1.200 and
+  v0.1.201)" adds P1866 and new facts for P839, P841 and P1641, and the
+  lines that moved.
 - **Updated:** Updated on 2026-12-08 to commit `551b3a887f` (upstream
   `main`, after the tag v0.1.199), batch 25. The section "New facts at
   `551b3a887f` (v0.1.199 and after) for proposals that exist" has new
@@ -1098,3 +1103,88 @@ From `741b0e8684` to `551b3a887f`:
 
 The other cites of `server/index.ts` in this file (at `238f2c67e` and
 `eb9059671`) are not mapped to `551b3a887f`.
+
+## New proposals and facts from the update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The source is the section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" of
+[`../research/features/headless-server.md`](../research/features/headless-server.md).
+Each line of the reference here is at `3597bf62b6`. The new
+proposal: P1866.
+
+- **P1866 (later, with P839 and P836). One table of exit codes, and each
+  launcher and service file made from it.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** `fc7eb31a5b` adds two exit codes for a
+    start that cannot load the thread rows: 74 "start again" and 78 "a
+    person must choose" (`server/registry-stop.ts:18-21`). Only some
+    launchers know them:
+    - The systemd unit of `service install` does not restart 78
+      (`server/service-unit.ts:55`), and the Podman unit of the install
+      script does the same (`deploy/podman/install.sh:504-507`).
+    - The launchd file has `KeepAlive` true with no exit rule
+      (`server/service-unit.ts:100-101`), so launchd starts a server that
+      stopped with 78 again.
+    - The Compose files restart with `unless-stopped`
+      (`deploy/docker-compose.yml:25`, `deploy/podman/compose.yaml:16`),
+      so they start it again too.
+    - The launcher of `serve` restarts only on 75 and the crash codes, and
+      ends on 74 (`server/restart.ts:20-23`, `:32`). Its comment says
+      "One rule for every launcher" (`:20`).
+    So a stop that needs a person loops on macOS and in Compose, and a
+    stop that only needs a new start ends `serve`. This is from reading
+    the code, not run. The release problem: "State lost at a restart or
+    a crash" (v0.1.74, v0.1.165).
+  - What:
+    1. `bot-cli` has one enum of exit codes with a meaning for each: done,
+       restart now, start again later, needs a person, crash.
+    2. The launcher of `serve`, the systemd unit and the launchd file are
+       made from that enum. For launchd, `KeepAlive` is a dictionary with
+       `SuccessfulExit` false, and the code "needs a person" is an exit
+       that counts as done; a test reads the file text.
+    3. The docs of a container install say which exit codes must not
+       restart, from the same enum.
+  - Why: a new exit code then changes every launcher in one pull request.
+
+### New facts for proposals that exist
+
+- **P839 (a safe service file):** the unit now has
+  `RestartPreventExitStatus=78` (`server/service-unit.ts:55`), after
+  `Restart=always` (`:53`), and `RestartSec=3` moved to `:56`. The
+  owner default of loopback trust is now `server/request-auth.ts:135`.
+  The other problems of P839 hold: `server/service-cli.ts` has no diff
+  in the range.
+- **P841 (every wait of the CLI has a limit):** the first list of bots
+  now gives the cursor of the event stream (`server/routes/threads.ts:132-134`,
+  `server/index.ts:11906`, `a884cb77c3`). A page opens the stream with
+  it and reads a new snapshot on `resumed: false`
+  (`server/index.ts:14353-14356`). The CLI `events` does not use it
+  (`server/headless/` changes only `args.ts` and `main.ts`). Our client:
+  the first read and the stream use the same cursor, and `resumed:
+  false` makes the CLI print a warning and read the list again.
+- **P1641 (the restart hold counts all work):** the background jobs of
+  the job slots are not in the count of work of the hold
+  (`server/index.ts:676`; `server/job-slots.ts:94-98`). A title or a
+  memory job that a restart stops now stops before it starts, if its
+  signal was aborted while it waited (`server/job-slots.ts:75`). Whether
+  a restart aborts these signals was not read.
+- **The CLI `doctor`:** `doctor --data --recover CHOICE` is new
+  (`server/headless/args.ts:101`, `server/headless/main.ts:31-39`). It
+  applies one recovery choice of the thread rows. It is for
+  [`store-and-data-format.md`](store-and-data-format.md), not a
+  proposal of this file.
+
+### Lines that moved
+
+From `551b3a887f` to `3597bf62b6`:
+
+- `server/index.ts:14914` (P837) is now `:14887`. `:12181` (P1674, P837)
+  is now `:12162`.
+- `server/index.ts:671`, `:7433`, `:14775-14776` (P1641) are now `:676`,
+  `:7423`, `:14748-14749`.
+- `server/service-unit.ts:54` (`RestartSec=3`) is now `:56`.
+- `server/request-auth.ts:119` (P839, at `238f2c67e`) is now `:135`.
+- `server/index.ts:7075`, `:7092-7093` (P1641, the send refusal) are now
+  `:7065`, `:7082-7083`.
+- `server/index.ts:7059`, `:7121`, `:7145` (P1259) are now `:7049`,
+  `:7111`, `:7135`.

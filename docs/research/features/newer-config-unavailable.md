@@ -17,6 +17,8 @@ Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
 v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
 at `b73c43d5e`.
 
+Updated on 2026-12-12 to commit `3597bf62b6` (upstream main after the tag v0.1.201) by batch 26: the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" says that a newer data folder or a newer `registry.db` stops the whole start, says what an older release does with the new control files, and maps the lines that moved. A mark "(changed in v0.1.200)" points to it.
+
 Updated on 2026-12-08 to commit `551b3a887f` (upstream main after the tag v0.1.199) by batch 25: the section "Changes up to `551b3a887f` (v0.1.199 and after)" says that v0.1.199 ships the recovery of `ae6bcd3537`, reads the new field `decider.timeouts` (`d7ece5d3b3`), and maps the lines of `server/index.ts` that moved. A mark "(changed in v0.1.199)" points to it.
 
 Updated on 2026-12-07 to commit `741b0e8684` (upstream main, after v0.1.198, no release yet) by batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" reads `ae6bcd3537`, the load that keeps the rest of an invalid file. A mark "(changed after v0.1.198)" points to it.
@@ -518,7 +520,8 @@ section.
      for that run. Item 6 of that section still holds: v0.1.199 can save
      `tts.fishModel: "s3-pro-free"`, and v0.1.198 refuses that value.
    - The data format stays at `writes` 2 and `reads` 2
-     (`server/data-format.ts:13`), and the record of v0.1.199 names
+     (`server/data-format.ts:13`; changed in v0.1.200: `reads` is 3, item 1
+     of the section "Changes up to `3597bf62b6`"), and the record of v0.1.199 names
      v0.1.198 as the last published release
      (`server/data-format-released.json`). So the marker does not stop a
      start of v0.1.198 on a folder of v0.1.199. The facts are in point 1 of
@@ -592,6 +595,89 @@ section.
    - "State lost at a restart or a crash": going back to v0.1.198 or older
      still ignores the whole file for a value that only a later release
      accepts (item 1). `decider.timeouts` is not such a value (item 2).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 reads `551b3a887f..3597bf62b6` (upstream main, 2026-12-10) for
+this file. The tags v0.1.200 (`a475ee0999`) and v0.1.201 are in the range.
+The commits for this file are `fc7eb31a5b` and `eaf93fb281` (stage (c2) of
+Threads in SQLite) and the release commits `8d0fccd921` and `cc4c43608d`.
+Each line number in this section is at `3597bf62b6`, unless a line names
+another commit. A mark "(changed in v0.1.200)" in the older text points to
+this section. The full facts are in the section "Changes up to
+`3597bf62b6`" of [`store-and-data-format.md`](store-and-data-format.md).
+
+1. **A newer data folder now stops the whole start, not one item.**
+   - `DATA_FORMAT` is `{ writes: 2, reads: 3 }` since v0.1.200
+     (`server/data-format.ts:15`). The record of v0.1.200 still says
+     `reads` 2, and the record of v0.1.201 says 3
+     (`server/data-format-released.json:1-10`; point 1 of that section).
+   - So a person who goes back from the flip release (which will write
+     format 3) to v0.1.200 or v0.1.201 can start. A person who goes back to
+     v0.1.199 or older gets the stop of the marker and exit 1: the whole
+     start stops. Nothing loads as "unavailable".
+   - A folder that is not flipped keeps marker 2
+     (`server/data-format.ts:146-153`), so going back from v0.1.201 to
+     v0.1.199 still works there.
+2. **A newer `registry.db` stops the start too.** A flipped database with
+   a version above 3 stops as `db_newer_version`
+   (`server/registry-flipped-open.ts:77-79`), with exit 78 and no choice.
+   The line says to install the newer version
+   (`server/registry-stop.ts:189`). This is the opposite of the rule of
+   this file: the rows are the truth in a flipped folder, so a part that
+   cannot be read cannot be shown as "unavailable". No release flips a
+   folder yet (`server/registry-flipping.ts:2`).
+3. **What an older release does with the new control files.**
+   - `registry-stop.json`: `readRegistryStop` gives `null` for a reason
+     that it does not know, and it drops a choice that it does not know
+     (`server/registry-stop.ts:99`, `:109`). A good start clears the record
+     only when it can read it (`server/registry-start.ts:60-62`). So a
+     record of a later release with a new reason stays on disk, and the
+     older release ignores it.
+   - `registry.generation`: the sum covers only the fields `database`,
+     `generation`, `accepted` and `for`, and a field that the reader does
+     not know is dropped (`server/registry-generation.ts:27-28`,
+     `:39-42`). A file that does not match its sum counts as missing,
+     which is never evidence on its own (`:1-6`). So a later change of the
+     sum makes the file "no evidence", not a stop.
+4. **A side file of a newer version is written over** (note of batch 26,
+   checked at `3597bf62b6`). `cloud-limits.json` is read only when `v` is
+   1; any other value gives the default (`server/host/cloud-turn-cap.ts:235-242`).
+   The next limit that the Admin sends writes `{ v: 1, ... }` over the
+   whole file (`:284-290`). The file holds only what the Admin sends
+   again, so the loss is small. Proposal P1867 of the plan.
+5. **The cites of this file moved.** No commit of the range changes
+   `server/config.ts` or `server/stored-config.ts`. `372ee8c9fb` (the
+   refusals for a paired phone) adds lines to `server/routes/instances.ts`,
+   and `57feef2329` and `a02dbd270e` add lines to
+   `server/harness/registry.ts` after line 609. Other worktrees read these
+   commits. They change no cited line, but they move some. The other cites
+   of `routes/instances.ts` (`:164`, `:183`, `:201`, `:564-567`) are at an
+   older commit and are not mapped here.
+
+   | Text | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|---|
+   | the uses of `persistableInstanceConfigs` (`routes/instances.ts`, cited as `:143`, `:227`, `:246`, `:431`, `:583`, `:676` at an older commit) | `:140`, `:224`, `:243`, `:428`, `:582`, `:675` | `:155`, `:240`, `:263`, `:454`, `:611`, `:704` |
+   | `GET /api/instances` (`routes/instances.ts`, cited as `:119-126` at an older commit) | `:161` | `:176` |
+   | `harness/registry.ts:261` (the six wrappers) | `:261` | `:261` |
+   | `const cfg = loadConfig()` (`index.ts`) | `:776` | `:780` |
+   | `await registry.load(providerConfigs(), ...)` | `:1395` | `:1399` |
+   | `async function refreshUnsetModelSelections` | `:2481` | `:2489` |
+   | `function healThreadModel` | `:2676` | `:2684` |
+   | `... is unavailable — pick another model` in `beginTurn` | `:7488` | `:7478` |
+   | "The backup AI is unavailable." | `:8423` | `:8412` |
+   | `` `${bot.name}'s model is unavailable` `` | `:9499` | `:9495` |
+   | `persistProviderInstance` | `:11737-11749` | `:11717-11729` |
+   | `replaceInstances: true` | `:11739` | `:11719` |
+   | `reloadProviders` with `changedInstanceIds` | starts at `:11769` | starts at `:11749` |
+
+6. Section 5 of `changelog.md`:
+   - "A file written over after a failed read": `cloud-limits.json` of a
+     newer version (item 4). A dropped instance is still deleted at the
+     next instance save (`server/index.ts:11719`).
+   - "State lost at a restart or a crash": going back to v0.1.199 or older
+     from a folder with marker 3 stops the start (item 1). No data is
+     changed.
 
 ## 2. Files read completely
 

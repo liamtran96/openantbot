@@ -6,7 +6,7 @@ The proposals from the research file
 from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195, with the commits from `eb9059671`
 only; and on 2026-12-06 by batch 23 at `68e42e6e61`, with the notes of
-batches 20 to 22 only. Batch 24 updated it on 2026-12-07 at `741b0e8684`. Batch 25 updated it on 2026-12-08 at `551b3a887f`, after v0.1.199. The commits from 3aec210 to `fa1a92378` and from
+batches 20 to 22 only. Batch 24 updated it on 2026-12-07 at `741b0e8684`. Batch 25 updated it on 2026-12-08 at `551b3a887f`, after v0.1.199. Batch 26 updated it on 2026-12-12 at `3597bf62b6` (v0.1.201), with P1863. The commits from 3aec210 to `fa1a92378` and from
 `54a74441f` to `eb9059671` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
@@ -241,3 +241,69 @@ new proposal, P1747.
   - Source: `server/prepared-threads.ts:9`, `:11`, `:30`, `:37`,
     `:46-60`, `:73-82`; `server/routes/tasks.ts:251`, `:268`;
     `server/index.ts:1655`, `:2864`, `:12097`.
+
+## The update of batch 26, at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the research file, section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)". Each line number here is at `3597bf62b6`. The
+bus and the fold do not change in the commits that this file reads. The
+first snapshot of the window now carries the cursor of the stream
+(`a884cb77c3`, in v0.1.200). This gives facts for P28 and P1747, and one
+new proposal, P1863.
+
+- **P28 (a slow window reloads, no replay):** P28 says "a window that
+  opens reads first, then listens". The reference now does the same on a
+  cold load, but it closes the gap between the read and the listen with
+  the cursor: `GET /api/bots` answers the cursor of the stream at the time
+  of the read (`server/routes/threads.ts:132-134`, `server/index.ts:11906`),
+  and the stream opens with that cursor as `since`. The server replays the
+  frames after it, or says `resumed: false` (`server/index.ts:14353-14363`).
+  Without a cursor or a replay, a change between the read and the start of
+  the listen is lost. P1863 gives our way to close that gap.
+- **P1747 (a thread made ahead is a state of the thread row):** the
+  problem stays. The record is still a map in memory, saved with
+  `durable: false` (`server/prepared-threads.ts:30`). `3e5879251c` adds a
+  second set in memory, `going`, for the threads that are being removed
+  (`:32`, `:41-44`), and a new query `unlisted` (`:59-62`). The lines of
+  the source list of P1747 move: `:37` is `:38`, `:46-60` is `:50-68`,
+  `:73-82` is `:81-90`; `server/index.ts:1655` is `:1659`, `:2864` is
+  `:2875`, `:12097` is `:12078`. `server/routes/tasks.ts` does not move.
+- **Note for the turn end (no proposal):** the closing picture lines of
+  batch 25 move: `server/index.ts:7327-7331` is `:7317-7321`.
+- **Note (no proposal):** `3ae5232968` adds three runtime events for the
+  subagents of a bot (`server/thread-events.ts:206-212`) and a bus
+  listener before the fold (`server/index.ts:6223`). This file did not
+  read them. If they change the fold, P27 and P29 get the facts in a later
+  batch.
+
+### New proposal
+
+- **P1863 (plan, step 7, with P28). The first read of the window and its
+  subscription to events are one step, with a sequence number.**
+  - Kind: follow the reference, adapted to our core.
+  - The reference: the snapshot answer has the cursor
+    `` `${STREAM_ID}:${lastSeq}` ``, read in the same synchronous pass as
+    the list of bots (`server/routes/threads.ts:130-140`). `broadcast` adds
+    one to `lastSeq` and stores the frame in one synchronous pass too
+    (`server/index.ts:4666`, `:4673`). A cursor of another run gives
+    `resumed: false` (`server/host/event-stream-cursor.ts:9`). The window
+    applies the snapshot, then opens the stream from its cursor.
+  - What: our core is Rust with many threads, so "the same synchronous
+    pass" does not hold by itself. Each event that the core sends to the
+    window gets a number from one counter. The command that gives the
+    first snapshot takes the store lock, reads the state and the counter,
+    and subscribes the window to the event channel before it lets the
+    lock go. The window drops each event with a number at or below the
+    number of the snapshot. If the channel lags (P28), the window reads a
+    new snapshot by the same command. The core gives an event its number
+    in the transaction that writes the row and the event (the rule of
+    `AGENTS.md`), so a change and its number are never apart.
+  - Why: no change can come between the read and the subscription, and a
+    change that the snapshot already has is not applied two times. This
+    is the guarantee of the reference, without its replay buffer.
+  - Test: with the fake driver, send events from a second task while the
+    window asks for its first snapshot, many times. The state of the
+    window after all events must equal the state of the store each time.
+  - Source: `server/routes/threads.ts:83`, `:130-140`;
+    `server/index.ts:4663-4681`, `:11906`, `:14342-14367`;
+    `server/first-snapshot-cursor.e2e.test.ts:7-38`.
