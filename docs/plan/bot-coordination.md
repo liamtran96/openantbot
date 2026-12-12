@@ -45,6 +45,11 @@ the reference project.
   after v0.1.199. No proposal is new or overtaken. The section "New facts
   at `551b3a887f` (v0.1.199 and after)" at the end of this file adds facts
   to P1666, P1667, P1153, P1287/P1446, P1731 and P820.
+- **Update of 2026-12-12 (batch 26):** checked against `3597bf62b6`, the
+  release v0.1.201. The section "New facts at `3597bf62b6` (v0.1.200 and
+  v0.1.201)" at the end of this file adds facts to P182 (room side), P946,
+  P224 and P1135 of [`threads.md`](threads.md), and has the new proposal
+  P1880.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -991,3 +996,83 @@ shows no new problem that a proposal must answer.
 - **P820.** The turn paths read the image capability at
   `server/index.ts:7498` and `:9577`. `server/routes/bot-patch.ts:255-257`
   does not move.
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read `551b3a887f..3597bf62b6`. The research file has the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the
+reference here is at `3597bf62b6`.
+
+- **P182 (`threads.md`), the room side, and P1135 of
+  [`threads.md`](threads.md).** A queued room hand-off no longer waits for
+  the busy flag of the whole bot. The runtime asks the host `busy(node)`,
+  and for a node in a room thread this is now `roomTurnBlocked`, the gate
+  of a room member turn (`server/index.ts:3866-3872`, `:3868`,
+  `:4154-4157`; commit `116c494a4b`, #9036, in v0.1.200). So one more
+  path reads the thread and the limit, not `bot.busy`. This agrees with
+  P1135: one limit counts every running thread. Two gaps stay:
+  - A lane job and a direct hand-off still wait while the member has a
+    room turn in any room (`canAdmitDirectTurn`, `server/index.ts:2203-2209`;
+    the `peer` rule, `server/admission.ts:145-147`). Lanes are the default
+    (`server/host/room-jobs.ts:21-23`, `:70-73`).
+  - The queue line still reads `bot.busy` (`busyElsewhere`,
+    `server/host/room-jobs.ts:30-41`). Only its comment changed
+    (`:28-29`).
+- **P946 (a room member turn holds its slot).** The gate and the claim are
+  still two steps. `canStart` only reads
+  (`server/runtime-coordinator.ts:674-677`). The member lock is claimed
+  later, in `waitForChatRoomMember` (`server/index.ts:3757`,
+  `:4159-4164`). So two queued room hand-offs for one member in two rooms
+  can both start in one tick when one place is left. This is derived from
+  the code, with no test. It is older than `116c494a4b`. Option b of P946
+  removes it if the slot is taken in the step that starts the node.
+- **P224 (each wait has a limit).** A room hand-off that the gate refuses
+  stays `queued` until the gate opens or the queue clock ends it after
+  24 h with "never started" (`server/runtime/runtime.ts:335-336`;
+  `server/runtime/types.ts:398`). A restart opens that window again. After
+  the start, the member wait still has its limit of 30 minutes
+  (`server/index.ts:4166-4210`; `server/group-goal-run.ts:8`). At that
+  limit the node fails with the outcome `cancelled`
+  (`server/index.ts:3758`, `:4350-4360`).
+- **The level rule of outside lineage (the cites of this file to `outside-lineage.ts`).** `fc917b752e` (#9223, in
+  v0.1.201) removes the mark `outside` and `settle()`. `handsNoLevel` is
+  now `server/host/outside-lineage.ts:136`: only a guest's work, and an
+  outside event's work on a Cloud that someone besides its owner uses,
+  passes no level. The research of security owns the commit.
+
+### New proposal
+
+- **P1880 (step 14, with P182 (room side), P184, P946 and P1135). Each start
+  of work for a member asks one gate, and the gate takes the slot in the
+  same step.** Follow the reference of v0.1.200: a room hand-off starts
+  while its member works in another room, within the thread limit of the
+  member. Better: one function decides "may this member start work in
+  this thread now", for a room thread, a lane and a direct thread. It
+  reads the table of running turns of P184 and takes the slot in the same
+  transaction when it says yes. The queue line names the turn that holds
+  the slot, from the same table.
+  - **Problem in the reference:** the three placements of one hand-off ask
+    three different gates. A hand-off in the room thread asks
+    `roomTurnBlocked` with the limit `maxConcurrentBotThreads`
+    (`server/index.ts:3868`, `:4154-4157`;
+    `server/bot-thread-limits.ts:21-24`). A lane job and a direct
+    hand-off ask `canAdmitDirectTurn`, which waits for any room turn of
+    the member but uses the larger limit `maxConcurrentChildThreads`
+    (`server/index.ts:2193-2195`, `:2203-2209`;
+    `server/bot-thread-limits.ts:26-30`). On Starter the room path allows
+    1 thread and the direct path 16. The gate only reads: the claim comes
+    later in the host (`server/runtime-coordinator.ts:674-677`;
+    `server/index.ts:3757`, `:4159-4164`), so two rooms can pass in one
+    tick, and the second waits up to 30 minutes and fails. The queue line
+    reads a fourth source, `bot.busy` (`server/host/room-jobs.ts:30-41`).
+    The room hand-off waited for the whole bot from v0.1.190 to v0.1.200
+    while room turns already used the thread limit. The release problems:
+    "'Busy' and races between bots" and "One slow or stuck part blocks all
+    the others" (section 5 of `changelog.md`).
+  - Which limit a hand-off in a room counts against (the limit of the
+    person or the limit of child work) is a judgment call for the author.
+    The reference has no test that shows a deadlock from the smaller
+    limit, because the requester ends its turn after `coordinate_bots`.
+  - Source: `server/index.ts:2193-2209`, `:3866-3872`, `:4154-4210`;
+    `server/bot-thread-limits.ts:15-30`; `server/host/room-jobs.ts:28-41`;
+    `server/room-queue.e2e.test.ts:174-251`.

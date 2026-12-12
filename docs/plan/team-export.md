@@ -395,3 +395,36 @@ The research file has the facts in its section "Changes up to
 - **P1729 (a team file is checked whole).** No change in
   `server/headless/`. The effort check of the server moved:
   `server/index.ts:2599-2602` is `:2598-2601`.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The commits of this group change no file of this
+feature. Three commits of other groups change a fact. No new proposal.
+
+- **P828 (a backup holds no access fields) and P834 (the same scrub for
+  side files).** A new fact for both. Since `01b5742ee3` a team backup
+  carries the script of a routine, its code and its args, as they are
+  (`server/team-backup.ts:139-140`). The args can be any JSON
+  (`shared/team-backup.ts:173`, `args: z.unknown()`). The same export
+  passes the memory files through `redactSecretsInText`
+  (`server/team-backup.ts:18-25`), but not the script. So a key that a
+  person put in the args of a script goes into the file. If we build a
+  team backup: a script travels only after the same scrub as memory, and
+  the import shows that it has code, so the person approves it again.
+- **P826 (one import rule).** No change. A restored routine still arrives
+  off (`server/team-backup.ts:265-266`). A routine with a script is left
+  out where scripts do not run (`:263-264`). Whether the import result
+  says so was not read (research file, section 9).
+- **P1157 (a skill folder from this computer).** A new fact that supports
+  it: the folder route now refuses a request from a paired phone
+  (`server/routes/bot-skills.ts:89-91`, `372ee8c9fb`). The folder comes
+  only from the window of the computer.
+- **P1729 (a team file is checked whole).** No change. `server/headless/`
+  changes only for `doctor --recover` (`fc7eb31a5b`) and a test import
+  (`15d2d6af85`). The effort check of the server moved:
+  `server/index.ts:2598-2601` is `:2606-2609`.
+- **Lines of older cites.** `server/team-backup.ts:131-138` is
+  `:132-142`. `shared/team-backup.ts:165` does not move. The full list is
+  item 5 of the research section.

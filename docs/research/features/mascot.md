@@ -284,6 +284,106 @@ route.
 
 Problems of `changelog.md` section 5 in this range: none for the mascot.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6` (2026-12-10). The
+releases v0.1.200 (`a475ee0999`) and v0.1.201 are in the range. Each line
+number in this section is at `3597bf62b6`. `P` is
+`packages/phone-protocol/src/open-bot-avatar/`.
+
+1. **The vendored engine changed: fluffier fur and a studio metallic coat**
+   (`015d300805`, #8869, 2026-12-08, in v0.1.200 and v0.1.201). The
+   change of the vendored engine before it is `c05a8e7ee7` (the still
+   cache, "Changes up to `741b0e8684`"). Four files changed
+   (`git diff --stat 551b3a887f 3597bf62b6 -- P`):
+   - `P/dom/fluffy/mesh.ts:69`: `ROOT_DENSITY` (hair roots for each square
+     unit) is 5.5, not 3.3.
+   - `P/dom/fluffy/renderer.ts:48`: `SHELLS` is 8, not 5. `:60`:
+     `PILE_REACH` is 8, not 4. `:428`: each strand draws
+     `2 * STRAND_SECTIONS` points, not 8.
+   - `P/dom/fluffy/shaders.ts:17`: `STRAND_SECTIONS = 6`. `:19`: a new
+     constant `PILE` (lift, lean, strand length 3.0 to 5.6, wave, frizz and
+     more). `:70-72`: the metallic finish reflects a studio (a softbox, a
+     strip light, a horizon) with Schlick fresnel and fine brushing.
+     `:169`: strands are shorter near an eye, so they do not cover it.
+   - `P/dom/paint.ts:46`: `PILE_MARGIN` is 7, not 3.
+   - The commit message says that this "Matches the coat maps the phone
+     apps were baked from".
+   - The file sizes did not change for `mesh.ts`, `renderer.ts` and
+     `paint.ts`. So the cites of this file in them do not move
+     (`renderer.ts:1-11`, `:193`, `:195-196`, `:439-450`; `mesh.ts:52-71`;
+     `paint.ts:87-93`). `shaders.ts` has 347 lines now.
+   - The release notes in the app (`announcements/releases.json:6-59`, the
+     entry of v0.1.200) have no line for this change. The file has no entry
+     for v0.1.201.
+2. **The vendored README no longer lists each local change.** It says that
+   `render.ts`, `dom/paint.ts` and the finishes "carry our only code
+   changes, each marked" with a comment (`P/README.md:15`). It also says
+   "fluffy itself is unchanged" (`:25`). Both are now wrong:
+   - `mesh.ts:69`, `renderer.ts:48`, `:60` and `paint.ts:46` changed the
+     fluffy coat, and they have no mark.
+   - Only the two new constants of `shaders.ts:16-19` have the mark.
+   - `NOTICE:139-143` still names "Open Bot Avatar 0.3.0, with the changes
+     its vendored README lists". So the NOTICE points to a list that is
+     not complete. The version is still wrong too (the code is 0.4.0,
+     `P/README.md:3-5`).
+   This matters for T4: a port that applies "the changes of the README"
+   misses this commit. Our copy
+   (`crates/bot-desktop/ui/src/features/mascot/engine/`) has the old values
+   (`dom/fluffy/mesh.ts:69` 3.3, `dom/fluffy/renderer.ts:48` 5, `:60` 4,
+   `dom/paint.ts:46` 3). Our ant uses the Matte finish, so the fur does not
+   show. The studio metallic coat changes the Metallic finish that our copy
+   has. See plan P1886 and P1887 of [`../../plan/mascot.md`](../../plan/mascot.md).
+3. **No other mascot file changed.** These have no diff in the range:
+   `packages/phone-protocol/src/bot-avatar.ts`, `bot-body.ts`,
+   `mascot-bodies.ts`, `object-bodies.ts`, `carved-bodies.ts`,
+   `cursor-face-data.ts`, `server/bot-look.ts`, `server/bot-profile.ts`,
+   `server/routes/bots-create.ts`, `server/registry-store.ts`,
+   `server/share.ts`, `server/team-manifest.ts`,
+   `shared/package-format.ts`, `server/package-import.ts`,
+   `server/app-settings/registry-bots.ts` and `NOTICE`.
+4. **Two cited files changed at a place that is not a look fact:**
+   - `server/team-backup.ts` (`01b5742ee3`, v0.1.201): lines about routine
+     scripts. The backup still writes each look field (`:119-120`), and the
+     restore still copies each one (`:190-194`, the look fields at
+     `:192-194`).
+   - `server/bot-link/link.ts` (`181d94661c`, v0.1.201): a file retry time
+     for tests. A link still sends each look field (`:185-186`).
+5. **A phone paired to the owner's computer** may now also set `hidden`,
+   `approvalMode`, `fallback` and `mcpServers` of a bot (`372ee8c9fb`,
+   v0.1.201, `server/request-auth.ts:681-686`). The look fields were
+   already allowed. The facts are in [`avatars.md`](avatars.md), "Changes up
+   to `3597bf62b6`", item 2.
+
+What was checked: a log of each backend path that this file and its plan
+cite (`git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <paths>`,
+33 commits), the diff of `P`, and a search of each backend diff of the
+range for mascot, avatar, appearance, material and fluffy.
+
+**Lines that moved** (from the section "Changes up to `551b3a887f`", and
+older cites that were already wrong, found by their text):
+
+| Cited in this file | At `3597bf62b6` |
+|---|---|
+| `server/team-backup.ts:118-119` (at `551b3a887f`, the backup writes the look) | `:119-120` |
+| `server/team-backup.ts:187-191`, the look fields `:189-191` (at `551b3a887f`) | `:190-194`, the look fields `:192-194` |
+| `server/team-backup.ts:131` (the comment of `379ab3015c`) | `:132` |
+| `server/bot-link/link.ts:183-184` (at `551b3a887f`) | `:185-186` |
+| `server/routes/bot-patch.ts:140-142` (at `e1cc6a290`, the `mascotExpression` check) | `:150-152` |
+| `packages/phone-protocol/src/wire.ts:82`, `:288` (at `e1cc6a290`) | the expression type is `string` at `:83`, the look fields of `Bot` at `:286-290` |
+| `server/store.ts:1483-1484`, `:1499` (at `e1cc6a290`, `patchBot` changes memory before the save) | `patchBot` `:1443`, `Object.assign` `:1465`, `saveBots` `:1478`. The order is the same |
+| `server/registry-store.ts:111` (at `e1cc6a290`, the cast of `bots.json`) | `:138` |
+
+### Notes from other groups and worktrees
+
+- Batch 25 (team lead): P1732 is in the plan already. No note of batch 26
+  names this file.
+
+Problems of `changelog.md` section 5 in this range: none from a release
+note. The README drift of item 2 is near "A feature added, then removed or
+reversed": the engine changed again (v0.1.178, v0.1.180, v0.1.182 and now
+v0.1.200), and the list of local changes did not follow.
+
 ## 2. Files read completely
 
 Eight readers (Opus 5.5) read the files in eight groups. Each reader wrote a
@@ -621,7 +721,9 @@ output. A `cursor` with a finish uses the engine. See "Changes up to
    test reads them from the file (`server/mascot-face-color.e2e.test.ts:27-28`).
 2. Kept by team backups (`server/team-backup.ts:118`, `:188`; the restore
    is at `:189-191` at `551b3a887f`) and bot links
-   (`server/bot-link/link.ts:217-218`; at `741b0e8684` `:183-184`).
+   (`server/bot-link/link.ts:217-218`; at `741b0e8684` `:183-184`). At
+   `3597bf62b6` the restore is `server/team-backup.ts:192-194` and the link
+   is `link.ts:185-186` (see "Changes up to `3597bf62b6`", item 4).
 3. Lost by package export and import: face colour, body colour and material
    (`shared/package-format.ts:234-238`, `:321-326`). Share and team manifest
    carry only `mascotBody` (`server/share.ts:93`, `server/team-manifest.ts:44`).
@@ -813,7 +915,9 @@ string and no look fields. `bot-protocol` has no look types.
 - The local changes of the reference are marked with the comment
   `MausBot:` (`README.md:15-32`). Our `AGENTS.md` forbids that name in our
   code. A port must remove the marks and record our own changes in another
-  way.
+  way. (Not complete at `3597bf62b6`: the fur change of v0.1.200 has
+  changed lines with no mark, and the README still says "fluffy itself is
+  unchanged". See "Changes up to `3597bf62b6`", item 2.)
 - The reference also credits nothing for "Blob Studio". Comments say that
   the builders and the cursor artwork come from it (`builders.ts:2`,
   `geometry.ts:143`, `CursorAvatar.tsx:1`). Its license is not known
@@ -974,7 +1078,8 @@ copy.**
   `open-bot-avatar/README.md:3-5`). The local
   changes must be applied again by hand at each update (`README.md:37-38`).
   The release problem: "A feature added, then removed or reversed" (the
-  engine changed in v0.1.178, v0.1.180 and v0.1.182).
+  engine changed in v0.1.178, v0.1.180 and v0.1.182, and again in v0.1.200
+  with no update of the list: see "Changes up to `3597bf62b6`", item 2).
 - Options:
   - a. Vendor the source with its LICENSE, and keep our changes as a list
     of patches that a test checks.
@@ -1013,7 +1118,7 @@ whole by export.**
   missed in one of six copy paths. The `AGENTS.md` rule "the row and its
   event in one transaction" removes the memory-first save.
 - Source: as above; `server/team-backup.ts:118`, `:188` (`:189-191` at
-  `551b3a887f`).
+  `551b3a887f`, `:192-194` at `3597bf62b6`).
 
 **T7. Closed enums with typed refusals for the body, face colour and
 material.**
@@ -1130,3 +1235,8 @@ keywords.**
   `server/share.ts:93` and `server/team-manifest.ts:44` were checked.
 - At `741b0e8684`: `open-bot-avatar/dom/mount.ts` (the `sameOptions` check of
   `c05a8e7ee7`) was not read.
+- At `3597bf62b6`: how the new fur and the studio metal look. Only the
+  constants and the shader text were read (`015d300805`), and nothing was
+  run. The phone apps that the commit message names are not in the clone.
+- At `3597bf62b6`: the window cites (`src/`) were not checked, because a
+  batch reads the backend only.

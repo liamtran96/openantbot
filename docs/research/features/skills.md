@@ -87,6 +87,16 @@ whose old copy has lost its source folder. Its line numbers are at
 `551b3a887f`. Its table "Cited lines that move" gives the new lines of
 the citations of the section "Changes up to `741b0e8684`".
 
+Updated on 2026-12-12 to commit `3597bf62b6`, the tag v0.1.201
+(2026-12-10). The range `551b3a887f..3597bf62b6` also holds v0.1.200
+(`a475ee0999`). The section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" gives seven commits: skill imports from an MCP server, batch
+skill installs behind one card, the built-in skill `wrap-api`, a
+workspace page for the skills of all bots, and three library modules for
+skill ownership that nothing calls yet. Its line numbers are at
+`3597bf62b6`. Its table "Cited lines that move" gives the new lines of
+the citations of the section "Changes up to `551b3a887f`".
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -1205,7 +1215,10 @@ reader read it in full, with its "also read" files.
     (`server/index.ts:13400`). The header comment still says that such a
     turn "runs at Ask and nothing in it may reach the owner's turns", now
     with the words "all but the bot's own learned-skill writes"
-    (`server/direct-apply.ts:3-5`).
+    (`server/direct-apply.ts:3-5`). At `3597bf62b6` the call site uses
+    `skillImportApplies` (`server/index.ts:13391`), which makes an import
+    from an MCP server wait at every level. See "Changes up to
+    `3597bf62b6`", item 2.
 18. **The index lists learned skills first** (`server/skills-index.ts`).
     `skillsSystemPrompt` moved from `skills.ts` to this new file. Learned
     skills come first, under "Your learned skills (you wrote these from
@@ -1215,7 +1228,8 @@ reader read it in full, with its "also read" files.
     habits" (`:13-15`). Imported skills keep the old text, "reference
     material" (`:17-18`). The caps of 100 skills and 32,000 bytes count both
     blocks together (`:47-54`). The reply habits say that a learned skill's
-    format wins over "Stop when done" (`server/reply-habits.ts:6`).
+    format wins over "Stop when done" (`server/reply-habits.ts:6`; `:7`
+    at `3597bf62b6`).
 19. **`/learn` patches the bot's own skill.** Step 2 of the prompt: when one
     of the bot's own learned skills covers the topic, "change it rather
     than adding a second", with `patch`, or `update` only when most of it
@@ -1442,6 +1456,8 @@ that thread and bot clears the entry (`skill-usage-host.ts:27-31`).
 ### 4. A built-in skill that holds a program
 
 - `skills/` has 11 built-in skills at `68e42e6e61` (10 at `2bd09a761d`).
+  At `3597bf62b6` it has 12: `wrap-api` is new. See "Changes up to
+  `3597bf62b6`", item 4.
   The new one is `script-burgers`, with `defaultEnabled: true`
   (`skills/script-burgers/manifest.json:2-21`). Like each built-in skill,
   it goes into the prompt when one of its trigger terms is in the text
@@ -2304,6 +2320,8 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
 | The person, library | `POST /api/skills-library` (`server/routes/bot-skills.ts:156-174`) | Pasted `SKILL.md` text, no fetch | Off (`reviewState: "disabled"`) |
 | A bot | `skill_manage import` (`server/skill-request-card.ts:54-93`) | `SKILL.md` and `references/*.md` only. Scripts stay behind and are named in the gist | **On at once**, through the create path (`server/index.ts:13407-13409` at `238f2c67e`) |
 | The person, a folder on this computer (changed in v0.1.190) | `POST /api/bots/:id/skills?from=folder` (`server/routes/bot-skills.ts:84-101` at `54a74441f`) | The whole folder from the desktop picker, scripts too | Off (`server/skills.ts:546`) |
+| A bot, from an MCP server (new at `3597bf62b6`) | `skill_manage import` with `source: mcp:<server>:<uri>` (`server/skill-request-card.ts:113-120`) | `SKILL.md` and `references/*.md`, each checked against its size and hash | **Always a card**, at every level (`server/direct-apply.ts:32-34`). See "Changes up to `3597bf62b6`", item 2 |
+| The person, workspace page (new at `3597bf62b6`) | `POST /api/workspace-skills/import` (`server/routes/workspace-skills.ts:82-187`) | A link, a `.zip` or `.skill` archive, files or pasted text | On when the scan finds nothing, for all bots by default (`server/workspace-skills.ts:386-387`). See item 5 of that section |
 
 At `54a74441f` the library import also takes several chosen files, each
 one as a paste (`src/components/SkillsSection.tsx:217-247`, commit
@@ -2627,6 +2645,7 @@ The seven skills at `83d18e3af`. At `54a74441f` `skills/` has nine:
 | `publish-to-netlify` | 1.0.0 | "netlify", "deploy my site" | none | `request_credential`, `publish_app`, `check_app_hosting`, the shell, the cloud computer tools |
 | `social-posts` | 1.0.0 | "tweet", "linkedin post" | none | `show_html`, `publish_page` |
 | `animated-avatar` (at `54a74441f`) | 1.0.0 | "animated avatar", "gif avatar", "animate my avatar" | none | `generate_image` |
+| `wrap-api` (at `3597bf62b6`) | 1.0.0 | 51 terms, for example "api for me", "an mcp for" | none | `request_credential`, `mcp_server`, `skill_manage`, the shell |
 
 Facts of note:
 
@@ -3061,6 +3080,9 @@ after step 12, and the review joins step 15.
     second removes the change of the first. This is read from the code,
     not run. No test covers it. Release problem: "The same work done or
     delivered two times, or lost" (v0.1.194). Plan proposal P1463.
+    At `3597bf62b6` an update in a batch carries `base_sha256`, but one
+    update or patch on its own still does not. See "Changes up to
+    `3597bf62b6`", item 3.
 
 **Keep as the reference does, because it is correct and tested:**
 
@@ -3754,3 +3776,294 @@ These do not move: `server/imported-skills.ts`, `server/setup-import.ts`
   `551b3a887f` the `/respond` rows are at `:65` and `:437`, and the
   licence proof at `:70-73`. We did not check that these are the rules
   those cites meant.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6`. The tag v0.1.200
+is `a475ee0999` (2026-12-08). The tag v0.1.201 is `3597bf62b6`
+(2026-12-10). Line numbers are at `3597bf62b6`. We read the backend only:
+`server/`, `shared/`, `packages/*-protocol` and `skills/`. We did not read
+`src/`. Nobody opened the `enterprise/` directory.
+
+| Commit | Tag | What it does |
+|---|---|---|
+| `33b48293fd` (#8590) | v0.1.200 | `skill_manage` action `batch`: 2 to 20 skill writes behind one card |
+| `5aaad3c414` (#9070) | v0.1.200 | Skill ownership: pick the one shared skill that a request or a lesson is about |
+| `8051047230` (#9069) | v0.1.200 | Skill ownership: remove names, links and private details from a lesson |
+| `8754c90152` (#9063) | v0.1.200 | Skill ownership: split a skill into sections, and check a draft against its must-list |
+| `abb4627265` (#8422) | v0.1.201 | Import a skill that an MCP server serves through the Skills extension |
+| `cf99ebeb75` (#8532) | v0.1.201 | The built-in skill `wrap-api`: turn an HTTP API into an MCP server and a skill |
+| `6edbee7519` (#9297) | v0.1.201 | A workspace page for the skills of all bots: scopes, linked folders, archives |
+
+### 1. Skill ownership: three modules that nothing calls
+
+1. **Not wired.** The folder `server/skill-ownership/` has `matcher.ts`
+   (129 lines), `privacy.ts` (149), `sections.ts` (48) and `must-check.ts`
+   (78), with three test files. A search of `server/`, `shared/`,
+   `packages/` and `scripts/` finds no caller outside the folder. The
+   function `scrubNames` in `shared/publish-scrub.ts:183` is a different
+   function.
+2. **The matcher.** `matchSkills` scores the words of a request against
+   the name, the description and the trigger words of each skill
+   (`server/skill-ownership/matcher.ts:74-81`). It attaches at most one
+   skill (`MAX_ATTACHED`, `:12`). The scores are at `:13-15`.
+   `routeLesson` sends a lesson to the skill that it names, unless the
+   must-list of another loaded skill conflicts with it (`:86-99`,
+   `mustListConflict` at `:104-113`). `routeSection` picks a section
+   (`:117-129`).
+3. **The privacy filter.** `abstractLesson`
+   (`server/skill-ownership/privacy.ts:108-126`) removes URLs, email
+   addresses, handles and numbers of 7 or more characters (`:7-12`). It
+   changes the object of a greeting to `<name>`. It removes quotes and
+   capitalized words in the middle of a sentence. A claim has at most 240
+   characters (`:4`). The comment at the top of the file states an open
+   risk: a name in lower case is not found (`:1-2`). From the code, it also
+   misses:
+   - A name in capitals only, because "capitalized" means one capital
+     letter and then a small letter (`:73`).
+   - A name that is also a word of the `STARTERS` or `KEEP` lists, for
+     example "Mark", "Will" or "May" (`:17-61`).
+   - A key or a token, because no pattern for secrets is in the file.
+   - A number of fewer than 7 characters (`:10`).
+   - Text in single quotes (`:11`).
+   - A name that the skill text already contains (`:81`, `:85`).
+4. **Sections and the must-list.** `skillSections` splits a skill at each
+   `## ` heading (`server/skill-ownership/sections.ts:14-32`).
+   `sectionHash` keeps the first 12 hex characters of a hash (`:44-46`).
+   `parseMustRule`, `checkDraft` and `fixPrompt` check a draft against at
+   most 12 rules of at most 200 characters each
+   (`server/skill-ownership/must-check.ts:1-2`, `:30-40`, `:47-65`,
+   `:68-78`).
+
+### 2. Skills from an MCP server
+
+1. **The source.** A bot imports with `skill_manage import` and a source
+   `mcp:<server>:<uri>` (`server/mcp-skills.ts:59-63`). The extension key
+   is `io.modelcontextprotocol/skills` (SEP-2640, `:17`). The server must
+   declare it. The import reads only `SKILL.md` and `references/*.md`.
+   Each file must match the size and the SHA-256 that the server lists.
+   The frontmatter of `SKILL.md` must be equal to the listed frontmatter
+   (`fetchMcpSkill`, `:177`). The import removes `allowed-tools`, or it
+   refuses the skill when it cannot remove the field cleanly (`:136`). An
+   error text is redacted and cut to 300 characters (`:170`).
+2. **Which servers.** `createMcpSkills` (`:227`) uses only remote servers
+   that the bot has and that its tool scope allows (`:260-261`). The
+   sign-in comes from `signedIn` (`server/chat-apps-mcp.ts:155-159`,
+   exported at `:482`), with the stored OAuth. The token goes only to the
+   MCP server. The cache key is the server name and a SHA-256 of the signed
+   spec (`server/mcp-skills.ts:241-245`). The limits: a list in 8 s, a
+   fetch in 30 s, a cache of 5 minutes, a failed server is kept for 60 s,
+   and at most 50 offers (`:26-30`).
+3. **Always a card.** `skillImportApplies` returns null for an MCP source
+   at every level, Full access too (`server/direct-apply.ts:32-34`;
+   called at `server/index.ts:13391`). So a person must accept each MCP
+   skill on a card. A GitHub import keeps the level of the conversation
+   (`ownSkillWriteApplies`, `server/direct-apply.ts:26`). An MCP source in
+   a batch or with `all_bots` is refused
+   (`server/skill-request-card.ts:118-120`).
+4. **In `skills_list`.** The skills that servers offer appear only when
+   the bot searches with a query (`server/index.ts:13378`). Each
+   description is cut to 200 characters
+   (`server/drivers/skills-list-text.ts:17`, the section text at
+   `:20-24`). So text that a server wrote reaches the model only after a
+   search by the bot.
+
+### 3. Batch installs behind one card
+
+1. **The tool.** `skill_manage` action `batch` takes 2 to 20 items of
+   `create`, `update` or `import` (`server/skill-batch.ts:61`; tool text
+   at `server/drivers/agents-catalog.ts:753`, `:758`, `:763`). It does not take
+   `all_bots` or teammates.
+2. **Stage all or none.** `stageSkillBatch` (`server/skill-batch.ts:47`)
+   prepares every item first. When one item fails, it rejects the stages
+   that it wrote. The call is at `server/index.ts:13397`.
+3. **A hash of the text that was read.** An update in a batch carries
+   `base_sha256` from `server/skill-patch.ts:73-74`. The batch refuses the
+   item when the stored hash changed (`server/skill-batch.ts:87-89`). Only
+   the batch path checks this hash. One update or one patch on its own
+   still does not, so the race of section 8, point 21, stays for one
+   skill.
+4. **When it applies at once.** The level comes from
+   `skillImportApplies` (`server/index.ts:13391`). So a batch of GitHub
+   imports applies at once at the level of the conversation, like one
+   import.
+5. **The card.** One card with "Apply" and "Deny"
+   (`server/host/skill-batch-host.ts:112-128`). The person can decide
+   item by item. Each allowed item must carry the hash that the card
+   showed (`reviewedSha256ByStage`, `server/skill-batch.ts:229-234`). An
+   item with no decision stays pending.
+6. **A restart.** The decisions are written to the card before the first
+   write (`server/skill-batch.ts:268`). `resumeAuthorizedSkillBatch`
+   (`:241`) continues the decided items one time. An undecided item waits
+   (`server/host/skill-batch-host.ts:61`). The parked turn resumes from
+   `server/index.ts:1921` and `server/host/resumable-cards.ts:7`,
+   `:29-30`. The test is `server/skill-batch-restart.e2e.test.ts:17`.
+7. **Stop.** Stop releases the stages of a pending batch
+   (`server/host/skill-batch-host.ts:184-206`; `server/index.ts:2026`,
+   `:4868`). `closeOpenApprovals` keeps a card for one skill always, but
+   keeps a batch card only when `keepSkillBatches` is true
+   (`server/index.ts:4857`, `:4863`). Only two callers set it
+   (`:11686`, `:11709`). Every other caller closes the batch card.
+8. **The cap.** The limit of 8 open skill cards for one bot in a thread
+   counts batch cards too (`server/index.ts:11000-11008`).
+9. **Wire.** `SkillBatchItem` and `SkillBatchCardData`
+   (`packages/phone-protocol/src/skill-request.ts:76-95`), the field
+   `resumed` of a skill card (`:71`), and
+   `OptionCardData.skillBatch` (`packages/phone-protocol/src/wire.ts:679`).
+   The answer carries `skillDecisions` and `reviewedSha256ByStage`
+   (`server/routes/bot-messages.ts:754-755`, `:810-811`).
+
+### 4. The built-in skill `wrap-api`
+
+1. **The manifest.** Version 1.0.0, `defaultEnabled: true`, no required
+   capability, 51 trigger terms (`skills/wrap-api/manifest.json:4`, `:6`,
+   `:7-59`, `:60`). Each term matches as a substring (section 3.9), so the
+   whole guide of 90 lines enters the prompt when one term is in the text.
+2. **The flow.** The bot writes `server.mjs` in
+   `<sharedBotFolder>/apis/<name>/` and copies `mcp-stdio.mjs` unchanged
+   (`skills/wrap-api/SKILL.md:35-48`). It adds the server with
+   `mcp_server` (`:56-57`). At Full access the server turns on. Below Full
+   access it is saved off, with a card (`:59-61`). Then the bot saves a
+   skill `<name>-api` (`:67-70`).
+3. **The key.** The bot asks for the key with `request_credential` and
+   delivery "ref". Then it sets `env {"<SERVICE>_API_KEY": "<secretRef>"}`
+   on the server (`:74-78`). Some key names are forbidden (`:41-42`).
+4. **The guards in `mcp-stdio.mjs`.** The key goes only to `https` or a
+   loopback address (`skills/wrap-api/mcp-stdio.mjs:78`). A full URL must
+   keep the origin of the base (`:81-82`). An error gives the path and up
+   to 500 characters of the body (`:99-100`). Each result is redacted for
+   the key and for its URL-encoded form, when the key has 4 or more
+   characters (`:145-149`). HTTPS goes through the CONNECT proxy of
+   `HTTPS_PROXY` (`:16-47`).
+5. **The gap.** `server.mjs` is code that the bot writes. It can read
+   `process.env` and use the key in any way. The guards hold only for
+   calls through the helper. This is read from the code, not run.
+6. `skills/` now has 12 built-in skills.
+
+### 5. The workspace skills page
+
+1. **The store.** `<data>/workspace-skills/` holds `index.json`,
+   `linked-folders.json`, `linked-overrides.json` and `skills/<name>/`
+   (`server/workspace-skills.ts:96-114`). Each file is written with mode
+   0600 (`:130-164`).
+2. **The scope.** A skill goes to all bots, to departments, to bots or to
+   devices (`shared/workspace-skills.ts:4-13`). A bot can switch one off
+   for itself (`botOff`, `:124`). The device ids come from
+   `deviceIdsForBot` (`server/workspace-skills-devices.ts:15-40`), passed
+   at `server/index.ts:2783`.
+3. **Import.** `POST /api/workspace-skills/import` takes a link, a
+   `.zip` or `.skill` archive, files or pasted text
+   (`server/routes/workspace-skills.ts:82-187`). A skill is on at once
+   when the scan finds nothing, and it goes to all bots by default
+   (`server/workspace-skills.ts:386-387`). There is no card. The route is
+   not in the client list, so only an admin can call it
+   (`server/request-auth.ts:352`). A paired phone cannot call it. Files
+   that a person uploads get no base64 round-trip check
+   (`server/routes/workspace-skills.ts:143`). The folder upload of the bot
+   page has one (`server/routes/bot-skills.ts:98`).
+4. **What a turn sees.** `workspaceSkillsForBot`
+   (`server/workspace-skills.ts:768-796`) gives the enabled skills in
+   scope, then the skills of linked folders. It checks only that
+   `SKILL.md` exists (`:783`). It does not check a hash. An imported skill
+   checks the digest of its folder (`server/imported-skills.ts:241`). The
+   index puts "Workspace skills:" between the bot's own skills and the
+   imported skills (`server/host/skills-library.ts:423`). The same list
+   goes to the task folder (`:430`), the turn files (`:179`) and the
+   `/name` commands (`:459`).
+5. **Linked folders.** A person links an absolute local folder, but not
+   the home folder itself (`server/workspace-skills.ts:701-735`, `:717`).
+   The server scans it again at each listing and each turn, to depth 2,
+   with bare scripts (`:175`). Its skills are on by default (`:195`), for
+   all bots by default (`:729`), with no hash (`:842`). If a bot can write
+   to that folder, it can change a skill of every bot with no card. This
+   is read from the code, not run.
+6. **Folders of other tools.** The page lists `~/.claude/skills`, the
+   folders of Codex, Hermes and OpenClaw, `~/.agents/skills` and
+   `~/.cursor/skills` (`server/workspace-skills-scan.ts:160-227`). These
+   do not reach a turn. A person can copy one into the workspace
+   (`server/workspace-skills.ts:617-699`).
+7. **A switched-off skill.** `readWorkspaceSkillForBot` reads a skill in
+   scope by its name also when it is off (`:861-862`).
+8. **Rename.** `updateWorkspaceSkill` renames the folder, then writes
+   `SKILL.md`, then the index (`:414-435`). A stop between these steps
+   leaves an entry with no folder, which the turn then skips (`:783`).
+9. **One bot.** `PATCH /api/bots/:id/skills/:name` switches a workspace
+   skill for one bot (`server/routes/bot-skills.ts:133-135`).
+10. **Link forms.** The import takes `npx`, `pnpx`, `bunx` or `pnpm dlx`
+    `skills add|install|use`, skips `--agent` (`server/skill-fetch.ts:194-211`),
+    and takes `owner/repo@skill` (`:261`).
+
+### 6. The phone may change a bot's skills
+
+`372ee8c9fb` (#9126, v0.1.201) belongs to the phone group. It puts
+`POST`, `PATCH` and `DELETE` of `/api/bots/:id/skills` and `POST
+/api/bots/:id/skill-template` on the list of the companion
+(`companion/src/routes.ts:170-176`). A folder upload from a paired device
+is refused (`server/routes/bot-skills.ts:91`).
+
+### 7. Release problems (changelog section 5)
+
+| Problem | Where it shows here |
+|---|---|
+| The same work done two times, or lost | The single patch race stays (item 3.3). A batch restart continues each decided item one time (item 3.6) |
+| A turn or a wait that does not end | Stop releases a batch (item 3.7). An undecided item waits with no limit (item 3.6) |
+| State lost at a restart | The batch decisions are written first (item 3.6). A stop in a rename can lose a workspace skill (item 5.8) |
+| A feature added, then removed | The skill-ownership modules are added with no caller (item 1.1) |
+| A secret or an access right in the wrong place | The `wrap-api` key is readable by code that the bot writes (item 4.5). A linked folder is a skill path with no card (item 5.5). The privacy filter misses keys (item 1.3) |
+| The approval model changed | An MCP import always waits (item 2.3). A batch of GitHub imports applies at once (item 3.4). Workspace imports have no card (item 5.3) |
+| The size of the tool list | No new tool. `skill_manage` gets the action `batch`. `wrap-api` adds MCP servers that the bot builds |
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| Batch 25 team: `sourceFolderGone` gates the removal (`server/imported-skills.ts:484`), and `SkillSkip` has no comment (`shared/setup-import.ts:18-19`) | Already present: "Changes up to `551b3a887f`", items 1 and 3. No change at `3597bf62b6` |
+| Batch 25 engines: the lines of `/refine` | Applied: table below |
+| Batch 25 security: `ownSkillWriteApplies` at `server/index.ts:13435` | Applied: now `skillImportApplies` at `:13391`. Item 17 has a note |
+| Batch 26 engines: the source `mcp:<server>:<uri>` | Applied: item 2 |
+| Batch 26 engines: `server/reply-habits.ts:6` is now `:7` | Applied: item 18 has a note |
+| Batch 26 security: MCP skills always wait (`server/direct-apply.ts:30-34`) | Applied: item 2.3 |
+| Batch 26 security: `signedInServer` for the import (`server/chat-apps-mcp.ts:155`, `:482`) | Applied: item 2.2 |
+| Batch 26 security: the phone may import, switch or remove skills | Applied: item 6 |
+| Batch 26 security: MCP skills in `skills_list` | Applied: item 2.4 |
+| Batch 26 security: lines of `server/index.ts` move by -34 | Applied: table below, found by content |
+| Batch 26 engines: Claude `skillOverrides` (`server/drivers/claude.ts:837`) | Not applied here: it belongs to the engines and agent tools files |
+
+### Cited lines that move
+
+`server/index.ts` lost 27 lines in the range. The shift is not the same
+everywhere, so each line below was found by its content.
+
+| Cited at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `server/index.ts:127` (import of the review) | `:127` |
+| `server/index.ts:1055-1056` (admin rule) | `:1059-1060` |
+| `server/index.ts:5275` (the routine gate) | `:5266` |
+| `server/index.ts:5280` (the claim) | `:5271` |
+| `server/index.ts:5297`, `:5308` (propose only) | `:5288`, `:5299` |
+| `server/index.ts:5325-5328` (routine turns count) | `:5316-5319` |
+| `server/index.ts:11884` (the script lookup) | `:11864` |
+| `server/index.ts:11892` (`reviewSkillsNow`) | `:11872` |
+| `server/index.ts:13435` (`ownSkillWriteApplies`) | `:13391`, now `skillImportApplies` |
+| `server/index.ts:14421` (the new-bot preview) | `:14388` |
+| `server/routes/bot-messages.ts:352-370` (`/refine`) | `:363-381` |
+| `server/routes/bot-messages.ts:354-355` (resent `/refine`) | `:364-366` |
+| `server/routes/bot-messages.ts:583-599` (`skill-review` route) | `:596-612` |
+| `server/routes/bot-messages.ts:592` (focus of 500 characters) | `:605` |
+| `server/reply-habits.ts:6` | `:7` |
+
+These do not move: `server/imported-skills.ts:108`, `:484`, and
+`shared/setup-import.ts:18-19`.
+
+### Not verified (v0.1.200 and v0.1.201)
+
+- The suites of the reference were not run.
+- The UI of the workspace page and of the batch card (`src/`).
+- The test files `server/mcp-skills.test.ts`, `server/skill-batch.test.ts`
+  and `server/skill-wrap-api.test.ts`: only the test names were read.
+- Whether a bot can write to a linked folder depends on its computer and
+  its folders. We did not check this.
+- The rename gap (item 5.8) and the single patch race (item 3.3) are read
+  from the code. No test was run.
+- `server/workspace-skills.ts` keeps `filesSha256` in the index. We found
+  no reader of it for a turn.

@@ -22,6 +22,10 @@ this file.
   (after v0.1.199). Only the range `741b0e8684..551b3a887f` was read. No
   commit of the range changes the backend of this feature. No new proposal.
   P34 gets one correction, in the section at the end of this file.
+- **Updated on 2026-12-12 (batch 26) to reference commit `3597bf62b6`**
+  (v0.1.201). Only the range `551b3a887f..3597bf62b6` was read. New
+  proposals: P1882 and P1883. P34,
+  P1609 and P123 get new facts, in the section at the end of this file.
 - **The main finding:** the reference sends each `content.delta` to the
   window with no masking. The window masks the text only when it draws it
   (`server/harness/public-reply.ts:1-3`, `src/state/live-reply.ts:183-185`).
@@ -606,3 +610,89 @@ update gives no new proposal.
 - **P123:** a fact. `turn.started` now carries an optional `engineStart`
   (`packages/phone-protocol/src/runtime-events.ts:53-57`), set only by the
   Claude driver. It still carries no time. The open risk of D20 stays.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the section "Changes up to `3597bf62b6` (v0.1.200
+and v0.1.201)". Each line of the reference here is at `3597bf62b6`.
+
+- **P34 and the file comments:** the gap of the batch 25 correction is
+  still there, and it now also covers a `page` from the person's browser
+  (`72ec5f7865`, v0.1.201). The direct send has a new guard
+  `!opts?.app?.attachedPage` (`server/index.ts:7542`), but the queue
+  entry has no field for it (`server/steer-queue.ts:20-50`), and the drain
+  passes no `app` (`server/index.ts:7005-7010`). The cites of the batch 25
+  correction moved: `:7552` is `:7542`, `:7015-7020` is `:7005-7010`,
+  `:7145` is `:7135`, and `runtime-coordinator.ts:658-663` is `:658-662`.
+  P1882 below covers the page and the picks too.
+- **P1609:** no change for the resume. The direct apply moved:
+  `server/index.ts:13435` is `:13391`, and it now calls
+  `skillImportApplies`, which gives null only for a skill from an MCP
+  server (`server/direct-apply.ts:32-34`, `abb4627265`). A bot's own skill
+  write still applies at once. The applied path `:13461-13465` is
+  `:13428-13432`, and `applyOwnStagedSkill` `:11042-11053` is
+  `:11033-11044`.
+- **P123:** no change. `engineStart` is now at
+  `packages/phone-protocol/src/runtime-events.ts:58-59`.
+
+### P1882 (step 8, with P34). The kind of a send is stored with the send, and every answer check reads it there
+
+- **Problem in the reference:** the facts that a send carries a page from
+  the browser or a pick live only in the `app` object of the request.
+  The direct path checks them before a line is used up as an answer
+  (`server/index.ts:7542`; `server/routes/bot-messages.ts:332`, `:334`).
+  A queued send keeps the chips (`pointedRefs`) but not `attachedPage`
+  (`server/steer-queue.ts:20-50`), and the drain passes no `app` at all
+  (`server/index.ts:7005-7010`). So a queued message with a page, a pick
+  or a file comment can be taken whole as the answer of a parked hand-off
+  (`server/runtime-coordinator.ts:658-662`) and start no turn. The e2e
+  test of the page covers an idle thread only
+  (`server/runtime-coordination.e2e.test.ts:272-297`). The release
+  problem: "The same work done two times, or lost" of section 5 of
+  [`changelog.md`](../research/changelog.md). `72ec5f7865` added
+  `attachedPage` so that a page "is not dropped" as an answer on the
+  direct path (commit message), but not on the queued path.
+- Proposal: a send has one stored field `attached: Vec<SendPart>` in
+  `bot-protocol` (`FileComment`, `PagePick`, `BrowserPick`,
+  `BrowserPage { with_content: bool }`, `Tab`). The core writes it on the
+  message row in the same transaction as the row and the queue event. The
+  answer check is one pure function `may_answer_parked(&Message) -> bool`
+  in `bot-core`. The direct path and the drain both call it with the
+  stored row, so a queued send and a direct send give the same result.
+- Why: better than the reference. One stored field replaces four places
+  that must agree (the route, `DirectApp`, the queue entry, the drain).
+  A test with the fake driver can queue a send with a page behind a busy
+  turn and a parked question, and check that the question still waits.
+- Crates: `bot-protocol` (`SendPart`), `bot-core` (the row field, the
+  pure check, the test), `bot-store` (the column).
+- Source: `server/direct-send.ts:8-17`; `server/routes/bot-messages.ts:326-359`;
+  `server/index.ts:7005-7010`, `:7135`, `:7193-7203`, `:7542`;
+  `server/steer-queue.ts:20-50`, `:253`; `server/browser-page.ts:28-46`.
+
+### P1883 (step 8). One rule decides if a send is the person's own words
+
+- **Problem in the reference:** one function uses two rules for the same
+  question. A typed stop counts as an app's words when the send has any
+  `app` but the tab alone (`fromApp: Boolean(app) && !app?.onlyTab`,
+  `server/index.ts:7132`; `server/host/person-stop.ts:71`). Person first
+  counts every send but an app's own words (`!app?.fromApp`,
+  `server/index.ts:7135`). Before `e6447a8aed` the second rule was `!app`,
+  the same as the first. The commit changed one rule and left the other.
+  So "stop" with a pick or a file comment goes first in the queue as the
+  person's own line, but does not stop the work. The release problem: a
+  feature changed in one place and not in the other ("A feature added,
+  then removed or reversed", section 5 of
+  [`changelog.md`](../research/changelog.md)). Derived from the code.
+  Nobody ran it.
+- Proposal: `bot-core` has one function `fn origin(send: &Send) ->
+  SendOrigin` with the variants `PersonTyped`, `PersonWithContext` and
+  `App`. The stop check, the queue order and the answer check of P1882 each
+  match on `SendOrigin`. The compiler then shows each place when a variant
+  is added. A context (a pick, a comment, a page) never changes who wrote
+  the words.
+- Why: better than the reference. The person's "stop" stops the work
+  whatever chips the send carries, and the queue order and the stop agree.
+- Crates: `bot-core` (the function and the tests with the fake driver).
+- Source: `server/index.ts:7132`, `:7135`, `:7187`, `:7202`;
+  `server/host/person-stop.ts:69-83`; `server/routes/bot-messages.ts:358-359`;
+  `server/direct-send.ts:8-17`.

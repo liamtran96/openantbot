@@ -22,6 +22,9 @@ All other paths are in the reference project.
   go to that step. P729 and P730 also go to steps 2 and 8. P728
   is a gate before any port of the generator.
 - **State:** P726 and P728 to P735 are open. Decide P726 (the step) next.
+- **Updated on 2026-12-12 to commit `3597bf62b6` (v0.1.201).** The
+  vendored engine of the reference changed (`015d300805`). New proposals
+  P1886 and P1887, at the end of this file.
 - **The main finding:** the reference draws its bodies with three
   renderers. On the desktop, the face data of its generator draws only the
   `cursor` body (`src/components/Avatar.tsx:118-135`,
@@ -484,3 +487,83 @@ proposal of this file is overtaken, and there is no new proposal.
   the same.
 - **P727 and D24 (the NOTICE):** `NOTICE` did not change. It still names
   Open Bot Avatar 0.3.0 (`NOTICE:140`), and the vendored code is 0.4.0.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in the section with the same name in the research file.
+Line numbers are at `3597bf62b6`. `P` is
+`packages/phone-protocol/src/open-bot-avatar/`. One commit of the range
+changes the vendored engine: `015d300805` (#8869, v0.1.200), fluffier fur
+and a studio metallic coat. No other mascot file changed. No proposal of
+this file is overtaken.
+
+- **P729:** the team backup still writes each look field
+  (`server/team-backup.ts:119-120`) and the restore copies each one
+  (`:190-194`). A link still sends each look field
+  (`server/bot-link/link.ts:185-186`). `patchBot` still changes memory
+  before the save (`server/store.ts:1465`, `saveBots` at `:1478`). The
+  load still casts `bots.json` (`server/registry-store.ts:138`).
+- **P730:** the `mascotExpression` check is now
+  `server/routes/bot-patch.ts:150-152` (80 characters). On the wire it is
+  still `string` (`packages/phone-protocol/src/wire.ts:83`).
+- **P727 and D24 (the NOTICE):** `NOTICE:139-143` still names Open Bot
+  Avatar 0.3.0 "with the changes its vendored README lists". That list is
+  now not complete (P1886).
+
+### P1886. Our engine copy has a check that its list of changes is complete (the step of P726, with D24)
+
+- **Problem in the reference:** the vendored README says that the local
+  changes are only in `render.ts`, `dom/paint.ts` and the finishes, "each
+  marked" with a comment, and that "fluffy itself is unchanged"
+  (`P/README.md:15`, `:25`). The commit `015d300805` changed the fluffy
+  coat in four places with no mark (`P/dom/fluffy/mesh.ts:69`,
+  `P/dom/fluffy/renderer.ts:48`, `:60`, `P/dom/paint.ts:46`). Only two new
+  constants have the mark (`P/dom/fluffy/shaders.ts:16-19`). The NOTICE
+  sends the reader to that list (`NOTICE:139-143`). A person who updates
+  the engine and applies the listed changes loses the new coat with no
+  error. The release problem: "A feature added, then removed or reversed"
+  of section 5 of [`changelog.md`](../research/changelog.md), as a risk:
+  the engine changed in v0.1.178, v0.1.180, v0.1.182 and v0.1.200, and
+  the list did not follow the last change.
+- Kind: a choice. Better than the reference.
+- What: our copy keeps its list in
+  `crates/bot-desktop/ui/src/features/mascot/engine/README.md:16-34`
+  ("Changes from upstream"). Add a script that compares our copy with the
+  upstream commit `323ce6ab8bc6b0bc9603a418ee3d91442e4996fc` and fails
+  when a changed file is not named in that list. The script runs on a
+  person's computer (it needs the upstream source), as a new step of
+  "Update" in that README (`:43-48`).
+- Options:
+  - (a) The script, and a step of "Update" runs it (recommended).
+  - (b) No script: a person reads the diff at each update, as the
+    reference does.
+- Why (a): a list that a script checks cannot drift with no error.
+  Our list cannot name each line, so the check is for each file, not each
+  line.
+- Crate: `bot-desktop/ui` (a script beside the engine copy). No new
+  dependency.
+
+### P1887. Take the new fur and the studio metal into our engine copy, or not (the step of P726)
+
+- Kind: a choice. Option (a) follows the reference.
+- What the reference does now: a denser and longer fur (more roots and
+  shells, strands of 6 sections with a wave, shorter strands near the
+  eyes), and a Metallic finish that reflects a studio with Schlick
+  fresnel and fine brushing (`P/dom/fluffy/shaders.ts:17-19`, `:70-72`,
+  `:169`; `P/dom/fluffy/mesh.ts:69`; `P/dom/fluffy/renderer.ts:48`, `:60`,
+  `:428`; `P/dom/paint.ts:46`). The commit message says that it matches
+  the coat maps of the phone apps.
+- Ours today: our ant is a still in the Matte finish
+  (`crates/bot-desktop/ui/src/features/mascot/Mascot.tsx:16`). Our copy
+  has the old fur constants (`engine/dom/fluffy/mesh.ts:69`,
+  `engine/dom/fluffy/renderer.ts:48`, `:60`, `engine/dom/paint.ts:46`).
+  So the change shows only when a bot of ours wears Fluffy or Metallic.
+- Options:
+  - (a) Copy the change when the picker of P726 part 4 offers Fluffy or
+    Metallic. Add it to "Changes from upstream" in our engine README.
+  - (b) Keep the old coat (recommended until a picker offers those
+    finishes). Nothing that we show changes now, and the copy stays
+    nearer to upstream.
+- Why: the change is a look choice, not a fault. No release problem of
+  section 5 names it.
+- Crate: `bot-desktop/ui` (the engine copy).

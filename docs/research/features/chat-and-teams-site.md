@@ -27,6 +27,12 @@ not read for this file yet. It belongs to the catch-up batch. So every
 other line number in this file is at `96ff84455` and can be old. The mdx
 line numbers are at `54a74441f`.
 
+Batch 26 (2026-12-12) read the range `551b3a887f..3597bf62b6` (v0.1.200
+and v0.1.201) for this file. The commits of its group change no behaviour
+here. Commits of other groups change three cited facts. See the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". A line that it
+corrected in an older section has the mark "(corrected in batch 26)".
+
 Batch 25 (2026-12-09) read the range `741b0e8684..551b3a887f` (v0.1.199
 and after) for this file. It found no change of behaviour. The moved
 lines are in the section "Changes up to `551b3a887f` (v0.1.199 and
@@ -273,7 +279,8 @@ The tag rules are in [`mentions.md`](mentions.md), section "Changes up to
 5. **A line that tags only people does not wake the bot.** In a shared
    bot chat on a Team Cloud, "@Ben can you check the numbers before
    Friday?" now reaches Ben's inbox and starts no turn of the chat's bot
-   (`server/routes/bot-messages.ts:345-357`; `server/index.ts:11900`). The
+   (`server/routes/bot-messages.ts:345-357`; `server/index.ts:11900`)
+   (since `72ec5f7865`, not when the message carries an attached page (corrected in batch 26: see "Changes up to `3597bf62b6`", item 2)). The
    end-to-end test of the team inbox now expects the bot to stay idle
    (`server/cloud-team-inbox.e2e.test.ts:243-257`). In a room the same
    kind of line starts no turn (`server/index.ts:10671-10673`). A person's
@@ -519,6 +526,75 @@ Files read for this section: `git diff -U0` of each cited file from
 `741b0e8684` to `551b3a887f`, and the cited lines of `server/index.ts`,
 `runtime-events.ts`, `openai-chat.ts` and `person-waits.ts` found by
 their text.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (the tag v0.1.201,
+2026-12-10), unless it names another commit. Batch 26 read the range
+`551b3a887f..3597bf62b6` for this file. The tag v0.1.200 (`a475ee0999`)
+is in the range. The two commits of this group (`0065274935`, the grant
+of the bot link, and `9b24cd62c5`, tests of the place proxy) change no
+file that this file cites, except `docs/feature-flags.md:62` and
+`electron/main.mjs`, at lines that this file does not describe.
+
+1. **No change of behaviour from the commits of this group.** The docs
+   page `apps/docs/content/docs/features/chat-and-teams.mdx` has no
+   commit in the range. This command finds no commit of the range for
+   `server/host/remote-teammate-handoff.ts`, `server/host/team-messages.ts`,
+   `server/team-mentions.ts`, `server/bot-cwd.ts`, `server/routes/groups.ts`,
+   `server/drivers/openai-chat.ts`, `shared/today.ts` or `server/config.ts`:
+   `git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <path>`.
+2. **Facts that commits of other groups changed in cited lines.** These
+   commits belong to other groups of batch 26. This file records only
+   what changes a line that it cites.
+   - **A line that tags only people, with a page.** Item 5 of "Changes up
+     to `26a102f16`" says that a line that tags only people starts no turn
+     of the bot of a shared chat. Since `72ec5f7865` (PR #9162, "a typed
+     message can carry a page from the browser") this rule is not used
+     when the message carries an attached page: the check now has
+     `!pageAttached` (`server/routes/bot-messages.ts:382`; the page is read
+     at `:326-328`). So "@Ben look at this page" with an attached page
+     starts a turn of the bot.
+   - **The label of a waiting routine question.** `restingRoutineAsk`
+     now labels the card with `line.question`. A report from before that
+     field gives its last paragraph (`server/host/person-waits.ts:37-38`,
+     `:51`; commit `c8201856b2`). Before, the label was the whole text of
+     the report. The 7-day window (`shared/today.ts:66`) and the check of
+     an old card do not change.
+   - **New runtime events.** `subagent.started`, `subagent.updated` and
+     `subagent.completed` are new members of `RuntimeEvent`
+     (`packages/phone-protocol/src/runtime-events.ts:140-158`; commit
+     `3ae5232968`). They do not change `turn.completed` or the comment
+     that usage "must never be summed".
+3. **Lines that moved.** Each line was checked by its text.
+   - `server/index.ts` (many commits): `workspaceTeam`, `reactorFor`,
+     `speakerFor` `:862-864` → `:866-868`. `createTeamMessages` `:2761` →
+     `:2770`. `explicitRoomResponders`, `peopleOnlyMention` and the
+     `noteReach` call `:10662-10664` → `:10658-10660`.
+     `skipBotForPersonMention` `:11896` → `:11876`. The loopback answer of
+     `GET /api/auth/session` `:12585` → `:12571`. `reactor` `:12599` →
+     `:12585`. The 400 for `report_back` from a room `:13894` → `:13860`.
+     `GET /api/team-map` `:14347` → `:14313`. The checker of
+     `/api/bot-defaults?checker=1` `:14404` → `:14371`.
+   - `packages/phone-protocol/src/runtime-events.ts`: two lines at `:6-7`,
+     so the fields `:49-58` → `:51-60`, `turn.completed` `:67-76` →
+     `:69-78`, and "must never be summed" `:78` → `:80`.
+   - `server/host/person-waits.ts`: three lines at `:37-39`. The lines
+     `:25-26` do not move. `restingRoutineAsk` `:40-46` → `:43-49`, and
+     the check of an old card `:44` → `:47`.
+   - `server/drivers/claude.ts` (four commits): `:1328-1339` →
+     `:1327-1338` and `:1499-1510` → `:1498-1509`.
+   - `server/routes/bot-messages.ts` (`72ec5f7865`, `d60a95ba58`,
+     `33b48293fd`): lines move by +1 to +15. The older sections cite it
+     at their own commits.
+   - No change: `server/drivers/openai-chat.ts:695`, `shared/today.ts:66`,
+     `server/bot-cwd.ts:51`, `server/config.ts:679`.
+
+Files read for this section: `git diff -U0` of
+`runtime-events.ts`, `person-waits.ts` and `server/routes/bot-messages.ts`
+from `551b3a887f` to `3597bf62b6`; the cited lines of `server/index.ts`
+and `server/drivers/claude.ts` found by their text at both commits;
+`server/host/person-waits.ts:37-52`.
 
 ## 1. In short
 

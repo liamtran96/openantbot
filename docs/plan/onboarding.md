@@ -22,6 +22,11 @@ the reference project.
   `741b0e8684..551b3a887f`, backend only. No proposal is new or
   overtaken. The section "New facts at `551b3a887f` (batch 25)" is at the
   end.
+- **Update of 2026-12-12 (batch 26):** checked against `3597bf62b6` (the
+  tag v0.1.201), for the range `551b3a887f..3597bf62b6`, backend only. The
+  welcome, the wizard, the import and the move did not change. One new
+  proposal, P1893 (a hand-off from outside never hands a level down). The
+  section "New facts at `3597bf62b6` (batch 26)" is at the end.
 - **Steps:** none yet. The first run needs the chat driver (step 5), the
   settings (step 6) and the event bus to the window (step 7). P626 adds a
   new step after step 7. P627 and P628 change step 6. P632 (the terminal
@@ -571,3 +576,62 @@ section "Changes up to `551b3a887f` (v0.1.199 and after)".
 - The cite `server/setup-import.test.ts:498-499` of P631 in the batch-24
   section is `:500-501`. `cloudflare/composio-broker/src/index.ts:441-443`
   is `:442-444`.
+
+## New facts at `3597bf62b6` (batch 26)
+
+Each line below is at `3597bf62b6`. The research file has the facts in its
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)".
+
+- **P1571** (a link with a lifetime): the problem is larger now. Commit
+  `fc917b752e` (v0.1.201) removes the mark of the conversation of a
+  hand-off. Off a Team Cloud the turn is not confined. On the
+  desktop and on a Cloud only its owner uses, a teammate can also get the
+  Chief's level from it
+  (`server/host/outside-lineage.ts:1-5`, `:136`;
+  `server/host/delegated-level.ts:49-57`; test
+  `server/host/grok-handoff.test.ts:73-74`). Any holder of the address can
+  start such a turn, 30 an hour. The cite `server/host/grok-handoff.ts:126-127`
+  is now `:123`. P1893 below adds the rule for the level.
+- **P1572** (an id for a hand-off): no change. The handed tasks are still
+  in memory only (`server/host/grok-handoff.ts:90`).
+- **P631** (the import from other AI tools): no change. The import files
+  have no diff in the range.
+- The cites of "New facts at `551b3a887f`":
+  `cloudflare/composio-broker/src/index.ts:442-444` is `:443-445`.
+  `cloudflare/composio-broker/src/common.ts:76-92` and
+  `cloudflare/composio-broker/src/grok-link.ts:60-62` do not move.
+
+### New proposal of batch 26
+
+- **P1893 (decision, with P1571 and P1572, only if we take work from outside
+  agents or webhooks, `bot-core`). Work that an outside event starts never
+  hands an approval level down, on each kind of place.**
+  - **Problem in the reference:** a hand-off from an outside agent hands
+    the Chief's level down to a teammate on the desktop and on a Cloud
+    only its owner uses.
+    The rule `handsNoLevel` is true for an event turn only on a Cloud that
+    more than its owner uses (`server/host/outside-lineage.ts:135-136`).
+    So on the desktop and on a solo Cloud, `handedDown` gives the level of
+    the Chief above (`server/host/delegated-level.ts:49-57`). The test
+    states it: "off a Cloud its level is the owner's, so it hands that
+    down as their own work would" (`server/host/grok-handoff.test.ts:73-74`).
+    Up to v0.1.200 the conversation had a lasting mark, and the invariant
+    said that a hand-off "hands no level down". The release problem: "The
+    approval model changed" (v0.1.201 reverses a mark that v0.1.194
+    added). The text of a hand-off comes from any holder of the link
+    address, so this is also "A secret or an access right in the wrong
+    place".
+  - Kind: better than the reference.
+  - What: the origin of a turn is a typed value, stored with the turn row
+    in the transaction that starts the turn. An origin `OutsideEvent`
+    keeps its own level and never gives a level to work that it hands on.
+    The rule is the same on each kind of place. A test starts a turn from
+    a webhook and from an outside agent and checks that a teammate keeps
+    its own level.
+  - Why: D8 says that each root records whether a person, a routine or
+    outside content started it (`docs/decisions.md`, "Lineage"). P1893 uses
+    that record for the level too. An outside agent is not the person, so
+    its work must not carry the person's trust down.
+  - Source: research file, section "Changes up to `3597bf62b6`", item 1;
+    `server/peer-provenance.ts:17-23`; `server/host/grok-handoff.ts:3-5`,
+    `:123`.

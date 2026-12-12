@@ -24,6 +24,12 @@ the reference project.
 - **Batch 25 (2026-12-09):** checked at `551b3a887f` (after v0.1.199).
   No team rule changes and no new proposal. The sources that moved are in
   the section "Changes up to `551b3a887f`" at the end.
+- **Batch 26 (2026-12-12):** checked at `3597bf62b6` (the release
+  v0.1.201). No team rule changes. One commit of another group
+  (`fc917b752e`) lets the work of an outside event hand a Chief's level
+  down on a desktop, a self-hosted server and a Cloud that only its owner
+  used. One new proposal, P1903, and the sources that moved are in the
+  section "Changes up to `3597bf62b6`" at the end.
 - **The main finding:** reach is wide and authority is narrow. Any bot
   reaches any visible bot with the same audience, but a Chief changes only
   the bots of its department, of its managed departments or of its person
@@ -1210,4 +1216,107 @@ Sources of proposals that moved (each checked by its text):
   `server/tool-list-budget.ts` do not change.
 - **The notes from `741b0e8684`.** The model check of a plan is
   `server/index.ts:3831-3832` and the effort refusal `:2598-2601`. The
+  rule does not change.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `3597bf62b6` (the release v0.1.201, 2026-12-10). No
+commit of the range `551b3a887f..3597bf62b6` changes a team rule, a Chief
+tool or a department rule. One commit of another group, `fc917b752e`
+(v0.1.201), changes when the level of a Chief comes down from work that an
+outside event started. P1903 answers it.
+
+### P1903 (decision, step 14, with P273 and P222 of `bot-coordination.md`). No level comes down from work that an outside event started, on any host
+
+- **Problem in the reference:** since `fc917b752e` a webhook turn of a
+  Chief hands the Chief's level down on a desktop, a self-hosted server
+  and a Cloud that only its owner used. `handsNoLevel` is true for the
+  turn of an outside event only on a Cloud that another person used
+  (`server/host/outside-lineage.ts:136`). The delegated level asks it for
+  the sender and for the Chief above (`server/host/delegated-level.ts:51`),
+  and then writes the level on the teammate's thread, which keeps it after
+  the work (`:63-69`). The desktop test changed from "brings no level down
+  from a webhook's Chief: the teammate keeps its own"
+  (`server/outside-lineage.e2e.test.ts:695`, `:709` at `551b3a887f`) to
+  "hands a webhook's Chief's level down as the owner's own work would"
+  (`server/outside-lineage.e2e.test.ts:740-758`, the check at `:754`). So
+  the text of an outside app that reaches a Chief at Full access can raise
+  a teammate's thread from Ask to Full access, and the thread stays there.
+  The same commit removes the start marks of outside work that v0.1.196
+  added (`5ccd26e9ad`). The release problems of `changelog.md` section 5:
+  "A feature added, then removed or reversed" and "A secret or an access
+  right in the wrong place" (v0.1.20, v0.1.141). Read from the code and
+  the test. Nobody ran it.
+- Proposal: the assignment row keeps the origin of its root as a typed
+  value: a person, a routine of a person, or an outside event. The
+  function that gives the delegated level (P222) takes that origin, and an
+  outside-event origin gives no level on any host. A person's own later
+  line in the same conversation starts a new root with the person's
+  origin, so it keeps the person's level. That part follows the reference
+  (`server/host/outside-lineage.ts:1-6`; test
+  `server/host/outside-lineage.test.ts:35-47`).
+- Why: better than the reference. A level is an access right. Our product
+  is a desktop application (D10), so a raised level there reaches the
+  person's own files and tools. One rule on every host is one test, and the
+  origin comes from stored data, never from model output (`AGENTS.md`).
+- Options:
+  - (a) As above.
+  - (b) Follow the reference: on a desktop the work of an outside event
+    runs at the owner's level and hands that level down. Then P273 must
+    fence the team changes of such a turn by itself.
+- Crates: `bot-core` (the origin on the assignment row, the level
+  function with tests that use a fake driver).
+- Source: `server/host/outside-lineage.ts:71-78`, `:86-98`, `:136`;
+  `server/peer-provenance.ts:17-23`, `:40-52`;
+  `server/host/delegated-level.ts:49-69`; `server/index.ts:3853`; tests
+  `server/host/outside-lineage.test.ts:61-69`, `:110-124`,
+  `server/outside-lineage.e2e.test.ts:740-758`.
+
+### Sources of proposals that moved or changed (each checked by its text)
+
+- **P273 (the same fence on every host).** The fence is
+  `server/index.ts:12707` (`:12750` at `551b3a887f`). `cloudGuestDriven`
+  gives false off a Cloud at `server/host/outside-lineage.ts:87` (`:82-83`
+  at `68e42e6e61`). On a Team Cloud it now holds the run of an outside
+  event, a run of a routine that outside work wrote, and a turn that
+  started confined, not a person's later line there (`:86-92`). The
+  read-and-draft fence (`server/read-and-draft.ts`) has no diff. The
+  problem of P273 holds, and P1903 adds the level.
+- **P824 (the follow-up of a wait).** `outsideEvent` is
+  `server/host/outside-lineage.ts:26-27` (`:24-25` at `68e42e6e61`), with
+  the same rule. `handsNoLevel` is `:136` (`:119` at `68e42e6e61`), and
+  its rule changed: see P1903. `server/wait-host.ts:60-71` holds, and only
+  its comment changed (`:54-59`). The call of `handsNoLevel` in the
+  delegated level is `server/host/delegated-level.ts:51`.
+- **P952 (the stale comment).** The comment of `server/direct-apply.ts` is
+  now `:1-7`. It names a second exception, a skill from an MCP server
+  (`skillImportApplies`, `:30-35`, `abb4627265`), but still not the cover
+  rule of P950. So the claim holds.
+- **P951 (who answers the card).** `setupCardRefusal` is still
+  `server/host/bot-access-gate.ts:97-101`. It also counts the new card
+  field `skillBatch` (`:93`, `:99`, `33b48293fd`). It still reads only the
+  edit level on the bot of the card line.
+- **P823 and P1240.** The gate of the action `teammates` is
+  `server/index.ts:13388`. `withoutTeammates` is
+  `server/drivers/agents-catalog.ts:942-947`; a Chief with the setting
+  `off` gets it at `:949`, and a non-Chief at `:951`. The new action
+  `batch` of `skill_manage` cannot combine with `teammates` (`:763`).
+  `server/host/teammate-skills-host.ts` has no diff.
+- **P822 option (c).** The profile route is `server/index.ts:13194-13222`.
+- **P1275 and P1442.** The department wall and the bridge are wired at
+  `server/index.ts:3695`.
+- **P1277.** The department defaults are wired at `server/index.ts:11918`.
+- **P1444.** The room tool of a Chief gathers each bot that it reaches at
+  `server/index.ts:14008-14009`.
+- **P1728.** `propose_team_setup` is
+  `server/drivers/agents-catalog.ts:396-426`.
+  `server/team-setup-requests.ts`, `server/tool-schema-profile.ts` and
+  `server/tool-list-budget.ts` have no diff.
+- **P287.** `server/bot-link/link.ts:419-421` is `:421-423`.
+  `server/bot-link/owner-lineage.ts` has no diff.
+- **P1238.** `server/app-settings/registry-config.ts` has no diff, so the
+  entry `bots.teammateSkills` is still `:117-124` with the tier `safe`.
+- **The notes from `741b0e8684`.** The model check of a plan is
+  `server/index.ts:3842-3843`, and the effort refusal is `:2606-2609`. The
   rule does not change.

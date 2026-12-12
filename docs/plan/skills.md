@@ -1213,3 +1213,160 @@ v0.1.199.
   path `:5298`, `:5309` is `:5297`, `:5308`, the count `:5328` is `:5327`.
   `server/app-settings/registry-config.ts:40-44` is `:42-46`. The other
   cited files of these proposals have no commit in the range.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The facts are in [the research file](../research/features/skills.md),
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". Line
+numbers are at `3597bf62b6`.
+
+### New proposals
+
+- **P1897 (plan, P429, later, `bot-core`, `bot-engine`). A skill from an MCP
+  server always waits for a person.** A bot can import a skill that a
+  connected MCP server offers. The runtime reads only `SKILL.md` and
+  `references/*.md`, and each file must match the size and the hash that
+  the server lists. A card waits at every approval level, Full access
+  too. Such an import is for one bot, never in a batch and never for all
+  bots. The sign-in token goes only to that MCP server.
+  - Why: follows the reference. It makes an MCP import wait at every level
+    (`server/direct-apply.ts:32-34`, called at `server/index.ts:13391`).
+    It refuses an MCP source in a batch or for all bots
+    (`server/skill-request-card.ts:118-120`). It checks each file against
+    the listed size and hash (`server/mcp-skills.ts:177`). It offers the
+    skills of a server only when the bot searches
+    (`server/index.ts:13378`).
+  - Tests: a fake MCP server that changes one byte of `SKILL.md` gives a
+    refusal. An import at Full access gives a card. An MCP source in a
+    batch is refused. The fake server sees the token, and the stored skill
+    does not contain it.
+- **P1898 (plan, P1463, later, `bot-core`, `bot-protocol`). Every update of
+  a skill carries the hash of the text that it read.** One update, one
+  patch and each update in a batch carry `base_sha256`. The runtime
+  refuses the write when the stored hash is different, with a typed
+  refusal that tells the bot to read the skill again. A batch of 2 to 20
+  writes shows one card. The person decides item by item, and each
+  allowed item binds to the hash that the card showed. The decisions are
+  written in the same transaction as the card answer, before the first
+  write.
+  - **Problem in the reference:** only the batch path checks
+    `base_sha256` (`server/skill-batch.ts:87-89`, the hash from
+    `server/skill-patch.ts:73-74`). One update or one patch on its own
+    does not. So two patches of one skill from two threads can both
+    apply, and the second removes the change of the first. The release
+    problem: "The same work done or delivered two times, or lost"
+    (changelog section 5, v0.1.194).
+  - Why: better than the reference. The reference already has the hash.
+    One rule for every update closes the race also for one skill. The
+    batch parts follow the reference: per-item hashes
+    (`server/skill-batch.ts:229-234`), decisions before the first write
+    (`:268`), and a restart that continues the decided items one time
+    (`:241`; test `server/skill-batch-restart.e2e.test.ts:17`).
+  - Options: (a) follow the reference: the hash only in a batch. (b) This
+    proposal.
+  - Tests: with a fake store, two patches from two threads that read the
+    same text: the second gets the refusal. A batch with one allowed and
+    one undecided item applies one item, and a restart does not apply it
+    again.
+- **P1899 (plan, P1898, later, `bot-core`). A batch card stays open like a
+  card for one skill.** When the runtime closes the open cards of a
+  thread, it keeps a batch card as it keeps a card for one skill. Only
+  Stop and a decision end a batch.
+  - **Problem in the reference:** `closeOpenApprovals` keeps a card for
+    one skill always, but keeps a batch card only when its second
+    argument is true (`server/index.ts:4857`, `:4863`). Only two callers
+    set it (`:11686`, `:11709`). Each other caller closes the batch card
+    and releases its stages (`:4868`). So the person loses a set of
+    writes that they did not answer, and the bot must ask again. The
+    release problem: "The same work done or delivered two times, or
+    lost" (changelog section 5). Inference from the code. No test covers
+    the other callers.
+  - Options: (a) follow the reference. (b) This proposal.
+  - Tests: open a batch card and a card for one skill, close the open
+    cards of the thread for each reason, and check that both stay open
+    until Stop.
+- **P1900 (plan, P428, later, `bot-core`, `bot-desktop`). Skills for the
+  workspace are stored copies with a hash.** A person can give one skill
+  to all bots, to a department, to some bots or to the bots of one
+  computer. Each such skill is a stored copy with a hash of its files.
+  The runtime checks the hash before the skill reaches a turn. A linked
+  folder is not read live: the desktop copies its skills in, and when the
+  folder changes it shows the change as a new version that a person
+  accepts. A switched-off skill cannot be read by name. A rename writes
+  the files and the row in one step, and the row and its event in one
+  transaction.
+  - **Problem in the reference:** a linked folder is scanned again at
+    each turn, its skills are on by default and go to all bots by default,
+    with no hash (`server/workspace-skills.ts:175`, `:195`, `:729`,
+    `:842`). A turn checks only that `SKILL.md` exists (`:783`). If a bot
+    can write to that folder, it changes a skill for every bot in scope
+    with no card. A switched-off skill in scope can still be read by name
+    (`:861-862`). A rename moves the folder before it writes the index
+    (`:414-435`). The release problems: "A secret or an access right in
+    the wrong place" and "State lost at a restart" (changelog section 5).
+    Inference from the code, not run.
+  - Why: better than the reference. Imported skills already check the
+    digest of their folder (`server/imported-skills.ts:241`). The same
+    check for every path to a turn gives one rule.
+  - Options: (a) follow the reference: live folders. (b) This proposal.
+    (c) Live folders, but only on a computer where no bot can write to
+    the folder. That is hard to prove.
+  - Tests: change a byte in a stored workspace skill, and the turn does
+    not get it. Change a file in a linked folder, and the turn still gets
+    the old copy until a person accepts. A switched-off skill read by name
+    gives a typed refusal.
+- **P1901 (plan, P428, later, `bot-core`). The text of a lesson that
+  leaves a bot passes the secret redactor first.** Before a lesson goes
+  from one bot to a shared skill, the runtime runs the same redactor
+  that guards text on disk, then removes names and links. A name in
+  capitals and a name that is also a common word are caught by a list of
+  the people of the conversation, not by the shape of the word.
+  - **Problem in the reference:** the privacy filter
+    (`server/skill-ownership/privacy.ts:108-126`) has no pattern for keys
+    or tokens. It finds a name only by its shape: one capital letter and
+    then small letters (`:73`). So it misses a name in capitals, a name
+    such as "Mark" or "May" that is on its word lists (`:17-61`), a
+    number of fewer than 7 characters (`:10`), and single quotes
+    (`:11`). Its own comment states the risk of a name in lower case
+    (`:1-2`). The module has no caller yet. The release problem: "A
+    secret or an access right in the wrong place" (changelog section 5).
+  - Options: (a) follow the reference when it wires the module. (b) This
+    proposal.
+  - Tests: a lesson with a key, a name in capitals and the name "Mark"
+    comes out with none of them.
+- **P1902 (plan, later, `bot-engine`). The host adds the key of an API
+  that a bot wraps.** When a bot turns an HTTP API into an MCP server,
+  the code that it writes never gets the key. The host adds the key to
+  the request in its own proxy, only for the base address that the person
+  accepted.
+  - **Problem in the reference:** the built-in skill `wrap-api` puts the
+    key in an environment variable of the server process
+    (`skills/wrap-api/SKILL.md:74-78`). Its helper guards each call
+    (`skills/wrap-api/mcp-stdio.mjs:78`, `:81-82`, `:145-149`). But
+    `server.mjs` is code that the bot writes, and it can read
+    `process.env`. The release problem: "A secret or an access right in
+    the wrong place" (changelog section 5). Inference from the code.
+  - Options: (a) follow the reference: an env variable and a helper.
+    (b) This proposal.
+  - Tests: a fake server script that prints its environment does not
+    show the key. A request to another host gets no key.
+
+### New facts for the proposals that exist
+
+- **P429.** At `3597bf62b6` the rule has a third input: an import from an
+  MCP server waits at every level (`server/direct-apply.ts:32-34`,
+  `server/index.ts:13391`). A batch of GitHub imports applies at once at
+  the level of the conversation, like one import. A workspace import by
+  an admin has no card and is on for all bots when the scan finds nothing
+  (`server/routes/workspace-skills.ts:82-187`;
+  `server/workspace-skills.ts:386-387`). The phone of the owner may now
+  import, switch and remove the skills of a bot
+  (`companion/src/routes.ts:170-176`), but not upload a folder
+  (`server/routes/bot-skills.ts:91`).
+- **P1463.** An update in a batch carries `base_sha256`
+  (`server/skill-batch.ts:87-89`). One patch on its own still does not.
+  P1898 extends the check.
+- **P441.** `skills/` has 12 built-in skills. The new one, `wrap-api`, has
+  51 trigger terms, each matched as a substring
+  (`skills/wrap-api/manifest.json:7-59`). So the guide of 90 lines enters
+  the prompt more often than a word match would allow.

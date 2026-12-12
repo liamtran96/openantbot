@@ -17,6 +17,9 @@ the reference project.
   P669 and P551.
 - **State:** all open. Decide P689 and P690 first: they are new decisions,
   and each one changes what a later step may build.
+- **Updated on 2026-12-12 to commit `3597bf62b6` (v0.1.201).** No backend
+  change and no new proposal. New lines, and one UI fact for P693, are in
+  the section "Update to `3597bf62b6`", at the end of this file.
 - **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** Only
   the range `eb9059671..26a102f16`. New proposals: P1528 to P1531, at the end
   of this file. No proposal is overtaken.
@@ -574,3 +577,31 @@ New facts for open proposals:
   (`server/request-auth.ts:546-547`). The kept set of "Clear" names only
   the banner of the record (`server/index.ts:11915`), so a picture that a
   failed record write left behind is not kept by name.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research of this update is the section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" of
+[`look-and-design.md`](../research/features/look-and-design.md). Line
+numbers are at `3597bf62b6`. No commit of the range
+`551b3a887f..3597bf62b6` changes the backend of this feature. No proposal
+is overtaken, and there is no new proposal.
+
+New facts for open proposals:
+
+- **P689, P691, P692, P695, P1124**: still needed. `server/themes/`,
+  `shared/theme.ts`, `shared/theme-tokens.ts` and `server/app-settings/`
+  have no diff in the range. The cites `host.ts:148-154`, `:207-214`,
+  `:222-223` and `:298-300` stay correct.
+- **P291** (the Undo record is stored with its card): `undoAppliedChange`
+  is `server/index.ts:9244`, `code: "changed-since"` is `:9285`, and the
+  route is `:12118-12120`. `UNDO_STALE` is `server/direct-apply.ts:17`.
+- **P690** (the modes): the theme person and the `theme` frame are at
+  `server/index.ts:12169`. The `/api/today` route is at `:11978`.
+- **P693** (skins and the sidebar width): a UI rule changed. The Simple
+  bot panel is 370 px, and it floats over the chat below 970 px, not
+  920 px (`DESIGN.md:232-235`, `f659ce9b13`, v0.1.200). The sidebar width
+  choice of P693 does not change. The window code was not read.
+- **P700** (the banner): the banner GET is client-allowed at
+  `server/request-auth.ts:562-563`. The kept set of "Clear" names only the
+  banner of the record (`server/index.ts:11895`).

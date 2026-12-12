@@ -538,3 +538,41 @@ research file has the facts in its section "Changes up to `551b3a887f`
   `server/routines.ts:1152-1158` is `:1148-1154`, and `:1340-1345` is
   `:1336-1341`.
 - **P1140:** the place proxy still forwards the goals route (`server/places/place-proxy.ts:78`).
+
+## New facts for the proposals, from the update to `3597bf62b6`
+
+Batch 26 read `551b3a887f..3597bf62b6` (v0.1.200 and v0.1.201). The goal
+code did not change. The research file has the facts in its section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". At `3597bf62b6`:
+
+- **P1139, P538, P541, P821:** the goal lead `server/index.ts:10650-10652`
+  is `:10646-10648`. The in-step retry `:10492` is `:10488`. The repair
+  rule `:8756` is `:8749`. `continuingAfterFold` `:7710` is `:7699`.
+- **P541:** `finishGoalRun` `server/routines.ts:1335-1366` is
+  `:1332-1363`. `handleRuntimeEvent` still returns for a `room-goal` run
+  at each `turn.completed` (`:1259-1266`). A goal routine is still never
+  paused (`:397`, `:409`). The two stores of P541 did not change.
+- **P1255:** still open. The goal card is still not one of `CARD_ROWS`
+  (`server/host/person-waits.ts:30`).
+- **P1140:** the place proxy still forwards the goals route
+  (`server/places/place-proxy.ts:78`).
+
+### New proposal
+
+- **P1884 (plan, with the goal route of `bot-core` and `bot-protocol`). A
+  goal request refuses each field that a goal does not use.** The goal
+  request is its own wire type with only the text, the `sendId` and the
+  thread. A request with app tags, a page from the browser, a pointed pick
+  or a widget press does not parse as a goal, and the error names the
+  field.
+  - Problem in the reference: the route refuses a pointed pick and a page
+    from the browser for a goal (`server/routes/bot-messages.ts:287`), but
+    it checks the app tags and then drops them with no word
+    (`:256-257`, `:286-298`; only a chat message keeps them, `:439`). The
+    person tags an app for the goal, and the goal runs without it. Each
+    new field of the chat message must be added to the refusal list by
+    hand: the page from the browser of v0.1.201 was added, the app tags
+    of v0.1.200 were not. A judgment call; no release problem of section
+    5 names this case.
+  - Test: a goal request with an app tag gives a parse error that names
+    `apps`, and no goal starts.

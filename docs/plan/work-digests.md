@@ -30,6 +30,10 @@ the reference project.
   (upstream `main` after the tag v0.1.199). No commit changes the digest,
   the hooks or the checkpoint. No new proposal. The new facts are at the
   end of this file.
+- **Update of 2026-12-12 (batch 26):** checked against `3597bf62b6` (the
+  tag v0.1.201; v0.1.200 is `a475ee0999`). No commit changes the digest,
+  the hooks or the checkpoint. One new proposal, P1904. The new facts are
+  at the end of this file.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -142,7 +146,7 @@ says what the code does:
 - `scripts/bundle-server.mjs:53-54` names a `Stop` hook.
 - `docs/verification/digests.md:55` says 600,000 ms. The code has one day
   (`server/system-prompt.ts:296`; the constant is at `:305` at
-  `741b0e8684` and at `551b3a887f`).
+  `741b0e8684` and at `551b3a887f`, and at `:322` at `3597bf62b6`).
 
 ## Proposals of the update after v0.1.187
 
@@ -318,3 +322,66 @@ Batch 25 read `741b0e8684..551b3a887f`. The research file has the section
   `server/index.ts:8133` (`:8152-8154` at `fcce0b6de`).
 - **P515 and P516.** The cites of `scheduleTurnDigest` at `fcce0b6de`
   (`server/index.ts:5432-5505`) are at the same lines at `551b3a887f`.
+
+## New proposals from the update to `3597bf62b6`
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. The main session gives the P-numbers.
+
+- **P1904 (plan, with P515, when an engine can start subagents). The digest
+  counts the work of a subagent.** A digest has a part for each subagent
+  of the turn: its tool counts and its failed counts, with the same limits
+  as the tools of the turn. The parent tool call that started it stays one
+  tool of the turn.
+  - **Problem in the reference:** until v0.1.199 the tools of a Claude
+    subagent became activity rows of the parent turn
+    (`server/drivers/claude.ts:1257` at `551b3a887f`), so the digest
+    counted them. Since `c699f80144` (v0.1.200) the driver keeps each
+    frame of a subagent out of the parent turn, and since `3ae5232968`
+    (v0.1.201) the host keeps the subagent in a row of kind `subagent`
+    (`server/drivers/claude.ts:1158-1161`;
+    `server/host/subagent-messages.ts:77-78`). `buildTurnDigest` reads
+    only rows of kind `activity` (`server/digest.ts:55`). So a turn that
+    gives most of its work to a subagent now gets a digest with few
+    tools, and the next context window gets that short line
+    (`server/digest.ts:147-151`). A full result of a subagent tool finds
+    no activity row and is ignored (`server/index.ts:5411`). This is
+    inferred from the code. No test covers it, and neither commit names
+    the digest. The release problem: none. This is a judgment call: the
+    fix of the parent chat was right, and the digest lost a reader on
+    the way.
+  - What: the digest reads the stored tool rows of the turn, also the
+    rows of its subagents, by the turn id. One test runs a turn with a
+    subagent that calls two tools, and the digest counts them.
+  - Source: `server/drivers/claude.ts:1158-1161`;
+    `server/drivers/claude-subagents.ts:129-140`, `:159-162`;
+    `server/host/subagent-messages.ts:77-78`; `server/digest.ts:52-57`;
+    `server/index.ts:5411`.
+
+## New facts at `3597bf62b6` (v0.1.200 and v0.1.201) for proposals that exist
+
+Batch 26 read `551b3a887f..3597bf62b6`.
+
+- **P1476 (one list of access fields).** `fc7eb31a5b` (v0.1.200) adds
+  `threadSafetyPart` for the row layout of the registry. Its fast path
+  names the seven thread fields by hand a third time
+  (`server/bot-safety-digest.ts:81-89`). The test of the fast path
+  (`server/bot-safety-digest.test.ts:129-141`) calls only
+  `botSafetyDigest`, and the file has no line with `threadSafetyPart`.
+  The new function runs only on a data folder that is flipped to rows
+  (`server/registry-dual.ts:294-297`). So the risk that P1476 names is
+  back for that layout. P1476 stands as the rule for a check that we add.
+- **P517 (a time limit on the snapshot before dispatch).** Each git call
+  of a checkpoint waits for one of 4 slots for all bots
+  (`server/job-slots.ts:98`, `OMB_CHECKPOINT_GIT_MAX`;
+  `server/checkpoints.ts:22`, `:260`). Since `048a7c9ca9` (v0.1.200) a
+  job whose signal stopped while it waited does not start
+  (`server/job-slots.ts:75`). The wait for a slot still has no limit of
+  its own. The snapshot before dispatch is at `server/index.ts:8122`.
+  P517 stands.
+- **P515 and P516.** `scheduleTurnDigest` is at `server/index.ts:5423`
+  (`:5432` at `551b3a887f`). The code did not change.
+- **P519 and P523.** `server/drivers/openai-chat.ts` has no commit in the
+  range. The cites of P523 in `server/drivers/claude.ts` hold (`:306`,
+  `:822-823`, `:828`, `:829-830`), and `server/bot-box/env.ts:34` holds.

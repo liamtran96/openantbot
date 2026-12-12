@@ -21,6 +21,10 @@ or a choice, and its text leaves this file. A path that starts with
   section "New facts for open proposals". The new proposals P1507 to P1527
   are at the end of "Proposals". Line numbers in the new parts are at
   `26a102f16`.
+- **Updated on 2026-12-12 to commit `3597bf62b6`, the tag v0.1.201**
+  (batch 26). No commit of the range changes the feature. No new
+  proposal. The facts are in the section "Update to `3597bf62b6` (v0.1.200
+  and v0.1.201)" at the end.
 - **The main finding:** a bot can move the custom image key to a host that
   it chooses (`server/app-settings/registry-config.ts:64`, `:77` at
   `551b3a887f`, `server/app-settings/registry.ts:153`). A generated image is lost from
@@ -1054,5 +1058,37 @@ changes, and this update adds no new proposal.
   `:9485`, `:9488`, `:9586-9594`. Only `beginTurn` calls
   `chooseImageRoute` (`server/index.ts:7484`).
 - **P1664.** No change. `server/drivers/acp/grok-media.ts` does not change.
+- **P1734.** No change. `IMAGE_DAILY_CAP` is still `100`
+  (`server/image-daily-cap.ts:9`).
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research file has the facts in its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". Each line of the reference here is
+at `3597bf62b6`. No commit of `551b3a887f..3597bf62b6` changes image
+generation, clips, voiceovers or the image route. So no open proposal
+changes its problem, and this update adds no new proposal.
+
+- **P1338.** Still true. `server/app-settings/registry-config.ts` and
+  `server/app-settings/registry.ts` have no diff in the range.
+- **P1582.** Still true. A renamed engine still leaves the route on an id
+  that does not exist (`renameInstances`, `server/store.ts:1647`). The
+  retire clears it (`:1694`). A team import still drops it
+  (`server/team-backup.ts:189-197`). The check of a set is now
+  `server/routes/bot-patch.ts:249-271`.
+- **P1583.** A new fact for the list of fields that choose an engine. Since
+  v0.1.201 the owner's paired phone may set `fallback` on a bot, but not
+  `imageModelSelection` or `modelSelection`
+  (`server/request-auth.ts:678-687`; `server/routes/bot-patch.ts:135`,
+  `:140`; commit `372ee8c9fb`). So the reference now has a third list of
+  bot fields, and the fields that move turns to another engine are in
+  different places in each list. The one function of P1583 must also
+  serve the rule of a paired device.
+- **P1642 and P1645.** Still true. The backup after a failed start is
+  `server/index.ts:8396-8397`, its check `:8414-8416`, `switchTaskModel`
+  `:8420-8422`, and the room turn `:9481`, `:9484`, `:9582-9590`. Only
+  `beginTurn` calls `chooseImageRoute` (`server/index.ts:7474`).
+- **P1664.** No change. `server/drivers/acp/grok-media.ts` does not
+  change.
 - **P1734.** No change. `IMAGE_DAILY_CAP` is still `100`
   (`server/image-daily-cap.ts:9`).

@@ -52,6 +52,13 @@ only. The section "Changes up to `551b3a887f` (v0.1.199 and after)" has
 the result. No commit of the range belongs to this feature. One commit
 of another owner changes the time limit of the decision model of a room.
 
+**Updated on 2026-12-12 to commit `3597bf62b6`** (the tag v0.1.201;
+v0.1.200 is `a475ee0999`), batch 26, backend only. The section "Changes
+up to `3597bf62b6` (v0.1.200 and v0.1.201)" has the result. No commit of
+the range belongs to this feature. A new tag of a connected app with @
+(`d60a95ba58`) and a new exception of the people-only check
+(`72ec5f7865`) are in it.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -1195,6 +1202,177 @@ decision model can now hold the first reply of an Auto room for up to
 30 s, but only for a line with no tag.
 
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers `551b3a887f..3597bf62b6`, backend only (`MEMORY.md`,
+2026-12-02). The tag v0.1.200 is `a475ee0999`, and v0.1.201 is
+`3597bf62b6`. Each line number in this section is at `3597bf62b6`. No
+commit of the range was given to this file. The work was a check of each
+citation and of the notes of other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <the 167 cited paths>
+```
+
+It gives 47 commits. 19 of them change only window files (`src/`), which
+this update does not read. 10 change only `server/index.ts` among the
+cited files. The other 18 are in items 1 to 5.
+
+1. **A person can tag a connected app with @ in a bot's own chat**
+   (`d60a95ba58`, first in v0.1.200). This is a new kind of tag. It is not
+   a bot tag and it changes no route.
+   - The send of a one-to-one chat can carry `apps`, a list of app slugs
+     (`server/routes/bot-messages.ts:256-257`). The parse accepts at most 5
+     slugs (`APP_MENTIONS_MAX`, `shared/app-mentions.ts:2`). Each slug must
+     match `^[a-z0-9][a-z0-9_-]{0,63}$`, and repeats are removed
+     (`shared/app-mentions.ts:5-10`). A bad list gets 400 "apps must be a
+     list of up to 5 app slugs" (`server/routes/bot-messages.ts:257`).
+   - The route passes the slugs on only for a typed line, not for a widget
+     press or an app message (`server/routes/bot-messages.ts:439`). This is
+     the same rule as the picks (`:438`).
+   - The room send does not read `apps`. Only
+     `server/routes/bot-messages.ts:256` calls `parseAppMentions` (`git
+     grep` at `3597bf62b6`).
+   - The turn gets a note before the person's line:
+     `[The person tagged a connected app in this message. For this message, use its tools first, and other tools only for what it cannot do. <app>: …]`
+     (`appMentionPrompt`, `server/system-prompt.ts:284-296`). The note is
+     built from the slugs and a fixed table of tool names, not from the
+     person's words (the comment at `:282-283`). The note goes into the
+     queued prompt (`server/index.ts:7042`, `:7081`, `:7135`) and into the
+     prompt of a turn that starts at once (`:7051`, `:7684`).
+   - The server checks only the shape of a slug. It does not check that
+     the bot may use the app. The commit text says that the window lists
+     only the apps that the bot may use. The batch 26 security notes say
+     that each call of an app tool is still checked, so a tag changes no
+     access and no approval (security worktree, batch 26, notes
+     `connected-apps.md:53`, `:121`). This update did not read the relay.
+   - The slugs are not stored on the transcript row, and the queue item
+     has no `apps` field (`server/steer-queue.ts:136`). A queued line keeps
+     the tag only inside its stored prompt text (`server/index.ts:7042`).
+   - The tests: `server/routes/bot-messages.test.ts`,
+     `server/system-prompt.test.ts`, `server/index.test.ts` (changed by
+     `d60a95ba58`; not read line by line).
+2. **The people-only check of a shared chat has one more exception**
+   (`72ec5f7865`, first in v0.1.201). A line that carries a page from the
+   browser with `attached: true` always starts a turn. The check is now
+   `server/routes/bot-messages.ts:382-394`, and its condition has
+   `!pageAttached` (`:382`). The same flag also skips `/refine` (`:363`)
+   and the answer to an inbox line (`:332`). The rules for a line with no
+   attached page did not change. So on a Team Cloud, a line that tags only
+   people and attaches a page wakes the bot of the chat. No test of that
+   case was found: `server/routes/bot-messages.test.ts` has no test with
+   `attached`, and the tests of `server/routes/bot-messages-apps.test.ts`
+   (`:1119-1120`, `:1141`) check only the card answer. This corrects section 3.12, item 2.
+3. **A pointed line now goes first in the queue as the person's own line**
+   (`e6447a8aed`, first in v0.1.200). The queue call reads
+   `personsOwn = personPresent && !app?.fromApp && …`
+   (`server/index.ts:7135`). Before, any `app` (also the context of a page
+   or a pointed part) made it false (`server/index.ts:7145` at
+   `551b3a887f`). The picks still travel as before: the three queue calls
+   pass `mentions` and `pointedRefs` (`server/index.ts:7040`, `:7135`,
+   `:7196`). The drain writes `pointed` only when the list is not empty
+   (`server/steer-queue.ts:253`), joins the picks of the group
+   (`:263`) and gives them to the turn (`:274`). The merge identity did not
+   change (`:285-291`). `pointed` can now also hold a part of a browser
+   page (`server/pointed.ts`, `isBrowser`). This changes no mention rule.
+4. **The prompt text and the room hand-off.**
+   - `mentionPrompt` moved from `:357` to `server/system-prompt.ts:374`,
+     because `8f23bf6eab` and `d60a95ba58` added text above it. Its text did
+     not change. Its test is `server/system-prompt.test.ts:346-348`. Only
+     the test calls it (`git grep` at `3597bf62b6`).
+   - `116c494a4b` (first in v0.1.200): a room hand-off to a member now
+     waits only for `roomTurnBlocked` or a working room thread
+     (`server/index.ts:3868`; `roomTurnBlocked` is `:4155-4157`). Before, it
+     waited while the bot was busy anywhere. This is the gate that room
+     turns already use (section 3.10, item 1). The test is
+     `server/room-queue.e2e.test.ts:174`. The room queue test of section
+     3.10, item 6 still holds (`:82-86`). It is a coordination fact, so it
+     goes to [`bot-coordination.md`](bot-coordination.md).
+5. **No change of a mention rule.** These cited files have no diff in the
+   range: `shared/room-mentions.ts`, `shared/everyone-mention.ts`,
+   `shared/department-mention.ts`, `shared/person-mention.ts`,
+   `server/team-mentions.ts`, `server/host/team-messages.ts`,
+   `server/host/person-inbox.ts`, `server/room-holds.ts`,
+   `server/same-name-mentions.ts`, `server/channel-queue.ts`,
+   `server/routes/channels.ts`, `server/room-routing-members.ts`,
+   `server/host/bot-link-rooms.ts`, `server/tagged-answer.ts`,
+   `server/decider/index.ts`, `server/decider/room-routing.ts`,
+   `server/decider/config.ts`, `shared/decider-timeouts.ts`,
+   `server/bot-link/owner-lineage.ts` and
+   `packages/phone-protocol/src/room-threads.ts`. So item 1 of the section
+   "Changes up to `551b3a887f`" holds with the same lines. The other
+   changed cited files change no mention rule:
+   - `server/store.ts` (`fc7eb31a5b`, `3e5879251c`): one new import and a
+     `botId` on the event `thread.deleted`. `roomResponders` is
+     `server/store.ts:218` and the `@everyone` check is `:225`.
+   - `server/host/bot-access-gate.ts` (`33b48293fd`): the gate also counts
+     a skill batch card. It still does not read `mentions` or `apps`
+     (`git grep` of the file). The row of section 2.3 holds (`:65-87`).
+   - `server/host/handoff-sent.ts` (`6fb542700d`): `sentRow` takes a
+     `turnId`. `refusedRow` is `:50-57`.
+   - `server/runtime-coordinator.ts` (`fc917b752e`): the cited lines
+     `:100-102` and `:380` did not move.
+   - `server/message-db.ts`, `server/message-redaction.ts`,
+     `server/bot-visibility.ts`, `packages/phone-protocol/src/wire.ts`,
+     `server/direct-send.ts` and the test files of `181d94661c`: only
+     lines moved (table below).
+6. **Lines that moved.** Each new line was checked by its text.
+
+   | Cite at `551b3a887f` | Line at `3597bf62b6` |
+   |---|---|
+   | `server/index.ts:3843` (the follower wiring) | `:3854` |
+   | `:3903-3923`, `:3906`, `:3909-3912`, `:3910`, `:3920` (the tagged answer and the teammate row) | `:3914-3934`, `:3917`, `:3920-3923`, `:3921`, `:3931` |
+   | `:4219` (`noteHeldSkip`) | `:4230` |
+   | `:4537-4553`, `:7388-7390` | `:4557-4573`, `:7378-7380` |
+   | `:7050`, `:7145`, `:7206` (the queue calls), `:7189` (the steered row) | `:7040`, `:7135` (changed, item 3), `:7196`, `:7179` |
+   | `:8113`, `:8257` (the prompt part `mentions`), `:8301` (`mentionTurn`) | `:8102`, `:8246`, `:8290` |
+   | `:9374` (`MAX_GROUP_HOPS`), `:9476` (the far member turn) | `:9370`, `:9472` |
+   | `:10332-10351` (the hop) | `:10328-10347` |
+   | `:10556`, `:10576` (`replyBot`), `:10644` (the route), `:10664` (people-only) | `:10552`, `:10572`, `:10640`, `:10660` |
+   | `:10683`, `:10709`, `:10742` (`noteReach`) | `:10679`, `:10705`, `:10738` |
+   | `:10705-10707`, `:10733` (the decision model) | `:10701-10703`, `:10729` |
+   | `:12039` (the thread owner), `:14717` (the sync of default rooms) | `:12020`, `:14690` |
+   | `server/routes/bot-messages.ts:250-251` (the picks), `:268`, `:371-383` (people-only), `:427`, `:520` | `:254-255`, `:274`, `:382-394`, `:438`, `:533` |
+   | `server/steer-queue.ts:82-85`, `:131`, `:153`, `:164`, `:248`, `:258`, `:269`, `:280-286` | `:87-90`, `:136`, `:158`, `:169`, `:253` (changed, item 3), `:263`, `:274`, `:285-291` |
+   | `server/pointed.ts:84-86`, `:95` | `:88-90`, `:99` |
+   | `server/message-db.ts:221` | `:209` |
+   | `server/system-prompt.ts:357`; `server/system-prompt.test.ts:345-347` | `:374`; `:346-348` |
+   | `server/store.ts:217`, `:224` | `:218`, `:225` |
+
+   These cites of older sections moved too: `server/comms.test.ts:479-481`
+   is `:483-485`; `server/decider-rooms.e2e.test.ts:216-290` is
+   `:217-291`; `server/room-holds.e2e.test.ts:223-243` is `:224-244`;
+   `server/room-roots.e2e.test.ts:548-625` is one line down;
+   `server/message-redaction.ts:8-10` is `:9-11`;
+   `server/direct-send.ts:15-30` is `:26-43`;
+   `packages/phone-protocol/src/wire.ts:71-74` is `:70-73`, `:588` is
+   `:591`, `:794-803` is `:774-783`, and `:885-920` is `:865-900` (the
+   holds are `:869`). A cite in an older section stays correct for the
+   commit of that section.
+
+### Notes from other groups (batch 26)
+
+- Security worktree, batch 26 (`lead.md:74`, `connected-apps.md:96`):
+  "mentions: the @ app tag route". Checked at `3597bf62b6` and applied in
+  item 1. The note gave `server/routes/bot-messages.ts:256-257`, `:439`,
+  `shared/app-mentions.ts:5-10` and `server/index.ts:7042`, `:7051`. Each
+  holds.
+- Security worktree, batch 26 (`connected-apps.md:98`): the offsets of
+  `server/index.ts` (lines 13906 to 14384 moved 34 lines up, lines 11289
+  to 11450 moved 20 lines up). Used only as a cross-check. The lines of
+  item 6 come from the diff and from their text. `:14717` → `:14690` is
+  27 lines up, because that line is after other changes.
+- Engines worktree, batch 26 (`lead.md`, the turn life cycle): the change
+  of `personsOwn` (`e6447a8aed`). Applied in item 3.
+
+Problems of `changelog.md` sections 5 and 6 in this range: none of the
+mention rules changed. Item 2 is a new path where a line that tags only
+people starts a turn. It is a choice of the reference, not a fault: the
+person attached a page for the bot.
+
 ## 2. Files read completely
 
 Five readers read the files, one for each group. Each wrote its report to
@@ -1740,6 +1918,10 @@ make `@all`, and the decision model does not answer it. The @ list has no
    line is stored with `peopleOnly: true`
    (`server/routes/bot-messages.ts:345-357` at `eb9059671`). See item 2 of
    the section "Changes up to `eb9059671`".
+   (Changed in v0.1.201.) A line that attaches a page from the browser
+   skips the people-only check and starts a turn
+   (`server/routes/bot-messages.ts:382` at `3597bf62b6`; section "Changes
+   up to `3597bf62b6`", item 2).
 3. The turn reads the tags from the text, with person tags removed, among
    the bots that this bot can reach, and with the picks
    (`server/index.ts:8136-8148`). The comment says: "a bot is never told
@@ -1838,6 +2020,11 @@ All of these come from stored records, not from model output. The hop brief
 - The Chief: `When the person writes to @everyone on the Team map, it comes to you alone, so you decide who it concerns`
   (`server/chief-of-staff.ts:28`). The reason (`:26-27`): one line to 13
   bots cost about 13 model turns, and most of the bots had nothing to do.
+- (Changed in v0.1.200.) A tag of a connected app in a one-to-one chat
+  puts a note before the person's line: use the tools of that app first
+  (`appMentionPrompt`, `server/system-prompt.ts:284-296` at `3597bf62b6`).
+  It is built from the slugs and a fixed table. See the section "Changes
+  up to `3597bf62b6`", item 1.
 
 ### 3.17 Bot names
 
@@ -1881,6 +2068,12 @@ The tag itself is only text. To know which bot a stored line meant, the
 reference reads the text again with today's bots. A rename or a delete
 changes the answer (`docs/verification/mentions.md:190-191`).
 
+(Changed in v0.1.200.) A one-to-one send can also carry `apps?: string[]`,
+at most 5 app slugs. They go only into the prompt of the turn, not onto
+the row or the queue item (`shared/app-mentions.ts:2-10`;
+`server/routes/bot-messages.ts:256-257` at `3597bf62b6`; section "Changes
+up to `3597bf62b6`", item 1).
+
 ### 4.2 In the memory of the window
 
 - `picksByDraft: Map<draftId, {id, name}[]>` and `pickedNames: Map<botId, name>`
@@ -1899,6 +2092,7 @@ changes the answer (`docs/verification/mentions.md:190-191`).
 | Limit | Value | Lines |
 |---|---|---|
 | Picks on one send | 20 | `shared/room-mentions.ts:4` |
+| App tags on one send (changed in v0.1.200) | 5, one-to-one chat only | `shared/app-mentions.ts:2` at `3597bf62b6` |
 | Length of one pick id | 1 to 128 | `shared/room-mentions.ts:45` |
 | Query of the picker | 24 characters | `src/lib/mentions.ts:23` |
 | Hops of bot mentions | 3 | `server/index.ts:9409` |
@@ -2389,3 +2583,15 @@ Not verified before:
 - (v0.1.193) Where `taskCreationKey` of `server/send-idempotency.ts:16-24`
   is used. Only the three files of `c08ab31bbb` named for this group were
   read.
+- (Batch 26, at `3597bf62b6`.) The window side of the @ app tag
+  (`d60a95ba58`): which apps the @ list offers, and how the chip of an
+  app is drawn. No file of `src/` was read.
+- (Batch 26.) What a bot does with a tag of an app that it may not use.
+  The server checks only the shape of the slug
+  (`shared/app-mentions.ts:5-10`). Nobody ran it.
+- (Batch 26.) Whether the edit of a queued line or the restore of a held
+  steer keeps the app note. The note is only in the stored prompt text
+  (`server/index.ts:7135`). The edit path was not read.
+- (Batch 26.) A line on a Team Cloud that tags only people and attaches a
+  page (item 2 of the section "Changes up to `3597bf62b6`"). No test
+  covers it.

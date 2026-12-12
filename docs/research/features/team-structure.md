@@ -36,6 +36,14 @@ Batch 23 (2026-12-07) read no new range. It applied the notes of batches
 "Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it corrected
 in an older section has the mark "(corrected in batch 23)".
 
+Updated on 2026-12-12 to commit `3597bf62b6` (the release v0.1.201,
+2026-12-10). The section "Changes up to `3597bf62b6` (v0.1.200 and
+v0.1.201)" finds no change of a team rule in the range
+`551b3a887f..3597bf62b6`. One commit of another group (`fc917b752e`)
+changes when the level of a Chief comes down from work that an outside
+event started. A line that this update corrected in an older section has
+a pointer to that section.
+
 Updated on 2026-12-09 to commit `551b3a887f` (upstream main, 2026-12-08,
 after v0.1.199). The section "Changes up to `551b3a887f` (v0.1.199 and
 after)" finds no change of a team rule in the range
@@ -248,7 +256,7 @@ section is at `238f2c67e`.
 |---|---|---|---|---|
 | A Chief may change the setup of a bot that is shared with different people, when the bot is in a department that the Chief is in charge of. Reach between the two bots stays closed. A third check, `canManageSetup`, now gates profile proposals, default-model proposals, teammate skills and the set-up catalog. It is true when `canManage` is true. Else it needs the real flag `chiefOfStaff`, a target that is not the Chief, not hidden and not a person's default bot, no owned Chief on either side, and `hasTeamAuthority`. `canManage` still gates retry, close and the reset of a cloud computer | `4a6da7d49` | after v0.1.186 | `server/peer-roster.ts:82-89`; `server/index.ts:9063-9070`; `server/routes/internal-chief-team.ts:50`; tests `server/peer-roster.test.ts:144`, `server/chief-shared-department-bot.e2e.test.ts:80` | 1, 2.3, 3.1, 6, 7, 8 (point 1) |
 | A Chief switches skills of its teammates in one call: `skill_manage` with action `teammates` and up to 40 changes. All apply or none. In a room the person always gets a card | `718d02334` | after v0.1.186 | `server/host/teammate-skills-host.ts:20`, `:89-117`, `:145-176`, `:214-238`; `server/index.ts:11151`, `:13406`; `server/drivers/agents-catalog.ts:120-121`, `:748`, `:773`, `:906` | 3.1, 4, and the text below |
-| On a Cloud, the follow-up of a wait that a person's own turn set is not an outside event any more. Its conversation is not marked as outside work, and it can hand down a delegated level. Off a Cloud nothing changes | `41d5e8626` | after v0.1.186 | `server/host/outside-lineage.ts:23-24`, `:73-78`, `:118`; `server/wait-host.ts:60-71`; `server/index.ts:10984` | 2.3, 3.6, 3.11 |
+| On a Cloud, the follow-up of a wait that a person's own turn set is not an outside event any more. Its conversation is not marked as outside work, and it can hand down a delegated level. Off a Cloud nothing changes. (At `3597bf62b6` no conversation gets a mark, and on a desktop, a self-hosted server or a Cloud that only its owner used, an outside event's work also hands down a level. See "Changes up to `3597bf62b6`", item 2.) | `41d5e8626` | after v0.1.186 | `server/host/outside-lineage.ts:23-24`, `:73-78`, `:118`; `server/wait-host.ts:60-71`; `server/index.ts:10984` | 2.3, 3.6, 3.11 |
 | A bot page that declares `uses` can read its bot's data, keep state and call declared connector tools. A page in a room gets none of these. The document, the bridge and the server refuse them in a room | `fe523aca3`, `3529752e9` | v0.1.182, v0.1.184 | `shared/app-frame/document.ts:57`, `:76`, `:81-87`; `shared/app-frame/bridge.ts:185-190`, `:362-366`; `server/routes/chat-apps.ts:124-127`; `shared/app-frame/helper.ts:323-347` | 1, 3.15, 4, 8 (point 15) |
 | A new room is ready at once, with no setup form. The Chief absent line shows only in Advanced mode | `d60905781` | v0.1.182 | `src/components/GroupView.tsx:465`; `src/lib/room-panel.ts:54-60`; `src/components/room-feed/RoomFeedView.tsx:161`; `shared/new-room.ts:8-12`, `:21-32` | 3.5, 5 |
 | The server keeps one department order for all clients: `PUT /api/sidebar-sections/order` | `13a7a61be` | v0.1.186 | `server/routes/sidebar-sections.ts:45-59`; `server/section-context.ts:27-28`, `:113-124` | 1, 3.13, 4 |
@@ -442,7 +450,9 @@ Edge cases and gaps:
   `:125`). Who can see the card in the Chief's conversation was not read.
 - **A stale comment.** The comment of `server/direct-apply.ts:1-4` still
   says that the one exception to "applies at once" is a Cloud home turn
-  that its owner did not drive.
+  that its owner did not drive. (At `3597bf62b6` the comment is `:1-7`
+  and names one more exception, a skill from an MCP server, but still not
+  this rule. See "Changes up to `3597bf62b6`", item 3.)
 - **The Chief can still target the bot.** A restricted entry keeps its
   `id` and `section`, so the Chief can still propose a change by id. The
   tool description of `list_team_setup` does not name `restricted`
@@ -1195,7 +1205,9 @@ already in this file. The facts below are the rest.
    the bots (`server/host/outside-lineage.ts:149-153`). A failed save keeps
    the marks in memory, and the next save of the bots writes them
    (`server/save-batch.ts:41-52`, the catch at `:47-50`). Before, a failed save threw out of the
-   start.
+   start. (Removed in v0.1.201: at `3597bf62b6` the outside marks, `mark`,
+   `carry` and `settle` are gone. See "Changes up to `3597bf62b6`", item
+   2.)
 10. **The cites that nobody checked at `26a102f16`.**
     - The comment of `server/direct-apply.ts` is now `:1-6`. It still names
       one exception to "applies at once", a Cloud home turn that its owner
@@ -1488,6 +1500,211 @@ Files read for this section: the hunks of `server/index.ts`,
 `server/bot-link/link.ts` from `741b0e8684` to `551b3a887f`;
 `server/routes/routines.ts:60-80`, `server/read-and-draft.ts:35-73` and
 `:186-193`, and the moved lines by their text.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (the release v0.1.201,
+2026-12-10), unless it names another commit. The range
+`551b3a887f..3597bf62b6` has 133 commits, and the release v0.1.200
+(`a475ee0999`) is inside it. Batch 26 read the range for this file,
+backend only. No commit of the range is owned by this file. The commits
+below are owned by other groups. They change lines or facts that this file
+cites.
+
+1. **No change of a team rule, a Chief tool or a department rule.** `git log
+   551b3a887f..3597bf62b6` on the team files below and on the cited files
+   of the list gives eight commits. None of them changes
+   `server/peer-roster.ts`, `server/team-setup-requests.ts`,
+   `server/section-context.ts`, `server/routes/sidebar-sections.ts`, the
+   `department-*` files, the `chief-*` files,
+   `server/host/teammate-skills-host.ts`,
+   `server/routes/internal-chief-team.ts`, `server/host/room-access.ts` or
+   `server/host/personal-reach.ts`. The eight commits change these cited
+   files:
+   - `server/host/outside-lineage.ts` (`fc917b752e`, v0.1.201): item 2.
+   - `server/direct-apply.ts` (`abb4627265`): item 3.
+   - `server/drivers/agents-catalog.ts` (`8f23bf6eab`, `33b48293fd`,
+     both v0.1.200): new fields of a schedule script (`:116-118`) and a
+     new action `batch` of `skill_manage` (the enum at `:758`, its list `skills` at `:759-786`). The skills
+     research owns `batch`. A batch "Cannot combine with all_bots or
+     teammates" (`:763`). `withoutTeammates` still removes only the action
+     `teammates` and the field `changes` (`:942-947`). Item 4 has the new
+     lines.
+   - `server/host/bot-access-gate.ts` (`33b48293fd`): `setupCardRefusal`
+     also counts the new card field `skillBatch` as a change of the bot
+     (`:93`, `:99`). Its lines `:97-101` hold. It still reads only the
+     edit level on the bot of the card line. So the gap "Who answers the
+     card" of "Changes up to `fa1a92378`" holds.
+   - `server/store.ts` (`fc7eb31a5b`, `3e5879251c`): the load of
+     `bots.json` uses `rosterOrEmpty` (`:291-294`), and the event
+     `thread.deleted` can name its bot (`:132`, `:849`, `:862`). No team
+     fact changes. A line from `:6` to `:289` at `551b3a887f` moves by
+     +1, and a line after `:297` moves by -6.
+   - `server/routes/bot-patch.ts` (`372ee8c9fb`): a phone paired to the
+     owner's computer may now set `hidden`, `approvalMode`,
+     `acknowledgeLocalAuto`, `fallback` and `mcpServers` of a bot
+     (`:135-136`; `server/request-auth.ts:681-687`). It still may not set
+     `section`, `chiefOfStaff` or `managedSections`.
+   - `server/cloud-team-policy.ts` (`15d2d6af85`): only the list of
+     remote access paths (`:125`). No coordination rule changes.
+   - `server/bot-visibility.ts` (`3e5879251c`): a new frame case for
+     `thread.deleted` (`:630-635`). No cited line moves.
+
+   So the facts of departments, reach, authority, team set-up and
+   teammate skills in the older sections hold at `3597bf62b6`.
+2. **The work of an outside event and the level of a Chief**
+   (`fc917b752e`, v0.1.201, "Webhooks: no confinement on a solo Cloud or
+   desktop; on a Team Cloud only the turn a webhook starts"). The
+   automations and security research own the commit. This file records
+   only what changes for the level of a Chief and for the fence of a team
+   change.
+   1. **No mark on a conversation.** The new header says: "The
+      conversation keeps no mark: a person's own line there runs at their
+      own level, whatever the event left in it."
+      (`server/host/outside-lineage.ts:1-6`). `mark`, `carry`, `settle`,
+      `personLineConfined` and `outsideDrivenThread` are gone (the return
+      list is `:157-160`). So the batched save of the start marks
+      (`5ccd26e9ad`, v0.1.196, item 9 of "Changes up to `68e42e6e61`
+      (v0.1.198), batch 23") is gone too. The feature lived from v0.1.196
+      to v0.1.200.
+   2. **The origin travels with the work.** A `WorkOrigin` of kind
+      `outside` can now carry `event: true` (`OUTSIDE_EVENT`,
+      `server/peer-provenance.ts:17-23`). `requestWorkOrigin` gives
+      `OUTSIDE_EVENT` for the run of an outside event, and for work that
+      was handed on or continued from it (`:49`). The runtime keeps the
+      source `webhook` of such an origin (`server/runtime-coordinator.ts:68-79`).
+      `eventTurn` is true while the turn's own run or its request came
+      from an outside event (`server/host/outside-lineage.ts:71-75`).
+   3. **Where an outside event confines.** Only on a Team Cloud
+      (`eventsConfined`, `:78`). There, `cloudGuestDriven` is true for a
+      turn that started confined, for a run of a routine that outside
+      work wrote, and for the run of an outside event (`:86-92`). Work
+      that the event's turn hands on stays confined, after that turn ends
+      too (`cloudGuestDrivenHandoff`, `:102-103`). On a personal Cloud
+      that only its owner used, only a routine that a Bot API key's
+      conversation wrote is confined (`:93`). Off a Cloud nothing is
+      confined (`:87`).
+   4. **Who hands no level.** `handsNoLevel` is now
+      `cloudGuestDriven(threadId) || (deps.home && !deps.solo() &&
+      eventTurn(threadId))` (`:136`). At `551b3a887f` it was
+      `outsideDrivenThread(threadId) || cloudGuestDriven(threadId)`, and
+      `outsideDrivenThread` read the marks on every host. The delegated
+      level calls it for the sender and for the Chief above
+      (`server/host/delegated-level.ts:51`, a file with no diff), and the
+      own threads call it in `mayRaise` (`server/index.ts:3853`). So:
+
+      | Host | An outside event's turn of a Chief hands its level down |
+      |---|---|
+      | Team Cloud | no |
+      | personal Cloud that a guest used | no |
+      | personal Cloud that only its owner used | yes (new) |
+      | desktop or self-hosted server | yes (new) |
+
+   5. **The tests show the reversal.** At `551b3a887f` the desktop case
+      was "brings no level down from a webhook's Chief: the teammate keeps
+      its own", and it expected `false` for Full access on the teammate's
+      turn (`server/outside-lineage.e2e.test.ts:695`, `:709` at
+      `551b3a887f`). At `3597bf62b6` the same case is "hands a webhook's
+      Chief's level down as the owner's own work would". A Chief at Full
+      access gets a webhook, hands work to a teammate at Ask with
+      `coordinate_bots`, and the teammate's turn runs at Full access
+      (`server/outside-lineage.e2e.test.ts:740-758`, the check at `:754`).
+      The unit test does the same for a desktop and for a Cloud that only
+      its owner used (`server/host/outside-lineage.test.ts:110-124`). On a
+      Team Cloud the event's turn still hands no level (`:61-69`).
+   6. **What this means for a team.** The delegated level is written on
+      the teammate's thread, and the thread keeps it after the work
+      (`server/host/delegated-level.ts:63-69`; section 3.11). So on a
+      desktop a webhook text that reaches a Chief at Full access can raise
+      a teammate's thread from Ask to Full access, and the thread stays
+      there. The fence of a team change does not change: it still runs
+      only where `cloudGuestDriven` is true (`server/index.ts:12707`), and
+      that is false off a Cloud. On a Team Cloud a person's later line in
+      a webhook's conversation now runs at the person's own level
+      (`server/host/outside-lineage.test.ts:35-47`). So that person can
+      change the team there with no card, where `appliesDirectly` allows
+      it.
+   7. **The follow-up of a wait.** `outsideEvent` is the same rule at
+      `:26-27` (`:23-24` at `238f2c67e`). Only the comment of `waitSetBy`
+      changes: "in a turn no outside event drove", not "in a conversation
+      no outside work has reached" (`server/wait-host.ts:54-59`). The
+      lines `:60-71` hold.
+3. **A second exception to "applies at once"** (`abb4627265`,
+   v0.1.200). A skill that a bot imports from an MCP server always waits
+   for the person's card, at each level, Full access too
+   (`skillImportApplies`, `server/direct-apply.ts:30-35`; the call at
+   `server/index.ts:13391`). The comment at the top is now `:1-7`, and it
+   names this exception (`:5-6`). It still does not name the cover rule of
+   a team change (`setupChangeCovered`). So the gap "A stale comment" of
+   "Changes up to `fa1a92378`" holds. The skills research owns the
+   commit.
+4. **Lines that moved** (each checked by its text).
+   - `server/index.ts`, from `551b3a887f`: the effort refusal
+     `:2598-2601` → `:2606-2609`; `validateModelProposal` `:3831-3841` →
+     `:3842-3852` (`:3832` → `:3843`); `validateModel` in the set-up
+     wiring `:9061` → `:9054`; `POST /api/internal/team-setup-requests`
+     `:13298-13311` → `:13255-13268`; the department wall and the bridge
+     `:3684` → `:3695`; `coordinateHere` `:13511-13512` → `:13478-13479`;
+     the room tool of a Chief `:14042-14043` → `:14008-14009`; the
+     department defaults wiring `:11937` → `:11918`; the default groups
+     wiring `:11999` → `:11980` (the same text, with one more route
+     after it); `createTeamOwners` `:951` → `:955`; the roster of other
+     places `:8125` → `:8114`; `createRefusedHandoffs` `:2765` → `:2774`;
+     the `coordinate_bots` send `:13704` → `:13670`; the profile route
+     `:13237-13265` → `:13194-13222`; the link limits `:1401` → `:1405`;
+     `farSide` `:3843` → `:3854`. The gate of the action `teammates` is
+     `:13388` (`:13382` at `b73c43d5e`).
+   - `server/drivers/agents-catalog.ts`, from `68e42e6e61` and
+     `551b3a887f`: `propose_team_setup` `:393-423` → `:396-426`, with the
+     limit of `mcpServers` at `:420` (`:417`); the action list of
+     `skill_manage` `:754` → `:758`; `withoutTeammates` `:901-907` (at
+     `b73c43d5e`) → `:942-947`, with the enum filter at `:945`; a Chief
+     with the setting `off` gets it at `:949`, and a non-Chief at `:951`.
+   - `server/host/handoff-sent.ts`: `refusedRow` `:49-56` → `:50-57`
+     (`6fb542700d` adds one line at `:40`).
+   - `server/bot-link/link.ts`: the hello that keeps the name `:419-421` →
+     `:421-423`.
+   - `server/routine-input.ts`: the route accepts the added bots of a
+     routine at `:132` (`:121` at `551b3a887f`). The routine checks
+     `server/routes/routines.ts:66-72` have no diff. So the gap of
+     `botIds` (item 4 of "Changes up to `551b3a887f`") holds. The
+     security worktree owns it.
+   - These files have no diff in the range, so their lines hold:
+     `server/read-and-draft.ts`, `server/tool-schema-profile.ts`,
+     `server/tool-list-budget.ts`, `server/app-settings/registry-config.ts`,
+     `server/bot-link/owner-lineage.ts`, `server/bot-link/both-places.ts`,
+     `server/bot-link/far-side.ts`, `server/host/linked-roster.ts`,
+     `server/places-elsewhere.ts`, `server/own-home.ts`,
+     `server/host/delegated-level.ts`, `server/host/outside-fence.ts`.
+     `server/host/bot-link-host.ts` changes only `:175`, so `:77-86`
+     holds.
+5. **The problems of `changelog.md` section 5.** Item 2 is "A feature
+   added, then removed or reversed": the start marks of v0.1.196 are gone,
+   and the desktop test of the level changed its expected value. It also
+   touches "A secret or an access right in the wrong place": off a Team
+   Cloud, the text of a webhook can now raise a teammate's level for good.
+   Item 2.6 is read from the code and the test names. No test of the
+   reference was run. No fact of the range adds work done two times, a
+   wait that does not end, or state lost at a restart for a team rule.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Batch 26, security (`automations-part2.md:130-149`, `mcp.md:48`): the
+  outside marks are gone in `fc917b752e`. Applied as
+  item 2, with the level facts that this file needs.
+- Batch 26, security (`lead.md`): `server/index.ts` lines
+  13906-14384 at `551b3a887f` move by -34. Applied: the room tool of a
+  Chief `:14042-14043` → `:14008-14009` agrees.
+- No note of batch 25 or batch 26 names this file.
+
+Files read for this section: the diffs of the cited files from
+`551b3a887f` to `3597bf62b6`; `server/host/outside-lineage.ts` (161 lines,
+whole) and `server/host/outside-lineage.test.ts` (the test names, and
+`:1-70`, `:105-125`, `:175-195`);
+the test names of `server/outside-lineage.e2e.test.ts` and its desktop
+cases (`:723-758`); `server/host/delegated-level.ts:40-72`;
+`server/peer-provenance.ts:14-52`; `server/wait-host.ts:54-71`;
+`server/host/outside-fence.ts` (79 lines, whole).
 
 ## 2. Files read completely
 
@@ -1969,7 +2186,13 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
   (`server/read-and-draft.ts:34-41`; `:35-42` at `551b3a887f`, where the
   fence is stricter: see "Changes up to `551b3a887f`", item 2). Another unattended Chief turn, for
   example a routine with normal access, is not fenced from these routes.
-  This was found in the code, and no test covers it.
+  This was found in the code, and no test covers it. (At `3597bf62b6` the
+  fence is `server/index.ts:12707`. On a Team Cloud it now holds only the
+  run of an outside event, a run of a routine that outside work wrote, and
+  a turn that started confined, not a person's later line in that
+  conversation. On a desktop, a self-hosted server and a Cloud that only
+  its owner used, a webhook turn of a Chief now also hands its level down.
+  See "Changes up to `3597bf62b6`", item 2.)
 
 ### 3.7 `create_bot`
 
@@ -2106,7 +2329,12 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
       Chief, or the work came from outside. On a Cloud, the follow-up of a
       wait that a person's own turn set does not count as outside work
       (`server/host/outside-lineage.ts:23-24`, `:118` at `238f2c67e`)
-      (changed in v0.1.187).
+      (changed in v0.1.187). (Changed in v0.1.201: at `3597bf62b6` the
+      work of an outside event passes no level only on a Cloud that
+      another person used (a Team Cloud, or a personal Cloud with a
+      guest). On a desktop, a self-hosted server and a Cloud that only its
+      owner used, a webhook turn of a Chief hands its level down. See "Changes up to
+      `3597bf62b6`", item 2.)
    3. Raise only. Cap by the engine of the recipient. The cap is a list of
       driver names (`server/auto-approve.ts:58`).
    4. **A thread:** write `{approvalMode, autoApprove: false,
@@ -2680,7 +2908,9 @@ reference).
    deletion only in a Cloud guest turn and in a read-and-draft run
    (`server/index.ts:12738`, `server/read-and-draft.ts:34-41`). Reason: an
    unattended turn reads text that nobody here wrote. It must not change
-   the team on any host.
+   the team on any host. (At `3597bf62b6` the reference goes the other
+   way on a desktop, a self-hosted server and a Cloud that only its owner
+   used: an outside event's turn of a Chief hands its level down. See "Changes up to `3597bf62b6`", item 2, and P1903 of the plan.)
 10. **Check and count a turn limit in one step, and use one limit for all
     creates.** `create_bot` counts after an await, and `propose_team_setup`
     has no limit for each turn (`server/index.ts:13996-13998`). Reason: two
@@ -2746,7 +2976,7 @@ reference has here:**
 | State lost at a restart | partly | pending cards and receipts are stored. Send holds, leases, claims, the member lock and the grant queue are in memory only |
 | A secret or an access right in the wrong place | yes | the delegated level stays on the thread (`server/host/delegated-level.ts:64`). New bots at Full with the Chief's apps (`server/store.ts:1343-1354`). Loopback is the owner (`server/request-auth.ts:111`). An unattended Chief turn on a local server is not fenced from set-up (3.6, from the code, not run) |
 | The approval model changed | yes | the review card came in v0.1.103 and went in v0.1.115. Now a change applies at every level (`server/direct-apply.ts:1-5`). A Chief's level now reaches each hop, not only the first (`server/chief-level-every-hop.e2e.test.ts:8-9`) |
-| A feature added, then removed or reversed | yes | departments limited reach from `c0af8050a` (2026-09-13) to `78c79a440` (v0.1.128). The `peers` list came in `87814c65f` and went in `5819d22d6` (v0.1.152), with the peer approval cards. `server/delegations.ts` went in v0.1.108. The supervisor plan was never built. In v0.1.193 a department's people list is part of the audience on a Team Cloud, so departments narrow reach again there (`server/department-access.ts:108-116`, `server/peer-roster.ts:134-138`) (changed in v0.1.193) |
+| A feature added, then removed or reversed | yes | departments limited reach from `c0af8050a` (2026-09-13) to `78c79a440` (v0.1.128). The `peers` list came in `87814c65f` and went in `5819d22d6` (v0.1.152), with the peer approval cards. `server/delegations.ts` went in v0.1.108. The supervisor plan was never built. In v0.1.193 a department's people list is part of the audience on a Team Cloud, so departments narrow reach again there (`server/department-access.ts:108-116`, `server/peer-roster.ts:134-138`) (changed in v0.1.193). In v0.1.201 (`fc917b752e`) the outside marks of v0.1.196 are gone, and a desktop's test "brings no level down from a webhook's Chief" became "hands a webhook's Chief's level down" (see "Changes up to `3597bf62b6`", item 2) |
 
 **Corrections for the research files:**
 
@@ -2770,6 +3000,17 @@ reference has here:**
 
 ## 9. Not verified
 
+- Batch 26 (`3597bf62b6`): `fc917b752e` was read in the hunks of
+  `server/host/outside-lineage.ts` (whole file after the change),
+  `server/peer-provenance.ts`, `server/wait-host.ts` and
+  `server/runtime-coordinator.ts`, and in the test names and the desktop
+  cases of `server/outside-lineage.e2e.test.ts`. Its `server/index.ts`
+  part was not read line by line. No test was run. Whether the level of a
+  Chief comes down from its webhook turn on a self-hosted server with
+  people other than the owner was not traced: `handsNoLevel` gives false
+  off a Cloud for each server (`server/host/outside-lineage.ts:136`), and
+  `mayRaise` adds no check of the person off a Cloud
+  (`server/index.ts:3853`).
 - Batch 25 (`551b3a887f`): the commits of the bot link (`d4b921748a`,
   `34057b388f`, `a33378df64`) and `379ab3015c` were read only in the
   hunks of the files that this file cites. `heldToOwner` was read, but

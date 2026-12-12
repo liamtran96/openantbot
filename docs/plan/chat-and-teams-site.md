@@ -371,3 +371,24 @@ behaviour. No new proposal.
   commit. The research section lists where some of them are now: the
   room refusal of `report_back` is `server/index.ts:13894`, and the team
   map route starts at `:14347`.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `3597bf62b6`. The commits of this group
+(`0065274935`, `9b24cd62c5`) change the bot link and two tests. No file
+that this plan cites changes its behaviour from them. No new proposal.
+
+- **P1285 (an @tag line starts no turn).** A commit of another group,
+  `72ec5f7865`, adds one exception: a line with an attached browser page
+  is never skipped, so it starts a turn of the bot
+  (`server/routes/bot-messages.ts:382`). P1285 does not change. If we add
+  attached pages, the same exception follows: a page is for the bot.
+- **P1668.** No change of behaviour. `workspaceTeam` and `reactorFor` are
+  now `server/index.ts:866-867`. The session answer is `:12571`, and
+  `reactor` is `:12585`. `server/workspace-people.ts` has no commit in
+  the range.
+- **P1736.** No change. `server/bot-cwd.ts` has no commit in the range.
+  The text test is still at `bot-cwd.ts:51`.
+- **Other cites.** The room refusal of `report_back` is now
+  `server/index.ts:13860`, and the team map route starts at `:14313`.

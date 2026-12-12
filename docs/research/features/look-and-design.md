@@ -18,6 +18,10 @@ section "Changes up to `26a102f16` (v0.1.195)" covers only the range
 `54a74441f..eb9059671` is still not read for this feature. It belongs to
 the catch-up batch.
 
+**Updated on 2026-12-12 to commit `3597bf62b6` (v0.1.201), batch 26.** The
+section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" covers the
+range `551b3a887f..3597bf62b6` and gives its line numbers at `3597bf62b6`.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -560,6 +564,80 @@ not trace.
 
 Problems of `changelog.md` section 5 in this range: none for the look.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section covers the range `551b3a887f..3597bf62b6` (2026-12-10). The
+releases v0.1.200 (`a475ee0999`) and v0.1.201 are in the range. Each line
+number in this section is at `3597bf62b6`.
+
+**No commit of the range changes the backend of this feature.** These
+files did not change: `server/themes/`, `shared/theme.ts`,
+`shared/theme-tokens.ts`, `server/app-settings/`,
+`server/routes/app-settings.ts`, `server/routes/undo.ts`,
+`server/workspace-banner.ts`, `server/routes/workspace-banner.ts`,
+`server/drivers/agents-app-settings-tool.ts`, `server/routes/tasks.ts` and
+`packages/phone-protocol/src/app-settings.ts`. In `shared/app-frame/` only
+`app-host.html` changed (`76bee28698`, live pages). That is a fact of the
+pages feature, not of the look. The window (`src/`, `electron/`) was not
+read, by the rule of `MEMORY.md` (2026-12-02).
+
+What was checked:
+
+1. A log of each backend path that this file and its plan cite:
+   `git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <paths>`.
+   It shows 33 commits. The cited files that changed:
+   - `server/index.ts`: only line moves for the cites of this file (table
+     below).
+   - `server/request-auth.ts` (`372ee8c9fb`, `4af3a242ed`, `15d2d6af85`):
+     the paired phone, the per-bot computer of a member, and the sign-in
+     of a browser extension. The banner GET moved to `:562-563`. Its rule
+     did not change.
+   - `server/routes/bot-patch.ts` (`372ee8c9fb`): the paired phone. The
+     `pinnedMessageId` rule did not change (`:273-277`, the 400 text at
+     `:277`).
+   - `server/direct-apply.ts` (`abb4627265`): a new skill import case. The
+     text `UNDO_STALE` moved to `:17` and did not change.
+   - `shared/settings-places.ts` (`959987995d`): the path of one settings
+     place (a tool server) moved to Import & export. No look place
+     changed.
+2. A search of the diff of each backend commit of the range for the words
+   theme, look, skin, appearance and picture. No commit changes a theme, a
+   skin, the look history, the window preferences or the banner.
+3. **A UI rule in `DESIGN.md` changed** (`f659ce9b13`, a UI commit, in
+   v0.1.200 and v0.1.201). The Simple bot panel is 370 px wide. Below
+   970 px (was 920 px), where the chat would get less than 320 px beside
+   the panel, the panel floats over the edge of the chat
+   (`DESIGN.md:232-235`). The other breakpoints did not change: the
+   sidebar stays beside a side panel from 1040 px with a 320 px panel, and
+   from 1280 px with a wider one (`:229-231`). The window code of this
+   change was not read. Section 3.1, item 9, and the table of section 7
+   have a note.
+4. Two more UI commits, one line each, not read: `4922931431` removes the
+   dependency `vega-themes` (no effect on the look of the window), and
+   `3ea8a06f15` (v0.1.201) makes the "+N" chip of a group stack tighter.
+
+**Lines that moved** (found by content):
+
+| Cited in this file at `551b3a887f` | At `3597bf62b6` |
+|---|---|
+| `server/index.ts:12188` (`createThemeRoutes`, `themeChanged`) | `:12169` |
+| `server/index.ts:11997` (`createTodayRoutes`) | `:11978` |
+| `server/index.ts:9249` (`undoAppliedChange`) | `:9244` |
+| `server/index.ts:9290` (`code: "changed-since"`) | `:9285` |
+| `server/index.ts:12137-12139` (the Undo route) | `:12118-12120` |
+| `server/index.ts:11915` (the kept set of "Clear", with the banner name) | `:11895` |
+| `server/request-auth.ts:546-547` (the banner GET) | `:562-563` |
+| `server/routes/bot-patch.ts:272-276` (`pinnedMessageId`) | `:273-277` |
+| `server/direct-apply.ts:16` (`UNDO_STALE`) | `:17` |
+| `server/routes/tasks.ts:422-425` (the pin rule of a task) | no move |
+
+### Notes from other groups and worktrees
+
+- No note of batch 25 or batch 26 names this file. The notes of batch 25
+  for this file are already in the section "Changes up to `551b3a887f`".
+
+Problems of `changelog.md` section 5 in this range: none for the look.
+
 ## 2. Files read completely
 
 The paths are in the reference project. The count is the number of lines.
@@ -741,7 +819,9 @@ search). Each range is in the report of its reader.
      side panels fit from 1536 px. Narrower, the sidebar folds to its avatars
      (`DESIGN.md:213-215`).
    - Below 920 px, the Simple bot panel floats over the edge of the chat. It
-     never moves the sidebar (`DESIGN.md:216-219`).
+     never moves the sidebar (`DESIGN.md:216-219`). (Changed in v0.1.200:
+     the panel is 370 px, and it floats below 970 px, `DESIGN.md:232-235`
+     at `3597bf62b6`. See "Changes up to `3597bf62b6`", item 3.)
    - Below 768 px (the phone layout), the sidebar is a full-screen bot list, a
      side panel covers the window and Settings is a bottom sheet
      (`src/styles.css:1786-1799`, `:3634-3639`).
@@ -1605,7 +1685,7 @@ D13). Its layout follows decision D16. All data in it is mock data today.
 | Content security policy | Theme CSS as an adopted stylesheet, colours as inline custom properties on `<html>` (`theme-css.ts:74-81`, `runtime.ts:81-86`) | `default-src 'self'; style-src 'self'` (`crates/bot-desktop/tauri.conf.json:28`). D13 says a `<style>` added at run time is blocked | `tauri.conf.json` |
 | Simple and Advanced mode | One value per browser in `localStorage`, about 199 files read it | No mode | a decision first |
 | Command palette | Cmd/Ctrl+K: bots, group chats, one command, messages | None | `features/palette/` |
-| Side panels | 320 px (Simple) or `min(420px, 42vw)`, beside or floating, breakpoints at 768, 920, 1040, 1280 and 1536 px | None. Settings is a dialog | `features/` |
+| Side panels | 320 px (Simple) or `min(420px, 42vw)`, beside or floating, breakpoints at 768, 920, 1040, 1280 and 1536 px. (Changed in v0.1.200: the Simple bot panel is 370 px and floats below 970 px, not 920 px. See "Changes up to `3597bf62b6`", item 3.) | None. Settings is a dialog | `features/` |
 | Floating chat header | No band in Simple mode, the transcript fades in over 60 px | `features/chat/ChatHeader.tsx` with the bot pill and the model selector (D16) | `features/chat/` |
 | Right-to-left text | Per line and per block, code left-to-right, the chrome always left-to-right | Not handled | `features/chat/` |
 | Reduced motion | The OS query stops all motion, plus a partial app attribute | Not handled in our code. Astryx has a motion tempo token (`themes/built/brand.css:173`) | `ui/src/global.css` |

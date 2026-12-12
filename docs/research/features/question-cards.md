@@ -35,6 +35,13 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
   the result: no commit of the range belongs to this feature, the
   "waiting-on-you" mark of a card now clears only when a card set it, and
   the cited lines that moved.
+- **Updated on 2026-12-12 to commit `3597bf62b6`** (the tag v0.1.201,
+  2026-12-10; the range has the tag v0.1.200), batch 26, backend only.
+  The section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has
+  the result: a batch of skill installs is a review card, not a question;
+  Claude's `ask_user` takes up to four questions; a line with a browser
+  page is not a parked answer; "Done" in the Inbox ends a routine
+  question; and the cited lines that moved.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -449,11 +456,13 @@ table.
    defaults named in a few words. Ask only when a missing decision of
    theirs would materially change the result, plainly, with the reason,
    and do the parts that do not depend on it now"
-   (`server/reply-habits.ts:7`). Before, it said: "If something you cannot
+   (`server/reply-habits.ts:7`; `:8` at `3597bf62b6`, see the section "Changes up to `3597bf62b6`").
+   Before, it said: "If something you cannot
    default is missing, ask for exactly one thing … Never ask for several
    details at once" (`reply-habits.ts:7` at `eb9059671`). The prompt of a
    widget still says "ask only what you cannot find or sensibly default,
-   one thing at a time" (`server/system-prompt.ts:324`). Sections: 3.1, 8.
+   one thing at a time" (`server/system-prompt.ts:324`; `:341` at
+   `3597bf62b6`). Sections: 3.1, 8.
    Problem: none (a judgment call).
 6. **The ACP `interaction_` question moved.** Its 15-minute timer is now
    `server/drivers/acp/core.ts:661`, and the `interaction_` test is `:579`.
@@ -802,6 +811,241 @@ Problems of `changelog.md` sections 5 and 6 in this range: "A turn or a
 wait that does not end" (item 1, a stale mark of a card is cleared at
 start). No reversal.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26), backend
+only. The range has the tag v0.1.200 (`a475ee0999`) and ends at the tag
+v0.1.201 (`3597bf62b6`, 2026-12-10). Each line number in this section is
+at `3597bf62b6`. `git tag --contains <commit> | sort -V | head -1` gave
+the first release of each commit.
+
+This file owns one part of one commit: the card part of `33b48293fd`
+(the skills worktree has the install model). The rest of the work was a
+check of each cited line and of the notes of other groups. This command
+lists the commits that change a file that this file or its plan cites:
+
+```
+git log --no-merges --full-history 551b3a887f..3597bf62b6 -- <the cited paths>
+```
+
+It gives 45 commits. Most of them change a part of a cited file that is
+not about questions (for example `server/index.ts`,
+`packages/phone-protocol/src/wire.ts`, `server/routines.ts` or a UI
+file), and move its lines. Items 1 to 5 change a question card or a rule
+next to it. Item 6 is the table of the moved lines.
+
+1. **A batch of skill installs is a new review card, not a question**
+   (`33b48293fd`, first in v0.1.200). A bot can now ask for several skill
+   installs with one card. The card is an approval card with
+   `tool: "stage_skill"` and a `skillBatch` field
+   (`server/host/skill-batch-host.ts:120`;
+   `packages/phone-protocol/src/skill-request.ts`, `SkillBatchCardData`;
+   `packages/phone-protocol/src/wire.ts`, `OptionCardData.skillBatch`).
+   The question card does not change. These are the points where the code
+   separates the two:
+   - `isPersistentQuestionCard` also excludes a card with `skillBatch`
+     (`packages/phone-protocol/src/ask-question.ts:48-64`, the test
+     `:61`). The batch card has a `tool`, so the predicate already said
+     "no". The new check is a second guard. `shouldSettleRequestCard` is
+     now `:67-69`, with no change.
+   - `cardKind` gives `"review"` for a card with `skillBatch`
+     (`packages/phone-protocol/src/live-approval.ts:21-26`, `:22`).
+   - `closeOpenApprovals` has a new argument `keepSkillBatches`, default
+     `false` (`server/index.ts:4857`). A single skill card is never closed
+     here, as before. An open batch card is closed as `unavailable` and
+     `dismissed`, unless `keepSkillBatches` is `true` (`:4863`, `:4868`).
+     Then `releaseStoppedBatch` releases its pending staged installs
+     (`:4868`; `server/host/skill-batch-host.ts:184-206`). A question card
+     still loses only its map entry (`:4864-4867`). Only
+     `stopCompanyInstances` passes `true`
+     (`server/index.ts:11686`, `:11709`). `interruptDirectThread` only
+     passes the argument on (`:2234`, `:2249`). The other callers are
+     Stop, an interrupt, a routine cancel, a group goal stop, an approval
+     downgrade and a provider reload (`:2258`, `:4258`, `:8571`, `:8590`,
+     `:8602`, `:8697`, `:11784`, `:11802`). None of them is a plain turn
+     end.
+   - Stop of handed-on work closes the batch card through `closedByStop`
+     and releases its stages (`server/index.ts:2026`;
+     `server/host/resumable-cards.ts:16-19`). The test is
+     `server/host/skill-batch-host.test.ts:212-228`.
+   - `resumableCards` keeps a skill card that the person answered with
+     allow or deny as a wait, until the turn hears the answer
+     (`resumed`). This is for a batch card, and for a single skill card
+     that creates or updates one skill of one bot
+     (`server/host/resumable-cards.ts:7-10`, `:29-30`). A question card
+     is not in this list.
+   - A parked node whose card is a skill card or a batch card continues
+     through `skillBatchHost.resumeRequest` (`server/index.ts:1921`;
+     `server/host/skill-batch-host.ts:51-78`). `answerCardNode` has a new
+     argument `alreadyAnswered`. With it, a node that already took its
+     answer counts as delivered, so a retry does not send the answer two
+     times (`server/index.ts:1997-2002`).
+   - The respond route passes the new fields `skillDecisions` and
+     `reviewedSha256ByStage` of the body to the skill path
+     (`server/routes/bot-messages.ts`, both copies of the route). A batch
+     refuses `behavior: "answer"` with 400 "a skill batch needs allow or
+     deny decisions" (`server/host/skill-batch-host.ts:144`).
+   - **A wait that does not end, made smaller.** Before, the tick deleted
+     a parked node from `parkedNodesToReconcile` before it reconciled it.
+     A throw then lost the node until the next start (inferred from the
+     old code). Now the tick deletes the node only after a success, and a
+     throw keeps it for the next tick (`server/index.ts:9355-9361`). At
+     start, `reconcileParkedRoots` catches a throw for each node, keeps
+     that node for the tick, and goes on with the others and with
+     `startArchivedWaits` (`:9365-9369`). This does not change the rule
+     of section 3.9 item 5: no question card is handled there.
+   - The redaction of a stored row now also scrubs each item of a batch
+     (`server/message-redaction.ts:103`;
+     `server/skill-request-card.ts:168-173`). It keeps the `decision` of
+     each item, because `scrubbedSkillRequest` copies all the fields first
+     (`:147-166`).
+   - Problems of `changelog.md` section 5: "The same work done or
+     delivered two times, or lost" (the `alreadyAnswered` guard) and "A
+     turn or a wait that does not end" (the retry of the tick).
+     [`skills.md`](skills.md) has the install model.
+2. **Claude's `ask_user` takes up to four questions on one card**
+   (`55e166825a`, first in v0.1.200; the engines worktree owns it; applied
+   from its note). Before, `ask_user` took one `question`. Section 4.1 and
+   item 1 of the section "Changes up to `26a102f16`" have the old schema.
+   - The schema has a new field `questions`: at most
+     `MAX_ASK_USER_QUESTIONS` (4) rows, each with `question`, `header`,
+     `options` (a string or `{label, description}`) and `multiSelect`
+     (`server/drivers/claude-asks.ts:139`, `:155-156`). `question` is now
+     optional (`:151`).
+   - The driver takes the first four rows and parses them with
+     `parseAskQuestions` (`:141-143`). A call with no question text gets
+     the error text "ask_user needs question, or questions with question
+     text in each." (`:163`).
+   - With more than one question, the answer to the bot has one line for
+     each question: `<question>: <answer>`, or `(no answer)` when the
+     person's text has no answer for it (`:166-171`). The answers are
+     keyed by the question text
+     (`packages/phone-protocol/src/ask-question.ts:280`). Two equal texts
+     cannot be told apart (section 3.10).
+   - A bot turn where `ask_user` is allowed now leaves out Claude Code's
+     own `AskUserQuestion`. The commit message gives the reason: that
+     tool is 4.6 KB on each model call. The tool stays when a deny rule
+     could cover `ask_user`: in the engine's own `disallowedTools`, or in
+     any settings file that the turn could read
+     (`server/drivers/claude-unusable-tools.ts:15-17`, `:86-91`; the call
+     `server/drivers/claude.ts:715`; `allowsQuestions` `:1791-1793`).
+   - **A scope that excludes `ask_user` still leaves `AskUserQuestion`.**
+     When the tool scope of the bot excludes `ask_user`, `askUser` is
+     false, so `AskUserQuestion` stays in the turn
+     (`claude-unusable-tools.ts:86-90`). `claudeCanUseTool` sends each
+     `AskUserQuestion` call to a question card with no check of the scope
+     (`server/drivers/claude-asks.ts:119`). This was already true at
+     v0.1.195, from the code. The engines worktree reported it
+     (`batch-26/engines/tools.md:42`). It is read from the code, not run.
+3. **A line that carries a browser page is never the answer to a parked
+   question** (`72ec5f7865`, first in v0.1.201; not owned here). The
+   person can now send a typed message with a page from the browser. The
+   check of a parked answer now also needs `!opts?.app?.attachedPage`
+   (`server/index.ts:7542`, was `:7552`). The route also skips the typed
+   card answer and the Inbox reply for such a line
+   (`server/routes/bot-messages.ts:328`, `:332`, `:334`).
+   - **The gap of P1737 is wider (inferred).** A line that waits in the
+     queue keeps `fromApp` and `pointedRefs`, but not `attachedPage`
+     (`server/index.ts:7135`). Its queued prompt starts with the page
+     block (`lead`, `:7081`). The drain calls `startTurn` with that
+     prompt and with no `app` (`:7005-7008`;
+     `server/steer-queue.ts:261`, `:266`). The check at `:7542` reads only
+     `opts.app`. So a queued line with a page, or with pointed chips, can
+     still become the answer of a parked question. No test covers the
+     queued case. P1737 has the fact.
+   - `server/steer-queue.ts:248` is now `:253`. It writes `pointed` only
+     when the list is not empty (`e6447a8aed`, first in v0.1.200).
+4. **A routine question leaves Needs you in one more way**
+   (`c8201856b2`, first in v0.1.200; the automations worktree owns it).
+   Section 3.3 item 6 and item 3 of the section "Changes up to
+   `741b0e8684`" list the ways.
+   - "Done" on the Inbox line of a routine question removes `needsYou`
+     from the report row. Before, the Inbox refused "Done" on it. It
+     applies only to a text row with `needsYou` that is not a copy
+     (`server/host/place-inbox.ts:313-318`). The test is
+     `server/host/place-inbox.test.ts:277-289`.
+   - The report row keeps the question that it asked in
+     `automation.question` (`server/automation-reports.ts:310`;
+     `packages/phone-protocol/src/routine-run.ts:45`). The wait of
+     `person-waits` uses it as its label. An older row with no
+     `question` uses its last paragraph
+     (`server/host/person-waits.ts:38`, `:51`).
+   - A run whose last line is `{"quiet": true}` is now a quiet run, the
+     same as "NOTHING NEW" (`server/automation-reports.ts:24`, `:33`;
+     `df758d5ba6`, first in v0.1.200). A quiet run ends the older
+     questions of its routine (`settleAsks`, `:251-263`).
+   - Problem of section 5: "A turn or a wait that does not end". This is
+     the fourth fix of the routine question.
+5. **The reply habit moved one line down.** `691ffdfe95` and
+   `2cdae81346` (first in v0.1.201) add the habit "Keep it short and easy
+   to scan" at `server/reply-habits.ts:6`. The ask habit ("Look before
+   you ask … Ask only when a missing decision of theirs would materially
+   change the result") is now `:8`, with no change of its words. The
+   widget prompt still says "ask only what you cannot find or sensibly
+   default, one thing at a time" (`server/system-prompt.ts:341`). The
+   fact of P1406 still holds. Applied from the engines note
+   (`batch-26/engines/context.md:67-68`).
+6. **Lines that moved.** Each new line was checked by its text, with a
+   map of the `git diff -U0` hunks. Only the cites that the section
+   "Changes up to `551b3a887f`" pins at `551b3a887f` are in the table.
+
+   | File | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|---|
+   | `server/index.ts` | `:4899` (the `person-waits` wiring), `:5544` and `:11997` (the Today callers), `:9372` (the archived-waits wiring) | `:4890`, `:5535`, `:11978`, `:9368` |
+   | `server/index.ts` | `:7552` (the check of a parked answer), `:7710` (`continuingAfterFold`), `:7061` (the direct send), `:7015-7018` (the drain) | `:7542` (changed, item 3), `:7699`, `:7051` (it now also passes `apps`), `:7005-7008` |
+   | `server/routines.ts` | `:831-835` (the unfinished runs of a webhook), `:1273-1275` (the run stays in its wait) | `:797-801`, `:1270-1272` |
+   | `server/host/person-waits.ts` | each cited line from `:40` on (for example `:58`, `:85-91`, `:101`, `:142`, `:154`, `:168-183`, `:193`) | 3 lines down (`:61`, `:88-94`, `:104`, `:145`, `:157`, `:171-186`, `:196`); `:25-26` did not move |
+   | `server/automation-reports.ts` | `settleAsks` `:247-259`, calls `:295`, `:435`; `ranBefore` `:130-131`; `:143`, `:299`, `:313-314`, `:331-334` | 4 lines down: `:251-263`, `:299`, `:439`, `:134-135`, `:147`, `:303`, `:317-318`, `:335-338`; `:306` (the write of `needsYou`) is `:310`, changed (item 4) |
+   | `server/routes/bot-messages.ts` | the late answer `:878` (400), `:882` (200 `late: true`); the second copy `:752`, `:755` | `:895`, `:899`; `:767`, `:770` |
+   | `server/drivers/grok-build/driver.ts` | `:73` ("The SDK raises no approval requests"), `:194` (the security comment) | `:75`, `:206` (`4110a54ce2`) |
+   | `server/system-prompt.ts` | `:324` (the widget ask rule) | `:341` |
+   | `server/reply-habits.ts` | `:7` (the ask habit) | `:8` |
+
+**No change in the range.** These cited files have no diff in
+`551b3a887f..3597bf62b6`: `server/runtime-coordinator.ts` changed
+(`fc917b752e`), but no cited line moved or changed (`:44-46`, `:82-95`,
+`:180`, `:444-452`, `:658-662`, `:694-700`, `:830-832`). These files have
+no diff at all: `server/routes/internal-threads.ts`,
+`server/drivers/openai-chat.ts`, `server/drivers/chat-parallel-tools.ts`,
+`server/drivers/claude-sdk.ts`, `server/drivers/chat-tool-approval.ts`,
+`server/routine-waits.ts`, `server/host/connect-card-settle.ts`,
+`server/today.ts`, `server/chat-notices.ts`, `server/webhooks.ts`,
+`server/host/ask-cards.ts`, `server/host/question-routing.ts`,
+`server/runtime/runtime.ts`, `server/runtime/envelope.ts`,
+`server/person-replies.ts`, `server/card-dismissal.ts`,
+`server/request-card.ts`, `server/host/archived-waits.ts`,
+`server/contracts.ts`, `server/drivers/acp/grok.ts`,
+`server/drivers/acp/capabilities.ts`, `server/drivers/pi-mcp-extension.ts`,
+`server/drivers/claude-elicitation.ts`,
+`server/drivers/mcp-elicitation-form.ts`,
+`server/drivers/openai-chat-protocol.ts` and `shared/person-wait.ts`. In
+`server/drivers/acp/core.ts` the `interaction_` test (`:580`) and the
+15-minute timer (`:662`) did not move. In `server/drivers/claude.ts`, Full
+access is still `bypassPermissions` (`:678`), the comment "Full access
+skips approvals, not questions" is still `:814-815`, and `canUseTool` is
+still `:1014`.
+
+### Notes from other groups and worktrees (batch 26)
+
+- `batch-26/engines/context.md:67-68` (the reply habit `:7` → `:8`, the
+  widget prompt `:324` → `:341`): applied in item 5, in the table of item
+  6 and as notes at the older cites.
+- `batch-26/engines/tools.md:60` and `approvals.md:56` (`ask_user` takes
+  up to 4 questions, "(no answer)"): applied in item 2. The note also says
+  "card max 6" (`MAX_QUESTIONS`,
+  `packages/phone-protocol/src/ask-question.ts:13`): already in section
+  4.1.
+- `batch-26/engines/tools.md:42` (`AskUserQuestion` with a scope that
+  excludes `ask_user`): applied in item 2, as read from the code.
+- `batch-25/engines/approvals.md:91` and the batch 24 notes: closed in
+  batch 25.
+
+Problems of `changelog.md` sections 5 and 6 in this range: "A turn or a
+wait that does not end" (item 1, the tick keeps a node that failed; item
+4, a fourth way to end a routine question) and "The same work done or
+delivered two times, or lost" (item 1, `alreadyAnswered`; item 3, the
+queued gap of P1737). No reversal.
+
 ## 2. Files read completely
 
 Paths are relative to the reference clone. The number is the line count.
@@ -1019,7 +1263,11 @@ Details that matter for the port:
   id gets a new random id and both asks stay. `answer` still accepts only
   `answer` for a question. With no ask set, `ask_user` tells the bot to ask
   in its reply (`claude-asks.ts:52`, `:77`, `:149-150` at `26a102f16`)
-  (changed in v0.1.195).
+  (changed in v0.1.195). (Changed in v0.1.200.) `ask_user` takes up to
+  four questions on one card, and a turn where `ask_user` is allowed
+  leaves out `AskUserQuestion`. A scope that excludes `ask_user` still
+  leaves `AskUserQuestion`, and its card has no scope check. See item 2
+  of the section "Changes up to `3597bf62b6`".
 - **Claude at Full.** The driver does not pass `--permission-prompt-tool`,
   but the `ogb` server stays, so `ask_user` still works (`claude.ts:1091`,
   `:1094-1098`). Since v0.1.195 `canUseTool` is installed in every mode,
@@ -1087,7 +1335,9 @@ Details that matter for the port:
    the section "Changes up to `eb9059671`" (changed in v0.1.193).
    (Changed after v0.1.198.) A later quiet run of the same routine, or
    the connection of the apps that the question names, also ends it. See
-   item 3 of the section "Changes up to `741b0e8684`".
+   item 3 of the section "Changes up to `741b0e8684`". (Changed in
+   v0.1.200.) "Done" on its Inbox line also ends it. See item 4 of
+   the section "Changes up to `3597bf62b6`".
 
 ### 3.4 The person answers in the window
 
@@ -1153,7 +1403,9 @@ Details that matter for the port:
   (`steer-e2e.test.ts:717-721`). (Changed after v0.1.198.) A line that
   carries pointed chips (page picks or file comments) is never taken as
   the answer of a parked question, but only on the direct send. See item
-  1 of the section "Changes up to `741b0e8684`".
+  1 of the section "Changes up to `741b0e8684`". (Changed in v0.1.201.)
+  A line that carries a browser page is not an answer either, also only
+  on the direct send. See item 3 of the section "Changes up to `3597bf62b6`".
 - **A reaction.** 👍 or 👎 on a live card maps to the matching option, or
   "Yes"/"No". Not in rooms (`reactions.ts:34-48`, `:97-102`).
 - **A parked answer.** For a `needs-input-` card, `answerParked` finds the
@@ -1246,7 +1498,10 @@ Notes:
   close an open question from the chat card.
 - The end of a turn does not close the card. `closeOpenApprovals` only
   deletes the map entry of a persistent question (`index.ts:4874-4876`).
-  The card stays answerable (`index.test.ts:1494-1510`).
+  The card stays answerable (`index.test.ts:1494-1510`). (Changed in
+  v0.1.200.) This is still true at `3597bf62b6` (`server/index.ts:4864-4867`).
+  `closeOpenApprovals` now also closes an open card of a batch of skill
+  installs and releases its stages. See item 1 of the section "Changes up to `3597bf62b6`".
 - A line typed past an open question removes it from the list of waits.
   It does not change the row (`person-wait.ts:67-81`).
 
@@ -1307,7 +1562,9 @@ Notes:
    to fail (`runtime.ts:125-148`).
 5. `reconcileParkedRoots` runs on the first tick. It releases a waiting node
    whose cards are no longer live. It handles no question card
-   (`index.ts:9403-9404`, `:9419-9421`, `:1912-1954`).
+   (`index.ts:9403-9404`, `:9419-9421`, `:1912-1954`). (Changed in
+   v0.1.200.) A throw for one node no longer stops the others, and the
+   tick tries that node again. See item 1 of the section "Changes up to `3597bf62b6`".
 6. So no sweep closes a question card at start. After a restart:
    - In a root, the card stays open and takes a late answer
      (`index.test.ts:1383-1607`).
@@ -1375,6 +1632,10 @@ and 2-4 options, and these leave room for an engine that allows more.
   Since v0.1.195 the same three fields are a zod schema of the SDK tool,
   and `choices` also takes `{label, description}` rows
   (`claude-asks.ts:143-146` at `26a102f16`) (changed in v0.1.195).
+  (Changed in v0.1.200.) `question` is optional, and a new field
+  `questions` takes up to four questions
+  (`server/drivers/claude-asks.ts:139`, `:151-156` at `3597bf62b6`). See
+  item 2 of the section "Changes up to `3597bf62b6`".
 - Chat API `ask_user` (`ASK_USER_TOOL_DEFINITION`, `ask-question.ts:183-226`):
   `questions` 1 to 6, each with `question`, `header`, `multiSelect`,
   `options` (at most 12, `{label, description}`). No `custom`.
@@ -1429,10 +1690,10 @@ The reference uses four functions to tell a question from other cards:
 
 | Function | Rule | Line |
 |---|---|---|
-| `isPersistentQuestionCard` | `requestType === "question"`, or `questionRequest`, or no `requestType`, no `tool` and no routine, skill, profile, model or team-setup request | `ask-question.ts:45-60` |
+| `isPersistentQuestionCard` | `requestType === "question"`, or `questionRequest`, or no `requestType`, no `tool` and no routine, skill, profile, model or team-setup request. Since v0.1.200 also no `skillBatch` (`ask-question.ts:61` at `3597bf62b6`, item 1 of the section "Changes up to `3597bf62b6`") | `ask-question.ts:45-60` |
 | `shouldSettleRequestCard` | `!persistent \|\| source === "user"` | `ask-question.ts:63-65` |
 | `isQuestionCard` (client) | `requestId && !tool && (requestType === "question" \|\| questionRequest)` | `src/lib/question-card.ts:4-5` |
-| `liveCardKind` | null when answered, dismissed or expired. "review" for a proposal. `tool` means approval, else question | `live-approval.ts:14-20` |
+| `liveCardKind` | null when answered, dismissed or expired. "review" for a proposal. `tool` means approval, else question. Since v0.1.200 a `skillBatch` card is "review" (`live-approval.ts:22` at `3597bf62b6`) | `live-approval.ts:14-20` |
 
 They do not agree on an empty card `{}`: the first says "question", the
 third says no (`shared/ask-question.test.ts:457-465`). The verifier found no
@@ -1700,7 +1961,9 @@ Where the reference breaks our rules in `AGENTS.md`:
       reply habit says "Ask only when a missing decision of theirs would
       materially change the result" (`server/reply-habits.ts:7`), but the
       widget prompt still says "one thing at a time"
-      (`server/system-prompt.ts:324`). A judgment call.
+      (`server/system-prompt.ts:324`). A judgment call. At `3597bf62b6`
+      the lines are `reply-habits.ts:8` and `system-prompt.ts:341`, with
+      the same words.
     - P1407: the ask id comes from our side, never from the engine. Problem
       in the reference: the ask id is Claude's own `toolUseID` when it is
       valid and free (`server/drivers/claude-asks.ts:52`). A judgment call.
@@ -1714,11 +1977,27 @@ Where the reference breaks our rules in `AGENTS.md`:
 | A turn or a wait that does not end (v0.1.153, "closes after three, instead of waiting forever") | Fixed for handed-on work only (commit `7dd032b8d`, `runtime.ts:859-878`). A root question has no limit. The close can come later than 72 hours after a late reminder. Points 4 and 8. At `26a102f16`: a parked question also ends when its thread is archived or closed (`server/host/archived-waits.ts:5`, `:15-41`, `6315200f50`) (changed in v0.1.194) |
 | The approval model (section 6, v0.1.126, "Question and approval cards no longer expire") | Commit `b82764109` removed the question timers in five drivers and missed `acp/core.ts:673-676`. Point 4. At `26a102f16` the ACP timer is still there (`acp/core.ts:661`). The Claude asks are in process, a question still has no timer, and a permission ask has 15 min (`claude-asks.ts:46`, `:62`). Claude's questions reach the person at Full too (`claude.ts:814-815`) (changed in v0.1.195) |
 | The same work done or delivered two times, or lost | Guards: each driver deletes the ask before it replies, the server settles only an unanswered card (`index.ts:6593`), a fixed `sendId` for a late answer (`person-replies.ts:123`), a store patch before memory (`store.ts:1236-1250`). Gaps: Pi and Codex async report a wrong outcome (point 3). Muse deletes the ask before the command (`muse-code.ts:691`). If the command fails after the engine got it, the late path can send the answer two times (plausible, not traced). A late answer to an expired card goes through (point 7) |
-| The same work done or delivered two times, or lost (after v0.1.198) | A line with pointed chips is no longer taken as a parked answer on the direct send (`server/index.ts:7553`). A queued line with chips can still be taken, inferred (`server/index.ts:7016-7019`, `server/steer-queue.ts:248`). P1737 |
+| The same work done or delivered two times, or lost (after v0.1.198) | A line with pointed chips is no longer taken as a parked answer on the direct send (`server/index.ts:7553`). A queued line with chips can still be taken, inferred (`server/index.ts:7016-7019`, `server/steer-queue.ts:248`). P1737. (Changed in v0.1.201.) A line with a browser page is not taken on the direct send either (`server/index.ts:7542` at `3597bf62b6`). The queue does not keep the page flag, so the queued gap now covers pages too (item 3 of the section "Changes up to `3597bf62b6`") |
 | A turn or a wait that does not end (after v0.1.198) | A routine question now also ends at a later quiet run or an app connect (`server/automation-reports.ts:247-259`, `server/host/connect-card-settle.ts:52-82`). A routine run keeps several open asks, and their wait does not count as work (`server/routine-waits.ts:17-21`, `:57-77`) |
 | State lost at a restart or a crash | The card and the assignment are stored. The request map, the driver maps and the waiting chips are in memory (section 3.9). A live ask cannot be answered after a restart. Its answer becomes a new message. A "Waiting on your answer" chip can stay unsettled (plausible, not tested). Point 5 |
 
 ## 9. Not verified
+
+Not verified in batch 26 (at `3597bf62b6`):
+
+- The window side of a batch of skill installs (`ApprovalCard.tsx`,
+  `PendingApproval.tsx`, `SkillBatchPreview.tsx`, `src/lib/card-answer.ts`).
+  The UI is not read in this batch.
+- That a queued line with a browser page or with pointed chips becomes
+  the answer of a parked question when it drains (item 3 of the section
+  "Changes up to `3597bf62b6`"). It is read from `server/index.ts:7005-7008`,
+  `:7081`, `:7135`, `:7542`. Nothing was run.
+- How the Claude SDK reports to the model a call of `ask_user` with five
+  questions, which the zod schema refuses (`server/drivers/claude-asks.ts:155`).
+- That Claude Code runs `AskUserQuestion` through `canUseTool` when the
+  tool scope of the bot excludes `ask_user` (item 2). Read from the code
+  only.
+- The tests of `c8201856b2` other than `server/host/place-inbox.test.ts:277-289`.
 
 Not verified in batch 25 (at `551b3a887f`):
 
@@ -1793,10 +2072,10 @@ Not verified in batch 24 (at `741b0e8684`):
   in Full access too)" (`server/drivers/claude-sdk.ts:221-222` at
   `68e42e6e61`). This is the intent, not a run.
 - (v0.1.195) Whether a bot asks less with the new reply habit
-  (`server/reply-habits.ts:7`). No test of the range checks a model reply.
-  The widget prompt still says "one thing at a time"
-  (`server/system-prompt.ts:324`), and nobody checked which text wins when
-  both reach one turn.
+  (`server/reply-habits.ts:7`; `:8` at `3597bf62b6`). No test of the
+  range checks a model reply. The widget prompt still says "one thing at
+  a time" (`server/system-prompt.ts:324`; `:341` at `3597bf62b6`), and
+  nobody checked which text wins when both reach one turn.
 - (v0.1.195) The SDK coding engine in `server/drivers/grok-build/`: only
   its approval comment and its support object were read. Its bridge may
   ask in another way. Not read.

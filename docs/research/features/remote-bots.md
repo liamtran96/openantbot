@@ -5,6 +5,12 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Batch 26 (2026-12-12) read the range `551b3a887f..3597bf62b6` (v0.1.200
+and v0.1.201) for this file: `0065274935` (the grant route and the
+desktop main code that sets it) and `9b24cd62c5` (tests). See the section
+"Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)". A line that it
+corrected in an older section has the mark "(corrected in batch 26)".
+
 Batch 25 (2026-12-09) read the range `741b0e8684..551b3a887f` (v0.1.199
 and after) for this file: the backend part of `34057b388f`, `d4b921748a`,
 `a33378df64` and `b84219e765`. See the section "Changes up to
@@ -753,7 +759,8 @@ a rule for each source, and adds rules for what may leave.
    the grant file: `git grep` of `commands.set` in `server/`, `shared/` and
    `electron/` finds only `electron/places-together.mjs:553`, which is the
    switch of the Clouds on a computer, not this file. So work from another server or Cloud is
-   always confined there now. The line that the bot reads still says "the
+   always confined there now (no longer true at `3597bf62b6`: the owner sets a grant with
+   `GET`/`PUT /api/bot-link/commands` (corrected in batch 26: see "Changes up to `3597bf62b6`", part 1)). The line that the bot reads still says "the
    person can let … run commands on this server in Settings"
    (`far-side.ts:57`).
 
@@ -805,7 +812,7 @@ a rule for each source, and adds rules for what may leave.
    turns the labels on, but the links stay on. With the flag on, the
    lines of that person cross as the owner's work: the `guest` test of the
    lineage is `cloudGuestDriven` (`server/index.ts:1403`), which is false
-   on each place that is not a Cloud (`server/host/outside-lineage.ts:83`,
+   on each place that is not a Cloud (`server/host/outside-lineage.ts:83`; `:87` at `3597bf62b6`, the same rule (corrected in batch 26: see "Changes up to `3597bf62b6`", part 4),
    `home: Boolean(CLOUD_HOME)` at `server/index.ts:2744`). Plan
    P1640.
 4. **What is on by default.** Only two rules are always on: the confinement
@@ -892,7 +899,7 @@ to `68e42e6e61`.
 | The answer is built again field by field. It keeps only engines that are ready there (`state: "available"`, not `authenticated: false`), no engine with a `policy`, and no model with `orgBlocked` or `needsCliUpdate`. At most 100 engines, 2,000 models and 50 variants. A custom icon must be a PNG, JPEG or WebP data URL of at most 200,000 characters. The comment says that "this page gets none of" the account, the plan, the CLI path or what to install | `339aad71f2` | v0.1.198 | `server/places/place-models.ts:1-5`, `:9-11`, `:38-42`, `:45-58`, `:60-81`, `:83-85` | none |
 | The page sets the model of a conversation through the forward of `PATCH /api/bots/:id/tasks/:tid` that exists. No other setting of the bot goes through. The e2e test checks that the answer has no token and no address of the place | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:12-13`, `:56`; tests `server/places/place-proxy.e2e.test.ts:109-123`, `server/places/place-proxy.test.ts` (five new cases) | none |
 | Only My Cloud is accepted, as at `26a102f16`. The set `ACCEPTED` is now `server/places/place-proxy.ts:30` (`:24-26` at `26a102f16`). (Corrected in batch 24: `c39e2af3fd` removes `ACCEPTED`. See "Changes up to `741b0e8684` (after v0.1.198)".) | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:30`, `:459` | none (line only) |
-| At each start, `settle` marks the threads that outside work ran in. It now writes all marks in one batched save of the bots. A failed save keeps the marks in memory, and the next save of the bots writes them. Before, a failed save threw out of the start | `5ccd26e9ad` | v0.1.196 | `server/host/outside-lineage.ts:149-153`; `server/save-batch.ts:41-52` | none (the lineage that refuses outside work, section 3.4) |
+| At each start, `settle` marks the threads that outside work ran in. It now writes all marks in one batched save of the bots. A failed save keeps the marks in memory, and the next save of the bots writes them. Before, a failed save threw out of the start. (Removed by `fc917b752e`: the conversation keeps no mark (corrected in batch 26: see "Changes up to `3597bf62b6`", part 4).) | `5ccd26e9ad` | v0.1.196 | `server/host/outside-lineage.ts:149-153`; `server/save-batch.ts:41-52` | none (the lineage that refuses outside work, section 3.4) |
 
 **Lent computers are not in this feature.** A note of batch 20 gave the
 route of a lent computer to this file (`40d92c8e76`, v0.1.194). A lent
@@ -1138,7 +1145,8 @@ together while the computer is closed.
 10. **Descriptor.** The well-known descriptor says `botLinkInvite: 1` on a
     Cloud home, and `botLinkDial: 1` on a server that no desktop app
     runs (`server/environment.ts:145`;
-    `packages/phone-protocol/src/environment.ts:52-57`).
+    `packages/phone-protocol/src/environment.ts:52-57`). Since `0065274935` it also says
+    `botLinkCommands: 1` on a server or a Cloud that no desktop app runs (`server/environment.ts:152`) (corrected in batch 26: see "Changes up to `3597bf62b6`", part 1).
 11. **Each side confines the other.** The end-to-end test runs a real
     server, a stand-in My Cloud and the desktop main code. A bot on My
     Cloud gives work to a bot on the server, and that turn runs with
@@ -1288,6 +1296,267 @@ Each line was checked by its text at `551b3a887f`.
   `electron/device-link-protocol.mjs`. Refused: it is in `electron/`,
   outside the backend.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Each line number in this section is at `3597bf62b6` (the tag v0.1.201,
+2026-12-10), unless it names another commit. Batch 26 read the range
+`551b3a887f..3597bf62b6` for this file. The tag v0.1.200 (`a475ee0999`)
+is in the range. Batch 26 read two commits for this file:
+
+- `0065274935` (PR #9008): "Places work together (S10)". The backend
+  part, and the main-process files of the desktop app that it changes
+  (`electron/place-commands.mjs`, `bot-link-main.mjs`,
+  `own-server-links.mjs`, `server-cloud-links.mjs`,
+  `places-together.mjs`, `preload.cjs`). For this commit only, these
+  main-process files count as backend. The Settings page (`src/`) was not
+  read.
+- `9b24cd62c5` (PR #9192): tests only.
+
+No file of the remote teammate changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts`, `server/routes/remote-teammates.ts`,
+`server/bot-api.ts` and `server/bot-api-host.ts` have no diff in the range.
+
+**Terms.**
+
+- **Grant:** the person lets one other place run commands here. Work from
+  that place then runs at the bot's own level, with the shell. With no
+  grant, the work runs confined (`server/bot-link/far-side.ts:141-147`).
+- **Grant file:** `bot-link-commands.json` in the data folder of a server
+  or a Cloud (section 4.6). The place that keeps the grant is the place
+  that the grant lets in.
+
+### 1. `0065274935`: the owner sets a grant on a server or a Cloud
+
+Before this commit, no route set a grant on a server or a Cloud (item 2
+of "What the person can turn on now" in "Changes up to `68e42e6e61`").
+Now one route reads and sets it.
+
+| Change | File and line |
+|---|---|
+| A new path `COMMANDS_PATH = "/api/bot-link/commands"` | `server/bot-link/protocol.ts:23-24` |
+| `GET` gives `{places: [{key, kind, id, name, on}]}`: each place linked here now as a `server` or a `cloud`. A place linked as a `computer` is never listed, because its work runs at the bot's own level with no grant. The answer has no address and no sign-in | `server/routes/bot-link.ts:212-215`, `:224` |
+| `PUT {peer, on}` sets one grant. `peer` is the 8-hex key of the place, with or without the `s` of the app's key, and the body is strict | `routes/bot-link.ts:65-66`, `:226-231` |
+| The refusals, in order: 403 when this place is not a server or a Cloud, or has no grant file (`:221`); 403 for each sign-in that is not the owner's own (`:222`, `ownersOwn` at `:185-188`); 403 `NOT_OWN` when someone else can sign in here, and that also ends each link (`:223`, `stillOwn` at `:131-135`); 405 for each method but `GET` and `PUT` (`:225`); 400 for a bad body (`:226-227`); 404 when the place is not linked here now as a server or a Cloud (`:229`); 500 when the file cannot be written (`:230`) | `routes/bot-link.ts:219-232` |
+| The route is not behind a flag on the server. It is wired for each server and Cloud that has the link (`:283`, `:286`) | `server/host/bot-link-host.ts:175` |
+| The descriptor says `botLinkCommands: 1` on a server or a Cloud that no desktop app runs, and not on a Team Cloud | `server/environment.ts:152`; `packages/phone-protocol/src/environment.ts:58-60`; test `server/remote-sessions.test.ts:241` |
+
+**The consent model.** The question of the task was: who asks, where the
+answer is kept, whether it survives a restart, and what the default is
+when the flag is off.
+
+1. **Who asks.** The desktop app, in Settings, in the row of the switch:
+   "each off until the person turns it on there, after one sentence in
+   that row says what it allows" (`docs/feature-flags.md:62`;
+   `docs/multi-device.md:24`). The sentence is in the page (`src/`, not
+   read). Main does not ask. The server does not ask: it takes the `PUT`
+   of the owner's own sign-in with no other check (`routes/bot-link.ts:226-231`).
+2. **The click.** The preload sends "turn on" only during a user
+   activation of the local page. "Turn off" needs no click
+   (`electron/preload.cjs:769`). A page of another place gets an empty
+   list (`:767`).
+3. **Which places.** Main picks the places and the keys itself. The page
+   gives only `"cloud"` or a server key. Main uses only a server that
+   this computer's link holds now and that links My Cloud, and only when
+   the Cloud there is the My Cloud that this computer's own link proved
+   (`electron/place-commands.mjs:77-85`, `:117-120`). Before each request
+   to a server, main asks its identity with no sign-in, and checks the
+   id and `botLinkCommands` (`:61-68`). It asks My Cloud only when the
+   Admin said just now that it is awake (`:70-75`;
+   `electron/bot-link-main.mjs:102-104`).
+4. **The switches.** Two for each server that links My Cloud: "Let My
+   Cloud run commands on {server}" (kept on the server) and "Let {server}
+   run commands on My Cloud" (kept on My Cloud) (`place-commands.mjs:1-4`,
+   `:121-123`). A third row, "Let your Clouds run commands on this
+   computer", is the older lending switch of the computer
+   (`electron/places-together.mjs:621-627`). There is no switch for the
+   work of this computer on a server: the app pairs with each server as
+   `kind: "computer"` (`electron/own-server-links.mjs:133`), so that work
+   already runs there at the bot's own level (`far-side.ts:146`).
+5. **Where the answer is kept.** On the place that it lets in, in
+   `bot-link-commands.json`, mode 0600, as `{at}` for each key
+   (`server/bot-link/link-grants.ts:14-16`, `:34-40`). The file keeps no
+   sign-in, no session and no person: only the time. No event or log
+   line is written when a grant is set. A failed write logs one line and
+   answers 500 (`link-grants.ts:26`; `routes/bot-link.ts:230`).
+6. **After a restart.** The grant survives, because it is a file that is
+   read at start (`link-grants.ts:23`). At start, each grant of a place
+   that is no longer linked goes (`server/host/bot-link-host.ts:155`,
+   `:199`).
+7. **When a grant ends.** When the link of that place ends: each end calls
+   `directoryChanged`, which runs `endGrants` (`server/bot-link/link.ts:523`,
+   `:558`; `bot-link-host.ts:110`, `:155`). When that place is paired
+   again, `linked(peer)` forgets the grant, so the person must turn it on
+   again (`link.ts:779`, `:797`; `bot-link-host.ts:110`).
+8. **The default.** Off for each place (`link-grants.ts:5`). The test
+   lists each place with `on: false` until the owner sets it
+   (`server/bot-link/link-dial.test.ts:349-365`). Turning "My places work
+   together" on never sets a grant (`docs/multi-device.md:24`).
+9. **With the flag off.** The app offers no switch:
+   `commands()` is null unless `placesWorkTogether` and `allPlaces` are
+   both on (`bot-link-main.mjs:274-276`), and then the page gets an empty
+   list and a set throws (`places-together.mjs:615-636`). The server
+   route does not read the flag. A grant that was set while the flag was
+   on stays while its link stays. The server's own link to My Cloud ends
+   when the switch or a flag is off (`docs/feature-flags.md:62`, "a link
+   it made while on ends"), and that end removes the grant on the server
+   (item 7). "What arriving work may do does not depend on it"
+   (`docs/feature-flags.md:62`).
+
+**What a grant changes.** The e2e test turns on the grant of My Cloud on
+the server. A hand-off from a bot of My Cloud then runs on the server with
+no `restricted` mark. When the grant is off again, the next hand-off runs
+with `restricted: true` (`server/bot-link-mesh.e2e.test.ts:205-222`).
+
+**Who may not set it.** The tests refuse: no sign-in, a script token, a
+Bot API key, a share link (a guest's or the owner's own), a move-in, a
+fixed-term session, a link session and a one-time pairing. With a guest
+link open, the owner is refused too, for `GET` and for `PUT`
+(`link-dial.test.ts:367-391`; `bot-link-mesh.e2e.test.ts:225-265`). A
+computer answers 403. An unknown key and the key of a computer get 404
+(`link-dial.test.ts:393-411`).
+
+**Status lines for Settings (main only).** `own-server-links.mjs` keeps
+why the last pairing of each server failed (`refusedAs`, `:72`,
+`:212-214`). `status(key)` gives `linked`, `held` (the SSH tunnel is
+down), `pairing`, or the reason (`:246-252`). `server-cloud-links.mjs`
+keeps what each server said last of its link to My Cloud (`seen`, `:59`;
+`status`, `:215`). It clears this when the switch or the flag is off
+(`:163`). Both are in memory only. Main tells the page when a status
+changes (`bot-link-main.mjs:211-213`). The page gets `link` and `cloud`
+words for each server, never an address (`bot-link-main.mjs:267-273`;
+`places-together.mjs:526`).
+
+**A cache of 20 s.** Main keeps the last read of all switches for
+`COMMANDS_FRESH_MS = 20_000` while the set of linked places is the same.
+One read runs at a time. A set clears the cache
+(`place-commands.mjs:41`, `:108-115`, `:129-131`). One read asks My Cloud
+and then each server, one after another. Each server costs an identity
+check (10 s limit, `:55`). A server that fails that check is not asked
+again (`:63-64`). A server that answers it and then stalls on the grant
+request costs 20 s more (`:46`).
+
+### 2. `9b24cd62c5`: the secret scans of two e2e tests
+
+The two place e2e tests scan every file under the test folder for a
+session token. A running server can remove its own file (for example the
+record of a finished process) between the list and the read. The
+`ENOENT` failed the test, and the retry of vitest ran on the state of the
+first try. The commit skipped a file that was removed. In the same range
+`181d94661c` replaced that helper with one shared scan: a look that meets
+a removed file is made again, up to 20 times, and only the last look
+skips what is gone (`server/testing/file-scan.ts:1-3`, `:55-60`). The
+tests call it at `server/places/place-new-bot.e2e.test.ts:121` and
+`server/places/place-servers.e2e.test.ts:179`. No behaviour of the
+product changes.
+
+### 3. What these changes do to the older sections
+
+1. **"On a server or a Cloud: no route sets a grant"** (item 2 of "What
+   the person can turn on now", section "Changes up to `68e42e6e61`") is
+   no longer true. Part 1 gives the route.
+2. **P1636 is the same.** The app pairs with each own server as
+   `computer` (`own-server-links.mjs:133`). So the work of this computer
+   needs no grant there, and the new Settings has no switch for it. Only
+   the work of a server or a Cloud needs a grant.
+3. **The descriptor** of item 10 of part 2 of "Changes up to
+   `551b3a887f`" now also has `botLinkCommands` (`server/environment.ts:152`).
+4. **Problems of section 5 of `changelog.md` in this commit.**
+   - A secret or an access right in the wrong place: the "ask first"
+     step is in the app only. The server takes a `PUT` of the owner's own
+     sign-in from any page of the owner (`routes/bot-link.ts:226-231`).
+     The grant file and the log keep no record of who set it
+     (`link-grants.ts:38`). Plan P1895.
+   - A turn or a wait that does not end: not seen. Each request has a
+     limit (`place-commands.mjs:46`, `:55`). A Settings read with many
+     unreachable servers waits for each one in turn, about 10 s for each,
+     and up to 30 s for a server that answers the identity check and then
+     stalls (`:46`, `:55`, `:63-64`, `:95-101`). Plan P1896.
+   - State lost at a restart: no. The grant is a file. The status lines
+     of main are in memory and are made again at the next look.
+   - Work done two times or lost: not seen. A set on a place that does
+     not keep it throws, and the page reads all switches again
+     (`place-commands.mjs:124-127`).
+   - A feature added, then removed: not seen in this commit. The helper of
+     `9b24cd62c5` was replaced in the same range by `181d94661c` (part 2).
+
+### 4. Lines that moved
+
+Each line was checked by its text at `3597bf62b6`.
+
+- `server/routes/bot-link.ts` (`0065274935` only). At `551b3a887f`
+  numbers: lines 26 to 64 move by +1, 65 to 118 by +3, 119 to 206 by +5,
+  207 to 255 by +26, and from 256 by +27. Examples: `dialOriginAllowed`
+  `:69` → `:72`; `linkSessionRefusal` `:81` → `:84`; `ownersOwn` `:182`
+  → `:187`; `used` and `minted` `:185-187` → `:190-192`; `dial` `:210` →
+  `:236`; the pair request of the dial `:233` → `:259`; the tunnel body
+  `:278` → `:305`; `used.add` `:330` → `:357`; `setLevel` `:410` → `:437`.
+- `server/bot-link/protocol.ts`: `COMMANDS_PATH` adds two lines at
+  `:23-24`. `INVITE_MS` is `:26`. Lines after it move by +2.
+- `server/bot-link/link.ts` (`181d94661c`, a test option for the retry of
+  files): lines after `:66` move by +2. `dials()` `:735` → `:737`,
+  `turnOn` `:759` → `:761`, `turnOff` `:807` → `:809`, `setLevel` `:840`
+  → `:842`.
+- `server/environment.ts` (`15d2d6af85` and `0065274935`): the bot link
+  capabilities are `:152` (cited `:145`).
+- `server/sessions.ts` (`15d2d6af85`): `fixedTerm` `:94` → `:97`; the
+  guest test `:440` → `:472`; `hasOtherPeople` `:466-468` → `:498-500`;
+  `fixedTerm = true` `:692` → `:744`; `renew` refuses it `:781` → `:837`;
+  `revoke` `:869` → `:925`.
+- `server/index.ts`, many commits. `listenWebhookIngress` import `:483` →
+  `:486`; `DESKTOP_MANAGED` `:751` → `:755`; `linkLimits` and
+  `linkLineage` `:1401` → `:1405`; `home: Boolean(CLOUD_HOME)` `:2742` →
+  `:2751`; `remoteHandoff` `:3829` → `:3840`; the host of the link
+  `:3843` → `:3854`; `remoteHandoff.host` `:3851` → `:3862`;
+  `botApiThread(bot.threadId)` `:7377` → `:7367`;
+  `departmentDirectoryPrompt` `:8125` → `:8114`; `apiFenced` `:8205` →
+  `:8194`; the coordination text `:8229` → `:8218`; `webhookRequests`
+  `:9316` → `:9311`; `listenWebhookIngress` `:9330` → `:9325`; the
+  features of `GET /api/config` `:11583` → `:11563`; the descriptor
+  `:12449` → `:12432` and `:12484` → `:12470`; `linkSessionRefusal`
+  wired `:12531` → `:12517`; `remoteHandoff.agents()` `:13037` →
+  `:12994`; `linkSourceProblem` `:13495` → `:13462`; the room refusal
+  `:13499` → `:13466`; `handoffContext` `:13637` → `:13603`; the relay
+  with `linkAppWriteRefused` `:14254` → `:14220`.
+- No change in the range: `far-side.ts`, `link-grants.ts`,
+  `owner-lineage.ts`, `dial.ts`, `link-peers.ts`, `link-state.ts`,
+  `bot-link-rooms.ts`, `server/config.ts`, `server/own-home.ts`,
+  `server/places/place-proxy.ts`, `shared/place-ids.ts`,
+  `server/cloud-send-kinds.ts`.
+- `server/host/outside-lineage.ts` (`fc917b752e`, PR #9223, a commit of
+  another group). This is a change of meaning, not only of lines. The
+  conversation keeps no `outside` mark now, and the start no longer marks
+  threads (`settle` and `batchSaves` are gone). An outside event's work is
+  confined only on a Team Cloud, while it runs, and in what it hands on.
+  On a Cloud that only its owner used, and off a Cloud, it runs at the
+  owner's level (`outside-lineage.ts:1-6`, `:78`, `:86-98`, `:102-103`).
+  `cloudGuestDriven` still returns false on a place that is not a Cloud
+  (`:87`, cited `:83`), so item 3 of the problems of "Changes up to
+  `68e42e6e61`" holds. The text `OUTSIDE_STAYS_HERE` is the same, at
+  `:15` (cited `:12`). The row of `5ccd26e9ad` ("At each start, `settle`
+  marks the threads") in "Changes up to `2bd09a761d`" is no longer true.
+  So a hand-off to a remote teammate of work that a webhook started is
+  refused only on a Team Cloud now (section 3.4). The record of the change
+  is in the webhook files of the other group.
+- `server/request-auth.ts` (`15d2d6af85`, `372ee8c9fb`, `4af3a242ed`):
+  at `551b3a887f` numbers, lines 40 to 343 move by +9, 345 to 359 by +14,
+  and 360 to 593 by +16. So `:313-330` → `:322-339`, `:324` → `:333`,
+  `:440` → `:456`, `:512` → `:528`, `:515-516` → `:531-532`, and
+  `:539-545` → `:555-561`. The meaning of these lines was not read again.
+- `server/workspace-backup-policy.ts` (`fc7eb31a5b`): lines up to `:58` do
+  not move (`:41-42`, `:43-58`). Lines after `:61` move by +1.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Security, batch 26 (`security.md`): the grant route of `0065274935`
+  behind `ownersOwn` (`server/routes/bot-link.ts:219-235`, `:286`).
+  Applied in part 1. The function ends at `:232`, not `:235`.
+- Security, batch 25, and Team, batch 24: the device-link protocol of
+  `electron/device-link-protocol.mjs`. Refused again: that file is not
+  one of the main-process files of this batch's commit.
+- The notes of batch 25 for this file (`OMB_TEST_LOOPBACK_CLOUD`,
+  `heldToOwner`, the place-proxy create route, the stored level) were
+  applied in batch 25. They are still true; their lines moved (part 4).
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -1376,6 +1645,21 @@ completely: `server/places/place-proxy.ts` (533 lines) and the diff of
 `server/user-errors.ts` at `:125-130` and `:297-300`;
 `server/bot-link/far-side.ts` at `:62`, `:66-90`; `server/index.ts` at
 `:14202`.
+
+**Read for the update to `3597bf62b6`** (batch 26, lines at `3597bf62b6`).
+Read completely: `electron/place-commands.mjs` (135 lines),
+`server/bot-link/link-grants.ts` (46), the full diffs of `0065274935` for
+`server/routes/bot-link.ts`, `protocol.ts`, `server/environment.ts`,
+`server/host/bot-link-host.ts`, `packages/phone-protocol/src/environment.ts`,
+`server/remote-sessions.test.ts`, `server/bot-link/link-dial.test.ts`,
+`server/bot-link-mesh.e2e.test.ts`, `docs/feature-flags.md` and the
+`electron/` main files (`bot-link-main.mjs`, `own-server-links.mjs`,
+`server-cloud-links.mjs`, `places-together.mjs`, `preload.cjs`, `main.mjs`
+and their `.d.mts`), and the diff of `9b24cd62c5`. Read in part:
+`server/routes/bot-link.ts` (451 lines) `:128-140`, `:185-192`,
+`:210-236`, `:283-286`; `server/bot-link/link.ts` `:515-560`, `:716`,
+`:779-799`; `server/host/bot-link-host.ts` `:110`, `:150-200`;
+`server/testing/file-scan.ts` `:1-60`; `docs/multi-device.md:24`.
 
 ## 3. How it works
 
@@ -1927,6 +2211,10 @@ Sources: `remote-teammates.ts:210-215`, `:270-306`, test `:121-186`.
   the file is removed (`:25`).
 - A grant ends when its place is no longer linked, and when the place is
   paired again (`server/host/bot-link-host.ts:110`, `:155`, `:198`).
+- Since `0065274935` (v0.1.200) the owner reads and sets it with `GET` and
+  `PUT /api/bot-link/commands` (`server/routes/bot-link.ts:219-232`). The
+  file keeps only the time of each grant, not who set it
+  (`link-grants.ts:38`). See "Changes up to `3597bf62b6`", part 1.
 - On a computer there is no such file. The desktop sends the grants over
   its private parent port (`server/bot-link/far-side.ts:43-45`,
   `:242-250`), and the server keeps them in memory only.
@@ -2238,6 +2526,8 @@ The problems of section 5 that the reference has here:
 - v0.1.198: whether any app screen sets the grant file
   `bot-link-commands.json` on a server or a Cloud. No code in `server/`,
   `shared/` or `electron/` calls its `set`. `src/` was not searched for it.
+  Answered in batch 26: since `0065274935` the route `PUT /api/bot-link/commands` calls it,
+  and the desktop's Settings reaches it through main (see "Changes up to `3597bf62b6`", part 1).
 - v0.1.198: whether a person can reach the switch with `kind` from the app.
   `git grep` of `api/bot-link` in `electron/` and `src/` finds only the
   pairing of a computer with its Cloud (`electron/bot-link-main.mjs:23`).
@@ -2268,3 +2558,18 @@ The problems of section 5 that the reference has here:
 - Batch 25: whether the app tells each server when a link to it ends
   (`DELETE /api/bot-link/pair?computer=`). The server side keeps nothing
   to tell it later (`routes/bot-link.ts:160-177`).
+- Batch 26: the sentence that the Settings row shows before a grant turns
+  on, and whether the page of My Cloud (not the desktop) offers the same
+  switches. The page (`src/`) was not read. The server route takes a
+  `PUT` of the owner's own sign-in from any page
+  (`server/routes/bot-link.ts:226-231`).
+- Batch 26: whether a grant on My Cloud for a server goes when the
+  server ends its link while My Cloud sleeps. The grant goes with the
+  acceptor entry (`server/host/bot-link-host.ts:155`), and that entry
+  stays until My Cloud is told or 30 days pass (`protocol.ts:38`). The
+  server has deleted its token, so no work comes over that entry. No test
+  runs this case.
+- Batch 26: what `fc917b752e` does to the remote teammate in full
+  (section 3.4). Only `server/host/outside-lineage.ts` was read, as a
+  diff; the index wiring of the new deps was not read.
+- Batch 26: no test of the reference was run.

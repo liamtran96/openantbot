@@ -17,6 +17,11 @@ Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, after v0.1.199.
 The range `741b0e8684..551b3a887f` does not change the bot API files. No
 proposal is new or overtaken. The section "Changes up to `551b3a887f`
 (v0.1.199 and after)" lists one new fact and the lines that moved.
+Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the tag v0.1.201.
+The range `551b3a887f..3597bf62b6` does not change the code of the bot
+API. No proposal is new or overtaken. The section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)" lists one new fact for P1372 and the
+lines that moved.
 The sections "Where the proposals of both features go" and "Facts for other
 research files" stay at `eb9059671`.
 The steps, the pull requests and the order are in [`README.md`](README.md).
@@ -351,6 +356,37 @@ Line numbers on the right are at `551b3a887f`.
     (P1376) is now `:9316`.
   - `server/routes/bot-messages.ts`, `server/message-file.ts` and
     `server/bot-api-host.ts` have no diff, so their cites hold.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+The research of this update is the section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" of [`bot-api.md`](../research/features/bot-api.md).
+Line numbers on the right are at `3597bf62b6`.
+
+- **P1372 (one transaction), new fact:** the second write of a new API
+  thread now sets one field that has no meaning. The door still writes
+  `{ botApi: true, outside: true }` (`server/bot-api-host.ts:239`), but
+  `outside` is "Read by nothing"
+  (`packages/phone-protocol/src/wire.ts:133`, `fc917b752e`). Only `botApi`
+  fences the thread (`server/index.ts:2756`, `:7484`). So option (a) of
+  P1372 needs only one kind of thread (`Confined` or `Owner`) and no
+  second mark. The proposal does not change.
+- **P1373 (the fence):** no change. The turn of an API thread can call
+  only `hooks` and the routes `tool-result` and `hook`
+  (`server/bot-api-fence.ts:12`, `:14-18`). So the places that read the
+  old mark (a wait, a hand-off, a routine) are out of its reach.
+- **Lines that moved** in the proposals of this file:
+  - `server/index.ts:2747` is `:2756`, and `:7101-7129` is `:7091-7119`
+    (the dedupe of a send in `sendSequencer.run`, which starts at `:7084`).
+  - The list of the fence in P1373: `:7494-7496`, `:7692`, `:7749`,
+    `:7763` are now `:7484-7486`, `:7681`, `:7738`, `:7752`. `:9316`
+    (P1376) is now `:9311`. The research file maps the other cites of
+    that list.
+  - `server/routes/bot-messages.ts:636-643` is `:649-656`, and
+    `:660-662` is `:673-675`.
+  - `server/bot-api-host.ts`, `server/bot-api.ts`,
+    `server/bot-api-fence.ts`, `server/message-file.ts` and
+    `server/webhook-ingress.ts` have no diff, so their cites hold.
 
 ## Where the proposals of both features go when the author decides
 

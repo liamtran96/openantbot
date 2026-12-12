@@ -19,6 +19,12 @@ No step of [`../../plan/README.md`](../../plan/README.md) has this feature.
 Section 7 proposes a new step after step 16, "The bot profile", in four
 pull-request groups. The main session gives the step its number. The `/setup` part and the presets come after it.
 
+- Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201,
+  2026-12-10; the range has v0.1.200). The profile files do not change.
+  The owner's paired phone may now change the level, the backup AIs and
+  the MCP servers of a bot (`372ee8c9fb`), and a skill from an MCP server
+  always waits for the person (`abb4627265`). The section "Changes up to
+  `3597bf62b6` (v0.1.200 and v0.1.201)" has the facts and the new lines.
 - Updated on 2026-12-09 to commit `551b3a887f` (upstream `main` of
   2026-12-08, after the tag v0.1.199). No commit of the range
   `741b0e8684..551b3a887f` changes the behaviour of the profile.
@@ -709,7 +715,7 @@ changes a shared file (`server/index.ts`, `server/drivers/claude.ts`,
    | The cap of 8 open proposal cards, with 429 | `:10987-10995`, `:11009-11026` | `:10977-10994` (the test `>= 8` at `:10991`) |
    | The flush before a backup | `:11872` | `:11870` |
    | `POST /api/internal/profile-requests` | `:13185`, `:13213-13242` | `:13237` |
-   | `ownSkillWriteApplies` | `:13383` | `:13435` |
+   | `ownSkillWriteApplies` | `:13383` | `:13435` (at `3597bf62b6` the call is `skillImportApplies` at `:13391`; see "Changes up to `3597bf62b6`", item 2) |
    | `GET /api/bot-defaults` | `:14422-14425`, `:14528` | `:14402-14406` |
    | The flush at shutdown | `:15114`, `:15216` | `:14878` |
    | `seedFromPairing` | `:813` at `741b0e8684` | `:812` |
@@ -764,6 +770,170 @@ changes a shared file (`server/index.ts`, `server/drivers/claude.ts`,
 Problems of `changelog.md` sections 5 to 7 in this range: none fixed or
 added for the profile. The route move does not change behaviour, so no
 turn, wait or state changes.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). The
+range has the releases v0.1.200 (`a475ee0999`, 2026-12-09) and v0.1.201
+(`3597bf62b6`, 2026-12-10). It is backend only. Each line number in this
+section is at `3597bf62b6`.
+
+These profile files have no change: `server/bot-profile.ts`,
+`shared/bot-profile.ts`, `server/profile-versions.ts`,
+`server/profile-revision.ts`, `server/profile-requests.ts`,
+`server/bot-folder.ts`, `server/setup-mode.ts`, `server/setup-request.ts`,
+`server/bot-cwd.ts`, `server/new-bot-defaults.ts`,
+`server/routes/bot-settings.ts`, `server/routes/bots-create.ts`,
+`server/routes/bot-soul-history.ts`, `server/routes/table.ts`,
+`server/host/setup-recovered.ts`, `server/app-settings/registry-config.ts`
+and `server/presets.ts`. The command
+`git log --oneline --no-merges 551b3a887f..3597bf62b6 -- <each path that
+this file cites>` gives 13 commits. Two of them change what a profile
+change does: `372ee8c9fb` and `abb4627265`. The other 11 change shared
+files only (`server/store.ts`, `server/request-auth.ts`,
+`server/sessions.ts`, `server/system-prompt.ts`,
+`server/drivers/agents-catalog.ts`, `server/drivers/claude.ts`).
+
+1. **The owner's paired phone may change more fields of a bot**
+   (`372ee8c9fb`, #9126, "Let a phone paired to the owner's Mac set up AI
+   and bot settings").
+   - A request with the header `x-<product>-companion: 1` is a paired
+     device (`server/routes/bot-patch.ts:131`). When the caller is the
+     owner or an admin (`ownerOrAdmin`, `server/request-auth.ts:92-94`),
+     the route now checks the body against
+     `pairedDeviceBotPatchViolation` (`server/routes/bot-patch.ts:135-136`).
+     Before, each paired device got the member list.
+   - The new list is the client list plus `hidden`, `approvalMode`,
+     `acknowledgeLocalAuto`, `fallback` and `mcpServers`
+     (`server/request-auth.ts:681-683`; the client list is at `:659-662`).
+     Its doc comment says: "Where it runs, its folder, tools and whom it
+     answers to stay on the host." (`:678-680`).
+   - A field outside the list gives 403 with the text
+     `Set on the computer: a bot's "<field>".`
+     (`server/routes/bot-patch.ts:138-140`). The tests refuse `computer`,
+     `cwd`, `toolsOff`, `toolScope`, `reportsTo`, `chiefOfStaff` and
+     `alwaysAllow` (`server/routes/bot-patch.test.ts:950-965`).
+   - So the owner's phone can now raise the level of a bot to Full access
+     (`server/routes/bot-patch.test.ts:930-931`). The comment of the route
+     says: "Full access applies from any client that can reach this API"
+     (`server/routes/bot-patch.ts:614`). A move to or from Custom still
+     needs the desktop app (403, `:616-623`; test
+     `server/routes/bot-patch.test.ts:947`). Auto on This computer still
+     needs `acknowledgeLocalAuto` (400, `:652-656`), and the phone can
+     send that flag (`server/routes/bot-patch.test.ts:944-945`).
+   - A member session that comes through a companion still gets the member
+     list (`server/routes/bot-patch.test.ts:967-973`).
+   - `approvalMode` is not in the list of loosened fields
+     (`server/routes/bot-patch.ts:712-741`), and the guard of that list
+     reads only an originless loopback caller (`:742-750`). So a raise to
+     Full access from the phone has no extra check and no log line.
+     `fallback` (`:724-725`) and `mcpServers` (`:737-739`) are in the
+     list, but the guard does not apply to a session.
+   - The profile fields (name, title, description, voice, soul) are in
+     neither list: the client list has only look and sidebar keys
+     (`server/request-auth.ts:659-662`), and the phone list adds none
+     (`:681-683`). Before the range, a paired device went through
+     `memberBotPatchViolation` at "chat", which is the same client list
+     (`server/request-auth.ts:652-653` at `551b3a887f`). So the phone
+     still cannot change a profile field through this route. The profile
+     has its own route, with no diff in the range
+     (`server/routes/bot-settings.ts:108-130`).
+   - A change of the level, the backup AIs or the MCP servers writes no
+     history row: the row of the route holds only `profileSnapshot`
+     (`server/routes/bot-patch.ts:872`), which has name, title,
+     description, soul, `cwd`, notifications and spoken replies
+     (`server/profile-revision.ts:5-17`).
+2. **A skill imported from an MCP server always waits for the person**
+   (`abb4627265`, #8422).
+   - `skillImportApplies(level, imported, fromMcpServer)` gives `null`
+     (wait for a card) when the skill comes from an MCP server, at every
+     level, Full access too (`server/direct-apply.ts:30-34`). Otherwise
+     it calls `ownSkillWriteApplies` (`:26-28`).
+   - The file header now names two exceptions to "applies at once": the
+     bot's own learned-skill writes in a Cloud turn that the owner did not
+     drive, and "A skill imported from an MCP server always waits for the
+     person (skillImportApplies)." (`server/direct-apply.ts:1-6`).
+   - The skill route now calls `skillImportApplies`
+     (`server/index.ts:13391`). The older cite `ownSkillWriteApplies` at
+     `server/index.ts:13435` (section "Changes up to `551b3a887f`", item
+     2) is that line. `33b48293fd` lets the same route take a `batch` of 2
+     to 20 skills behind one card
+     (`server/drivers/agents-catalog.ts:753`, `:758-763`).
+   - `appliesNow` (`server/direct-apply.ts:19-22`) and `appliesDirectly`
+     (`server/index.ts:3047-3049`) do not change. The profile still
+     waits in a Cloud turn that the owner did not drive.
+   - This is a border fact for [`skills.md`](skills.md). For the profile
+     it means that `server/direct-apply.ts` now has three rules, not two
+     (P409 of the plan).
+3. **`propose_profile` and the prompt parts do not change.** The tool
+   schema moved to `server/drivers/agents-catalog.ts:669-689` and its
+   golden to `server/drivers/agents-catalog-goldens/full.tools-list.json:2360`.
+   The Chief-only fields are at `:883`, and the role tools at `:948-955`.
+   The call is still at `server/drivers/agents-call.ts:646-664`.
+   `server/system-prompt.ts` adds one import (`:11`) and
+   `appMentionPrompt` (`:282-296`, `d60a95ba58`). The soul block is at
+   `:101`, and the task-rules part at `:355-357`.
+4. **Lines that moved.** The older sections cite these lines at
+   `551b3a887f`. Use these lines at `3597bf62b6`:
+
+   | What | At `551b3a887f` | At `3597bf62b6` |
+   |---|---|---|
+   | The wiring of the soul and history routes | `server/index.ts:12371-12378` | `:12353-12360` |
+   | `resolveRequestAuth` before the routes | `server/index.ts:12522` | `:12508` |
+   | `botAccess.accessRefusal` | `server/index.ts:12562` | `:12548` |
+   | "Route modules are tried here, behind the gate" | `server/index.ts:12576-12577` (the older cite `:12579` is the line after) | `:12563-12564` |
+   | The flush and the five recent rows of the overview | `server/index.ts:2959-2960` | `:2970-2971` |
+   | `appliesDirectly` | `server/index.ts:3036-3038` | `:3047-3049` |
+   | `expandSetupTurnText` | `server/index.ts:7694` | `:7683` |
+   | `takeSetupRequest` | `server/index.ts:7559` | `:7549` |
+   | `folderToFollow` | `server/index.ts:7679` | `:7668` |
+   | `checkSoulDrift` | `server/index.ts:7742`, `:9958` | `:7731`, `:9954` |
+   | `proposalPersistence` (the cap of 8 cards) | `server/index.ts:10977-10994` | `:10973-10990` |
+   | The flush before a backup | `server/index.ts:11870` | `:11850` |
+   | `POST /api/internal/profile-requests` | `server/index.ts:13237` | `:13194` |
+   | The skill write rule | `server/index.ts:13435` (`ownSkillWriteApplies`) | `:13391` (`skillImportApplies`, item 2) |
+   | `GET /api/bot-defaults` | `server/index.ts:14402-14406` | `:14369-14373` |
+   | The flush at shutdown | `server/index.ts:14878` | `:14851` |
+   | `seedFromPairing` | `server/index.ts:812` | `:816` |
+   | `setHeldSecretMates` | `server/index.ts:2738` | `:2746` |
+   | "An explicit place that cannot be attached fails the turn" | `server/index.ts:8008` | `:7997` |
+   | The skip of a sticky This computer, direct turn | `server/index.ts:8012-8015` | `:8001-8004` |
+   | The same skip, room turn | `server/index.ts:9830` | `:9826` |
+   | `patchBotProfile` in the PATCH route | `server/routes/bot-patch.ts:840` | `:841` |
+   | `recordProfileChange` (actor `user`, via `api`) | `server/routes/bot-patch.ts:871` | `:872` |
+   | The place checks of `93a473ee5d` | `server/routes/bot-patch.ts:655-669`, `:670-675` | `:656-670`, `:671-676` |
+   | `memberBotPatchViolation` | `server/request-auth.ts:652` | `:716` |
+   | `fixedTerm` of a session | `server/sessions.ts:93-94`, `:690-692`, `:781` | `:96-97`, `:742-744`, `:837` |
+   | The pairing label, the empty label of a script token | `server/sessions.ts:588`, `:658` | `:637`, `:707` |
+   | `computerPrompt` | `server/system-prompt.ts:188-191` | `:189-192` |
+   | The soul block, the task-rules part | `server/system-prompt.ts:100`, `:338-340` | `:101`, `:355-357` |
+   | `propose_profile` schema | `server/drivers/agents-catalog.ts:666-686` | `:669-689` |
+   | `CHIEF_TARGET_FIELDS`, `ROLE_TOOLS` | `server/drivers/agents-catalog.ts:850`, `:915-922` | `:883`, `:948-955` |
+
+   `server/drivers/claude.ts:714`, `:757`, `:800-806`, `:865`, `:970` do
+   not move. `server/host/setup-recovered.ts:40-47` and
+   `server/app-settings/registry-config.ts:105-110` have no diff.
+5. **A border fact: a bot list that cannot be read** (`fc7eb31a5b`).
+   The store now loads the bots through `rosterOrEmpty`
+   (`server/store.ts:290-294`). An error gives an empty list and marks
+   that nothing loaded, but a `RegistryLoadError` (a flipped SQLite
+   folder) ends the start (`server/registry-stop.ts:60-70`). The research
+   of the dialog has it.
+
+### Notes from other groups and worktrees
+
+- Applied: the skill route now calls `skillImportApplies` at
+  `server/index.ts:13391` (batch 26, security worktree, `lead.md:71`).
+  Checked at `3597bf62b6`. It is item 2.
+- Applied: the owner's phone may set `approvalMode`
+  (`server/request-auth.ts:678-687`) (batch 26, security worktree,
+  `lead.md:69`; engines worktree, `lead.md:80`). Checked at `3597bf62b6`.
+  It is item 1.
+
+Problems of `changelog.md` sections 5 to 7 in this range: "The approval
+model changed" gets one more change. The owner's phone can raise a bot to
+Full access (item 1). A skill from an MCP server waits at Full access
+(item 2), which is the opposite direction.
 
 ## 2. Files read completely
 
@@ -996,7 +1166,9 @@ The desktop has two routes.
    - A paired device counts as "chat" access. A member goes through
      `memberBotPatchViolation`. "edit" adds connector, MCP and tool fields.
      "view" can send only `unread` (`:121-135`,
-     `server/request-auth.ts:568-596`).
+     `server/request-auth.ts:568-596`). (Changed at `3597bf62b6`: the
+     paired phone of the owner or an admin gets its own, wider list. See
+     "Changes up to `3597bf62b6`", item 1.)
    - The route finds changes that widen access ("loosening") at
      `:625-663`. Its comment says: "Known gap: outside the packaged
      desktop, loopback is the owner, so these loosenings are one curl from

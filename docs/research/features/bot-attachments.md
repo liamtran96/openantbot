@@ -480,7 +480,7 @@ The changes:
      (`server/routes/threads.ts:511-513`). The headers, the 404 and the
      audio ranges (206 and 416) did not change (`:514-538`).
    - The route still keeps the whole file in memory for each request. It
-     does not stream, also for a range (`:534`).
+     does not stream, also for a range (`:534`) (changed in v0.1.200: the route streams; see the section "Changes up to `3597bf62b6`", item 1).
    - Three readers stay synchronous: a bot picture as a `data:` URL
      (`server/host/share.ts:42-48`), the bot picture that Send to My Cloud
      sends (`server/routes/cloud-send.ts:73`) and the workspace banner
@@ -596,7 +596,7 @@ owns the Bot API. This section has only the part of the attachment store.
      `application/octet-stream` with `nosniff` and `no-store` (`:371`).
    - Changelog section 5: "Memory and the number of processes": this route
      streams. `GET /api/attachments/<name>` still reads the whole file
-     (section "Changes up to `b73c43d5e`", item 1).
+     (section "Changes up to `b73c43d5e`", item 1) (changed in v0.1.200: the route streams; see the section "Changes up to `3597bf62b6`", item 1).
 3. **A bot can read an image attached in its own conversation**
    (`a4f3367465`, v0.1.194).
    - `conversationImage` gives the stored image at a path only when the
@@ -1098,6 +1098,146 @@ memory for one call only.
   `fileBlock` (`:60-71`), and the chips are `fileRefs` (`:73-83`). The
   server does not open the file. From batch 25 `security/chat-apps.md`.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26).
+`3597bf62b6` is the release v0.1.201 (2026-12-10). The release v0.1.200
+(`a475ee0999`) is inside the range. Each line number in this section is at
+`3597bf62b6`. Only the backend was read (`MEMORY.md`, 2026-12-02).
+`server/index.ts` was read in ranges.
+
+| Commit | Release | What it changes for this file |
+|---|---|---|
+| `fb29060054` | v0.1.200 | `GET /api/attachments/<name>` streams the file. It does not read the whole file into memory (item 1) |
+| `e6447a8aed` | v0.1.200 | A browser pick names its picture by the file name of an attachment of the same message (item 2). The rest of the commit is in [`chat-ui.md`](chat-ui.md) |
+| `72ec5f7865` | v0.1.201 | No change for this file. A `page` from the browser carries addresses only, no file. See [`chat-ui.md`](chat-ui.md) |
+
+### 1. The download route streams (`fb29060054`, in v0.1.200)
+
+The commit title is "fix(attachments): stream downloads instead of
+holding the file in memory (#9042)". Before it, the route read the whole
+file with `readAttachmentAsync` for each request, also for a range
+(section "Changes up to `b73c43d5e`", item 1).
+
+- A new function `openAttachment(name)` (`server/attachments.ts:800-813`).
+  Its doc comment says: "A stored file as a stream, for downloads: the
+  whole file's bytes never sit in memory at once."
+  1. The name lock is the same as before (`attachmentPath`, `:802-803`).
+  2. It reads the size with `statSync` (`:805`). A path that is not a
+     file gives null (`:806`).
+  3. It gives `{ size, mime, stream(start?, end?) }`. `stream()` with no
+     arguments opens the whole file, and `stream(start, end)` opens only
+     that slice with `createReadStream` (`:807-809`). Any error gives null
+     (`:810-812`).
+- `GET /api/attachments/<name>` (`server/routes/threads.ts:527-558`):
+  1. `openAttachment`, and 404 "no such attachment" for null (`:528-529`).
+  2. The headers did not change: `content-type`, `cache-control: private,
+     no-store`, `x-content-type-options: nosniff` (`:532-536`).
+  3. Audio only: a range that cannot be met gives 416 (`:540-543`). One
+     range gives 206 with its `content-length` and `content-range`
+     (`:545-549`). Only that slice is read from disk (`:550-551`).
+  4. Else 200 with `content-length` from the `stat`, and the whole file as
+     a stream (`:555-556`).
+  5. `pipeline(...).catch(() => {})` drops every error of the copy
+     (`:551`, `:556`).
+- `readAttachment` (synchronous, `:779-787`) and `readAttachmentAsync`
+  (`:789-798`) stay. They read the whole file. Their callers are a bot
+  picture as a `data:` URL (`server/host/share.ts:47`), Send to My Cloud
+  (`server/routes/cloud-send.ts:73`), the workspace banner
+  (`server/routes/workspace-banner.ts:39`) and the team owners
+  (`server/host/team-owners.ts:111`, async).
+- Test: `server/attachments.test.ts:512-530` (the stream gives the whole
+  file and only the asked slice; `../config.json` and a name with no
+  extension give null).
+- The doc comment of the upload limit says that `FILE_MAX_BYTES` is "a
+  transport limit, not a memory one" (`packages/phone-protocol/src/upload-limits.ts:1-4`).
+  The 25 MB limit for a read into memory is still there (`:5-7`).
+
+Facts that the commit does not say:
+
+1. **The size and the bytes come from two calls.** The route takes
+   `content-length` from `statSync` (`server/attachments.ts:805`;
+   `server/routes/threads.ts:555`). The file opens only when `pipeline`
+   starts. A file of the store does not change after it is written
+   (`saveNamedAttachment` keeps the old bytes, section 3.6), but Clear and
+   `DELETE` can remove it in this gap. Then the open fails after
+   `writeHead`. `pipeline` destroys the response, so the client sees a
+   closed connection, not a 404. The route drops the error with no log
+   line (`.catch(() => {})`, `:551`, `:556`). This is derived from the
+   code and from the behaviour of Node's `stream.pipeline`. Nobody ran it.
+2. **The access gate did not change.** An unused upload is still served
+   to anyone who knows its name (section 3.8, item 4, step 5). The commit changes
+   only the memory part.
+
+Changelog problems: section 5 "Memory and the number of processes": this
+route is repaired. The whole-file readers above stay. No wait without an
+end, no work done two times and no state lost at a restart was found.
+
+### 2. A browser pick names its picture (`e6447a8aed`, in v0.1.200)
+
+The person can point at, mark or draw on the bot's browser page. The pick
+goes with the next message as an item of `pointed`
+([`chat-ui.md`](chat-ui.md), section "Changes up to `3597bf62b6`").
+
+- The pick can carry `picture`: "The file name of the picture attached to
+  the same message: the crop, or the drawn-on view"
+  (`shared/browser-pick.ts:42-43`). The chip of the transcript row keeps
+  it (`AppPointedRef.picture`,
+  `packages/phone-protocol/src/app.ts:178-179`; `browserRef`,
+  `server/pointed-browser.ts:66`).
+- The schema takes any string of 1 to 200 characters
+  (`server/pointed-browser.ts:29`). The server does not check that the
+  name is an attachment of this message, or that it exists. The name goes
+  to the model inside the records block (`:41`, `:54`). The composer
+  uploads the picture as an ordinary attachment (commit message; UI, not
+  read).
+
+### 3. Moved citations
+
+- `server/index.ts` has 14,888 lines (14,915 at `551b3a887f`). Found by
+  content: the attach route `:13045-13080` is `:13002-13037`, and the
+  `vm_exec` route starts at `:13039`. In it, `:13054` is `:13011`,
+  `:13056` is `:13013`, `:13057-13058` is `:13014-13015`, and `:13067` is
+  `:13024`. Also `:690-691` is `:695-696`, `:1803` is `:1807`,
+  `:3025-3030` is `:3036-3041`, `:3843` is `:3854`, `:6364-6369` is
+  `:6354-6359`, `:7484` is `:7474`, `:7549` is `:7539`, `:7768` is
+  `:7757`, `:8115` is `:8104`, `:8408` is `:8397`, `:8431-8433` is
+  `:8420-8422`, `:9485` is `:9481`, `:9488` is `:9484`, `:9569` is
+  `:9565`, `:10918` is `:10914`, `:10920` is `:10916`, `:10923` is
+  `:10919`, `:11925` (`ownerOutsideFileRefuse`) is `:11906`, `:12560` is
+  `:12546`, and `:13703` is `:13669`.
+- `server/routes/threads.ts` has 657 lines. The `GET` route of item 1 is
+  `:527-558`.
+- `server/attachments.ts` has 861 lines. `readAttachment` is `:779-787`,
+  `readAttachmentAsync` is `:789-798`.
+- `server/cloud-home.ts:89-95` is `:90-96`, and `server/enterprise.ts:98-100`
+  is `:102-104` (`15d2d6af85` added lines above them).
+- `server/drivers/agents-catalog.ts:330` (the text of `attach_file`) is
+  `:331`. The text did not change.
+- `server/pointed.ts` changed (`e6447a8aed`). The cites of the batch 25
+  notes are now: the comment schema `:28-45` is `:30-46`, the threadId
+  check `:50`, `:95` is `:53`, `:99`, `fileBlock` `:60-71` is `:64-73`,
+  and `fileRefs` `:73-83` is `:75-85`.
+- These files that this file cites have no diff in the range:
+  `server/bot-attachment.ts`, `server/message-file.ts`,
+  `server/outside-file-guard.ts`, `server/bot-box/box.ts`,
+  `server/bot-box/detect.ts`, `shared/recovery-compatibility.ts` and
+  `packages/phone-protocol/src/approval-mode.ts`.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- The gate of the reach of `attach_file` is at `server/index.ts:13011`
+  (item 3 above; `server/bot-attachment.ts:322-332`). From batch 26
+  `security/bot-box.md`. Applied as a moved citation.
+- `openFileSavedSince` passes a file with a secret name that changed in
+  this turn, before the guarded opener runs. Item 1 of the section
+  "Changes up to `551b3a887f`" already says this
+  (`server/message-file.ts:538-567`; `server/bot-attachment.ts:140-144`).
+  From batch 26 `security/security.md`. No change.
+- `pointed` takes browser picks (`e6447a8aed`), and the 400 text names
+  them (`server/pointed.ts:52`). Item 2 above. From batch 26
+  `security/chat-apps.md`.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -1220,7 +1360,7 @@ memory for one call only.
 | The start-up scan removes only old, inactive partial files | `server/attachments.ts:142-163` |
 | Commit by `link`, EEXIST compares the digests, 409 | `server/attachments.ts:497-541` |
 | A named attachment that exists drains the body and keeps the old bytes | `server/attachments.ts:563-573` |
-| `readAttachment` reads the whole file (changed in v0.1.192: the route uses `readAttachmentAsync`, `server/attachments.ts:787-796` at `b73c43d5e`, also a whole read) | `server/attachments.ts:741-748` |
+| `readAttachment` reads the whole file (changed in v0.1.192: the route uses `readAttachmentAsync`, `server/attachments.ts:787-796` at `b73c43d5e`, also a whole read; changed in v0.1.200: the route uses `openAttachment`, a stream, `server/attachments.ts:800-813` at `3597bf62b6`) | `server/attachments.ts:741-748` |
 | Clear removes files older than 10 minutes that are not kept | `server/attachments.ts:247-263` |
 | 100 MB per file, 25 MB for a read into memory | `packages/phone-protocol/src/upload-limits.ts:1-7` |
 | `saveBotAttachment`: the order of the checks, images read whole, files streamed | `server/bot-attachment.ts:168-203` |
@@ -1703,11 +1843,14 @@ pattern (`server/cloud-send-chats.ts:411-413`), so this is a second guard.
       v0.1.192, `fed50f025`: the route now reads with the async
       `readAttachmentAsync`, still the whole file,
       `server/attachments.ts:787-796` and `server/routes/threads.ts:512` at
-      `b73c43d5e`.)
+      `b73c43d5e`. Changed in v0.1.200: the route streams with
+      `openAttachment`; see the section "Changes up to `3597bf62b6`", item 1.)
    3. Headers: `cache-control: private, no-store`,
       `x-content-type-options: nosniff`. No `Content-Disposition`.
    4. Audio only: one range gives 206. A range that cannot be met gives 416.
-      The range is a slice of the buffer in memory.
+      The range is a slice of the buffer in memory (changed in v0.1.200:
+      only the slice is read from disk; see the section "Changes up to
+      `3597bf62b6`", item 1).
    5. Access: client scope, and loopback with no session
       (`server/request-auth.ts:51`, `:433`). A gate runs first: a file that a
       conversation or a bot avatar uses follows the visibility of that
@@ -2423,7 +2566,8 @@ the shell.
    (`server/index.ts:2268`). Reason: a crash loses them. A row of the turn
    lands them at the restart of the turn.
 7. **Stream every read.** `GET /api/attachments` reads the whole file, also
-   for a range (`server/attachments.ts:747`). "Save a copy" reads the whole
+   for a range (`server/attachments.ts:747`) (changed in v0.1.200: the route streams; see the section "Changes up to `3597bf62b6`", item 1). The other readers of the store still read whole
+   (`server/attachments.ts:779-798` at `3597bf62b6`). "Save a copy" reads the whole
    answer in the window (`src/components/AttachmentPreview.tsx:310`).
    Reason: "memory and the number of processes". A stream with a range
    costs the same code.
@@ -2461,7 +2605,7 @@ The problems of `changelog.md` section 5 that the reference has here:
 | The same work done two times, or lost | Yes: `attach_file` two times gives two lines. A generated image has no `uploadId`. A named file with other bytes is lost. The v0.1.178 hand-off retried with no end | `server/index.ts:13041-13047`, `:6380-6381`, `server/attachments.ts:563-573`, `server/bot-link/dial.ts:86-91` |
 | State lost at a restart | Partly: the sweep is safe, but parked files, noted deletes and upload owners are in memory, and files with no user stay | `server/index.ts:2268`, `server/host/delete-leftovers.ts:221-224`, `server/host/member-uploads.ts:27` |
 | Process control on Windows | Handled in most places: busy files are counted, link not rename, separators, 8.3 names, reserved names. Gaps: a case-sensitive compare, no `O_NOFOLLOW` | `server/attachments.ts:213-217`, `:268-271`, `server/message-file.ts:419-421` |
-| Memory and the number of processes | Partly: images read whole on both sides, `GET /api/attachments` reads the whole file, "Save a copy" has no cap, a drop uploads all files at once, one Docker process for each `vm_exec`. The PDF preview reads up to 25 MB into memory (changed in v0.1.187, `src/components/HtmlFilePreview.tsx:154` at `238f2c67e`) | `server/routes/threads.ts:392-417`, `server/attachments.ts:747`, `src/components/AttachmentPreview.tsx:310`, `src/lib/composer-attachments.ts:812` |
+| Memory and the number of processes | Partly: images read whole on both sides, `GET /api/attachments` reads the whole file (changed in v0.1.200: it streams, section "Changes up to `3597bf62b6`" item 1), "Save a copy" has no cap, a drop uploads all files at once, one Docker process for each `vm_exec`. The PDF preview reads up to 25 MB into memory (changed in v0.1.187, `src/components/HtmlFilePreview.tsx:154` at `238f2c67e`) | `server/routes/threads.ts:392-417`, `server/attachments.ts:747`, `src/components/AttachmentPreview.tsx:310`, `src/lib/composer-attachments.ts:812` |
 | A secret or an access right in the wrong place: the owner open (new at `e1cc6a290`) | Yes: the owner open of a linked file outside the workspace. The server reads a path that the bot chose, with its own rights, and only a deny list guards it. Linux has no list of stores. The confirmation is a step of the UI only. The grant "saved this turn" does not use the new guard. Since v0.1.199 the same guard also lets a bot at Full access send a file outside its folders, and the grant still runs before it (changed in v0.1.199: see the section "Changes up to `551b3a887f`", item 1) | `server/outside-file-guard.ts:21`, `:52`, `:57-70`; `server/routes/threads.ts:306`; `server/message-file.ts:537-566` (all at `e1cc6a290`) |
 
 **Problems that v0.1.186 repaired in this feature, and the repairs after it**
@@ -2479,14 +2623,16 @@ The problems of `changelog.md` section 5 that the reference has here:
 
 Not repaired: a retried `attach_file` posts two lines, Clear removes the
 files of messages and drafts, an unused upload is served by its name,
-`GET /api/attachments` reads the whole file, parked files and noted deletes
+`GET /api/attachments` reads the whole file (repaired in v0.1.200, section
+"Changes up to `3597bf62b6`" item 1), parked files and noted deletes
 are in memory, and the compare of the store folder is case-sensitive.
 
 From the update to `26a102f16` (v0.1.195):
 
 - **One read path also for the Bot API.** The reference now has a second
   download route for files of a reply. It streams, while
-  `GET /api/attachments/<name>` reads the whole file
+  `GET /api/attachments/<name>` reads the whole file (it streams too since
+  v0.1.200, section "Changes up to `3597bf62b6`" item 1)
   (`server/bot-api-host.ts:369-372`; `server/routes/threads.ts:511-513` at
   `b73c43d5e`). Two routes with two read rules is the problem of P306.
   Our one read path of P306 also serves the Bot API.

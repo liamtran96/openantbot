@@ -26,6 +26,9 @@ the reference project.
   (P1442 to P1445). The new facts are at `26a102f16`.
 - **Batch 25 (2026-12-09):** checked at `551b3a887f`. No change, no new
   proposal: see the section "Changes up to `551b3a887f`" at the end.
+- **Batch 26 (2026-12-12):** checked at `3597bf62b6` (v0.1.201). No change,
+  no new proposal: see the section "Changes up to `3597bf62b6`" at the
+  end.
 - **The main finding:** one drag of a bot to another department sends two
   writes, and the first one waits 400 ms in memory
   (`src/components/SidebarBotDrag.tsx:84-85`,
@@ -647,3 +650,27 @@ proposal, and no proposal changes.
   sources (`src/`) were not checked, because a batch reads the backend
   only.
 - `server/request-auth.ts:541-545` (P1279) does not move.
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `3597bf62b6`. No new proposal, and no proposal
+changes.
+
+- Only `server/store.ts` and `server/bot-visibility.ts` of the department,
+  order and read files changed (`fc7eb31a5b`, `3e5879251c`). Neither
+  changes a department rule, an order or a read.
+- **P703:** `reorderBots` still changes the list in memory before the
+  save (`server/store.ts:1927-1932`), and `reorderGroups` still saves
+  first (`:1934-1936`). The cites `:1938-1943` and `:1945-1948` (lines at
+  v0.1.190) are now these lines.
+- **P705:** the read cursor is still the newest message at the time of
+  the request (`readCursor`, `server/index.ts:4051-4054`).
+- **P1279:** the sidebar rules of `CLIENT_ALLOW` are
+  `server/request-auth.ts:557-561`, and `requiredScope` is `:619-632`. It
+  now takes a `member` flag for the `memberOnly` rules (`:628`). No
+  sidebar rule is `memberOnly`, so `GET /api/sidebar-sections` is still
+  an admin's route.
+- **P278 (note):** a `thread.deleted` frame to a member now goes only for
+  a bot that the member sees (`server/bot-visibility.ts:630-635`). This
+  is the same visibility rule as the other bot frames.

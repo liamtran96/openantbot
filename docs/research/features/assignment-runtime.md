@@ -46,6 +46,12 @@ v0.1.199; the tag v0.1.199 is `e096d48b4c`). The section "Changes up to
 `551b3a887f` (v0.1.199 and after)" has its lines at that commit. The
 runtime does not change in the range.
 
+**Update of 2026-12-12 (batch 26).** Checked against `3597bf62b6`, the
+release v0.1.201 (the tag v0.1.200 is `a475ee0999`). The section "Changes
+up to `3597bf62b6` (v0.1.200 and v0.1.201)" has its lines at that commit.
+The host gate of a queued room node, the level rule of outside lineage
+and a store cache change. The state machine does not change.
+
 **Update of 2026-12-05.** Updated on 2026-12-05 to commit `26a102f16`,
 the tag v0.1.195. This file is correct for the changes in the section
 "Changes up to `26a102f16` (v0.1.195)" at that commit. The update covers
@@ -957,6 +963,134 @@ that label.
   `server/routines.ts:763-799` of section 3.13 is at `eee23ebbe` and keeps
   that label. It was not mapped.
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6`. The tag v0.1.200 is
+`a475ee0999`, inside the range, and `3597bf62b6` is the release v0.1.201
+(2026-12-10). Each line in this section is at `3597bf62b6`.
+
+The runtime does change in small ways in this range, by commits of other
+worktrees. The state machine, the limits and the text that opens a
+delegated turn do not change. This command lists the files:
+
+```
+git diff --stat 551b3a887f 3597bf62b6 -- server/runtime \
+  server/runtime-coordinator.ts server/coordinator.ts \
+  docs/runtime-contract.md server/routes/jobs.ts server/job-view.ts \
+  server/handoff-ticks.ts server/waits.ts \
+  server/host/continue-after-limit.ts server/host/archived-waits.ts \
+  server/host/finished-work.ts docs/design/threads-in-sqlite.md
+```
+
+It prints `docs/design/threads-in-sqlite.md`, `docs/runtime-contract.md`,
+`server/runtime-coordinator.ts`, `server/runtime/capabilities.ts` (and its
+test) and `server/runtime/store.ts`. `server/coordinator.ts`,
+`server/runtime/runtime.ts`, `server/runtime/types.ts` and
+`server/handoff-ticks.ts` have no diff.
+
+1. **The host gate of a queued room node** (`116c494a4b`, #9036, first in
+   v0.1.200). The runtime asks `canStart` of each queued node on each tick
+   (`server/runtime/runtime.ts:430-433`). The coordinator answers
+   `host.busy(node) ? host.holdReason?.(node) ?? false : true`
+   (`server/runtime-coordinator.ts:674-677`). The host's `busy` for a node
+   in a room thread was the busy flag of the whole bot. It is now
+   `roomTurnBlocked(botId, threadId)`, the gate of a room member turn
+   (`server/index.ts:3866-3872`, `:3868`, `:4154-4157`). So a room
+   hand-off starts while its member works in another room, up to the
+   thread limit of the member. The full rule is in
+   [`bot-coordination.md`](bot-coordination.md), "Changes up to
+   `3597bf62b6`", item 1.
+   1. The limit of the room gate is `maxConcurrentBotThreads`
+      (`server/bot-thread-limits.ts:21-24`): 1 on Starter, else
+      `threads.maxConcurrentPerBot` (1 to 16, `server/config.ts:256`),
+      else 16 with the memory gate, else the memory divided by 2 GiB, at
+      least 3 and at most 16 (`:5`, `:15-18`). A direct hand-off uses
+      `maxConcurrentChildThreads`: 16 on Starter, else the same number
+      (`:26-30`; `server/index.ts:2193-2195`, `:2203-2209`).
+   2. While the gate refuses, the node stays `queued`, and the runtime
+      writes one `held` event for each new reason
+      (`server/runtime/runtime.ts:648-653`). The pace stays `busy`
+      (`:284-291`), which is a tick each 250 ms (`HANDOFF_TICK_MS`,
+      `server/handoff-ticks.ts:5`).
+   3. A `held` event does not change `lastActivityAt`. So the queue clock
+      still fails a node that never starts, with `expired` and "never
+      started", after 24 h (`server/runtime/runtime.ts:335-336`; `queueMs`,
+      `server/runtime/types.ts:398`). This holds as before.
+   4. `canStart` only reads. The member lock is claimed after the start,
+      in the host (`server/index.ts:3757`, `:4159-4164`). So two queued
+      room nodes for one member can both start in one tick when one place
+      is left. The second waits in the host up to 30 minutes and then
+      fails with the outcome `cancelled` (`server/index.ts:4166-4210`,
+      `:3758`; `server/group-goal-run.ts:8`). This is derived from the
+      code, with no test. It is older than the commit.
+2. **The webhook origin in the coordinator** (`fc917b752e`, #9223, first in
+   v0.1.201). An outside origin with `source: "webhook"` maps to the work
+   origin `OUTSIDE_EVENT`, and back (`server/runtime-coordinator.ts:69`,
+   `:78`; `server/peer-provenance.ts:22-23`). The runtime contract now
+   says that outside lineage passes no level only for a guest's work and,
+   on a Cloud that someone besides its owner uses, for an outside event's
+   work. On a Cloud that only its owner uses, and on a desktop, an outside
+   event's work hands its level on (`docs/runtime-contract.md:55`). The
+   rule is `handsNoLevel` (`server/host/outside-lineage.ts:136`). No
+   older line of this file states the old rule, so no line needs a note.
+   The level of a hand-off is in [`bot-coordination.md`](bot-coordination.md),
+   "Changes up to `3597bf62b6`", item 2. The rest of the commit belongs to
+   the security and automations files.
+3. **A cache of prepared lists** (`706bcccac4`, #9186, first in v0.1.200).
+   `all(filter)` now keeps one prepared statement for each shape of
+   filter (`server/runtime/store.ts:247-254`, used at `:346`). The comment
+   says that some lists are "asked for every running turn (who waits on
+   work it handed out)". The new turn limit of a Cloud asks
+   `waitsOnOthers(thread)` for each other running turn
+   (`server/engine-memory.ts:355-365`, `:362`), and the host wires that to
+   `coordinator.outstandingFor(threadId).length > 0`
+   (`server/index.ts:2795`; `server/runtime-coordinator.ts:387-393`). The
+   lines after `server/runtime/store.ts:244` move by +8.
+4. **Engine rows** (`server/runtime/capabilities.ts`). `c241ac559c` adds
+   `qoderAgent: { resume: true }` (`:38`). The table is `:17-51` and has
+   24 rows with `resume: true`. `3ae5232968` sets `subagents` true for
+   `claudeAgent` (`:66`). Before, it was false for every engine.
+5. **Who owns "waiting on you"** (item 1 of "Changes up to
+   `551b3a887f`"). `c8201856b2` adds three lines near the top of
+   `server/host/person-waits.ts`. `ownedActivity` is now `:61` and the
+   clear is `:88-94`. The boot is `:174-185`. `heldElsewhere` stays at
+   `:26`. It is wired at `server/index.ts:4890`.
+6. **Problems of section 5 of `changelog.md`.** Item 1: "One slow or
+   stuck part blocks all the others" and "'Busy' and races between bots".
+   A long room turn no longer holds each room hand-off to that member, but
+   the gate and the claim are still two steps (item 1.4). Item 2: "The
+   approval model changed".
+
+Lines of this file that moved (from `551b3a887f`). Each row is checked by
+its content.
+
+| Cite at `551b3a887f` | Line at `3597bf62b6` |
+|---|---|
+| `server/runtime/store.ts:250-251` (the query `unreportedTerminalIds`) | `:258-259` |
+| `server/runtime/store.ts:252-253` (the query `hasOtherRootInThreadSince`) | `:260-261` |
+| `server/runtime/store.ts:340-342`, `:343-345` (the two methods) | `:348-350`, `:351-353` |
+| `server/runtime/capabilities.ts:18-40` (engines that can resume) | `:18-41` |
+| `server/index.ts:3920` (the result row of a child) | `:3931` |
+| `server/index.ts:13637` (`notOwners` of a turn) | `:13603` |
+| `server/index.ts:13647` (`assignment_status` returns the stored row) | `:13613` |
+| `server/index.ts:4899` (`heldElsewhere` wired) | `:4890` |
+| `server/host/person-waits.ts:58`, `:85-91`, `:171-182` | `:61`, `:88-94`, `:174-185` |
+
+`server/runtime-coordinator.ts` changes only at `:4`, `:69` and `:78`.
+Each change replaces one line, so no cite of the file moves. `docs/runtime-contract.md` changes only at `:55`.
+`docs/design/threads-in-sqlite.md` changes by 235 lines. The cites of
+this file to it were not mapped (section 9).
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- The new turn limit of a Cloud asks `waitsOnOthers` for each running
+  turn, and the runtime store now caches prepared lists
+  (`batch-26/engines/limits.md:47`). Applied as item 3.
+- The outside mark is gone (`fc917b752e`; batch 26, security). Applied
+  as item 2, only the level rule of the runtime contract.
+- `batch-26/engines/limits.md` names `116c494a4b` for this group. Applied
+  as item 1.
+
 ## 2. Files read completely
 
 Seven subagents read the reference project at `eee23ebbe`. Each one read
@@ -1246,7 +1380,10 @@ code, except where the "Result" column gives a correction.
      follow-up of a node whose children ended (`:408-412`).
    - `validate` runs again, then `canStart`. `true` starts the turn. A text
      writes one `held` event for each change of reason. `false` waits with
-     no event (`:606-612`).
+     no event (`:606-612`). (At `3597bf62b6` the call is
+     `server/runtime/runtime.ts:430-433`. Since v0.1.200 the host refuses a
+     room node only on the room gate of its member, not on the busy flag of
+     the bot. See "Changes up to `3597bf62b6`", item 1.)
 9. `changed` goes to the host one time for each tick (`server/runtime/runtime.test.ts:711`).
 
 `pace()` tells the host how soon to tick again: "busy" while any row runs or
@@ -2167,7 +2304,9 @@ it. The commit test only checks that the reported history is not copied.
   hand-off outside the runtime (`docs/verification/room-coordination.md:94-96`,
   `:464-466` at `238f2c67e` (changed in v0.1.187: the line moved)).
 - The value of `FILE_MAX_BYTES` of the hand-off files, and the limits
-  `maxConcurrentChildThreads` and `maxConcurrentBotThreads`.
+  `maxConcurrentChildThreads` and `maxConcurrentBotThreads`. (The two
+  limits are verified at `3597bf62b6`: see "Changes up to `3597bf62b6`",
+  item 1.1. `FILE_MAX_BYTES` is still not verified.)
 - The text behind the line keys of the host (`server.teammates.*`,
   `chat.notice.*`), except the ones quoted here.
 - No test of the reference was run. Each expected value comes from the
@@ -2181,3 +2320,7 @@ it. The commit test only checks that the reported history is not copied.
   in a standing work thread while its `activity` is not `waiting-on-you`
   is still not verified. `8dfc8b0f8d` changes only who clears the mark
   (`server/host/person-waits.ts:85-91`).
+- For the update to `3597bf62b6`: the race of item 1.4 (two room nodes
+  start in one tick) is derived from the code and was not run. The cites
+  of this file to `docs/design/threads-in-sqlite.md` were not mapped after
+  its 235 changed lines.

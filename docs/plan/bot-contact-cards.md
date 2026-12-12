@@ -19,6 +19,12 @@ The cards and the approval rules did not change. P343 gets a new fact, in
 the section "Update to `551b3a887f` (v0.1.199 and after)". No new
 proposal.
 
+Updated on 2026-12-12 (batch 26) to commit `3597bf62b6`, the tag v0.1.201.
+The cards and the approval rules did not change. The owner's paired phone
+can now give a bot MCP servers and raise its level, so P341 and P344 get
+new facts, in the section "Update to `3597bf62b6` (v0.1.200 and
+v0.1.201)". No new proposal.
+
 The proposals from the research file
 [`../research/features/bot-contact-cards.md`](../research/features/bot-contact-cards.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -321,3 +327,45 @@ P1167 to P1169 and P1454 do not change.
   token once before it signs the person out
   (`server/host/mcp-config.ts:292-297`, `6dc967dce3`). The facts belong to
   `custom-mcp-servers.md`.
+
+## Update to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+From the section "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" of
+the research file. Each line of the reference here is at `3597bf62b6`.
+The approval files `server/auto-approve.ts`, `shared/outbound.ts`,
+`packages/phone-protocol/src/outbound.ts`, `server/drivers/turn-mcp.ts`,
+`server/drivers/acp/capabilities.ts`, `server/contracts.ts` and
+`server/local-routing.ts` have no diff in the range, so P342, P343, P345
+to P350, P1167 to P1169 and P1454 do not change.
+
+- **P344 (a new hosted card reaches no bot until the person chooses).**
+  Stronger. The owner's paired phone can now send `mcpServers` for a bot
+  (`server/request-auth.ts:681-683`; test
+  `server/routes/bot-patch.test.ts:934-935`, `372ee8c9fb`). A new name in
+  the list counts as "loosened" (`server/routes/bot-patch.ts:737-740`),
+  but that guard reads only an originless loopback caller (`:742-750`).
+  So a second device can grant a Vapi or Telnyx server with no other
+  step. The `mcpServers` field and its cap are now at `:416-428`.
+- **P341 (one send rule on every path).** Stronger, and three new facts.
+  - The same phone can raise the bot to Full access
+    (`server/routes/bot-patch.test.ts:930-931`). At Full access the card
+    tools still go out with no question: `autoVerdict` approves each tool
+    at Full access before its outbound guard, and it never reads the
+    bot's rule (`server/auto-approve.ts:117`, `:119`; the cite `:112-114`
+    of this file is at `96ff84455`).
+  - The program's own hold now refuses at once in the thread of a routine
+    script, because nobody watches that thread
+    (`server/outbound-hold.ts:56-57`, `36f5e324bc`). This is one more
+    path of the rule that P341 must cover: a send with nobody to ask
+    gets a typed refusal, not a card that waits.
+  - The research said that only `server/outbound-hold.ts` reads the rule.
+    The connector gate of bot pages reads it too
+    (`server/connector-gate.ts:202`, since `3529752e96`, before this
+    range). It is not on the contact-card path. The readers in
+    `outbound-hold.ts` are now `:55` and `:113`.
+- **P1454.** Not overtaken. The cited lines moved:
+  `server/index.ts:7763-7765` → `:7752-7754`, `:7762` → `:7751`,
+  `:8012-8015` → `:8001-8004`;
+  `server/drivers/grok-build/driver.ts:72-76` → `:74-78`, `:194-195` →
+  `:206-207`, `:225-226` → `:237-238` (from `741b0e8684`). The SDK coding
+  engine still "raises no approval requests" (`driver.ts:75`).

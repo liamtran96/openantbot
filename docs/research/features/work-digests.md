@@ -21,6 +21,11 @@ the server, and how the window shows the result as a receipt.
   the tag v0.1.199): the section "Changes up to `551b3a887f` (v0.1.199
   and after)" has lines at `551b3a887f`. It also corrects some older
   cites. Each corrected line has a pointer to that section.
+- Updated on 2026-12-12 to commit `3597bf62b6` (the tag v0.1.201;
+  v0.1.200 is `a475ee0999`), batch 26, backend only: the section
+  "Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)" has lines at
+  `3597bf62b6`. No commit changes the digest, the hooks or the
+  checkpoint.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - `digests.md`: "Work summaries (digests and receipts) on each reply;
@@ -673,6 +678,163 @@ to more turns. It is not a fault that a release has seen.
   (`batch-23/store/notes-for-other-files.md:1627`) is applied again: the
   rows moved (table above).
 
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+Batch 26 read the range `551b3a887f..3597bf62b6`, backend only. The tag
+v0.1.200 is `a475ee0999`, and v0.1.201 is `3597bf62b6`. Each line in
+this section is at `3597bf62b6`. No commit of the range was given to
+this file. The work was a check of each citation and of the notes of
+other groups.
+
+This command lists the commits that change a file that this file or its
+plan cites:
+
+```
+git log --oneline --no-merges --full-history 551b3a887f..3597bf62b6 -- <the 88 cited paths>
+```
+
+It gives 53 commits. 27 of them change only window files or only
+`server/index.ts` among the cited files. The other 26 change another
+cited backend file. The items below have each one that touches this
+feature.
+
+1. **No commit changes the digest, the hooks or the checkpoint.** This
+   command gives no output:
+   `git log 551b3a887f..3597bf62b6 -- server/digest.ts server/hooks server/drivers/claude-hooks.ts server/checkpoints.ts server/checkpoints-worktree.ts server/host/late-tool-results.ts server/host/tool-results-sweep.ts server/tool-result-spill.ts server/shell-timeout-hint.ts packages/phone-protocol/src/digest.ts server/commands.ts`.
+   The diffs of `server/index.ts` and `server/drivers/claude.ts` in the
+   range have no added or removed line with "digest", "checkpoint",
+   "fullResult", "hookCoverage", "ingestEngineHook", "hook-tokens" or
+   "OMB_HOOK". In `server/drivers/claude.ts` the hook import line changed
+   only because `03a0dc19fc` added an import next to it
+   (`withoutSessionNaming`, which sets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE`,
+   `server/drivers/claude-session-naming.ts:1-5`).
+2. **Since v0.1.200 the work of a Claude subagent is not in the digest**
+   (`c699f80144`, first in v0.1.200, and `3ae5232968`, first in
+   v0.1.201).
+   - Before: at `551b3a887f` the driver dropped only the stream text of a
+     subagent (`server/drivers/claude.ts:1209` at `551b3a887f`). An
+     `assistant` frame of a subagent still gave `item.started` for each
+     `tool_use` block (`:1257` at `551b3a887f`). So the tools of a
+     subagent became activity rows of the parent turn, and the digest
+     counted them.
+   - `c699f80144` stops each `assistant`, `user`, `stream_event`,
+     `system` and `result` frame that has `parent_tool_use_id` before the
+     parent turn reads it. The reason of the commit: the reports of a
+     subagent got into the parent chat
+     (`docs/verification/claude-subagents.md:3-7`).
+   - `3ae5232968` sends these frames to the subagent part
+     (`server/drivers/claude.ts:1158-1161`). The host keeps each
+     subagent in its own row of kind `subagent`, with its tool calls as
+     entries of that row (`server/host/subagent-messages.ts:77-78`).
+     `handleClaudeUserFrame` gives no `item.completed` for the result of
+     a subagent tool (`server/drivers/claude-subagents.ts:159-162`).
+   - `buildTurnDigest` counts only rows of kind `activity`
+     (`server/digest.ts:55`). So since v0.1.200 the tools that a subagent
+     calls do not count in `tools` or `toolCalls`. A full result of a
+     subagent tool also finds no activity row, so the hook route ignores
+     it: "tool not observed in this turn" (`server/index.ts:5411`).
+     Whether Claude Code sends `PostToolUse` for the tools of a subagent
+     was not checked.
+   - The tool call that starts the subagent comes from a frame of the
+     parent with no `parent_tool_use_id`, so it is still a tool row of
+     the parent turn (`server/drivers/claude.ts:1158`).
+   - This is inferred from the code. No test of the digest with a
+     subagent was found (`server/claude-subagents.e2e.test.ts` and
+     `server/claude-subagent-chat.e2e.test.ts` have no line with
+     "digest"). Neither commit message names the digest.
+3. **The checkpoint git pool is now known, and a cancelled job does not
+   run** (`048a7c9ca9`, first in v0.1.200).
+   - Each git call of a checkpoint runs through `checkpointGitSlots`
+     (`server/checkpoints.ts:22`, `:260`). The pool has 4 slots, or
+     `OMB_CHECKPOINT_GIT_MAX` (`server/job-slots.ts:98`). This closes one
+     item of section 9.
+   - After a job gets its slot, `run` now checks the stop signal before
+     it starts the job (`server/job-slots.ts:75`). So a git call whose
+     turn stopped while it waited for a slot does not start. Before, it
+     ran once it got the slot.
+4. **A third copy of the thread fields of the bot safety digest**
+   (`fc7eb31a5b`, first in v0.1.200). The new `threadSafetyPart` gives one
+   thread's part of the digest for the row layout of the registry
+   (`server/bot-safety-digest.ts:79-97`). Its fast path names the seven
+   fields by hand again (`:81-89`). The write itself reads the list
+   (`:91-95`). `botSafetyPart` gives the bot's own part (`:68-77`). Only the "flipped" registry uses them
+   (`server/registry-flipped.ts:39`, `:266`;
+   `server/registry-flipped-load.ts:196`), and the server makes that
+   registry only when the data folder is flipped to rows
+   (`server/registry-dual.ts:294-297`). The test of batch 24
+   (`server/bot-safety-digest.test.ts:129-141`) calls only
+   `botSafetyDigest`: the test file did not change in the range and has
+   no line with `threadSafetyPart`. So a field added to
+   `THREAD_SAFETY_FIELDS` and not to the fast path of `threadSafetyPart`
+   fails no test of that file. The `registry-c2-*` tests were not read.
+   This is new for P1476.
+5. **The other cited files that changed change only lines of other
+   features.** `server/system-prompt.ts` (`8f23bf6eab`, `d60a95ba58`),
+   `server/request-auth.ts` (`15d2d6af85`, `372ee8c9fb`, `4af3a242ed`),
+   `server/workspace-backup-policy.ts` (`fc7eb31a5b`, more registry
+   files left out of backups), `server/bot-box/env.ts` (`c241ac559c`, the
+   prefix `QODER_`), `server/perf/turn-timings.ts` (`706bcccac4`),
+   `server/message-db.ts` (`2a11ff3dfe`, `3ae5232968`, `40a8fdb3ae`,
+   `181d94661c`), `server/store.ts` and `scripts/bundle-server.mjs`
+   (`36f5e324bc`). The two end-to-end tests of this feature changed only
+   their environment (`NODE_COMPILE_CACHE`, `181d94661c`;
+   `server/digest.e2e.test.ts:85`, `server/hooks.e2e.test.ts:74`).
+6. **Lines that moved.** Each new line was checked by its text.
+
+   | Cited as (at `551b3a887f`, unless named) | At `3597bf62b6` |
+   |---|---|
+   | `server/system-prompt.ts:305` (`BASH_MAX_TIMEOUT_MS`) | `:322` |
+   | `server/workspace-backup-policy.ts:97` (`hook-tokens` left out of backups) | `:98` |
+   | `server/request-auth.ts:417` (the compact route) | `:433` |
+   | `server/index.ts:8133` (the snapshot before dispatch) | `:8122` |
+   | `server/index.ts:12751` (the capability kind), `:12841-12844` (the hook route) | `:12708`, `:12798-12801` |
+   | `server/index.ts:6922` (the digest line in a context rebuild) | `:6912` |
+   | `server/index.ts:6713`, `:6780` (the calls of `scheduleTurnDigest`) | `:6703`, `:6770` |
+   | `server/index.ts:5378` (`clearTurnDigestState`) | `:5369` |
+   | `server/index.ts:5387`, `:5389`, `:5390`, `:5432` (`TOOL_RESULT_SPILL_MAX`, `DIGESTS_AFTER_COMPACTION`, `ingestEngineHook`, `scheduleTurnDigest`) | `:5378`, `:5380`, `:5381`, `:5423` |
+   | `server/index.ts:5425-5426` (the spill and `fullResult`) | `:5416-5417` |
+   | `server/drivers/claude.ts:1544` (`engineStart: "cold"`), `:1721` (`hooks: true`) | `:1543`, `:1720` |
+   | `server/message-db.ts:25`, `:71`, `:77` (the Today kinds and the two partial indexes) | `:27`, `:73`, `:79` |
+   | `server/message-db.ts:93-99` (`command_receipts`) | `:95-101` |
+   | `server/message-db.ts:262-277` (`withCommandReceipt`) | `:250-265` |
+   | `server/message-db.ts:507-514` (`workRows`), `:536-547` (`attentionRows`) | `:493-500`, `:522-533` |
+   | `server/message-db.ts:832-833` (search ranks digests last) | `:821-822` |
+   | `packages/phone-protocol/src/wire.ts:439-445` (`WireMessage` and `digest`) | `:441-448` |
+   | `scripts/bundle-server.mjs:53-54` (the `Stop` hook in a comment, at `fcce0b6de`) | `:69` (`:67` at `551b3a887f`) |
+
+   These cites hold at `3597bf62b6`: `server/drivers/claude.ts:302-307`,
+   `:306`, `:822-823`, `:828`, `:829-830`, `:838`, `:839-845`, `:880`,
+   `:897-900`, `:925-929`, `:1011`, `:1020`;
+   `server/drivers/openai-chat.ts` (no diff in the range);
+   `server/bot-box/env.ts:32`, `:34`; `server/perf/turn-timings.ts:182`;
+   `server/mcp-gate.ts:213-237`. The comment "rotates per turn" is still
+   in `server/hooks/omb-hook.ts:3`. A cite in an older section stays
+   correct for the commit of that section.
+
+### Notes from other groups (batch 26)
+
+- Engines worktree, batch 26 (`context.md:71`, `lead.md:36`, `:48`,
+  `engines.md:50`, `:94`): `BASH_MAX_TIMEOUT_MS` is
+  `server/system-prompt.ts:322` at `3597bf62b6`, for this file at
+  `:587`, `:646`, `:1076` and the plan at `:144`. Checked and applied:
+  the row in item 6, and the pointer of section 3.8 item 3 and of the
+  plan now name `:322`. The lines `:587` and `:646` are in the sections
+  of `741b0e8684` and `551b3a887f`. Each is correct for its own commit,
+  and `:587` already has a pointer, so they get no second note.
+- The advisor of this batch named `048a7c9ca9` (`server/job-slots.ts`)
+  and `fc7eb31a5b` (`server/bot-safety-digest.ts`). Both are in items 3
+  and 4.
+
+Problems of section 5 of [`changelog.md`](../changelog.md):
+
+- **One slow or stuck part blocks all the others.** Item 3 makes it a
+  little smaller: a stopped turn no longer starts a git call that
+  waited for a slot. The pool has 4 slots for all bots, so the snapshot
+  of one turn can wait for the git calls of other folders. P517 stands.
+- **A secret or an access right in the wrong place.** Item 4 adds one
+  more hand copy of a list of access fields, with no test that names it.
+  It is a risk, not a fault that a release had (P1476).
+
 ## 2. Files read completely
 
 Line counts are the lengths of the files. "Ranges" means that only those
@@ -1074,7 +1236,8 @@ The late-result window (`server/host/late-tool-results.ts`):
    (`:7-16`, `:18-21`).
 3. The cap is one day: `BASH_MAX_TIMEOUT_MS = 24 * 60 * 60_000`
    (`server/system-prompt.ts:296`; `:305` at `741b0e8684` and at
-   `551b3a887f`, see "Changes up to `551b3a887f`"). The document says 600,000 ms
+   `551b3a887f`, see "Changes up to `551b3a887f`"; `:322` at
+   `3597bf62b6`, see "Changes up to `3597bf62b6`"). The document says 600,000 ms
    (`docs/verification/digests.md:55`). The document is out of date.
 
 ### 3.9 The phase-0 plan against the code
@@ -1457,7 +1620,9 @@ The problems of section 5 of `changelog.md` that the reference has here:
 - Whether the Bash tool of Claude Code inside the sandbox gets
   `OMB_HOOK_TOKEN_FILE` (P523).
 - The number of git calls in one snapshot, and the size of the global git
-  slot pool (`server/job-slots.ts` was not read).
+  slot pool (`server/job-slots.ts` was not read). (Batch 26: the pool has
+  4 slots, `server/job-slots.ts:98` at `3597bf62b6`. See "Changes up to
+  `3597bf62b6`", item 3. The number of git calls is still not verified.)
 - Whether another limit stops a turn set-up that waits for the snapshot. A
   search of `server/turn-watchdog.ts` found none (P517).
 - What a prestarted spare Claude process uses as its token, because the
@@ -1500,3 +1665,12 @@ The problems of section 5 of `changelog.md` that the reference has here:
   was searched for the words of this feature and not read line by line.
   The diff of `server/drivers/openai-chat.ts` was read only at the tool
   rows. No test was run.
+- (batch 26) Whether Claude Code sends `PostToolUse` to the hooks for the
+  tool calls of a subagent (item 2 of "Changes up to `3597bf62b6`"). No
+  test was run.
+- (batch 26) The `registry-c2-*` tests of the flipped registry: whether
+  one of them guards the fast path of `threadSafetyPart`
+  (`server/bot-safety-digest.ts:81-89`). They were not read.
+- (batch 26) The diff of `server/index.ts` in `551b3a887f..3597bf62b6`
+  was searched for the words of this feature and mapped by its hunks. It
+  was not read line by line.

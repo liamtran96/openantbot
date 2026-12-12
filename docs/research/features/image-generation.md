@@ -39,6 +39,12 @@ the daily cap from 50 to 100 images. The section "Changes up to
 `741b0e8684` (after v0.1.198)" records it. The other sections keep their
 commits.
 
+**Updated on 2026-12-12 to commit `3597bf62b6`, the tag v0.1.201** (batch
+26). No commit of `551b3a887f..3597bf62b6` changes image generation, clips,
+voiceovers or the image route. The section "Changes up to `3597bf62b6`
+(v0.1.200 and v0.1.201)" records the line moves and one new fact: a paired
+phone of the owner may set some fields of a bot, but not the image route.
+
 Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
 from other worktrees of batch 20. They are in
 section 3.25.
@@ -1936,6 +1942,137 @@ and `bfefcb28e6` on the cited files, and at `551b3a887f`
   item 3.
 - The Gemini enum rule of `db1507639c` (note of the tools group of batch
   25) does not touch the media tools (item 2).
+
+## Changes up to `3597bf62b6` (v0.1.200 and v0.1.201)
+
+This section reads the range `551b3a887f..3597bf62b6` (batch 26). It is
+backend only. Each line number in this section is at `3597bf62b6`. The
+range has the tags v0.1.200 (`a475ee0999`) and v0.1.201. No commit of the
+range was given to this file.
+
+**1. No commit changes image generation, clips, voiceovers or the image
+route.** The command of item 1 of "Changes up to `551b3a887f`", run on
+`551b3a887f..3597bf62b6`, gives one commit, `fc917b752e`. It matches only
+because the glob `server/*image*` also matches
+`server/email/inline-images.test.ts`, a test of e-mail that changes 2
+lines. So each statement of sections 3.1 to 3.28 about the tools, the
+routes, the providers, the caps, the cards and the image route stays true.
+`IMAGE_DAILY_CAP` is still `100` (`server/image-daily-cap.ts:9`).
+
+**2. Commits of the range that change a cited file.** None changes a fact
+of this file.
+
+- `372ee8c9fb` (#9126, in v0.1.201; the security worktree owns it). The
+  owner's paired phone may now set a bot's `hidden`, `approvalMode`,
+  `acknowledgeLocalAuto`, `fallback` and `mcpServers`
+  (`server/request-auth.ts:678-687`, `server/routes/bot-patch.ts:135`).
+  `imageModelSelection` is not in that list, so a phone gets 403 "Set on
+  the computer: a bot's "imageModelSelection"." (`:140`). The check of an
+  image route moves by +1 and is now `server/routes/bot-patch.ts:249-271`.
+  It does not change.
+- `fc7eb31a5b` and `3e5879251c` change `server/store.ts` in other places.
+  `renameInstances` is now `:1647`, and it still does not move
+  `imageModelSelection`. The retire of an engine still clears it
+  (`:1694`). So the gap of section 3.26, point 4, holds.
+- `01b5742ee3` adds `script` to the export of a routine in
+  `server/team-backup.ts` (`:139-140`). The import of a bot is now
+  `:189-197`. It still has no `imageModelSelection`, so a team import
+  still drops the image route.
+- `a02dbd270e` (#9125) adds `steerImages` to the instance list of the
+  registry (`server/harness/registry.ts:738`). It is about a queued
+  message with a picture, not about image generation. It is in
+  [`queue-and-steer.md`](queue-and-steer.md). `nativeImageInput` of the
+  same list is now `:734`. `knownSnapshot` and `lastSnapshot` do not move
+  (`:431-432`, `:439`).
+- `c241ac559c` adds `QODER_` to the prefixes of the bot box and keeps
+  `QODER_PERSONAL_ACCESS_TOKEN` for its own engine
+  (`server/bot-box/env.ts:52`, `:65-67`). The four media flags stay at
+  `:30-31`.
+- `server/drivers/acp/core.ts` changes the signature of
+  `clientReadRoots`. The hook `toolMedia` stays on the same line (`:206`).
+  `noEngineImages` stays at `:892`.
+- `server/drivers/agents-catalog.ts` (`33b48293fd` and others): the image
+  and clip filter is now `:928`, and the speech filter `:938`.
+
+**3. Lines that moved in `server/index.ts`.** The table gives the place at
+`3597bf62b6` of the anchors of the table of "Changes up to `551b3a887f`".
+Each new line was found by its text. The cites of the older sections stay
+at their stated commit.
+
+| What | At `551b3a887f` | At `3597bf62b6` |
+|---|---|---|
+| `threadPersonKey`, the person of a clip notice | `:868-875` | `:872-879` |
+| `turnOrigin` | `:878` | `:882` |
+| The host flags of a turn: `speech`, images and clips always on | `:1801` | `:1805` |
+| `turnAttachmentsByTurn` | `:2267` | `:2274` |
+| `imageRouteTurnHost`, `lastSnapshot` | `:2668` | `:2676` |
+| `mediaCards`, `clipNotice`, `createEngineImages`, `threadsReferencing` | `:2762` | `:2771` |
+| `engineImages.land` | `:6367` | `:6357` |
+| The queued send that cannot start | `:7017-7030` | `:7007-7020` |
+| `acceptDirectSend` waits for the probe | `:7126-7127` | `:7116-7117` |
+| `chooseImageRoute` in `beginTurn` | `:7484` | `:7474` |
+| The activity row of an image route fallback | `:7549` | `:7539` |
+| `markTaskDispatched` | `:8334-8335` | `:8323-8324` |
+| The backup after a failed start, from the main model | `:8407-8408` | `:8396-8397` |
+| The backup check `recoveryCapabilityError` | `:8425-8427` | `:8414-8416` |
+| `switchTaskModel` with `rewound: true` | `:8431-8433` | `:8420-8422` |
+| A room turn starts from `bot.modelSelection` | `:9485`, `:9488` | `:9481`, `:9484` |
+| A room turn reads its pictures | `:9586-9594` | `:9582-9590` |
+| `toolGroups` with `images` | `:11528` | `:11508` |
+| `configStatus` with `imageGen` and `videoGen` | `:11547` | `:11527` |
+| The kept set of the leftover sweep | `:11915` | `:11895` |
+| `requireActiveInternalCapability` | `:12792-12796` | `:12749-12753` |
+| The two lines after it (`botFolders`, the route chain) | `:12797-12798` | `:12754-12755` |
+| `mediaCards.shows`, so a clip is not shown two times | `:13059` | `:13016` |
+
+Only `beginTurn` calls `chooseImageRoute` (`server/index.ts:7474`). So a
+room turn still ignores the image route (section 3.27, point 6).
+
+The row "The two lines after it" had the label "`mediaToolTurn` with
+`personTurn`, and the route chain" in the table of `551b3a887f`. No line
+of `server/index.ts` has the name `mediaToolTurn` at `551b3a887f` or at
+`3597bf62b6`, so this table names the two lines by their text.
+
+**4. Problems of `changelog.md` section 5.** None new in this range. The
+open points of section 8 stay. Point 1 (a bot moves the custom image key)
+was checked again: `server/app-settings/registry-config.ts` and
+`server/app-settings/registry.ts` have no diff in the range.
+
+**5. The big test files were split.** Commit `181d94661c` (#9205) splits
+`server/index.test.ts` into `server/index-2.test.ts` to
+`server/index-16.test.ts`, and `server/drivers/codex.test.ts` into more
+files. The test cites of sections 3.13, 5 and 6 stay at their own commits.
+At `3597bf62b6` the same tests are here, found by their names:
+
+| Test | At `26a102f16` | At `3597bf62b6` |
+|---|---|---|
+| A bot asks for the OpenAI image key on a secret card | `server/index.test.ts:6604-6629` | `server/index-6.test.ts:709`, the request at `:737` |
+| A second request replaces the first card | `server/index.test.ts:6986-7032` | `server/index-7.test.ts:201` |
+| The phone saves the key with `secretStorage=external` | `server/index.test.ts:7127-7136` | `server/index-7.test.ts:305` |
+| The image status with no key, and the avatar providers | `server/index.test.ts:13427-13473` | `server/index-14.test.ts:391` |
+| The download of a generated picture | `server/index.test.ts:14727-14747` | `server/index-16.test.ts:235` |
+| A Codex native image, with no base64 and no provider path in the log | `server/drivers/codex.test.ts:1320-1345` | `server/drivers/codex-turns-2.test.ts:297`, `:301` |
+
+Only the names and the first lines of these tests were read.
+
+Read for this section: `git log` and `git diff --stat` of the range on the
+cited paths, the diffs of `372ee8c9fb` (`server/request-auth.ts`,
+`server/routes/bot-patch.ts`), `01b5742ee3` (`server/team-backup.ts`),
+`a02dbd270e` (`server/harness/registry.ts`) and `c241ac559c`
+(`server/bot-box/env.ts`), and at `3597bf62b6` the anchors of the table.
+
+### Notes from other groups and worktrees (checked at `3597bf62b6`)
+
+- Batch 26 (engines `process.md:26`): engine prestart does not read
+  `imageModelSelection` (`server/index.ts:1661` at `3597bf62b6`, the shape
+  of a prestart). Not applied here. It is about pictures that a bot reads,
+  and the engines worktree recorded it in its own plan. It agrees with
+  section 3.27: only `beginTurn` reads the route.
+- Batch 26 (engines `acp.md:25`, `turn-lifecycle.md:111`,
+  `cross-turn.md:3`): `steerImages` (`server/harness/registry.ts:738`).
+  Not image generation. Item 2 names it only for its line.
+- Batch 25 (team `E-bot-look.md:71`): `server/index.ts:7551` → `:7549`.
+  Already applied in batch 25. The line is now `:7539` (item 3).
 
 ## 4. The data
 
