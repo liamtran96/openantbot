@@ -10,7 +10,9 @@ this file.
 - **Updated:** Updated on 2026-12-11 to commit `3597bf62b6`, the tag
   v0.1.201 (v0.1.200 is in the range), batch 26. The section "Update to
   `3597bf62b6` (v0.1.200 and v0.1.201)" has the new proposals P1845 to P1850
-  (agent numbers) and the new facts.
+  (agent numbers) and the new facts. The catch-up after batch 26
+  (2026-12-12) adds "New facts from the catch-up after batch 26" to that
+  section, with no new proposal.
 - **Updated:** Updated on 2026-12-09 to commit `551b3a887f` (after
   v0.1.199, no tag), batch 25. The section "Update to `551b3a887f`
   (v0.1.199 and after)" has the new proposals P1783 and P1784 (agent numbers)
@@ -1288,6 +1290,60 @@ proposal for the public-only fetch is in
   answer (`server/routes/extension-login.ts:27`;
   `shared/extension-login.ts:70-94`).
 
+### New facts from the catch-up after batch 26
+
+The notes of the engines, store and team worktrees of batch 26, checked
+at `3597bf62b6`. The research file has them in part 13 of its section
+"Changes up to `3597bf62b6`". No new proposal.
+
+- **P1847** (a conversation that outside words reached keeps a mark):
+  - The mark is still in the schemas, but no rule reads it
+    (`packages/phone-protocol/src/wire.ts:133`,
+    `shared/team-backup.ts:51-52`). A fork and a team backup still copy
+    it (`server/store-forks.ts:60`, `server/team-backup.ts:65`, `:213`).
+  - `handsNoLevel` gates two paths. A Chief of Staff's level comes down
+    a hand-off, checked on the thread of the sender and on the thread of
+    the Chief (`server/host/delegated-level.ts:49-51`). A thread that a
+    bot opens takes the level that the person chose in the sending
+    conversation, and a raise above the bot's own needs `mayRaise`
+    (`server/host/spawn-level.ts:43-52`, `server/index.ts:3853`). With
+    option b, both paths read the mark.
+  - On a Team Cloud, `confinedWork` keeps the work of an outside event
+    out of memory, the skill review and the daily log after its turn
+    ends (`server/host/outside-lineage.ts:124-133`; `server/index.ts:5065`,
+    `:5274`, `:5342`). Off a Team Cloud it is false for such work, unless
+    the work is confined for another reason (`outside-lineage.ts:127-128`).
+  - When a Cloud first becomes shared, a routine made in a conversation
+    that a webhook reached now stays the owner's. Only a conversation
+    where a Bot API key wrote is left out
+    (`server/cloud-routine-level.ts:58-66`,
+    `server/cloud-home-settle.ts:49`). The effect on lending was not
+    traced. With option b, a routine made in a marked conversation runs
+    at the lower level.
+- **P1848** (a remote device cannot raise the level of a bot):
+  - `approvalMode` is not in the list `loosened` of the bot patch
+    (`server/routes/bot-patch.ts:714-741`). That list waits for idle bots
+    and logs a warning only for a loopback caller off the desktop
+    (`:742-750`). The companion path needs the desktop token
+    (`server/request-auth.ts:863`). So a raise to Full, a new fallback
+    engine or a new MCP server from the owner's phone writes no log line.
+    Off the desktop, a local script with no session can also raise a
+    busy bot to Full with no 409 and no warning, because the idle check
+    reads only `loosened`. The test of P1848 can also check that a raise
+    leaves a record.
+  - The phone now also reads and marks the inbox of the owner
+    (`companion/src/routes.ts:288-291`, `c8201856b2`), because
+    `placeInboxViewer` gives the owner's inbox to each loopback caller
+    that is not `service` (`server/host/place-inbox.ts:63-66`). This is a
+    read, not a raise.
+- **P95** (the threat model): words from a web page reach the model only
+  inside a records block. That holds for a page that the browser
+  extension attaches (`server/browser-page.ts:26-45`, `http` and `https`
+  only at `:8-12`) and for a pick in the bot's own browser
+  (`server/pointed-browser.ts:1-2`, `:50-56`). The note of the person
+  stays outside the block. The threat model names each source of outside
+  words and the block that carries it.
+
 ### Lines that moved
 
 From `551b3a887f` to `3597bf62b6`:
@@ -1301,6 +1357,12 @@ From `551b3a887f` to `3597bf62b6`:
   place (the config reload now also rechecks the desktop viewer). The
   pairing route moved to `server/routes/pairing-code.ts`.
 - `server/routine-input.ts`: `:121` is `:132` (`cb448ef3c0`).
+- `server/sessions.ts` (`15d2d6af85` and others, mapped by content in the
+  catch-up after batch 26): `:101` (P1552, the `audience` field) is
+  `:106`. `:405` and `:423` (P1552, `openPairing`) are `:435` and `:454`.
+  `:436-439` (`hasGuests`, P1552) is `:470-473`. `:442-445`
+  (`homeAddresses`, P95) is `:476-479`. `:449-454` (`pairedAgain`, P1554)
+  is `:483-488`. `:464-467` (`hasOtherPeople`, P1552) is `:498-501`.
 - `server/routes/routines.ts`, `server/places/place-proxy.ts`,
   `server/routes/mcp-servers.ts`, `server/host/mcp-chat.ts`,
   `scripts/mcp-base-url.ts`, `server/listen-url.ts`,

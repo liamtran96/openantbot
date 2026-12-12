@@ -92,7 +92,10 @@ the reference project.
     not stop that send (`server/auto-approve.ts:112-114`;
     `server/drivers/claude.ts:1053`; `server/outbound-hold.ts:54`, `:111`;
     at `54a74441f`: `server/auto-approve.ts:117`,
-    `server/drivers/claude.ts:988`, `server/outbound-hold.ts:110`).
+    `server/drivers/claude.ts:988`, `server/outbound-hold.ts:110`)
+    (changed: the connector gate of a bot page reads the send rule too,
+    since v0.1.184, but the Email app path does not. See "The catch-up
+    after batch 26" at the end of this file).
     The release problem: "The approval model changed" (v0.1.111, v0.1.144,
     v0.1.176).
   - Why: better than the reference. At Full access `autoVerdict` approves an
@@ -1264,11 +1267,15 @@ gives the P-numbers. Each line here is at `3597bf62b6`.
     grant is read only, and it leaves out the draft note of the system
     prompt (`server/system-prompt.ts:261`, `:284-296`). The relay still
     refuses a call that the grant does not allow, so this is a wasted
-    call, not a new access (derived, not run). Whether the message row
-    keeps the tags was not checked. A judgment call: no release problem
-    of section 5 names it. If the tags are not stored, a turn that runs
-    again after a restart loses the note ("The same work done or
-    delivered two times, or lost", not verified).
+    call, not a new access (derived, not run). The message row has no
+    field for the tags (`packages/phone-protocol/src/wire.ts:441-608`).
+    Only the text of the turn and the prompt text of a queued item hold
+    the note (`server/index.ts:7042`, `:7684`;
+    `server/steer-queue.ts:136`, `:144`). So a turn that starts again
+    from the stored line loses the note ("The same work done or
+    delivered two times, or lost", derived, not run). A judgment call:
+    no release problem of section 5 names it. P1892 of
+    [`mentions.md`](mentions.md) asks for the same rule.
   - Why: follows the reference for what the person sees. Better for the
     note, which only names what the bot can do, and for a turn that runs
     again after a restart.
@@ -1309,8 +1316,36 @@ gives the P-numbers. Each line here is at `3597bf62b6`.
   and `:12001` (P1646) is `:11982`.
 - `server/request-auth.ts:702-731` and `:805` (P1637) are `:766-795` and
   `:875`.
-- `server/connector-proxy.ts` (`0db1c787b2`): a line from 111 to 149 is 1
-  higher, and a line from 150 is 5 higher.
+- `server/connector-proxy.ts` (`0db1c787b2`): line 107 is 2 higher, and
+  line 108 is gone. A line from 109 to 142 is 1 higher. Lines 143 to 146
+  become `:144-151`. A line from 147 is 5 higher. (Correction of the
+  catch-up after batch 26: before, this item said that a line from 111 to
+  149 is 1 higher and a line from 150 is 5 higher. The research file has
+  the same correction.)
 - `server/composio.ts`, `server/composio-users.ts`,
   `server/routes/connectors.ts` and
   `server/host/connect-card-settle.ts` do not change.
+
+### The catch-up after batch 26 at `3597bf62b6`
+
+The security worktree of batch 26 ran before the store and team
+worktrees. The catch-up checked their notes for this feature. The
+research file has the facts in point 11 of its section "Changes up to
+`3597bf62b6` (v0.1.200 and v0.1.201)". This catch-up has no new
+proposal. Each line here is at `3597bf62b6`.
+
+- **P1837.** The message row has no field for the @ tags. Only the
+  text of the turn and the prompt text of a queued item hold the note
+  (`packages/phone-protocol/src/wire.ts:441-608`;
+  `server/index.ts:7042`, `:7684`; `server/steer-queue.ts:136`, `:144`).
+  P1892 of [`mentions.md`](mentions.md) asks for the same stored and
+  checked tag. The author can merge the two.
+- **P260.** The connector gate of a bot page also reads the send rule
+  (`server/connector-gate.ts:202-203`). It refuses a send from a page
+  when the rule is "ask". The Email app path reads the send rule in no
+  file, so P260 stays needed.
+- **P263.** The bridge decodes its stdin with `TextDecoder` since
+  v0.1.200 (`server/stdio-lines.ts:8`, `:23-25`;
+  `server/connector-proxy.ts:443`). A frame still ends only at `"\n"`.
+  Follow the reference: our bridge reads its input as bytes and splits on
+  `"\n"` only.

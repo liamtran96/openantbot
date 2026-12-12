@@ -1646,7 +1646,10 @@ project's own tool families (seam: agent-tools).
    caller is the owner, and "A shell can forge an Origin header". A
    loosening with no `Origin` header is refused only while any bot is busy
    (`server/routes/bot-patch.ts:619-620`, `:636`, `:650-657`; at
-   `e1cc6a290` the same code is at `:637-638`, `:654`, `:668-675`).
+   `e1cc6a290` the same code is at `:637-638`, `:654`, `:668-675`). (At
+   `3597bf62b6` the guard is `:742-750`, and the owner's paired phone may
+   also widen the server list. See the section "Changes up to
+   `3597bf62b6`", small changes.)
 
 **The gate** (`server/mcp-gate.ts`), when a scope applies:
 
@@ -3168,6 +3171,12 @@ both diffs, `server/connector-proxy.ts` (443 lines) and
 changed files by the diff. The report is `.research/mcp.md` in the
 batch-26 worktree.
 
+The catch-up after batch 26 applied the notes of the engines, store and
+team worktrees of batch 26 to this file. It checked each note against the
+code at `3597bf62b6`. Change 60, the last two small changes and the
+lines and rows marked "catch-up" come from it. The report is
+`.research/custom-mcp-servers.md` in the catch-up worktree.
+
 58. **The Composio bridge releases each rejected answer** (`0db1c787b2`,
     #9035). This bridge is not a server of the person. It is in this file
     because section 7 compares its 20 MB limit with the client of the
@@ -3264,6 +3273,56 @@ batch-26 worktree.
     - Problem of changelog section 5: "One slow or stuck part blocks all
       the others" (v0.1.184: "One saved key with a stray character can no
       longer take a Cloud down" is the same kind of fault).
+60. **A bot can import a skill that a person's remote MCP server serves**
+    (`abb4627265`, #8422, v0.1.201). The skill itself (the files, the
+    digests, the list text) is in [`skills.md`](skills.md). Here are the
+    parts that touch the person's servers.
+    1. The source of such a skill is `mcp:<server>:<skill uri>`. The bot
+       finds it in `skills_list`, at most 50 offers
+       (`server/mcp-skills.ts:30`, `:266`), and imports it with
+       `skill_manage`.
+    2. The servers are the servers that the bot mounts
+       (`teamConnections.engineMcp`, `server/index.ts:11887`). A server must
+       be a URL server and pass the tool scope of the bot
+       (`server/mcp-skills.ts:260-261`, `:273-275`). A command server gets
+       "skills come only from remote MCP servers for now" (`:275`).
+    3. The scope check is for the server only. `canUseMcpServer` with no
+       tool names is true when one allow entry names a tool of that server
+       (`packages/phone-protocol/src/tool-scope.ts:104-117`). Derived, not
+       run: a scope that allows one tool of a server also lets the bot list
+       and import each skill of that server.
+    4. The sign-in is the one of the MCP apps path. `signedInServer` calls
+       `withMcpSignIn` (`server/chat-apps-mcp.ts:155-159`, `:482`). A URL
+       server with no sign-in record passes as it is, with its header keys
+       (`server/mcp-oauth.ts:898`). A signed-in server gets its Bearer
+       token (`:899-902`). The result is null only when the server needs a
+       sign-in (`:888-889`), or when its token cannot be renewed (`:900`).
+       Then the import fails "sign in to MCP server "X" first"
+       (`server/mcp-skills.ts:276-277`).
+    5. The calls go through a pool of connections of its own, not the pool
+       of MCP apps (`new AppConnections()`, `:229`). They are `skills/list`,
+       `skills/get` and `resources/read` (`:108`, `:180`, `:155`). The
+       server must declare the extension `io.modelcontextprotocol/skills`
+       (`:17`, `:179`). The time limits are 8 s for a list and 30 s for an
+       import (`:26-27`).
+    6. A listing is kept in memory for at most 5 minutes, and a failed
+       server for 60 s (`:251`, `:255`). Its key is the server name and a
+       SHA-256 of the signed spec, so the token is not kept as text
+       (`:245`). The code comment says that one person's listing is
+       never offered to the bots of another person (`:241`).
+    7. The approval: an import from an MCP server waits for a card at each
+       level, Full access included (`skillImportApplies`,
+       `server/direct-apply.ts:30-34`, called at `server/index.ts:13391`).
+       The comment says: "the server wrote it, and nothing else vouches for
+       it."
+    - This is a second path that calls a person's server outside a turn,
+      after the page calls of change 17. The page call trusts the server's
+      `readOnlyHint` (section 3.6). The skill import trusts nothing from
+      the server.
+    - Problem of changelog section 5: "A secret or an access right in the
+      wrong place" is the nearest theme. The card at each level keeps
+      text that a server wrote out of the bot's skills until the person
+      says yes.
 
 Small changes:
 
@@ -3277,13 +3336,16 @@ Small changes:
   v0.1.201). A chunk with no line end only adds its size, because a scan of
   the whole buffer for each chunk "is quadratic (seconds of this thread for
   one big screenshot)". The frame limit and its error text do not change
-  (`server/drivers/chat-mcp-tools.ts:191`, `:282-288`, `:315-316`).
+  (`server/drivers/chat-mcp-tools.ts:191`, `:282-288`, `:315-316`). The
+  limit is `FRAME_BYTES`, 2 MiB, or 32 MiB for a computer-use server
+  (`:155`, `:206`; catch-up).
 - **The owner's phone may set a bot's MCP servers** (`372ee8c9fb`,
   v0.1.201). Through the desktop companion, the owner's paired phone may
   now patch `mcpServers` of a bot, with its approval level and backup AIs
   (`server/request-auth.ts:678-687`, `server/routes/bot-patch.ts:135`).
   Before, only the "look" fields were open to it. A session with only the
-  `client` scope keeps the old rule (`server/request-auth.ts:92-94`).
+  `client` scope keeps the old rule (`server/request-auth.ts:92-94`; test
+  `server/routes/bot-patch.test.ts:967-973`).
 - **Qoder is an engine that loads its own MCP servers** (`c241ac559c`,
   v0.1.200). Its tool scope support is `"none"`: "Qoder also loads MCP
   servers from its own settings, which a scope cannot filter"
@@ -3297,6 +3359,44 @@ Small changes:
   environment key that the person removes from a server stays in clear
   text in up to 10 copies, until newer saves push them out. Section 4.1
   names the copies. Section 8 item 2 and P232 cover the fix.
+- **The stdio line reader has no frame limit** (catch-up, not a change of
+  the range). `readStdioLines` keeps the text after the last `\n` and adds
+  each chunk to it, with no limit (`server/stdio-lines.ts:9`, `:13-21`).
+  `b0b1bb2148` changed only the decoder. The readers of this feature:
+  - The gate reads the engine on its stdin (`server/mcp-gate.ts:409`) and
+    the person's server on the server's stdout (`:416`).
+  - The remote proxy reads the engine on its stdin
+    (`server/mcp-remote-proxy.ts:369`). Its answers from the remote server
+    are limited to 32 MiB (`MAX_REMOTE_MCP_BYTES`, `:172`).
+
+  Derived, not run: a person's command server that writes a long output
+  with no `\n` grows the memory of its gate with no limit. The chat client
+  has a frame limit (small change above), but it reads only what the gate
+  writes, and the gate writes a line only when it ends.
+- **The phone and the guard of a wider server list** (catch-up, the note of
+  `team/bot-profile.md:103`).
+  - The phone may add servers to the list of a bot (test
+    `server/routes/bot-patch.test.ts:934-935`). It may not set
+    `toolScope` (test `:954`, a 403 "Set on the computer").
+  - A new name in the list counts as a loosening
+    (`server/routes/bot-patch.ts:737-740`). The guard of a loosening
+    refuses with 409 only for a loopback request outside the desktop app,
+    with no `Origin` header, while a bot is busy (`:742-750`). This is the
+    gap of section 3.6 item 6.
+  - The phone path is chosen by the companion header alone
+    (`server/routes/bot-patch.ts:131`). It applies the phone's field set
+    only when the caller is the owner (`ownerOrAdmin`, `:135`). For a
+    loopback caller that is owner trust (`server/request-auth.ts:92-94`).
+    A loopback owner with no companion header gets no field check at
+    all. So the header only narrows, and the right to widen the list is
+    loopback owner trust, as before.
+  - The companion of the desktop app also sends a token, which the server
+    checks only when it holds a desktop token (`:863-870`). The standalone
+    companion has no token (comment, `:220-221`).
+  - In the desktop app (`DESKTOP_MANAGED`, `server/index.ts:755`), the
+    guard of a loosening applies to no loopback caller, the phone
+    included. On another server, the phone's request is a loopback
+    request like any other, and the guard applies to it.
 
 ### Old notes
 
@@ -3307,6 +3407,12 @@ Small changes:
 | batch 25 `security/lead.md:23`: the observer mount gets no list cache | already in the file (batch 25 small changes) |
 | batch 25 `security/lead.md:30`: the list front of `server/connector-proxy.ts`, not read by anyone | read in this update: the bridge serves its first lists from a saved record, with the secrets of its environment kept out (`server/connector-proxy.ts:65-68`). It is the Composio bridge, so it goes to `connected-apps.md` ("For other files" of the report) |
 | batch 25 `engines/turn-lifecycle.md:116`: `engine-launches.json` held the keys of a bot's own servers between two commits | already in the file (batch 25 small changes) |
+| catch-up: batch 26 `team/bot-profile.md:103`: the owner's phone can give a bot MCP servers, and the guard of a wider list is for loopback only | the first half was already in the file (small changes). The guard half is applied as the small change "The phone and the guard of a wider server list" |
+| catch-up: batch 26 `team/onboarding-images.md:205`: the owner's phone may set `approvalMode`, `fallback` and `mcpServers` | already in the file (small changes). `approvalMode` and `fallback` are not fields of this feature |
+| catch-up: batch 26 `engines/process.md:81` (`engines/lead.md:66`): `readStdioLines` decodes with `TextDecoder`, its callers, no line-length limit | the decoder was already in the file. The callers of this feature and the missing limit are applied as the small change "The stdio line reader has no frame limit", and four cites of the gate are corrected (lines that moved). `server/connector-proxy.ts:443` is the Composio bridge (`connected-apps.md`), and the other callers are not of this feature: refused |
+| catch-up: batch 26 `store/lead.md:111` (`store/C-server.md:178`): the MCP stdio frame reader of the chat driver is linear | already in the file (small changes, `181d94661c`). The catch-up adds the value of the frame limit |
+| catch-up: batch 26 `engines/approvals.md:58`, `:82`, `store/lead.md:114`, `store/D-settings.md:182`: the source `mcp:<server>:<uri>`, and `skillImportApplies` makes a skill of an MCP server wait at each level | applied as change 60. The skill files and the card are in `skills.md` |
+| catch-up: batch 26 `team/skills.md:32`: `abb4627265` gives `signedInServer` to the skill import (`server/chat-apps-mcp.ts:82`, `:155`, `:482`) | applied as change 60 item 4 |
 
 ### Lines that moved
 
@@ -3330,6 +3436,11 @@ found by their text:
 | `server/connector-proxy.ts:39-40` | `:40` (`MAX_RESPONSE_BYTES`) |
 | `server/drivers/chat-mcp-tools.ts:226-249`, `:295-309` | `:227-250`, `:304-319` (by the diff: from 191 +1, from 256 +2, from 280 +9, from 307 +10) |
 | `server/drivers/chat-mcp-tools.ts:563`, `:576` and each later cite | plus 10 |
+| `server/mcp-gate.ts:303`, `:368` (the two readers of section 3.6 item 4, mapped by the diff in batch 25) | catch-up, found by their text: `:409`, `:416`. These were already the lines at `551b3a887f`, so the batch 25 rows were wrong |
+| `server/mcp-gate.ts:315-328` (the scope refusal of section 3.6 item 3, mapped by the diff in batch 25) | catch-up, found by its text: `:352-365` (the text at `:364`) |
+| `server/routes/bot-patch.ts:619-620`, `:636`, `:650-657` (section 3.6 item 6, at `96ff84455`) | catch-up: the comment "A shell can forge an Origin header" is `:729`, the `Origin` check `:742`, the guard of a loosening `:743-750` |
+| `server/mcp-gate.ts:410-412` (the `OMB_TOOL_LIMIT` cut, mapped by the diff in batch 25 to `:422-424`) | catch-up, found by its text: `:490-491` |
+| `server/mcp-gate.ts:424-426` at `e1cc6a290` (the text-only image swap, mapped by the diff in batch 25 into `:432-438`) | catch-up, found by its text: `:497` |
 
 The cited lines of these changed files do not move:
 `server/bot-box/env.ts` (the cites of this file),
@@ -3342,12 +3453,16 @@ to line 9 and `server/mcp-http.ts` up to line 523.
 
 ### Not verified in this update
 
-- `abb4627265` (#8422, v0.1.201) imports skills that a bot's remote MCP
-  servers serve over the Skills extension (`mcp:<server>:<skill uri>`),
-  and lists them in `skills_list`. The commit message says that it checks
-  the size and the SHA-256 of each file against the manifest, uses the
-  sign-in of the MCP apps path, and has its own connection pool. It adds
-  `signedInServer` to `server/chat-apps-mcp.ts:82`. The code was not read.
+- `abb4627265` (#8422, v0.1.201): the catch-up read the parts of
+  `server/mcp-skills.ts` that touch the person's servers (change 60). The
+  file checks of each skill were not read for this file. `skills.md` has
+  them. `server/mcp-skills.test.ts` was not read.
+- Catch-up: the other rows of `server/mcp-gate.ts` that batch 25 mapped
+  by the diff (`:295-438`, `:444-447`, `:450`, `:477`) are suspect. Four
+  rows that the catch-up checked by their text were wrong. The others were
+  not checked.
+- Catch-up: the memory of a gate when a person's server writes a long
+  output with no `\n`. No test was run.
 - `2493e50be8` (v0.1.200) changes how the vault masks held secrets: one
   pass over the original text, the longest form first
   (`server/secret-vault.ts:29-31`, `:281-290`). Whether this changes the

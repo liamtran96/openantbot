@@ -36,6 +36,10 @@ the reference project.
   batch 26).** Two new proposals, P1829 and P1830. New facts for P581, P869, P1778 and P61, and the lines
   that moved, are in the part "Update to `3597bf62b6` (v0.1.200 and
   v0.1.201)" at the end.
+- **Updated on 2026-12-12 (the catch-up after batch 26).** No new
+  proposal. New facts for P61, P508, P577 and P504 from the notes of the
+  engines and store worktrees are in the same part, under "New facts from
+  the catch-up after batch 26".
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -1266,10 +1270,57 @@ The main session gives the P-numbers.
   (`server/routes/computers.ts:455`). The design of P1778 b must give the
   password only to a lease.
 - **P61.** `c241ac559c` adds a set of keys that a prefix lets in but that
-  belong to one engine (`server/bot-box/env.ts:65-69`). Such a key passes
-  only into a spawn that names it (`:76`, `:103-108`). It is more evidence
+  belong to one engine (`server/bot-box/env.ts:65-67`). Such a key passes
+  only into a spawn that names it (`:76`, `:104-108`). It is more evidence
   for an allow list on each process: the list of the reference now has an
-  exception for each engine.
+  exception for each engine. (Lines corrected in the catch-up after batch
+  26.)
+
+### New facts from the catch-up after batch 26
+
+The research file has them in item 12 of its section "Changes up to
+`3597bf62b6`". Each line is at `3597bf62b6`. The two proposals named below
+are in the open pull request of the batch 26 engines worktree.
+
+- **P61 and P508 (the allow list of environment variables).**
+  - The box refuses the Qoder token unless the spawn names it
+    (`server/bot-box/env.ts:65-67`, `:76`). The ACP core also strips it
+    (`server/credential-env.ts:113`, `server/drivers/acp/core.ts:341-344`).
+    The Codex and Claude drivers strip only their own key
+    (`server/drivers/codex.ts:228`, `server/drivers/claude.ts:130`), so for
+    them the box is the only gate. Inside Qoder's own box the token stays
+    raw (`server/bot-box/broker-env.ts:34`).
+  - The commit text of `c241ac559c` says that an earlier state of its pull
+    request let the prefix `QODER_` pass the token into each box, so a
+    boxed Codex turn got it. It was fixed before the merge. No release had
+    it. This is what a wide prefix does with a new key of an engine.
+  - The prefix still lets `QODER_CONFIG_DIR` and `QODER_CLI_HOME` into
+    every box (`server/bot-box/env.test.ts:123-126`). The prefixes are 36
+    (`env.ts:48-53`).
+  - Six more `OMB_` names are server-only (`env.test.ts:14`, `:17`, `:18`,
+    `:33`, `:40`, `:42`). The list has 339 entries, 338 different names
+    (`env.test.ts:9-67`).
+  - P1790 of [`acp-core.md`](acp-core.md) proposes one table of the secret
+    keys of each engine, which the strip and the box both read. It covers
+    this exception. P61 stays the general rule for each process.
+- **P577 and P504 (sign-in files of an engine).**
+  - The box masks only the files of `ENGINE_FOLDERS`
+    (`server/bot-box/sign-in-masks.ts:34`, `:52-57`). The table has ten rows
+    (`server/engine-homes/layout.ts:66-78`). Qoder keeps its login in
+    `<config dir>/.auth/user` (`server/drivers/acp/qoder.ts:7-9`, `:33-38`)
+    and has no row.
+  - So on a My Cloud the box of another engine is not kept away from that
+    file (inference). Only the token form of the Qoder sign-in is kept to
+    Qoder's box.
+  - Older examples of engines with no row: Hermes
+    (`server/drivers/acp/hermes.ts:181-189`), MiniMax Code
+    (`server/drivers/acp/minimax-code.ts:33-36`), Kiro
+    (`server/drivers/acp/kiro.ts:33-49`), Cline
+    (`server/drivers/acp/cline.ts:29`, `:43-59`) and Devin
+    (`server/drivers/acp/devin.ts:35-44`). The list is not complete.
+  - P1805 of [`engines-and-accounts.md`](engines-and-accounts.md) proposes
+    that each driver names its sign-in places, with a contract test. It is
+    the same rule as P577 for the sign-in part.
 
 ### Lines that moved
 
@@ -1284,3 +1335,7 @@ From `551b3a887f` to `3597bf62b6`, for the cites of this file:
   `:394-399`, `:479-483` and `:490` do not move.
 - `server/credential-env.ts`: `c241ac559c` adds one line at `:113`. The
   cite `:5-48` (P1778) does not move.
+- `server/bot-box/env.test.ts` (added in the catch-up after batch 26):
+  lines up to 122 do not move, and each line from 123 moves by 12. So
+  `:152-159` (P61 at `551b3a887f`) is `:164-171`. `:9-67` and `:72-78`
+  stay.

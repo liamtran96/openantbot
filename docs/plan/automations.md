@@ -21,7 +21,10 @@ v0.1.200 and v0.1.201 that change automations, up to `3597bf62b6`: the
 section "New proposals from the update to `3597bf62b6` (v0.1.200 and
 v0.1.201)" has P1822 to P1828, and the section "New facts at `3597bf62b6` for
 proposals that exist" has new facts for P175, P180, P749, P751, P805, P896,
-P1471, P1473, P1680, P1681 and P1687. The steps, the pull requests and the
+P1471, P1473, P1680, P1681 and P1687. The catch-up after batch 26 checked
+the notes of the store, team and engines worktrees at `3597bf62b6`. It added
+facts for P176, P177, P896, P1247, P1822 and P1825 to the same section, and
+moved lines of P898 and P1071. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. All paths below are in the reference project.
@@ -138,6 +141,9 @@ this file. All paths below are in the reference project.
     check at `server/wait-host.ts:141` (at `54a74441f`). Only the start of
     the follow-up is now bounded, to 5 tries 60 s apart
     (`server/waits.ts:27-29`, `:496`). This proposal stays needed.
+  - At `3597bf62b6`: one more case with no deadline, on a Cloud home in
+    the mode `on` of `706bcccac4` only. See "New facts at `3597bf62b6`
+    for proposals that exist".
 - **P178 (step 15). One newtype for each bounded field.**
   - Why: the reference checks one field with two ranges. The run limit is 5
     to 240 minutes in the bot tool and 5 to 1,440 in the service. The note
@@ -1575,6 +1581,8 @@ WX. The main session gives the P-numbers.
   - A connected app settles a question by a word match (P1685).
   The proposal stays as a port shape. Its "Problem in the reference" is no
   longer true for the quiet case.
+  At `3597bf62b6` Done on the inbox row also settles the question
+  (`c8201856b2`). See "New facts at `3597bf62b6` for proposals that exist".
 - **P180 (proactive routines after step 16).** `933a6414a6` makes the
   fence read the model of the run, not the bot's model
   (`server/host/proactive.ts:139-143`, `server/host/routine-checks.ts:229`).
@@ -1753,7 +1761,9 @@ numbered the proposals with the prefix VX. The main session gives the
 P-numbers. The writer of batch 26 added P1827 and P1828 and the facts of three
 more commits in the same range: `fc917b752e` (the outside work of a
 webhook), `15d2d6af85` (the browser extension) and `c8201856b2` (routine
-reports).
+reports). The catch-up after batch 26 added facts from two more commits of
+the range: `706bcccac4` (a limit on turns at once on a Cloud home) and
+`181d94661c` (test clocks for routines and check-backs).
 
 - **P1822 (step 15, security). A routine script whose approval pins its code
   and its args, checked again at each run.**
@@ -1898,8 +1908,8 @@ reports).
     (app, browser, shell, fetch) at each tick with nobody watching.
     - The extension's session is "never admin anywhere", and its handlers
       see `["client"]` (`server/request-auth.ts:634-637`, `:847`).
-    - It reaches each client route that `MAUSBOT_NEVER` does not name
-      (`mausbotMayReach`, `:647-656`, applied at `:838`).
+    - It reaches each client route that the deny list of the extension
+      does not name (`:647-656`, applied at `:838`).
       `POST /api/threads/:id/respond` is a client route (`:454`).
     - The answer of a routine card passes only `cardAnswerRefusal`
       (`server/routes/bot-messages.ts:786-787`, `:814-828`). That function
@@ -2017,6 +2027,98 @@ reports).
   (`:875-877`). Where a self-hosted server has no such token, a bot's
   shell may be able to confirm its own script card. That only the desktop
   app sets the token was not verified.
+
+The catch-up after batch 26 added the facts below. They come from the notes
+of the store, team and engines worktrees, and each one was checked again at
+`3597bf62b6`.
+
+- **P1247 (a routine's question is a stored wait).** `c8201856b2` (v0.1.200)
+  adds one more way to settle the question: Done on its row in the inbox.
+  - Done takes `needsYou` off the report line and keeps the rest of its
+    `automation` (`server/host/place-inbox.ts:313-319`). The comment says:
+    "Done lets it go, as a later run with nothing new would" (`:313`).
+  - Only a text report of a routine with `needsYou` and no `copyOf` can be
+    Done. Every other ask gives "an ask" (`:316`), and the route answers
+    409 `serverError.inbox.answerRequired` (`server/routes/inbox.ts:42`).
+  - The patch of the report line refreshes the waits of the person
+    (`server/host/person-waits.ts:145`). A report line with no `needsYou`
+    settles its routine's question (`restingRoutineAsk`, `:43-54`, the
+    settle at `:50`).
+  - The report line keeps its question in `automation.question`, set with
+    `needsYou` (`server/automation-reports.ts:310`,
+    `packages/phone-protocol/src/routine-run.ts:43-45`). The wait of the
+    person takes its label from it. An older line with no such field
+    falls back to its last paragraph (`server/host/person-waits.ts:37-38`,
+    `:51`). In our port the person-wait row stores the question text. It
+    needs no fallback, because our store has no old rows (as in P754).
+  - In our port, Done on the inbox row closes the person-wait row of
+    P1247 in its own transaction, with its event. A card, a sign-in, a
+    secret or a connector gets a typed refusal, not a close.
+- **P177 (a deadline for each queued or waiting item).** `706bcccac4`
+  (v0.1.200) adds one more case with no deadline, but only on a Cloud home
+  in mode `on`.
+  - A Cloud home has the modes `off`, `report` and `on`. `report` is the
+    default and holds no turn (`server/host/cloud-turn-cap.ts:1-6`, `:255`).
+    The limit is never in force on the desktop app or on a self-hosted
+    server (`docs/cloud-turn-cap.md:14-16`).
+  - Under `on` the gate is strict (`server/host/cloud-turn-cap.ts:263`,
+    `:272`). Work that is not a person's own holds at most N-1 places
+    (`server/engine-memory.ts:363`, `:379`). It does not move up after
+    `BOT_TURN_GIVES_WAY_MS`, because the queue ages only when the gate is
+    not strict (`:47`, `:866`, `:869`).
+  - The doc says: "Work that is not a person's own can wait without end
+    behind a steady stream of people's turns. Nothing moves it up and
+    nothing drops it." (`docs/cloud-turn-cap.md:64-66`). A routine, a
+    webhook run or a hand-off is such work (`:41-42`, `:67-69`).
+  - Our product is a desktop app (D10), so the port has no such limit now.
+    If a later step adds a limit on turns at once, the deadline of P177
+    covers a queued automation turn behind it too.
+- **P896 (the follow-up of a wait).** Two more facts of `fc917b752e`
+  (v0.1.201) for the Team Cloud case of the options:
+  - The new `confinedWork` (`server/host/outside-lineage.ts:124-133`)
+    keeps confined work out of memory. On a Team Cloud it also covers the
+    work of an outside event after its turn ended (`:128-132`). It stops
+    the memory capture of a turn (`server/index.ts:5065`), the daily log
+    line (`:5342`) and the skill review of the conversation (`:5274`,
+    `server/skill-review.ts:692-696`). So on a Team Cloud a follow-up with
+    no word also leaves nothing in memory.
+  - The card gate of an outside write of memory or of a bulletin still
+    reads the narrower `cloudGuestDriven` (`server/index.ts:12845-12847`,
+    `:14050-14053`).
+  - The coordinator keeps the event mark when it turns an origin into its
+    own record and back (`runtimeOrigin`,
+    `server/runtime-coordinator.ts:78`, `legacyOrigin`, `:69`). So the
+    work that an event's turn hands on keeps the event origin. This is
+    the base of the sentence "the work that it hands on stays confined"
+    in the point "Changed by `fc917b752e`" of the options above.
+- **P1822 (a script whose approval pins its code and its args).** Two more
+  points to follow:
+  - A change that sends the saved script again (the same code and args)
+    leaves the script out of the change. So it needs no card, and the
+    person's open cards for the routine stay as they are
+    (`withoutSavedScript`, `server/routine-request-script.ts:43-51`, called
+    at `server/routine-requests.ts:429`). With no other field, it gets 400
+    "Nothing changed" (`server/routine-request-script.ts:41`, `:48`). In
+    our port the compare uses the same `ScriptApproval` hashes.
+  - The prompt of the trigger tools tells the bot to give a script to a
+    schedule whose check usually finds nothing, so that it costs no AI
+    tokens (`TRIGGER_PROMPT`, `server/system-prompt.ts:348`, `8f23bf6eab`).
+- **P1825 (a team backup and the args of a script).** The test of the
+  reference shows the problem. An export holds the code and the args as
+  they are. The import gives a routine that is off, with its script
+  approved and no card. A Team Cloud import leaves the routine out
+  (`server/team-backup.test.ts:228-244`). The "Done when" test of P1825
+  checks the opposite of the first two points.
+- **P176 (dependencies and pull requests, the `Clock` trait).**
+  `181d94661c` (v0.1.201) adds test clocks for the routine scheduler and
+  the check-backs. A loader hook rewrites one line of the source to add a
+  skew that a file in the data folder gives
+  (`server/testing/routine-clock-hooks.mjs:1-5`, `:19-20`,
+  `server/testing/check-back-clock-hooks.mjs:1-5`, `:14-15`). A hook
+  throws when its seam text changes (`routine-clock-hooks.mjs:30`,
+  `check-back-clock-hooks.mjs:25`). The check-back test now moves the clock
+  60 s and does not wait (`server/check-backs.e2e.test.ts:17`, `:69`). The
+  `Clock` trait of P176 gives the same result with no change of the source.
 - **Lines of this file that moved** (from `551b3a887f` to `3597bf62b6`,
   the behaviour did not change):
   - P1776: `server/routine-load.ts:69-97` is `:72-100`
@@ -2035,3 +2137,9 @@ reports).
   - P751: `packages/phone-protocol/src/runtime-events.ts:215-218` is
     `:236-239`. `server/routines.ts:1292-1294` is `:1289-1291`, with the
     check `delivered` at `:1290`.
+  - P898 (cited at `238f2c67e`): the checks of the continuation line in
+    `server/check-backs.e2e.test.ts:62-73` are now at `:71-77` (the fixed
+    line at `:77`). `181d94661c` added four lines to this test, and no
+    other commit of the range changed it.
+  - P1071 (cited at `54a74441f`): the `coordinate-bots` call of
+    `server/check-backs.e2e.test.ts:79-81` is now at `:84-85`.

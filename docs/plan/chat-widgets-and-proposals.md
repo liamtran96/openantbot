@@ -501,6 +501,15 @@ main session gives the P-number.
   the browser or tag apps (`:250-251`, `:439`).
 - **P1706.** No change to the cues. The cue block is at
   `server/index.ts:8223` and `:9994`.
+- **P401 and P405 (the catch-up after batch 26).** Every bot now reads the
+  habit "a table only when comparing things" (`server/reply-habits.ts:6`,
+  `server/system-prompt.ts:110`; `691ffdfe95`, v0.1.201). In a direct turn
+  with the agents tools, the widget rule still says "never a table of the
+  same data" (`server/system-prompt.ts:341`, `server/index.ts:8115`). So a
+  comparison of numbers gets two rules, and no text says which one wins.
+  Our docs page of widgets and our prompt must give one rule. The engines
+  report of batch 26 proposes, for [`context.md`](context.md), that one
+  prompt part owns the reply format (VE-ctx1). Read from the text, not run.
 
 **Lines that moved.**
 

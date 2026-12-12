@@ -52,6 +52,9 @@ v0.1.201)" at the end of this file. It reads `2493e50be8`, the mask of
 held secrets in one pass, and lists the cases that still leak. It applies
 two notes of the other readers of batch 26: the phone key fields
 (`372ee8c9fb`) and the login of the sign-in mail server (`06283592b4`).
+The catch-up after batch 26 adds items 8 and 9 to that section, from the
+notes of the engines and store worktrees: the Codex fix of v0.1.199 holds,
+and a new engine key goes into two lists by hand.
 
 ## 1. In short
 
@@ -519,7 +522,9 @@ Exact-name deletes stay at the tag:
 the probes and the MCP servers. The bot box does not stop it either: its
 allow list passes each name that starts with `GROK_`
 (`server/bot-box/env.ts:48-51`, `:73`), and `BOX_ENV_NEVER` does not name
-it (`:58-63`).
+it (`:58-63`). (Still true at `3597bf62b6`. A new list of the box keeps
+the key of one engine out of the other boxes, but it names only the Qoder
+key. See the section "Changes up to `3597bf62b6`", item 9.)
 
 ### A removed key stops sooner
 
@@ -1750,14 +1755,18 @@ reads one commit of the range for this feature: `2493e50be8` ("mask held
 secrets over the original text, in one pass", v0.1.200). The release notes
 have no line for it. Items 6 and 7 come from the notes of the other
 readers of batch 26 (`372ee8c9fb`, v0.1.201; `06283592b4`, v0.1.200 and
-v0.1.201). The change of the Bitwarden fill (`08143731d8`) is in
-[`vault-bitwarden.md`](vault-bitwarden.md).
+v0.1.201). Items 8 and 9 come from the catch-up after batch 26: the notes
+of the engines and store worktrees (`batch-26/engines/lead.md:47`,
+`:46`; `batch-26/store/D-settings.md:108`). The change of the Bitwarden
+fill (`08143731d8`) is in [`vault-bitwarden.md`](vault-bitwarden.md).
 
 | Change | Commit | File and line | Sections it changes |
 |---|---|---|---|
 | The card vault masks all held values in one pass over the original text | `2493e50be8` | `server/secret-vault.ts:277-291` | "Changes up to `68e42e6e61` (v0.1.198)" item 1 |
 | A phone may write more key kinds, and the address of an OpenAI-compatible server with its key | `372ee8c9fb` | `server/provider-key-check.ts:13-20`, `:22-26`, `:28-42` | "Not verified" of an older section (the companion and `/api/config`) |
 | The login of the sign-in mail server keeps a stray `%` | `06283592b4` | `server/sign-in-mail.ts:33`, `:46`, `:50` | none |
+| The Codex fix of v0.1.199 holds, and the other keys of the table still go to argv | none (no diff) | `server/drivers/codex-config-provider.ts:167-172` | "Changes up to `551b3a887f`" item 1 |
+| The Qoder key goes into the strip list and into a new list of the box, by hand. `GROK_BUILD_API_KEY` is in neither | `c241ac559c` (v0.1.200, another group) | `server/credential-env.ts:92-114`; `server/bot-box/env.ts:50`, `:67`, `:76`, `:106-108` | "Changes up to `26a102f16`", "One strip for every letter case" |
 
 1. **What leaked before the fix.** `SecretVault.scrub` masked the held
    values entry by entry. Each entry searched the text that an earlier
@@ -1780,9 +1789,9 @@ v0.1.201). The change of the Bitwarden fill (`08143731d8`) is in
    run with Node, gave these results. Each case shows the readable rest.
    - **Two scrubbers.** `scrubHeldSecrets` runs each scrubber in turn, and
      each one reads the text that the one before changed
-     (`shared/redact.ts:151-157`). The Vault store scrubber is registered
-     first (`server/index.ts:739`), the card vault later
-     (`server/host/secret-cards.ts:175`). With `secret123` saved in the
+     (`shared/redact.ts:151-157`). The Vault store scrubber
+     (`server/index.ts:739`) is registered before the scrubber of the card
+     vault (`server/host/secret-cards.ts:175`). With `secret123` saved in the
      Vault and `secret123456` held by a card, the text `code secret123456`
      becomes `code ••••••456`.
    - **Two viewers.** The chain runs each scrubber once for each viewer,
@@ -1842,6 +1851,41 @@ v0.1.201). The change of the Bitwarden fill (`08143731d8`) is in
    with the server). See
    [`security-model.md`](security-model.md), section "Changes up to
    `3597bf62b6`", part 12.
+8. **The Codex fix of v0.1.199 holds** (catch-up note of
+   `batch-26/engines/lead.md:47`). No commit of the range changes
+   `server/drivers/codex-config-provider.ts`,
+   `server/drivers/codex-background-text.ts`, `server/drivers/codex.ts` or
+   `server/drivers/codex-background-text.test.ts` (`git diff` of the range
+   is empty). So item 1 of the section "Changes up to `551b3a887f`" is
+   still true at `3597bf62b6`, with the same lines. Each key of the
+   provider table other than the bearer and the string headers still goes
+   to argv as written (`server/drivers/codex-config-provider.ts:167-172`,
+   the copy at `:171`).
+9. **A new engine key goes into two lists by hand** (`c241ac559c`, "Add
+   Qoder as a built-in ACP engine", v0.1.200; catch-up note of
+   `batch-26/engines/lead.md:46` and `batch-26/store/D-settings.md:108`).
+   - `QODER_PERSONAL_ACCESS_TOKEN` is a new line of the provider strip
+     list (`server/credential-env.ts:113`). The list is now
+     `:92-114`.
+   - The box allow list gets the prefix `QODER_` (`server/bot-box/env.ts:52`).
+     A prefix admits every key of an engine to every box. So the commit
+     adds a second list, `BOX_ENV_OWN_ENGINE_ONLY`, with this one name
+     (`:67`). A name in that list is refused (`:76`), unless the spawn
+     lists it in its `allow` (`:75`). `spawnAllowEnv` puts a name in `allow` only
+     when the driver names it in its `credentialEnv` (`:106-107`). The
+     ACP driver uses it for each spawn
+     (`server/drivers/acp/core.ts:353`, `:529`, `:1422`). The test:
+     `server/bot-box/env.test.ts:131-132`.
+   - `GROK_BUILD_API_KEY` is in neither list. The prefix `GROK_` still
+     admits it to every box (`server/bot-box/env.ts:50`, `:78`), and the
+     strip list still does not name it (`server/credential-env.ts:92-114`).
+     So the fact of the section "Changes up to `26a102f16`" ("is on no
+     strip list") holds. The engine itself still deletes its names by exact
+     spelling (`server/drivers/grok-build/driver.ts:159`, `:250`).
+   - Problem of `changelog.md` section 5: "A secret or an access right in
+     the wrong place". The new key is guarded. The way it is guarded is a
+     list by hand again, and the list does not hold the key of the SDK
+     coding engine.
 
 ### Lines that moved
 
@@ -1862,6 +1906,19 @@ From `551b3a887f` to `3597bf62b6`:
   `server/provider-key-check.ts`, `server/routes/status.ts` and
   `server/sign-in-mail.ts`. The cites of these files in older sections
   were not mapped to `3597bf62b6`.
+- Catch-up after batch 26, for the files of items 8 and 9:
+  - `server/drivers/codex-config-provider.ts`,
+    `server/drivers/codex-background-text.ts` and its test, and
+    `server/drivers/codex.ts` have no diff. Each cite of them holds.
+  - `server/credential-env.ts`: one line added at `:113`. `:95-113` is
+    `:95-114`. The lines before 113 hold (`:59-75`, `:69-75`, `:8`).
+  - `server/bot-box/env.ts` (108 lines, `c241ac559c`): `:48-51` and `:50`
+    hold. `:58-63` holds. From 65, +5. So `:73` (the prefix check) is
+    `:78`.
+  - `server/drivers/grok-build/driver.ts` (`4110a54ce2`, v0.1.200): from
+    14, +2. From 187, +12. So `:157` is `:159`, and `:238` is `:250`.
+  - `server/workspace-backup.ts`: edits in place only (`2f85adffac`,
+    `706bcccac4`, `1f20d01e0c`). `:50` holds.
 
 ### Not verified
 

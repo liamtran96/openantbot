@@ -82,6 +82,11 @@ self-check.
   file, and a short list of other commits that change
   `server/bot-box/env.ts`. Each fact there is at `3597bf62b6`. Only those
   commits were read for this file.
+- Updated on 2026-12-12 (the catch-up after batch 26) with the notes that
+  the engines and store worktrees of batch 26 left for this file. Item 12
+  of the section "Changes up to `3597bf62b6`" has the facts: the Qoder key
+  and sign-in in the box, and the new server-only names. Each fact is at
+  `3597bf62b6`.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -1647,8 +1652,10 @@ name, `boxEnvironmentAllows` (`env.ts:66-72`) decides in this order:
    and TLS, proxies, XDG, display, git identity, `:6-17`) or has one of 35
    prefixes (`:46-51`, `:71`).
 - At `3597bf62b6` step 3 also refuses a key of one engine, unless the spawn
-  names it in `allow` (`server/bot-box/env.ts:65-69`, `:76`) (changed in
-  v0.1.201: see the section "Changes up to `3597bf62b6`", item 8).
+  names it in `allow` (`server/bot-box/env.ts:65-67`, `:76`) (changed in
+  v0.1.200: see the section "Changes up to `3597bf62b6`", items 8 and 12).
+- At `3597bf62b6` step 5 has 36 prefixes, with `QODER_`
+  (`server/bot-box/env.ts:48-53`). See item 12 of the same section.
 
 Edge cases:
 
@@ -1686,7 +1693,7 @@ fails on an `OMB_` name that is on neither list. The server-only list in the
 test has about 306 names (`env.test.ts:9-66`). At `54a74441f` it has about
 308, with `OMB_BOAT_SIGN_IN` and `OMB_CARTESIA_API_KEY` (changed in
 v0.1.190). At `551b3a887f` it has 333 entries (`env.test.ts:9-67`), and a
-production name with no decision made main red for 14 commits (changed after v0.1.198: see the section "Changes up to `551b3a887f`"). There is no such test for the prefixes.
+production name with no decision made main red for 14 commits (changed after v0.1.198: see the section "Changes up to `551b3a887f`"). At `3597bf62b6` it has 339 entries, and the test is `env.test.ts:164-171` (changed in v0.1.200 and v0.1.201: see the section "Changes up to `3597bf62b6`", item 12). There is no such test for the prefixes.
 
 ### 3.5 The egress gate
 
@@ -1883,7 +1890,9 @@ How a key reaches the boxed process (`broker-env.ts:62-89`):
    Before v0.1.177 the second key stayed raw (commit `ac66ed052`).
 5. Sixteen named keys whose CLI takes no base URL stay raw in the box. The
    report names them under `broker.unbrokered` (`:31-34`, `:87`,
-   `docs/bot-box.md:227-229`).
+   `docs/bot-box.md:227-229`). At `3597bf62b6` the list has 17 keys, with
+   the Qoder token (`server/bot-box/broker-env.ts:31-35`) (changed in
+   v0.1.200: see the section "Changes up to `3597bf62b6`", item 12).
 6. A key name that the spawn vouched for (`allowEnv`), that ends with `KEY`,
    `TOKEN` or `SECRET` and that kept its raw value, is also named as raw
    (`box.ts:180-181`).
@@ -2007,7 +2016,10 @@ audience box, of any engine, also gets the team's Kimi `credentials` and
 The open gaps that the reference states (`docs/bot-box.md:185-194`): the
 engine's own login is readable by each program in its box. Masks are fixed
 when a box starts. Engines outside `ENGINE_FOLDERS` keep their sign-ins
-readable from every box. There is no Linux user for each bot.
+readable from every box. There is no Linux user for each bot. At
+`3597bf62b6` Qoder is one more engine with no row, and Hermes, MiniMax
+Code, Kiro, Cline and Devin are examples from before (see the section
+"Changes up to `3597bf62b6`", item 12).
 
 **The reverse path**: a file that a bot writes in HOME must not act on the
 server's own processes, which run outside the box. Three fixes of v0.1.152:
@@ -2820,7 +2832,7 @@ ordered by importance.
   - A second key behind one base URL raw in the box until v0.1.177
     (`ac66ed052`).
   - Still open by design: subscription logins in the box, 16 raw keys with
-    no base URL, stdio MCP secrets raw (`docs/bot-box.md:185-187`,
+    no base URL (17 at `3597bf62b6`), stdio MCP secrets raw (`docs/bot-box.md:185-187`,
     `broker-env.ts:31-34`, `broker-mcp.test.ts:34`).
   - Still open: old MCP tokens not revoked (P578), the token not revoked on a
     failed spawn (P578), and Team Cloud sign-in files writable by each bot
@@ -3025,7 +3037,9 @@ The health report of a Cloud has two new fields:
   comment says "counts only".
 
 The box summary of section 3.11 is at `server/cloud-health.ts:295-300`, and
-the memory read of section 3.13 is at `:238-245`.
+the memory read of section 3.13 is at `:238-245`. At `3597bf62b6` these
+lines moved (see the section "Changes up to `3597bf62b6`", "Lines that
+moved").
 
 ### 5. DuckDB on a small box
 
@@ -3830,16 +3844,19 @@ These commits belong to other owners. This reader read only the diff of
 
 - `c241ac559c` (a new ACP engine) changes `server/bot-box/env.ts`:
   - The prefix `QODER_` joins the allow list (`:52`).
-  - A new set `BOX_ENV_OWN_ENGINE_ONLY` (`:65-69`) names keys that a
+  - A new set `BOX_ENV_OWN_ENGINE_ONLY` (`:65-67`) names keys that a
     prefix lets in but that belong to one engine. Today it names one
     token. Such a key passes only into a spawn that names it in `allow`
     (`:76`). `spawnAllowEnv` adds it to the `allow` of its own engine
-    (`:103-108`). This is a new step in the order of section 3.4.
+    (`:104-108`). This is a new step in the order of section 3.4.
+    (Lines corrected in the catch-up after batch 26.)
   - It also changes `server/bot-box/broker-env.ts` and
-    `server/credential-env.ts` by one line each. They were not read.
+    `server/credential-env.ts` by one line each. The catch-up after batch
+    26 read them: see item 12.
 - `server/bot-box/env.test.ts` changes in seven commits (`15d2d6af85`,
   `ccc00ac386`, `eaf93fb281`, `f711f7bbf6`, `706bcccac4`, `c241ac559c`,
-  `4fb8c7a143`). They were not read.
+  `4fb8c7a143`). The catch-up after batch 26 read the diff of the range:
+  see item 12.
 - `fc7eb31a5b` adds two lines at `deploy/podman/install.sh:505-506`. No
   cited line of this file moves.
 
@@ -3865,6 +3882,10 @@ Each place below has a note that points to this section.
   lines of `server/index.ts`.
 - Section "Changes up to `741b0e8684` (after v0.1.198)", item 6: the line
   of the typing session.
+- Added in the catch-up after batch 26 (item 12): section 3.4 (the lines
+  of the new step, 36 prefixes, the count of the test), section 3.8 item 5
+  and section 8 (17 raw keys), section 3.9 (engines with no row), and the
+  batch 23 section, item 4 (the lines of the Cloud health report).
 
 ### Lines that moved
 
@@ -3884,6 +3905,15 @@ From `551b3a887f` to `3597bf62b6`. The cite of the older commit is first.
 - `server/bot-box/egress-gate.ts`, `box.ts`, `detect.ts`, `plan.ts`,
   `server/local-vm-box.ts`, `server/container-computer.ts` and
   `server/procs.ts`: no change.
+- Added in the catch-up after batch 26, checked by the text:
+  - `server/bot-box/env.test.ts`: lines up to 122 do not move, and each
+    line from 123 moves by 12. So the test of a decision for each `OMB_`
+    name (`:152-159` at `551b3a887f`) is `:164-171`. The scan of the
+    source stays at `:72-78`.
+  - `server/cloud-health.ts` (cites of the batch 23 section, item 4, at
+    `68e42e6e61`): the memory read `:238-245` is `:239-246`, the box
+    summary `:295-300` is `:298-303`, `dataFormat` `:370` is `:373`, and
+    `threadRows` `:372` is `:375`.
 
 ### Not verified
 
@@ -3900,7 +3930,8 @@ From `551b3a887f` to `3597bf62b6`. The cite of the older commit is first.
 - `server/computer-control.ts` was read at lines 1-160 of 233, and
   `server/host/shared-vm-control.ts` at lines 60-180 of 180.
 - The diffs of `server/bot-box/env.test.ts`, `broker-env.ts` and
-  `server/credential-env.ts` in the range.
+  `server/credential-env.ts` in the range. (Read in the catch-up after
+  batch 26: see item 12.)
 
 ### 11. The shell of a routine script (batch 26, security group)
 
@@ -3953,4 +3984,105 @@ credential of item 6. `automations.md` is not changed by this batch.
 Lines of section 3.14 at `3597bf62b6`: `boxedSpawn` is
 `server/procs.ts:346-354`, and the git credential is `:424-425`. Section
 3.14 cites `:345-353` and `:423-425` at an older commit.
+
+### 12. The key and the sign-in of one engine (catch-up after batch 26)
+
+The engines and store worktrees of batch 26 left notes for this file. The
+catch-up checked each note in the code. This item has the facts that item
+8 did not have. Each line is at `3597bf62b6`. Nobody ran it.
+
+**The Qoder token in the box** (`c241ac559c`, v0.1.200):
+
+1. `BOX_ENV_OWN_ENGINE_ONLY` names one key, `QODER_PERSONAL_ACCESS_TOKEN`
+   (`server/bot-box/env.ts:65-67`). Without the set, the prefix `QODER_`
+   lets it in (`:52`).
+2. After the never list (`:74`), `boxEnvironmentAllows` reads `allow`
+   (`:75`). Then it refuses a name of the deny set or of this set (`:76`). So the key passes only
+   into a spawn that names it in `allow`.
+3. `spawnAllowEnv` makes that `allow` for one engine spawn. It gives the
+   saved keys of the instance, and each key of the driver's
+   `credentialEnv` that is in this set and has a value (`:104-108`). The
+   ACP core uses it for a turn, a model list and a probe
+   (`server/drivers/acp/core.ts:353`, `:529`, `:1422`).
+4. Some drivers also strip the key. It is on `PROVIDER_CREDENTIAL_ENV`
+   (`server/credential-env.ts:113`). The ACP core strips that list, except
+   the keys of its own `credentialEnv` (`server/drivers/acp/core.ts:341-344`).
+   Muse strips the list too (`server/drivers/muse-code.ts:281`). The Codex
+   driver strips only `OPENAI_API_KEY` (`server/drivers/codex.ts:228`), and
+   the Claude driver only `ANTHROPIC_API_KEY` (`server/drivers/claude.ts:130`).
+   So for a Codex or Claude spawn the box is the only gate for this key.
+   That is the case that the commit text names (point 7).
+5. In the box of Qoder the token stays raw. It is on `UNBROKERED_KEY_ENV`
+   (`server/bot-box/broker-env.ts:34`), so the report of the box names
+   it. The list has 17 keys now (`:31-35`), not 16 (section 3.8, item 5).
+6. The other `QODER_` names pass into every box by the prefix, by design.
+   A test names `QODER_CONFIG_DIR` and `QODER_CLI_HOME`
+   (`server/bot-box/env.test.ts:123-126`). These names give the folder of
+   the Qoder sign-in (`server/drivers/acp/qoder.ts:9`, `:33-35`). The
+   prefix list has 36 entries now (`env.ts:48-53`), not 35 (section 3.4).
+7. The commit text says that an earlier state of its pull request let the
+   prefix pass the token into each box, "so a boxed Codex turn got it". A
+   later part of the same pull request fixed it before the merge. The
+   commit is one squashed commit, so no release had this leak. Two tests
+   check the fix (`env.test.ts:123-133`).
+
+**The sign-in file of Qoder is not masked:**
+
+1. `qodercli login` keeps the account in `<config dir>/.auth/user`
+   (`server/drivers/acp/qoder.ts:7-9`, `:37-38`). The config folder is
+   `QODER_CONFIG_DIR`, else `.qoder` under `QODER_CLI_HOME` or HOME
+   (`:33-35`).
+2. `signInMasks` masks only the files of `ENGINE_FOLDERS`
+   (`server/bot-box/sign-in-masks.ts:34`, `:52-57`). The table has ten rows
+   (`server/engine-homes/layout.ts:66-78`). No row is for Qoder.
+3. On a My Cloud each box has the server's HOME read-write (section 3.9).
+   So the box of another engine is not kept away from
+   `~/.qoder/.auth/user`. This is an inference from the code.
+4. So the reference keeps the token form of this sign-in in Qoder's own
+   box, but not the file form.
+
+**Other engines with no row.** These are not changes of this range. Each
+driver was in the code at `551b3a887f`. They are examples of the gap that
+the feature page states (section 3.9, last paragraph):
+
+- Hermes reads its keys from `.env` in `HERMES_HOME`, else in its own
+  folder `~/.hermes` (`server/drivers/acp/hermes.ts:181-189`).
+  `HERMES_HOME` is only a folder variable of the layout (`layout.ts:82`).
+- MiniMax Code: `auth.json`, `auth-state.json` or `credentials.enc` in
+  `MINIMAX_DATA_DIR`, else `~/.minimax`
+  (`server/drivers/acp/minimax-code.ts:33-36`).
+- Kiro: `data.sqlite3` in `~/.local/share/kiro-cli` on Linux
+  (`server/drivers/acp/kiro.ts:33-49`).
+- Cline: the settings in `CLINE_DIR`, else `~/.cline`, with a token or a
+  key under `auth` (`server/drivers/acp/cline.ts:29`, `:43-59`).
+- Devin: `devin/credentials.toml` (`server/drivers/acp/devin.ts:35-44`).
+
+The list is not complete. The catch-up did not check each driver.
+
+**The server-only names of the environment test.** Six names join the
+server-only list in this range. The test checks that the box refuses each
+of them (`server/bot-box/env.test.ts:170`).
+
+| Name | Line | Commit |
+|---|---|---|
+| `OMB_CLOUD_TURN_CAP` | `env.test.ts:14` | `706bcccac4` |
+| `OMB_REGISTRY_RECOVERY` | `:17` | `eaf93fb281` |
+| `OMB_HOST_LOCALE` | `:18` | `4fb8c7a143` |
+| `OMB_PI_SESSION_KEEP` | `:33` | `ccc00ac386` |
+| `OMB_UPGRADE_PROMPTS` | `:40` | `f711f7bbf6` |
+| `OMB_EXTENSION_IDS` | `:42` | `15d2d6af85` |
+
+The list has 339 entries now (`env.test.ts:9-67`, a count by a script),
+338 different names. `OMB_COMPOSIO_WEB` is still in it two times. No name
+joins `BOX_ENV_OMB_NAMES` in this range (`env.ts:27-42`).
+
+**Refused for this file.** The Cloud health report has a new part
+`turnCap` (`server/cloud-health.ts:279`, `:370`). That is the turn limit
+of a Cloud, not the box. [`headless-server.md`](headless-server.md) has
+it. Only the moved lines of this file's cites are in "Lines that moved"
+above.
+
+**Problems of `changelog.md` section 5.** "A secret or an access right in
+the wrong place": partly fixed for Qoder. Its token stays out of the boxes
+of other engines. Its sign-in file is not masked in them (inference).
 

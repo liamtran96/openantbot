@@ -1858,6 +1858,13 @@ No note of batch 25 names this file and is still open. The licences of
 `reqwest`, `tokio-tungstenite` and `url` are already in the section for
 `551b3a887f` ("Not verified").
 
+The catch-up after batch 26 checked the note that the lines of
+`server/index.ts` from about 13906 to 14384 move by about -34 (batch 26
+`team/skills.md:35`, `team/cards-mentions.md:36`). The note is right for
+those lines. Each cite of `server/index.ts` in part 5 was checked by its
+content at `3597bf62b6`, and each one is right. The list of offsets in
+part 5 was not complete, and is corrected in place.
+
 ### 3. Problems of `changelog.md` section 5
 
 - **A turn or a wait that does not end.** The fetch has no timeout of
@@ -1887,10 +1894,22 @@ From `551b3a887f` to `3597bf62b6` (hunk headers of `git diff -U0`):
   `:407-409` is `:423-425`, `:470` is `:486`, and `:603` is `:632`.
   `:773-776` and `:596-602` changed in place (`requiredScope` is now
   `:619-631`, the scope check `:841-847`).
-- `server/index.ts` (14,888 lines): from 632, +5. From 716, +4. From
-  1917, +5. From 1996, +6. From 2046, +7. From 2333, +8. From 7579, -11.
-  From 8638, -7. From 11917, -19. From 12479, -14. From 14386, -33. From
-  14558, -27. So `:752` is `:756`, `:1049-1063` is `:1053-1067`,
+- `server/index.ts` (14,888 lines): the diff has 151 hunks. The offset
+  changes at these lines: from 401, +1. From 461, +3. From 632, +5. From
+  716, +4. From 1917, +5. From 1996, +6. From 2046, +7. From 2333, +8.
+  From 2741, +9. From 2776, +11. From 4445, +19. From 4463, +20. From
+  4600, +8. From 4648, +4. From 4662, -3. From 4736, -9. From 6273, -8.
+  From 6308, -10. From 7579, -11. From 8638, -7. From 9145, -6. From
+  9149, -5. From 9372, -4. From 11024, -5. From 11036, -9. From 11075,
+  -10. From 11094, -27. From 11126, -25. From 11134, -24. From 11282,
+  -22. From 11289, -20. From 11917, -19. From 12323, -18. From 12447,
+  -17. From 12450, -16. From 12479, -14. From 12644, -43. From 13423,
+  -44. From 13436, -33. From 13582, -34. From 14386, -33. From 14509,
+  -32. From 14512, -31. From 14536, -30. From 14539, -29. From 14541,
+  -28. From 14558, -27. (Corrected in the catch-up after batch 26: the
+  first list had only 12 of these steps, so it gave wrong offsets
+  between them, for example +8 for the lines from 2741 to 7578. The
+  lines that this file maps below were right.) So `:752` is `:756`, `:1049-1063` is `:1053-1067`,
   `:1613-1638` is `:1617-1642`, `:1877-1883` is `:1881-1887`,
   `:2186-2189` is `:2193-2196`, `:7576` is `:7566`, `:8125` is `:8114`,
   and `:11895` is `:11875`. The route of a guarded request moves from

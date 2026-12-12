@@ -14,7 +14,10 @@ credentials) and to a crate that does I/O for the two providers (section 7).
     end of this file reads `08143731d8`: a Bitwarden login now fills by
     the match mode of each saved URI. Two modes can now fill a password
     on another site. The statements that it makes wrong have the mark
-    "(Changed by v0.1.200)".
+    "(Changed by v0.1.200)". The catch-up after batch 26 adds one item
+    to part 5 of that section: the mask of held values still runs one
+    scrubber after the other, so a linked value can leave a part of a card
+    value readable.
   - Updated on 2026-12-09 (batch 25) to commit `551b3a887f`, the `main`
     of the reference after the tag v0.1.199 = `e096d48b4c`. The section
     "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
@@ -2349,6 +2352,18 @@ page changed.
 - "A feature added then removed": the binding of the write to the
   document address (item 4), inside one pull request.
 - No other theme of section 5 is in the range for this feature.
+- Catch-up after batch 26 (note of `batch-26/store/D-settings.md:181`),
+  "A secret or an access right in the wrong place": the one-pass mask of
+  `2493e50be8` works only inside the card vault. A linked Bitwarden value
+  is held in the Vault store (`server/index.ts:751`). The scrubber of the
+  Vault store is registered before the card vault (`server/index.ts:739`,
+  `server/host/secret-cards.ts:175`). `scrubHeldSecrets` runs the
+  scrubbers one after the other, each on the text that the one before
+  changed (`shared/redact.ts:151-157`). So a short linked value can still
+  leave the tail of a longer card value readable. The cases are in
+  [`write-only-secrets.md`](write-only-secrets.md), section "Changes up to
+  `3597bf62b6`", item 3. P1854 of its plan proposes one pass for all
+  sources.
 
 ### 6. The tests
 
@@ -2392,6 +2407,8 @@ From `551b3a887f` to `3597bf62b6`:
   `server/secret-vault.ts` changes. See
   [`write-only-secrets.md`](write-only-secrets.md), section "Changes up to
   `3597bf62b6`".
+- `server/index.ts:747` (the hold of a linked value, at `551b3a887f`) is
+  `:751` (catch-up after batch 26).
 
 ### Not verified in this update
 

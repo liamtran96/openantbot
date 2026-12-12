@@ -28,7 +28,8 @@ The section of that update has new facts for P244, P245, P232 and P1488,
 and the new proposals P1779 and P1780. Updated on 2026-12-11 to commit
 `3597bf62b6` (v0.1.200 and v0.1.201, batch 26). The section of that
 update has new facts for P230, P232 and P757, and the new proposals P1838
-and P1839. The line numbers of a
+and P1839. The catch-up after batch 26 added new facts for P243, P757 and
+P762 to the same section. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -1298,6 +1299,39 @@ v0.1.201. No proposal of this file is now wrong.
   reads bytes and splits on `\n` before it decodes, so a broken UTF-8
   sequence must give an error frame, never a crash. Add a test with a
   sequence cut between two reads.
+- **P757, from the catch-up.** The shared reader of the reference has no
+  frame limit. It adds each chunk to the text after the last `\n`
+  (`server/stdio-lines.ts:9`, `:13-21`). The gate reads the person's
+  server with it (`server/mcp-gate.ts:416`). So a server that writes a
+  long output with no `\n` grows the memory of its gate with no limit
+  (derived, not run). The chat client of the reference has a limit: 2 MiB,
+  or 32 MiB for a computer-use server
+  (`server/drivers/chat-mcp-tools.ts:155`, `:206`).
+  - Option, a judgment call: our line reader takes a frame limit, and a
+    frame over it is a typed refusal that stops that server only. The
+    gate and the client then use one limit. No release problem names
+    this.
+- **P243** (only the person widens the grants of a bot). From the
+  catch-up. Since v0.1.201 the owner's paired phone may set `mcpServers`
+  through the companion of the desktop app (`server/request-auth.ts:678-684`,
+  `server/routes/bot-patch.ts:131-136`; `372ee8c9fb`). It may not set
+  `toolScope` (test `server/routes/bot-patch.test.ts:954`). The phone
+  path is chosen by a header that only narrows loopback owner trust
+  (`server/routes/bot-patch.ts:131`, `:135`;
+  `server/request-auth.ts:92-94`). A loopback owner with no such header
+  can still widen the list. So the gap of P243 does not change. The guard
+  of a loosening is still only for a loopback request with no `Origin`
+  header while a bot is busy, and never in the desktop app
+  (`server/routes/bot-patch.ts:742-750`).
+- **P762** (a call from a page uses the approval rule of a turn). From the
+  catch-up. Since v0.1.201 a bot can import a skill that a person's remote
+  server serves (`abb4627265`, research change 60). That import waits for
+  a card at each level, Full access included, because "the server wrote
+  it, and nothing else vouches for it" (`server/direct-apply.ts:30-34`).
+  The page call still trusts the server's own `readOnlyHint`
+  (`server/connector-gate.ts:310-315`). So the reference itself now has
+  two rules for text that a server wrote. This supports the problem line
+  of P762.
 
 ### New proposals
 
@@ -1368,6 +1402,10 @@ From `551b3a887f` to `3597bf62b6`:
   `:875-877` (P1779).
 - `server/index.ts:2011-2023` (`stopCards`) is `:2017-2029` (P245).
 - `server/drivers/chat-mcp-tools.ts:576` is `:586` (P1488).
+- Catch-up: `server/routes/bot-patch.ts:619-620`, `:636`, `:650-657`
+  (P243, at `96ff84455`) are `:729`, `:742` and `:743-750`.
+  `server/mcp-gate.ts:298`, `:363` (P757, at `e1cc6a290`) are `:409`,
+  `:416`.
 - `server/mcp-gate.ts`, `server/mcp-remote-proxy.ts`,
   `server/mcp-oauth.ts`, `server/routes/mcp-servers.ts` and
   `server/host/mcp-config.ts` did not change.

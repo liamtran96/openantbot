@@ -1794,6 +1794,33 @@ This section gives only its card.
       `show_widget` (`:888`).
    5. `server/system-prompt.ts`. `WIDGET_PROMPT` moves to `:340-341`. Its
       text does not change.
+   6. **A reply habit about tables** (`691ffdfe95` and `2cdae81346`, both
+      in v0.1.201). Added in the catch-up after batch 26, from the note
+      of batch 26 `engines/context.md:36`, `:67`.
+      1. The habits that every bot reads now say: "Keep it short and easy
+         to scan: most replies are a few lines, under about 120 words; ...
+         bullets for several points or steps; a table only when comparing
+         things" (`server/reply-habits.ts:6`). `691ffdfe95` adds the line,
+         and `2cdae81346` adds the length.
+      2. `buildSystemPrompt` puts the habits in each prompt, after all
+         other parts (`server/system-prompt.ts:110`). The commit message
+         of `691ffdfe95` says that every engine gets them "in the stable
+         half of its system prompt".
+      3. `WIDGET_PROMPT` goes only into a direct turn with the agents
+         tools (`server/index.ts:8115`). For "Numbers over time or across
+         items", it says to call `show_widget` with a chart, "then one
+         sentence, never a table of the same data"
+         (`server/system-prompt.ts:341`).
+      4. So in a direct turn, a comparison of numbers across items has
+         two rules: the habit allows a table, and the widget rule asks
+         for a chart and no table. The habits say only that "A learned
+         skill's format for a task wins over this habit"
+         (`server/reply-habits.ts:7`). No text says which of the two
+         rules wins. Which one a model follows was not tested (derived
+         from the text, not run).
+      5. Problem of section 5 of `changelog.md`: "A feature added, then
+         removed or reversed". The rule for data in a reply changes again
+         (see the section "Changes up to `741b0e8684`", item 1.8).
 
 4. **Lines that moved.** From the citations of the section before this one
    to `3597bf62b6`:

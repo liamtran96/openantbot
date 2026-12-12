@@ -1801,13 +1801,30 @@ same as at `551b3a887f`.
    MCP tools do not use these fields.
 5. **The line reader of stdin decodes with `TextDecoder`** (`b0b1bb2148`,
    v0.1.200). The stdio server reads its requests with `readStdioLines`
-   (section 3.1). The reader used `node:string_decoder` before. The
+   (section 3.4; corrected in the catch-up after batch 26, this line said
+   section 3.1). The reader used `node:string_decoder` before. The
    comment says that its `DecodeData` "aborts the process (SIGABRT) when
    its incomplete-character state is inconsistent (Node 24.22)", and that
    `TextDecoder` replaces those bytes (`server/stdio-lines.ts:3-4`, `:8`,
    `:23`, `:25`). The split on `\n` only and the buffer with no limit do
    not change (`:13-22`). The commit names the bridge of another engine,
-   but the same reader serves this server, the gate and the remote proxy.
+   but the same reader serves this server and seven other readers in
+   `server/` (a search for `readStdioLines` at `3597bf62b6`):
+   - the gate of an MCP server: the client side
+     (`server/mcp-gate.ts:409`) and the stdout of the server process that
+     the gate starts (`:416`, the process starts at `:251`);
+   - the remote proxy (`server/mcp-remote-proxy.ts:369`);
+   - the Composio bridge (`server/connector-proxy.ts:443`);
+   - three bridges of tools for the engines:
+     `server/drivers/dweb-proxy.ts:173`,
+     `server/drivers/agents-proxy.ts:20` and
+     `server/drivers/phone-proxy.ts:740`;
+   - the bridge of the SDK coding engine
+     (`server/drivers/grok-build/bridge.ts:120`).
+
+   So the buffer with no limit is also in the reader of the output of an
+   MCP server that the gate starts (`server/mcp-gate.ts:416`), and that
+   output is not the person's own app.
 
 ### Lines that moved
 
@@ -1843,6 +1860,8 @@ From `551b3a887f` to `3597bf62b6`. The rows of `server/index.ts`,
 | batch 25 `security/lead.md:26-27` (EN5 and the broker /64 limit) | already in the file (batch 25 new facts 2 and 3) |
 | batch 25 `team/G-mentions.md:60`: `GET /api/mcp/servers` and `/api/updates/clis` are in `mutatingPublicRoute` | already in the file (batch 25 new fact 2). The lines are now `server/request-auth.ts:775-778` and `:782`. `/api/updates/clis` is not a route of a tool: refused here again |
 | batch 25 `team/D-coordination.md:25`: `scripts/mcp-server.ts` (`a9229c37c4`) for the bot API | refused: a list of files for another reader, with no fact. The file did not change in this range |
+| batch 26 `engines/process.md:81` (catch-up after batch 26): `readStdioLines` feeds the gate, the proxies and the bridges | applied: new fact 5 lists each reader with its line |
+| batch 26 `team/places-remote.md:103` (catch-up after batch 26): `server/sessions.ts` moved | the rows of this file are in the table above, and each was checked by its content (`:195`, `:304-306`, `:341-343`, `:618`). The lines of the note (`fixedTerm`, `renew`, `revoke`, `hasOtherPeople`) are not cited here |
 
 ### Not verified in this update
 

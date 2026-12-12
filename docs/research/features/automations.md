@@ -5029,10 +5029,10 @@ The card titles:
 `resolve` (`server/host/outside-writes.ts:69-83`):
 
 1. An answered card returns the settled outcome.
-2. "allow" applies the write. A bulletin goes through `patchGroup`, with the error "The room no longer exists." if needed. A memory write goes through `writeMemory`, with "The bot no longer exists." if needed.
+2. "allow" applies the write. A bulletin goes through `patchGroup`, with the error "The room no longer exists." if needed. A memory write goes through `writeMemory`, with "The bot no longer exists." if needed. At `3597bf62b6` `writeMemory` gives back only an error, so the warning of a `supersede` that could not strike its old entry is lost (see "Changes up to `3597bf62b6`", part 7, point 10).
 3. The card is answered "allow", "deny" or "unavailable" and dismissed. The decision log gets "user-approved" or "user-denied".
 
-The callers are `server/index.ts:12875-12877` (memory, where `/memory/log` gives 403 `OUTSIDE_STAYS_HERE`) and `server/index.ts:14070-14072` (manage-room, where only `set_bulletin` is allowed and the bulletin goes through `redactSecretsInText`). Both are under `cloudGuestDriven(threadId)`, so the card gate is Cloud-only.
+The callers are `server/index.ts:12875-12877` (memory, where `/memory/log` gives 403 `OUTSIDE_STAYS_HERE`) and `server/index.ts:14070-14072` (manage-room, where only `set_bulletin` is allowed and the bulletin goes through `redactSecretsInText`). Both are under `cloudGuestDriven(threadId)`, so the card gate is Cloud-only. At `3597bf62b6` the callers are `server/index.ts:12845-12847` and `:14050-14053`, still under `cloudGuestDriven`. The memory capture, the daily log line and the skill review read the broader `confinedWork` (see "Changes up to `3597bf62b6`", part 7, point 9).
 
 On a local server, an outside-driven turn keeps the bot's own level and tools (`server/host/outside-lineage.ts:22`, `:77`, `server/host/outside-lineage.test.ts:88-95`). The only limits there are the mark and what depends on it (carry, `handsNoLevel`, the address refusal) and the provenance line. The reader did not see which engine tools a confined turn loses beyond the route list and "no shell". Changed in v0.1.201 (`fc917b752e`): on a local server and on a solo Cloud an outside event's turn keeps the bot's own level and tools, and it can hand that level down (`server/host/outside-lineage.ts:4-5`, `:136`, test `server/host/outside-lineage.test.ts:111` at `3597bf62b6`). There is no mark and no `carry`. What is left there, for the event's own turn only (`eventTurn`): no webhook address (`server/index.ts:13091`, `:13122`), no check-back (`:13253`), no wait (`:10945`), and the provenance line.
 
@@ -5296,10 +5296,10 @@ text of the run is the cause, with a capital first letter
 **Who may call the routine routes** (`server/request-auth.ts`):
 
 1. The desktop app on the loopback address may call all routes.
-2. A paired client session may call `GET`, `POST`, `PATCH` and `DELETE` on At `3597bf62b6` the list is at `server/request-auth.ts:506-514`. The session of the browser extension (`15d2d6af85`) reaches every client route that `MAUSBOT_NEVER` does not name (`mausbotMayReach`, `:647-656`), so it reaches these routine routes too. Since v0.1.201 a `POST` or `PATCH` of `/api/routines` can carry a `script`, which this path saves with no card (`server/routes/routines.ts:73-83`, `:93-117`). So a client device and the extension's session can save a script routine. Whether `routineBodyRefusal` or `teamRoutines.justMe` refuses that was not verified. See "Changes up to `3597bf62b6`", part 8.
+2. A paired client session may call `GET`, `POST`, `PATCH` and `DELETE` on
    `/api/routines`, `POST /api/routines/:id/run` and the run routes
    (`server/request-auth.ts:438-443`). It may only read the list of webhooks
-   (`:445-446`).
+   (`:445-446`). At `3597bf62b6` the list is at `server/request-auth.ts:506-514`. The session of the browser extension (`15d2d6af85`) reaches every client route that the deny list of the extension does not name (`server/request-auth.ts:647-656`), so it reaches these routine routes too. Since v0.1.201 a `POST` or `PATCH` of `/api/routines` can carry a `script`, which this path saves with no card (`server/routes/routines.ts:73-83`, `:93-117`). So a client device and the extension's session can save a script routine. Whether `routineBodyRefusal` or `teamRoutines.justMe` refuses that was not verified. See "Changes up to `3597bf62b6`", part 8.
 3. Each other route is for an admin only, for example `GET /api/routines/wake`
    and each change of a webhook (`:525-532`).
 4. The shell of a bot on a shared server reaches none of these routes
@@ -8368,7 +8368,7 @@ another commit. The reader read the backend only, not the UI in `src/`.
      `threadsWithCardsSince`, which now also finds report questions
      (`server/message-db.ts:559-567`).
    - A changed report line, not only a new line, refreshes the person
-     waits (`server/host/person-waits.ts:134`).
+     waits (`server/host/person-waits.ts:134`, `:145` at `3597bf62b6`).
    - The match is by words only. A question that names an app for another
      reason loses Needs you when that app connects. This is a judgment
      from the code, not a test.
@@ -8418,6 +8418,11 @@ another commit. The reader read the backend only, not the UI in `src/`.
      `server/routine-review-gate.ts:39-49`). A save keeps only the days of
      today. A file that does not read loads as empty, so at worst a
      routine gets a second review on that day (`:32-38`).
+   - Changed in v0.1.201 (`fc917b752e`): the review reads no transcript
+     of a conversation that `confinedWork` names, so the review of such a
+     conversation is skipped (`server/index.ts:5274`,
+     `server/skill-review.ts:692-696` at `3597bf62b6`). See
+     "Changes up to `3597bf62b6`", part 7, point 9.
    - The review only proposes a change, as a card. It never applies one.
      The comment says: "Security invariant: a routine runs with no one
      watching and can carry outside text such as mail or invites, so a
@@ -8748,8 +8753,8 @@ number in this section is at `3597bf62b6`. The reader read `server/`,
 locales. `server/index.ts` and `server/routines.ts` were read in ranges.
 
 The readers of the other files of batch 26 and the part readers of this
-file found three more commits in the same range that change automations.
-Parts 7 to 9 have their facts:
+file found five more commits in the same range that change automations.
+Parts 7 to 10 have their facts:
 
 - `c8201856b2` (#8994, v0.1.200): a push switch for routine reports, and
   Done clears the question of a routine (part 9).
@@ -8757,6 +8762,10 @@ Parts 7 to 9 have their facts:
   confined only on a Team Cloud (part 7).
 - `15d2d6af85` (#9163, v0.1.201): the browser extension signs in, and its
   session reaches the client routes (part 8).
+- `706bcccac4` (#9186, v0.1.200): a limit on turns at once on a Cloud
+  home (part 10).
+- `181d94661c` (#9205, v0.1.201): test clocks for routines and
+  check-backs (part 9, point 9).
 
 The release of each commit comes from `git tag --contains` in the
 reference project.
@@ -8852,6 +8861,11 @@ reference project.
    - A change that sends the saved script again with no other field gets
      400 "Nothing changed" (`:41-48`). With other fields, the saved
      script is kept and is not hashed again (`server/routines.ts:589`).
+     The request service first takes a script out of the change when its
+     code and args are the saved ones (`withoutSavedScript`,
+     `server/routine-request-script.ts:43-50`, called at
+     `server/routine-requests.ts:429`). So the change needs no card, and
+     the person's open cards for the routine stay as they are (`:43-44`).
    - The tool tells the bot that nothing runs before the person approves
      (`pendingText`, `server/drivers/agents-call-triggers.ts:371-374`).
      The text gives the bot no `requestId`. It adds the card's detail.
@@ -8879,7 +8893,10 @@ reference project.
    (`server/team-backup.ts:140`, `shared/team-backup.ts:172-173`). The
    import scans and hashes the code again, and creates each routine
    switched off (`server/team-backup.ts:262-266`). It shows no card. On a
-   Team Cloud the import leaves a script routine out (`:264`).
+   Team Cloud the import leaves a script routine out (`:264`). The test
+   "carries a routine's script, read again and approved on import, and
+   leaves it out where scripts don't run" shows the three steps
+   (`server/team-backup.test.ts:228-244`, from `01b5742ee3`).
 6. **A Team Cloud.** Scripts are refused at save and fail at run time,
    because a script there would act as the team
    (`server/routine-script-place.ts:1-13`, set at boot at
@@ -9015,9 +9032,9 @@ reference project.
 
 | Problem | In these commits |
 |---|---|
-| A turn or a wait that does not end | Present: a script waits for a turn with no time limit (`server/routine-script-runner.ts:60-65`). The routine's key stays held while it waits (`server/routines.ts:1181`), and nothing cancels the wait at shutdown. It ends only when the runs ahead end at their limits |
+| A turn or a wait that does not end | Present: a script waits for a turn with no time limit (`server/routine-script-runner.ts:60-65`). The routine's key stays held while it waits (`server/routines.ts:1181`), and nothing cancels the wait at shutdown. It ends only when the runs ahead end at their limits. Present in `706bcccac4`: on a Cloud home in mode `on`, a routine, a webhook run or a hand-off can wait without end behind people's turns (part 10) |
 | The same work done two times, or lost | Guarded: a dropped result does not run the script again for that tick (part 4, point 6). Present: the state is kept only when the program returns. A run that times out, is held by the pacing, or is dropped makes its tool calls again at the next tick from the old state (`server/host/routine-scripts.ts:42-53`). Lost: only the first failure of a streak leaves a row (part 4, point 8) |
-| A secret or an access right in the wrong place | Guarded: the checks of each call, the public-only fetch, the hidden secrets in `trigger_info`. Present: a team backup writes the code and the args with no redaction (`server/team-backup.ts:140`). A memory check by process growth can stop another routine's run (part 4, point 3). Present: the session of the browser extension, and a paired chat device, can confirm a bot's script card, and the confirmed code then runs its tools at each tick with nobody watching (part 8). Present: the card of a script and the tool's answer hold the saved code with no redaction, while `trigger_info` hides its secrets (part 9, point 4) |
+| A secret or an access right in the wrong place | Guarded: the checks of each call, the public-only fetch, the hidden secrets in `trigger_info`. Present: a team backup writes the code and the args with no redaction (`server/team-backup.ts:140`). A memory check by process growth can stop another routine's run (part 4, point 3). Present: the session of the browser extension, and a paired chat device, can confirm a bot's script card, and the confirmed code then runs its tools at each tick with nobody watching (part 8). Present: the card of a script and the tool's answer hold the saved code with no redaction, while `trigger_info` hides its secrets (part 9, point 4). Guarded in `fc917b752e`: confined work, for example the work of an outside event on a Team Cloud, reaches no memory capture, no daily log and no skill review (part 7, point 9). Lost: the warning of a `supersede` that an approved outside write could not strike (part 7, point 10) |
 | A file written over after a failed read | None new. A script that cannot be read gets a hash that never matches, so it never runs (`server/routine-load.ts:25`) |
 | The approval model changed | Yes. A bot's routine change applied at once since Triggers v2. Now a script needs the person's OK on a card (part 2, point 3). The rule of who may give that OK is the rule of other cards, not `ownerReview` (part 8). `fc917b752e` changes the outside work of a webhook: only a Team Cloud confines it, and on a solo Cloud or a desktop its turn can hand its level down (part 7) |
 | A feature added, then removed or reversed | Yes, within v0.1.201: a change of the args alone applied at once (`8f23bf6eab`) and needs the OK from `01b5742ee3`. A script with no turn failed (`01b5742ee3`) and waits from `7d819b013f`. The check of hidden marks in the args was added in `01b5742ee3` and removed in `7d819b013f` |
@@ -9049,7 +9066,10 @@ note that points here.
    - The task field `outside` stays in the type only so that an old
      record still loads: "Read by nothing"
      (`packages/phone-protocol/src/wire.ts:133`). A Bot API conversation
-     still sets it (`server/bot-api-host.ts:239`).
+     still sets it (`server/bot-api-host.ts:239`). A fork of a
+     conversation still copies it (`server/store-forks.ts:60`). The team
+     backup schema keeps it with the same comment: "Read by nothing; kept
+     so a backup that has it still restores." (`shared/team-backup.ts:51-52`).
 2. **What makes work an outside event's.** A run is an outside event when
    it is a webhook run and not the follow-up of a wait that a person's own
    turn set (`outsideEvent`, `server/host/outside-lineage.ts:26-27`). A
@@ -9061,6 +9081,13 @@ note that points here.
    - The harness records it when a turn starts. It comes down each
      hand-off and each continuation (`requestWorkOrigin`, `:40-52`, the
      rule at `:49`).
+   - The coordinator keeps the event mark when it turns an origin into its
+     own record and back. An event origin becomes an outside origin with
+     the source `webhook` (`runtimeOrigin`,
+     `server/runtime-coordinator.ts:78`). An outside origin with the
+     source `webhook` becomes the event origin again (`legacyOrigin`,
+     `:69`). At `551b3a887f` `legacyOrigin` gave every outside origin a
+     plain `{ kind: "outside" }`.
    - So the record is on the work, not on the conversation. A person's
      later line in the same chat has its own origin. The test "confines
      the webhook's run while it runs, and a person's line after it at
@@ -9121,6 +9148,35 @@ note that points here.
    of the code that Cloud is solo, so at `3597bf62b6` that routine runs at
    the owner's level (`:121-122` of the lineage). The test is opt-in
    (`OMB_UI_E2E=1`). It was not run.
+9. **What keeps outside work out of memory and out of a skill review.**
+   The new `confinedWork` (`server/host/outside-lineage.ts:124-133`) is
+   broader than `cloudGuestDriven` (`:86-98`). Its comment says: "Confined
+   work, or the work an outside event drove on a Team Cloud after its turn
+   has ended, or a run of one that ended before its turn started: its
+   problems reach a person, and nothing of it reaches memory on its own"
+   (`:124-125`).
+   - It is true when `cloudGuestDriven` is true (`:127`). Else only on a
+     Team Cloud home (`eventsConfined`, `:78`, `:128`): when the request of
+     the conversation is an event's (`:129-130`), or, with no request, when
+     the last run of the conversation is an outside event (`:131-132`).
+   - Three places read it. The memory capture of a turn is refused
+     (`mayCapture`, `server/index.ts:5065`). The daily log line of a turn
+     is not written (`:5342`). The skill review gets no transcript of the
+     conversation (`:5274`).
+   - The card gate of an outside write still reads `cloudGuestDriven`
+     (`server/index.ts:12845-12847` for memory, `:14050-14053` for a
+     bulletin). Where the two rules differ in a real turn was not traced.
+10. **An approved outside write of memory loses one warning.** A memory
+    `supersede` gives back `unstruck` when the old entry in
+    `memory/archive.md` changed before it could be struck through
+    (`server/workspace.ts:288-289`, `:442-444`). The bot's own tool shows
+    it as a warning to supersede the entry again
+    (`server/drivers/memory-search-text.ts:70-73`). The card of an outside
+    write calls `writeMemory`, which gives back null when the write is
+    ok and the error text when it is not (`server/index.ts:9037`). So
+    after the person says yes, nobody sees that the old entry still reads
+    as current. This applies only to a `supersede`, and only where the
+    card gate runs: a Cloud home, under `cloudGuestDriven`.
 
 ### 8. An approval-model gap: a client session can confirm a script
 
@@ -9145,10 +9201,10 @@ checked each line again at `3597bf62b6`.
    for the browser extension of the reference project.
    - Its session is "never admin anywhere". Its handlers see
      `["client"]` (`server/request-auth.ts:634-637`, `:847`).
-   - It reaches each client route that `MAUSBOT_NEVER` does not name
-     (`mausbotMayReach`, `:653-656`, applied at `:838`). `MAUSBOT_NEVER`
-     names the team pairing, the shared computers, the phone's own
-     routes, the Bot API key and the team move-in (`:647-651`).
+   - It reaches each client route that the deny list of the extension
+     does not name (`:653-656`, applied at `:838`). That list names the
+     team pairing, the shared computers, the phone's own routes, the Bot
+     API key and the team move-in (`:647-651`).
    - `POST /api/threads/:id/respond` and `POST /api/bots/:id/respond` are
      client routes (`:453-454`).
 4. **The gap.** On a desktop or a self-hosted server with no shared
@@ -9198,7 +9254,13 @@ checked each line again at `3597bf62b6`.
    - Done on the inbox row of such a question removes `needsYou` from the
      report line, as a later quiet run does
      (`server/host/place-inbox.ts:313-319`). Before, Done was refused
-     with "an ask".
+     with "an ask". Every other ask still gets "an ask": a card, a
+     sign-in, a secret, a connector, and a copy of a run's card
+     (`:316`). The route answers it with 409
+     `serverError.inbox.answerRequired` (`server/routes/inbox.ts:42`).
+   - The patch of the report line ends the wait of the person. A patched
+     routine report in a conversation with an open ask refreshes the
+     waits (`server/host/person-waits.ts:145`).
 2. **The tool path can open a card again.**
    - `canPersist` gets `!automatic` (`server/routine-requests.ts:990`). A
      script change that waits on a card counts against the limit of 8
@@ -9270,6 +9332,57 @@ checked each line again at `3597bf62b6`.
      is `:14214-14215`. `server/index.ts:11435` is `:11415`.
    - `server/routine-load.ts:69-97` is `:72-100`.
    - `packages/phone-protocol/src/routines.ts:183` is `:209`.
+8. **The prompt tells the bot when to use a script** (`8f23bf6eab`).
+   `TRIGGER_PROMPT` has a new sentence: "For a schedule whose check
+   usually finds nothing (CI status, a price, an inbox), give it a script
+   (trigger_info action=script shows how) that returns nothing when there
+   is nothing to do, so it costs no AI tokens, and returns { send: {
+   prompt } } to wake you." (`server/system-prompt.ts:348`).
+9. **Test clocks for routines and check-backs** (`181d94661c`,
+   v0.1.201). Two new loader hooks change one clock in the source of a
+   test server. With `OMB_TEST_ROUTINE_CLOCK=1`, a number of milliseconds
+   in `<data dir>/routine-clock-ms` moves the clock of the routine
+   scheduler (`server/testing/routine-clock-hooks.mjs:1-5`, `:19-20`).
+   With `OMB_TEST_CHECK_BACK_CLOCK=1`, `<data dir>/check-back-clock-ms`
+   moves the clock of the check-backs
+   (`server/testing/check-back-clock-hooks.mjs:1-5`, `:14-15`). Each hook
+   also pokes the timer every 250 ms. Each throws when its seam text
+   changes (`routine-clock-hooks.mjs:30`, `check-back-clock-hooks.mjs:25`).
+   A hook loads only with `--import`, and only when `OMB_DATA_DIR` is set
+   (`routine-clock-hooks.mjs:11`, `check-back-clock-hooks.mjs:10`). The
+   check-back test now moves the clock 60 s and does not wait the one
+   minute (`server/check-backs.e2e.test.ts:17`, `:69`).
+
+### 10. A limit on turns at once on a Cloud home (`706bcccac4`, v0.1.200)
+
+1. **The modes.** A Cloud home has three modes: `off`, `report` and `on`.
+   `report` is the default. It holds no turn and only counts what `on`
+   would hold (`server/host/cloud-turn-cap.ts:3-5`,
+   `docs/cloud-turn-cap.md:11-12`, `:29-35`). The setting is
+   `OMB_CLOUD_TURN_CAP` or the signed plan message of the Admin
+   (`server/host/cloud-turn-cap.ts:4-5`, `:15`). The limit is never in
+   force on the desktop app or on a self-hosted server
+   (`docs/cloud-turn-cap.md:14-16`).
+2. **What `on` does to automations.** Under `on` the gate is strict
+   (`server/host/cloud-turn-cap.ts:263`, `:272`).
+   - Work that is not a person's own holds at most N-1 places
+     (`server/engine-memory.ts:363`, `:379`). The doc names that work: a
+     routine, a webhook, a bot that hands work to a bot, and a burst
+     (`docs/cloud-turn-cap.md:41-42`).
+   - A person's own turn goes ahead of such work, however long it waited
+     (`docs/cloud-turn-cap.md:43-45`). Under `on` a waiting bot turn does
+     not move up after `BOT_TURN_GIVES_WAY_MS` (5 minutes): the queue ages
+     only when the gate is not strict (`server/engine-memory.ts:47`,
+     `:866`, `:869`).
+3. **Known limits that the doc gives.** "Bot work does not age. Work that
+   is not a person's own can wait without end behind a steady stream of
+   people's turns. Nothing moves it up and nothing drops it."
+   (`docs/cloud-turn-cap.md:64-66`). With N = 2, one parked bot turn, for
+   example on an approval that nobody answers, "keeps every routine,
+   webhook and hand-off on that Cloud waiting until it ends" (`:67-69`).
+   The doc says not to turn `on` on for the fleet yet (`:3-4`).
+4. **The problem.** This is "A turn or a wait that does not end" of
+   `changelog.md` section 5. It applies only to a Cloud home in mode `on`.
 
 Not verified in this section:
 
@@ -9282,3 +9395,8 @@ Not verified in this section:
 - That `connectedServices` gives every toolkit of an app that has
   several (as `zoho` and `zoho_mail`).
 - The tests of these commits, apart from the lines that the diffs show.
+- Which turns the gate of part 10 counts as a person's own
+  (`personsOwn` in `server/engine-memory.ts` and its wiring were not
+  read). Part 10 takes the list of such work from the doc.
+- A real turn where `confinedWork` and `cloudGuestDriven` give different
+  answers (part 7, point 9).

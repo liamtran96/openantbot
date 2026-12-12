@@ -24,7 +24,8 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
     connection), `1b9ba67698` (the old broker address is the same
     service), `d60a95ba58` (the @ tag of a connected app) and
     `8a0971f7ff` (the fit of a JSON-encoded list). It read the backend
-    only.
+    only. The catch-up after batch 26 added point 11 of that section:
+    the notes of the store and team worktrees.
   - `551b3a887f` (2026-12-08, `main` after the tag v0.1.199): the section
     "Changes up to `551b3a887f` (v0.1.199 and after)" at the end of this
     file, and each statement marked "(changed in v0.1.199)". This update
@@ -2360,7 +2361,10 @@ does" (`54a74441f:server/drivers/claude.ts:988`; `:1053` at `96ff84455`).
 That ask goes to `autoVerdict`. At Full access, `autoVerdict` approves every
 tool before the outbound guard (`54a74441f:server/auto-approve.ts:117`,
 `:119`). The bot's send rule (`bot.outbound`) is read only in
-`server/outbound-hold.ts` (`54a74441f:server/outbound-hold.ts:54`, `:110`).
+`server/outbound-hold.ts` (`54a74441f:server/outbound-hold.ts:54`, `:110`)
+(changed: the connector gate of a bot page reads it too, since v0.1.184.
+The Email app path reads neither. See the section "Changes up to
+`3597bf62b6`", point 11).
 So "Ask every time" does not hold an Email app send at Full access. Since
 v0.1.190, that send can carry the bot's own files, and no card or row lists
 them. The new `EMAIL_SAVE_DRAFT` asks in the same way. It is not an outbound
@@ -2945,7 +2949,9 @@ reference has here come after the list.
    Email app send. At Full access `autoVerdict` approves before the outbound
    guard (`54a74441f:server/auto-approve.ts:117`, `:119`), and only
    `server/outbound-hold.ts` reads `bot.outbound`
-   (`54a74441f:server/outbound-hold.ts:54`, `:110`). Since v0.1.190 that
+   (`54a74441f:server/outbound-hold.ts:54`, `:110`) (changed: the
+   connector gate of a bot page reads it too, but not the Email app path.
+   See the section "Changes up to `3597bf62b6`", point 11). Since v0.1.190 that
    send can carry up to 10 of the bot's files, and no card or decision row
    names them (`54a74441f:server/email/host.ts:187`,
    `54a74441f:server/index.ts:12949`) (changed in v0.1.190).
@@ -3138,7 +3144,9 @@ reference has here come after the list.
   and its draft. Only `server/drivers/claude.ts:1053` (`:988` at
   `54a74441f`) was read. Section 3.9 holds for any engine whose send
   reaches `autoVerdict` at Full access, because no other file reads
-  `bot.outbound`.
+  `bot.outbound` (changed: the connector gate of a bot page reads it too.
+  That gate is not on the Email app path, so this item still holds. See
+  the section "Changes up to `3597bf62b6`", point 11).
 - Whether the relay maps an alias to an account id before
   `connectorAccessDecision`. `outboundCallsIn` and `connectorCallsIn` read
   the `account` field (`packages/phone-protocol/src/outbound.ts:148-165`).
@@ -4029,6 +4037,12 @@ address check.
    (56).
    `server/system-prompt.ts` 255-303, `server/team-connections.ts`
    210-228, `server/index.ts` 7029-7051, 7130-7210, 14124-14292.
+   For point 11: `server/stdio-lines.ts` (41) and `shared/app-mentions.ts`
+   (10) read completely. Read in ranges: `server/index.ts` 7400-7412,
+   7681-7686, `server/steer-queue.ts` 120-145,
+   `packages/phone-protocol/src/wire.ts` 441-608,
+   `server/connector-gate.ts` 195-210, `server/outbound-hold.ts` 1-60,
+   `server/config-reload.ts` 1-60, 95-200.
 8. **Not verified for this section.**
    - Which actions of `COMPOSIO_MANAGE_CONNECTIONS` Composio offers, and
      whether Composio honours `enable_connection_removal` on a Session
@@ -4037,7 +4051,9 @@ address check.
      after the update. It is derived from the reuse checks.
    - Whether the message row stores the @ tags, so that a turn that
      runs again after a restart keeps the note. Only the prompt path was
-     read.
+     read. (Changed: the message has no field for the tags. See point
+     11. Whether a queued item keeps its prompt text after a restart is
+     still not checked.)
    - Whether the window offers only connected apps in the @ list. The UI
      was not read (backend rule).
    - When a Team Cloud took the new broker address, and so how many
@@ -4104,4 +4120,45 @@ address check.
       while the real list is read (`createListFront`, `:65-67`). Each
       answer to the client goes through it (`send`, `:68`). This commit
       does not change it.
+11. **Notes of the store and team worktrees of batch 26, checked at
+    `3597bf62b6`.** The security worktree of batch 26 ran before the
+    store and team worktrees. The catch-up after batch 26 checked their
+    notes for this file. Each line here is at `3597bf62b6`.
+    - **The @ tags are not stored on the message.** The message type
+      `WireMessage` has no field for the tags
+      (`packages/phone-protocol/src/wire.ts:441-608`). No type of
+      `packages/phone-protocol/src` has a field `apps?: string[]`. In
+      `startTurn` the tags are used at one place only: the text of the
+      user turn (`server/index.ts:7407`, `:7684`). A queued item has no
+      field for the tags (`server/steer-queue.ts:136`). Its prompt text
+      holds the note (`:144`, `server/index.ts:7042`, `:7135`). A steered
+      prompt also holds the note (`server/index.ts:7151`). So a turn that
+      starts again from the stored line has no note. A queued item keeps
+      the note only while its prompt text is kept (derived, not run).
+      This corrects the first item of point 8.
+    - **A second reader of the send rule.** The connector gate of a bot
+      page reads `bot.outbound` through `sendsWithoutAsking`
+      (`server/connector-gate.ts:202`). It refuses a send when the rule
+      is "ask" (`:203`). The section "Changes up to `238f2c67e`
+      (v0.1.187)", step 6, already says this. So the statement "only
+      `server/outbound-hold.ts` reads `bot.outbound`" in section 3.9,
+      section 8 (point 8) and section 9 is not correct since v0.1.184.
+      The conclusion does not change: the Email app path reads neither
+      file, so "Ask every time" still does not hold an Email app send at
+      Full access.
+    - **The bridge decodes its input with `TextDecoder`** (`b0b1bb2148`,
+      #9130, v0.1.200). The bridge reads its stdin through
+      `readStdioLines` (`server/connector-proxy.ts:25`, `:443`). That
+      function now decodes with `TextDecoder` in place of
+      `StringDecoder` (`server/stdio-lines.ts:8`, `:23-25`). The comment
+      gives the reason: the `DecodeData` of `node:string_decoder` "aborts
+      the process (SIGABRT)" on Node 24.22, and `TextDecoder` replaces the
+      bad bytes (`:3-4`). No test of this file was read for the bridge.
+      The rule of `d0d95ebe9` does not change: a frame ends only at
+      `"\n"` (`:1-2`, `:15`).
+    - Notes that this file already had: the shape check of the @ tag
+      (point 3), the flag of the broker (point 1), and the /64 rule of
+      the broker (the section "Changes up to `551b3a887f`", point 1). The
+      cites of `server/index.ts` in this section were checked by the text
+      of each line and are correct.
 

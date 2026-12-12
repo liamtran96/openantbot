@@ -20,7 +20,9 @@ Read at twelve commits:
   other readers of batch 26 are applied in place (parts 1 to 4) and in
   part 12: the member flag of the gate, the script card that the browser
   extension can confirm, the key test of a phone and the sign-in mail URL
-  (`06283592b4`).
+  (`06283592b4`). The catch-up after batch 26 (2026-12-12) applies the
+  notes of the engines, store and team worktrees of batch 26 in part 13
+  of that section.
 - Updated on 2026-12-09 to commit `551b3a887f` (the `main` of the
   reference after v0.1.199 = `e096d48b4c`, with no tag), batch 25: the
   section "Changes up to `551b3a887f` (v0.1.199 and after)", at the end
@@ -3875,11 +3877,14 @@ from going down a hand-off.
 5. On a desktop and a self-hosted server nothing is confined. A webhook
    turn can now hand its level down, because `handsNoLevel` needs a Cloud
    home that is not solo (`:136`). The same is true on a solo Cloud.
+   (The two paths are a Chief of Staff's level down a hand-off, and the
+   sender's level into a thread that a bot opens. See part 13, item 2.)
 6. Confined work may now reach a conversation that holds work an outside
    event handed there (`mayReach`, `:109-111`). This holds only on a Team
    Cloud (`eventsConfined`, `:78`, `:110`).
 7. The lineage no longer reads the old mark. The Bot API host still
-   writes `outside: true` (`server/bot-api-host.ts:239`).
+   writes `outside: true` (`server/bot-api-host.ts:239`). (Other files
+   still copy the field. See part 13, item 4.)
 
 | Place | Turn an outside event starts | What that turn starts (a routine, a hand-off) | A person's later line there | Level down a hand-off |
 |---|---|---|---|---|
@@ -3908,7 +3913,10 @@ reaches only the list of the companion (`companion/src/routes.ts`).
 2. The memory of a bot: read, write a file, revert a journal entry.
 3. Saved command permissions of a bot: add and remove.
 4. Skills of a bot: import from a link, switch, remove, write a command.
-   A folder upload stays refused (`server/routes/bot-skills.ts`).
+   A folder upload stays refused (`server/routes/bot-skills.ts:89-91`).
+5. The inbox of the owner: read, count, mark read or unread, and done
+   (`companion/src/routes.ts:288-291`, `c8201856b2`). See part 13,
+   item 5.
 
 The bot patch of the owner's phone may now set `hidden`, `approvalMode`,
 `acknowledgeLocalAuto`, `fallback` and `mcpServers`
@@ -3916,11 +3924,12 @@ The bot patch of the owner's phone may now set `hidden`, `approvalMode`,
 of Custom and Auto on This computer with no `acknowledgeLocalAuto`
 (`server/routes/bot-patch.ts:636-653`). That confirmation is only a field
 of the body, and the phone may now send it. This is a change of the
-approval model.
+approval model. A raise from the phone writes no log line (part 13,
+item 6).
 
 A key that a phone sends goes only to an `https` address, or to plain
 `http` on this computer (`server/provider-key-check.ts:24-26`, `:61-64`,
-`:67`; `server/routes/instances.ts`). A search for Ollama from a phone
+`:67`; `server/routes/instances.ts:104-116`). A search for Ollama from a phone
 looks only on this computer. A host on the private network over `https`
 is not refused. On the LAN listener, each route that carries a key must
 come through the encrypted session (`companion/src/proxy.ts`,
@@ -4033,6 +4042,11 @@ See [`guarded-requests.md`](guarded-requests.md), section "Changes up to
   refuses nothing" was not exact. It is replaced: the check still refuses
   the extension's answer to a team memory card and an outside write card
   (`server/index.ts:1059-1060`).
+- From the catch-up after batch 26 (part 13): part 2, items 5 and 7, and
+  part 3 (the list and the paragraph of the bot patch) get notes that
+  point to part 13. Part 3 gets the lines of
+  `server/routes/instances.ts` and `server/routes/bot-skills.ts`, and a
+  fifth item for the inbox.
 
 ### 10. Lines that moved
 
@@ -4063,6 +4077,12 @@ Cites that change:
 | `server/routine-input.ts:121` | `:132` |
 | `server/routes/routines.ts:66-72` | no move |
 | `server/sessions.ts:93-94`, `:690-692`, `:781` (`fixedTerm`) | `:96-97`, `:742-744`, `:837` |
+| `server/sessions.ts:95` (`deviceKind`), `:101` (`audience`), at `26a102f16` | `:100`, `:106` |
+| `server/sessions.ts:405` (`openPairing`), `:423` (the pairing keeps `homeAddress` and `audience`), at `2bd09a761d` | `:435`, `:454` |
+| `server/sessions.ts:573` (the session gets `homeAddress` at the exchange), at `2bd09a761d` | `:629` |
+| `server/sessions.ts:436-439` (`hasGuests`), `:442-445` (`homeAddresses`), `:449-454` (`pairedAgain`), at `2bd09a761d` | `:470-473`, `:476-479`, `:483-488` |
+| `server/sessions.ts:464-467` (`hasOtherPeople`), at `68e42e6e61` | `:498-501` |
+| `server/sessions.ts` (catch-up, part 13): `renew` and `revoke` | `:833-837`, `:925` |
 
 ### 11. Not verified
 
@@ -4116,3 +4136,157 @@ checked each line again.
 3. **The member flag of the gate.** See part 4, "How the gate reads the
    rows".
 4. **The key test of a phone.** See part 3, "The key test of a phone".
+
+### 13. Notes of the store and team worktrees, checked at `3597bf62b6`
+
+Batch 26 ran this file at the same time as the engines worktree, and before
+the store and team worktrees. The catch-up after batch 26 checks the notes
+that those three worktrees left for this file. Each line below was read
+again at `3597bf62b6`. The report is `.research/security-model.md` in the
+worktree `catchup-security-b26`.
+
+| Note (source) | Result |
+|---|---|
+| The outside lineage changes, and `routinesKeptAtSharing` keys on `apiThread` (engines, `approvals.md:81`, `lead.md:18`) | Applied: item 1. Parts 2.1 to 2.7 already had the lineage change. The file is `server/cloud-routine-level.ts`, not `server/host/` |
+| `fc917b752e` removes the mark and `settle`, and webhook work hands a Chief's level down off a Team Cloud (team, `lead.md:23`) | Applied: item 2. The removal of the mark was already in part 2. A Chief's level is one of two paths: a thread that a bot opens also takes the sender's level (`server/host/spawn-level.ts:51`) |
+| `confinedWork` and the narrower `cloudGuestDriven` (team, `lead.md:38`) | Applied: item 3 |
+| `outside` is "Read by nothing" (team, `places-remote.md:98`) | Applied with a correction: item 4. Three files still copy or set the field |
+| A companion phone reaches the inbox routes as the owner (store, `lead.md:107`, `E-shell.md:159`) | Applied: item 5 |
+| Members reach the Local VM routes of a bot (store, `C-server.md:96`, `:184`) | Refused: already in part 4 |
+| The owner's phone may set `approvalMode`, `fallback` and `mcpServers` (team, `onboarding-images.md:205`) | Refused: already in part 3 |
+| The owner's phone may raise a bot to Full with no log line and no loosened entry, and the field list is header-gated (team, `bot-profile.md:102`) | Applied with a correction: item 6. The header gate only narrows a caller |
+| The records blocks of a browser page and of a pick (team, `chat-files.md:122`) | Applied: item 7. The pick is the bot's own browser, not the browser extension |
+| The lines of `server/sessions.ts` moved (team, `places-remote.md:103`) | Applied: part 10, table "Cites that change" |
+| A line that says the server has no `uncaughtException` handler (store, `lead.md`, last bullet) | Refused: this file has no such line |
+
+1. **A routine that stays the owner's when a Cloud becomes shared.**
+   `routinesKeptAtSharing` keeps the routines that a bot made in a
+   conversation where only the owner spoke. Before `fc917b752e` it left
+   out a conversation that a webhook reached (`outsideThread`). Now it
+   leaves out only a conversation where a Bot API key wrote
+   (`server/cloud-routine-level.ts:58-66`). `apiThread` is true when a
+   line of the conversation has `via: "api"`
+   (`server/cloud-home-settle.ts:49`, `:106`). `ownerSpokeOnly` also no
+   longer refuses a conversation with a webhook post. Lines that bots and
+   webhooks posted do not count as speech (`:11-19`). The same
+   function feeds `ownersRoutinesMadeInChat` (`:50-56`), which is the
+   proof for lending and memory (`:1-3`). The commit message says that a
+   routine that a webhook run made on a solo Cloud is "still not proven
+   the owner's alone for lending". The effect on lending was not traced
+   (see "Not verified" below).
+2. **The two ways a level comes down.** Part 2, item 5, says that a
+   webhook turn on a desktop, a self-hosted server or a solo Cloud can
+   now hand its level down. `handsNoLevel` gates two paths:
+   - **A Chief of Staff's level down a hand-off.** `handedDown` gives a
+     level only when a Chief of Staff conversation is at or above the
+     sender (`server/host/delegated-level.ts:34-46`, `:49-51`). It checks
+     `handsNoLevel` on the thread of the sender and on the thread of that
+     Chief (`:51`). The level is the level of the Chief's conversation
+     (`:52`). The server wires it in at `server/index.ts:3057`.
+   - **The sender's level into a thread that a bot opens.** A thread
+     that a bot opens from a conversation (its own new thread, a burst
+     child, a thread of a teammate from a hand-off) starts at the level
+     that the person chose in that conversation
+     (`server/host/spawn-level.ts:1-3`, `:43-52`). A level above the
+     target bot's own needs `mayRaise` (`:51`). The server sets
+     `mayRaise` to false when `handsNoLevel` is true, when a person who is
+     not the owner drives the conversation on a Cloud, and on a hosted
+     workspace without its policy (`server/index.ts:3853`). A
+     conversation with no level that a person chose, or the conversation
+     of a routine run, gives no level (`spawn-level.ts:41-42`).
+
+   The same check also refuses to hand outside work to a teammate on
+   another server (`server/host/remote-teammate-handoff.ts:70-71`,
+   `:123`, wired at `server/index.ts:3840`).
+3. **Confined work stays out of memory after its turn.**
+   `confinedWork` is true for confined work. On a Team Cloud it is also
+   true for work that an outside event drove, after its turn ended, and
+   for a run of an outside event that ended before its turn started
+   (`server/host/outside-lineage.ts:124-133`). The server asks it before
+   a memory capture (`server/index.ts:5065`), before the transcript of a
+   skill review (`:5274`) and before a line of the daily log (`:5342`).
+   `cloudGuestDriven` first returns true while the running turn was
+   started confined (`outside-lineage.ts:88`, `confinedNow`, wired to
+   `guestDrivenTurns` at `server/index.ts:2752`). On a Team Cloud it then
+   looks only at the writer of the routine and at the run of an outside
+   event (`outside-lineage.ts:91`).
+4. **No rule reads the old mark.** The schema comments say "Read by
+   nothing" (`packages/phone-protocol/src/wire.ts:133`,
+   `shared/team-backup.ts:51-52`). The field still moves: the Bot API
+   host sets it (`server/bot-api-host.ts:239`), the merge of a Cloud chat
+   sets and copies it (`server/cloud-chat-merge.ts:144`, `:251`), a fork
+   copies it (`server/store-forks.ts:60`), and a team backup writes and
+   restores it (`server/team-backup.ts:65`, `:213`). The set `outside` in
+   `server/cloud-home-settle.ts:52`, `:66`, `:94` is a different thing:
+   the routines that a conversation of a Bot API key made or changed.
+5. **The owner's phone reads and marks the owner's inbox** (`c8201856b2`).
+   The list of the companion now has `GET /api/inbox` and
+   `/api/inbox/count`, `POST /api/inbox/read-all` and
+   `POST /api/inbox/<id>/read`, `unread` or `done`
+   (`companion/src/routes.ts:288-291`). Only these four rows of that file
+   were read. A request with the companion token, the header
+   `x-<product>-companion: 1` and a device id is a loopback caller with
+   the owner scopes (`server/request-auth.ts:862-870`). Each other form
+   gets 403 (`:864-869`). `placeInboxViewer` gives the inbox of the owner
+   to each loopback caller whose trust is not `service`
+   (`server/host/place-inbox.ts:63-66`). On a personal Cloud the rule of
+   the owner of that Cloud comes first (`:65`).
+6. **A raise from the phone leaves no log line.** The bot patch keeps a
+   list `loosened`: `outbound`, `connectorScopes`, `phoneApps`,
+   `fallback`, `managedSections`, `section`, `alwaysAllow`, `mcpServers`
+   and `toolScope` (`server/routes/bot-patch.ts:714-741`). `approvalMode`
+   is not in the list. A loosened change waits for idle bots and writes a
+   warning only for a loopback caller off the desktop, with no `Origin`
+   (`:742-750`). So off the desktop (a headless or self-hosted server), a
+   local script with no session can raise a busy bot to Full: it gets no
+   409 and writes no warning. The comment calls this a "Known gap": off the packaged
+   desktop these changes are "one curl from the bot they constrain"
+   (`:712-713`). The companion path needs the desktop token
+   (`server/request-auth.ts:863`), so it reaches the server of the
+   desktop app, where `DESKTOP_MANAGED` is true (`server/index.ts:755`,
+   passed in at `server/routes/bot-patch.ts:111`). So a raise to Full,
+   a new fallback engine or a new MCP server from the phone writes no log
+   line. The comment says: "Full access applies from any client that can
+   reach this API" (`server/routes/bot-patch.ts:614`). The field list of
+   part 3 applies only to a request with the companion header
+   (`:131-135`). This is not a gap. A companion token with no header gets
+   403 (`server/request-auth.ts:864-869`). A caller with no token on the
+   packaged desktop gets 403 for a change with no desktop header
+   (`:875-877`, section 3.3, step 5.3). Off the desktop a caller with no
+   token is the full owner already. The paired-device refusals of the engine
+   routes are `server/routes/instances.ts:104-116` and `:596-598`. The
+   refusal of a skill folder from a phone is
+   `server/routes/bot-skills.ts:89-91`.
+7. **Words from a web page reach the model only in a records block.**
+   - A typed send can carry a `page` from the browser extension
+     (`72ec5f7865`). The schema takes only `http` and `https` addresses,
+     because "a local file address would point the bot at the person's
+     own disk" (`server/browser-page.ts:8-12`, `:19-20`). The comment of
+     the function: "everything the page wrote reaches the model only
+     inside one records block" (`:26-27`). The address, the title, the
+     selected text and the page text go into that block, after a lead
+     sentence of the server (`:33-45`). The source text says that "it is
+     the page speaking, not the person" (`:23-24`).
+   - A pick in the bot's own browser (`e6447a8aed`) is not the browser
+     extension (`server/pointed-browser.ts:1-2`). Each pick becomes one
+     line in one records block (`:37-47`, `:54`). The comment says that
+     each field except the kind, the name of the picture and the note is
+     the page's own word (`:1-2`). Only the note of the person goes
+     outside the block, as the words of the person (`:51`, `:55`). After an edit
+     the bot is told to check the result (`:33`).
+   - `recordsText` and `recordsBlock` are in `server/records-block.ts:74`,
+     `:79`. Batch 23, item 12 of "New facts", has how that file defuses a
+     marker. This catch-up did not read the two functions again.
+
+**Not verified** (this part):
+
+- Whether a routine that a webhook run made on a solo Cloud is now lent
+  or used for memory after the Cloud becomes shared
+  (`ownersRoutinesMadeInChat`, `server/cloud-routine-level.ts:50-56`).
+- The rest of `companion/src/routes.ts`. Only the four inbox rows were
+  read.
+- Which webhook turns run in a conversation with a level that a person
+  chose, so that a thread they open takes that level. The conversation of
+  a routine run gives none (`server/host/spawn-level.ts:41`).
+- The older cites of `server/sessions.ts` in section 3.6 (at `ed8cb7278`)
+  are not mapped to `3597bf62b6`.
