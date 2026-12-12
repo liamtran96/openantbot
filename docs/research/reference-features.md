@@ -164,6 +164,11 @@ wide first, and its base parts came late.
     commit for 37 backend commits and the office network connector, in
     four worktrees. It also applies the notes that batch 24 left. Their
     plan files got P1738 to P1789.
+26. Batch 26 of [`progress.md`](progress.md), on 2026-12-11 at `3597bf62b6`
+    (the tag v0.1.201), brings 75 research files up to that commit for 80
+    backend commits, with v0.1.200 inside the range, in four worktrees. It
+    also applies the notes that batch 25 left. Their plan files got P1790
+    to P1904.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
