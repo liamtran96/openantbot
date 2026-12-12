@@ -182,6 +182,7 @@ Lines are at `54a74441f`.
   - Source: `chat-turns.md`, point 3 of the section "Changes up to
     `54a74441f`".
   - Changes: PR 3.3 (the `TurnRequest` type).
+  - **Deferred on 2026-12-12 to step 7 or the Codex driver step. Nothing in step 3 makes or reads the clock line.**
 
 ## New proposals from the update to `eb9059671` (v0.1.193)
 
@@ -223,6 +224,8 @@ section "Changes up to `eb9059671` (v0.1.193)". Lines are at `eb9059671`
   - Test: with the fake driver and three backups, the first fails the
     checks and the second throws at its start with nothing sent to the
     engine. The third takes the turn, and the row names the first two.
+  - **Deferred on 2026-12-12 to the step "Recovery and pausing" (P469). Step 3 has no backups.**
+
 - **P1263 (step 15 with P458, and the step "Recovery and pausing").
   "Continue by itself" is written with the failure of the turn.**
   - Kind: better than the reference.
@@ -320,6 +323,8 @@ its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
     3. The window gets the code (P9).
   - Test: a table test gives each state to both kinds of request and
     checks the same refusal, except `ThreadBusy`.
+  - **Deferred on 2026-12-12 to step 7, with P34 and P9. Step 3 has no runtime.**
+
 - **P1470 (step 8 with P38, and step 15 if P1466 comes). The fork of a side
   conversation writes the task, the rows and their event in one
   transaction.**
